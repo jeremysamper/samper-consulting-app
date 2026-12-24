@@ -1,15 +1,18 @@
 import React from 'react';
-import { createPortal } from 'react-dom';
+import { ChevronDown } from 'lucide-react';
 import { dbService } from '../../services/dbService.js';
 import { notifyLegacy, confirmLegacy } from '../../legacy/legacyApi.js';
-import { useBackLayer } from '../../hooks/useBackLayer.js';
 import { useSelection } from '../../hooks/useSelection.js';
 import { zurichToday } from '../../utils/zurichTime.js';
 import { makeSearchMatcher } from '../../utils/searchText.js';
 import SegmentedTabs from '../../components/ui/SegmentedTabs.jsx';
 import SearchToggle from '../../components/ui/SearchToggle.jsx';
 import { SelectionToolbar } from '../../components/ui/SelectionToolbar.jsx';
-import { Btn } from '../../components/ui/index.jsx';
+import { Btn, CarteRepere, Etat, Precisions } from '../../components/ui/index.jsx';
+import { useLangueAffichee } from '../../components/ui/PetitMot.jsx';
+import { jourEtMois } from '../../i18n/enClair.js';
+import { Fenetre, st as stF } from '../../components/ui/Fenetres.jsx';
+import { fen } from '../../components/ui/fenetreStyles.js';
 import { libelleVoir, VisionneusePieces } from './achatsPieces.jsx';
 import { messageErreur } from '../../utils/messageErreur.js';
 import {
@@ -19,9 +22,10 @@ import {
 import { libelleTaux, montantTvaAEnregistrer, montantTvaDepuisTotaux, tvaAVerifier } from './tvaAchats.js';
 import ChampTauxTva from './ChampTauxTva.jsx';
 import FenetreExportFiduciaire from './FenetreExportFiduciaire.jsx';
+import './inventaire.css';
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Écran « Je règle les factures » de l'inventaire (demande de Jérémy,
+// Écran « Régler les factures » de l'inventaire (demande de Jérémy,
 // 07.10.2026 ; tuile de l'accueil du module depuis le 26.10.2026, pour qui a
 // le droit de régler).
 //
@@ -47,6 +51,7 @@ import FenetreExportFiduciaire from './FenetreExportFiduciaire.jsx';
 // ─────────────────────────────────────────────────────────────────────────────
 
 const chf = (n) => (Number(n) || 0).toLocaleString('fr-CH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const N = ({ children }) => <span data-no-translate="">{children}</span>;
 const perimetreDe = (d) => (d.perimetre || '').trim() || 'Général';
 const estFacture = (d) => d.typeDocument === 'facture' || !!d.regleLe;
 
@@ -87,7 +92,6 @@ export default function FacturesPanel({
   // { ids, regleLe, regleMode, regleNote, modification } | null
   const [reglement, setReglement] = React.useState(null);
   const fermerReglement = React.useCallback(() => setReglement(null), []);
-  useBackLayer(!!reglement, fermerReglement, 'factures-reglement');
   // « Export fiduciaire » : la fenêtre porte sa propre entrée d'historique (Fenetre).
   const [exportOuvert, setExportOuvert] = React.useState(false);
   const fermerExport = React.useCallback(() => setExportOuvert(false), []);
@@ -243,9 +247,7 @@ export default function FacturesPanel({
   };
 
   // ─────────── Rendu ───────────
-  if (docs === null) {
-    return <div style={st.info}>Chargement des factures…</div>;
-  }
+  if (docs === null) return <p className="phrase">Chargement des factures…</p>;
 
   // « Tout sélectionner » = ce qui est à l'écran : les périodes repliées n'en
   // font pas partie (leur propre case reste là pour les prendre en bloc).
@@ -257,75 +259,47 @@ export default function FacturesPanel({
   const selectionSansTTC = selection.filter(f => f.totalTTC == null).length;
 
   return (
-    <div style={st.root}>
+    <div className="inv-ecran pile">
       {tableAbsente && (
-        <div style={st.alerte}>
+        <p className="phrase" data-ton="warning" role="alert">
           La table des documents d'achat n'existe pas encore sur la base : la migration
           « 20260928_achats_documents » est à appliquer.
-        </div>
+        </p>
       )}
       {loadError && (
-        <div style={st.alerte}>
-          Factures indisponibles pour le moment : la liste affichée peut être incomplète.
-          <button type="button" style={{ ...st.btn, marginLeft: 10 }} onClick={reload}>Réessayer</button>
+        <div className="bandeau-alerte" role="alert">
+          <span>Factures non lues. La liste peut être incomplète.</span>
+          <Btn onClick={reload}>Réessayer</Btn>
         </div>
       )}
 
-      {/* ── Synthèse ── */}
-      <div style={st.carte}>
-        <div style={st.titre}>Factures « <span data-no-translate>{perimetreActif}</span> »</div>
-        <div style={st.sousTitre}>
-          Rangées par période d'inventaire : chaque inventaire « <span data-no-translate>{perimetreActif}</span> » clôt
-          une période et la suivante commence le lendemain. « Écarts et documents » reprend les factures
-          de chaque période pour calculer la consommation.
-        </div>
-        {/* Nombres dans leur propre nœud : la phrase autour reste la même
-            d'un jour à l'autre et ne repart pas à la traduction. */}
-        <div style={st.kpis}>
-          <Kpi
-            label="À régler"
-            valeur={`CHF ${chf(totaux.aRegler.montant)}`}
-            note={totaux.aRegler.n
-              ? <><span>{totaux.aRegler.n}</span>{totaux.aRegler.n > 1 ? ' factures pas encore réglées, montants TTC' : ' facture pas encore réglée, montant TTC'}</>
-              : 'tout est réglé'}
-            fort
-          />
-          <Kpi
-            label="En retard"
-            valeur={`CHF ${chf(totaux.enRetard.montant)}`}
-            note={totaux.enRetard.n
-              ? <><span>{totaux.enRetard.n}</span>{totaux.enRetard.n > 1 ? ' factures dont l’échéance est passée' : ' facture dont l’échéance est passée'}</>
-              : 'aucune échéance dépassée'}
-            alerte={totaux.enRetard.n > 0}
-          />
-          <Kpi
-            label="Réglées"
-            valeur={`CHF ${chf(totaux.reglees.montant)}`}
-            note={<><span>{totaux.reglees.n}</span>{totaux.reglees.n > 1 ? ' factures marquées réglées' : ' facture marquée réglée'}</>}
-          />
-        </div>
-        {(totaux.sansTTC > 0 || autresARegler.length > 0) && (
-          <ul style={st.avertissements}>
-            {totaux.sansTTC > 0 && (
-              <li>
-                {totaux.sansTTC > 1 ? `${totaux.sansTTC} factures n'ont` : 'Une facture n\'a'} pas de montant TTC lu :
-                {totaux.sansTTC > 1 ? ' elles ne comptent' : ' elle ne compte'} dans aucun total ci-dessus. Dépliez-la pour saisir le montant à payer.
-              </li>
-            )}
-            {autresARegler.map(([p, n]) => (
-              <li key={p}>
-                {n > 1 ? `${n} autres factures à régler sont rangées` : 'Une autre facture à régler est rangée'} dans « <span data-no-translate>{p}</span> ».
-              </li>
-            ))}
-          </ul>
-        )}
+      {/* Ce qui est dû, ce qui presse, ce qui est fait. Nombres dans leur
+          propre nœud : la phrase autour reste la même d'un jour à l'autre et ne
+          repart pas à la traduction. */}
+      <div className="ach-totaux">
+        <CarteRepere
+          valeur={chf(totaux.aRegler.montant)} libelle="CHF à régler"
+          detail={totaux.aRegler.n
+            ? <><N>{totaux.aRegler.n}</N> <span>{totaux.aRegler.n > 1 ? 'factures, montants TTC' : 'facture, montant TTC'}</span></>
+            : <span>tout est réglé</span>}
+        />
+        <CarteRepere
+          valeur={totaux.enRetard.n ? <span style={{ color: 'var(--danger-text)' }}>{chf(totaux.enRetard.montant)}</span> : chf(0)} libelle="CHF en retard"
+          detail={totaux.enRetard.n
+            ? <><N>{totaux.enRetard.n}</N> <span>{totaux.enRetard.n > 1 ? 'factures dont l’échéance est passée' : 'facture dont l’échéance est passée'}</span></>
+            : <span>aucune échéance dépassée</span>}
+        />
+        <CarteRepere
+          valeur={chf(totaux.reglees.montant)} libelle="CHF réglés"
+          detail={<><N>{totaux.reglees.n}</N> <span>{totaux.reglees.n > 1 ? 'factures' : 'facture'}</span></>}
+        />
       </div>
 
-      {/* ── Barre : filtres, recherche, sélection (l'import a sa tuile
-          « Facture reçue » sur l'accueil du module) ── */}
-      <div style={st.barre}>
+      {/* Une seule barre : filtres, recherche, sélection (l'import a sa tuile
+          « Facture reçue » sur l'accueil du module). */}
+      <div className="pile-tete inv-barre">
         <SegmentedTabs
-          size="sm"
+          titre="Factures"
           active={filtre}
           onChange={setFiltre}
           tabs={FILTRES.map(f => {
@@ -339,14 +313,10 @@ export default function FacturesPanel({
             return { id: f.id, label: <>{f.label} <span>({n})</span></> };
           })}
         />
-        <div style={st.barreDroite}>
+        <div className="module-actions">
           <SearchToggle value={recherche} onChange={setRecherche} placeholder="Fournisseur, numéro…" />
-          {canRegler && !sel.active && (
-            <Btn small variant="ghost" onClick={() => setExportOuvert(true)}>Export fiduciaire</Btn>
-          )}
-          {canRegler && !sel.active && factures.length > 0 && (
-            <Btn small variant="ghost" onClick={sel.enter}>Sélectionner</Btn>
-          )}
+          {canRegler && !sel.active && <Btn onClick={() => setExportOuvert(true)}>Export fiduciaire</Btn>}
+          {canRegler && !sel.active && factures.length > 0 && <Btn onClick={sel.enter}>Sélectionner</Btn>}
         </div>
       </div>
 
@@ -359,49 +329,67 @@ export default function FacturesPanel({
           onCancel={sel.exit}
         >
           {sel.count > 0 && (
-            <span style={st.selectionMontant}>
-              <span data-no-translate>CHF {chf(montantSelection)}</span>
+            <span>
+              <strong style={{ fontWeight: 'var(--g3)' }} data-no-translate>CHF {chf(montantSelection)}</strong>
               {/* Une facture sans TTC n'entre pas dans la somme : le dire. */}
               {selectionSansTTC > 0 && (
-                <span style={st.selectionNote}>
-                  {selectionSansTTC > 1 ? `hors ${selectionSansTTC} factures sans montant TTC` : 'hors une facture sans montant TTC'}
+                <span style={{ color: 'var(--warning-text)' }}>
+                  {selectionSansTTC > 1 ? <>, <span>hors</span> <N>{selectionSansTTC}</N> <span>factures sans montant TTC</span></> : <>, <span>hors une facture sans montant TTC</span></>}
                 </span>
               )}
             </span>
           )}
-          <Btn small variant="primary" onClick={() => ouvrirReglement(selectionAReglee.map(f => f.id))} disabled={!selectionAReglee.length}>
-            Marquer réglées <span>({selectionAReglee.length})</span>
-          </Btn>
           {selectionReglee.length > 0 && (
-            <Btn small variant="ghost" onClick={() => annulerReglement(selectionReglee.map(f => f.id))}>
-              Annuler le règlement <span>({selectionReglee.length})</span>
+            <Btn onClick={() => annulerReglement(selectionReglee.map(f => f.id))}>
+              <span><span>Annuler le règlement</span> <N>({selectionReglee.length})</N></span>
             </Btn>
           )}
+          <Btn variant="primary" onClick={() => ouvrirReglement(selectionAReglee.map(f => f.id))} disabled={!selectionAReglee.length}>
+            <span><span>Marquer réglées</span> <N>({selectionAReglee.length})</N></span>
+          </Btn>
         </SelectionToolbar>
       )}
 
+      {(totaux.sansTTC > 0 || autresARegler.length > 0) && (
+        <ul className="inv-avis">
+          {totaux.sansTTC > 0 && (
+            <li>
+              {totaux.sansTTC > 1
+                ? <><N>{totaux.sansTTC}</N> <span>factures sans montant TTC, absentes des totaux. Ouvrez-les pour le saisir.</span></>
+                : <span>Une facture sans montant TTC, absente des totaux. Ouvrez-la pour le saisir.</span>}
+            </li>
+          )}
+          {autresARegler.map(([p, n]) => (
+            <li key={p}>
+              {n > 1 ? <><N>{n}</N> <span>autres factures à régler sont rangées dans</span></> : <span>Une autre facture à régler est rangée dans</span>} « <N>{p}</N> ».
+            </li>
+          ))}
+        </ul>
+      )}
+
       {factures.length === 0 && (
-        <div style={st.info}>
-          Aucune facture « <span data-no-translate>{perimetreActif}</span> » pour l'instant. Déposez-les avec « Facture reçue » depuis l'accueil du module :
-          elles seront rangées par période d'inventaire.
-          {nbBons > 0 && ` ${nbBons} bon${nbBons > 1 ? 's' : ''} de livraison ou de commande ${nbBons > 1 ? 'sont' : 'est'} dans « Écarts et documents ».`}
-        </div>
+        <p className="phrase">
+          <span>Aucune facture</span> « <N>{perimetreActif}</N> »<span>. Déposez-les avec « Facture reçue », sur l&apos;accueil du module.</span>
+          {nbBons > 0 && (nbBons > 1
+            ? <> <N>{nbBons}</N> <span>bons de livraison ou de commande sont dans « Écarts et documents ».</span></>
+            : <> <span>Un bon de livraison ou de commande est dans « Écarts et documents ».</span></>)}
+        </p>
       )}
       {factures.length > 0 && facturesVisibles.length === 0 && (
-        <div style={st.info}>
+        <p className="phrase">
           {match.active ? 'Aucune facture ne correspond à la recherche.'
             : filtre === 'a_regler' ? 'Aucune facture à régler : tout est réglé.'
               : filtre === 'en_retard' ? 'Aucune facture en retard.'
-                : filtre === 'a_verifier' ? 'Aucune facture à vérifier : HT, TTC et taux de TVA sont lus et s’accordent.'
+                : filtre === 'a_verifier' ? 'Aucune facture à vérifier.'
                   : 'Aucune facture réglée pour l\'instant.'}
-        </div>
+        </p>
       )}
 
       {/* ── Périodes ── */}
       {blocs.map(p => {
         // La plus pressée en tête : échéance croissante, sans échéance ensuite, réglées en dernier.
         const liste = trierParEcheance(groupes.get(p.id));
-        // Totaux et pastille sur TOUTES les factures de la période, pas sur
+        // Totaux et état sur TOUTES les factures de la période, pas sur
         // celles que le filtre ou la recherche laissent voir : sinon, filtre
         // « Réglées » actif, une période encore due s'affichait « tout est réglé ».
         const t = totauxFactures(groupesTous.get(p.id), aujourdhui);
@@ -410,10 +398,10 @@ export default function FacturesPanel({
         const nbCoches = idsPeriode.filter(id => sel.ids.has(id)).length;
         const { titre, detail } = enteteDePeriode(p, perimetreActif);
         return (
-          <div key={p.id} style={st.carte}>
-            <div style={st.periodeTete}>
+          <section key={p.id} className="groupe">
+            <div className="ach-periode">
               {sel.active && liste.length > 0 && (
-                <label style={st.caseCible} title="Toute la période">
+                <label className="ach-case" title="Toute la période">
                   <input
                     type="checkbox"
                     checked={nbCoches === liste.length}
@@ -422,69 +410,78 @@ export default function FacturesPanel({
                       if (nbCoches === liste.length) sel.selectAll(Array.from(sel.ids).filter(id => !idsPeriode.includes(id)));
                       else sel.selectAll([...new Set([...sel.ids, ...idsPeriode])]);
                     }}
-                    style={st.case}
                     aria-label={`Sélectionner les factures, ${titre}`}
                   />
                 </label>
               )}
               <button
                 type="button"
-                style={st.periodeBouton}
+                className="ach-periode-tete"
                 onClick={() => setPlis(x => ({ ...x, [clePli(p)]: !deplie }))}
                 aria-expanded={deplie}
               >
-                <span style={{ width: 14, flexShrink: 0 }}>{deplie ? '▾' : '▸'}</span>
-                <span style={{ flex: '1 1 220px', minWidth: 0 }}>
-                  <span style={st.periodeTitre}>{titre}</span>
-                  <span style={st.periodeDetail}>{detail}</span>
+                <span className="ach-periode-nom">
+                  <span className="groupe-titre">{titre}</span>
+                  <span className="rangee-detail">{detail}</span>
                 </span>
-                <span style={st.periodeTotaux}>
+                <span className="ach-periode-totaux">
                   <span>
-                    <span>{t.n}</span>{t.n > 1 ? ' factures' : ' facture'}
-                    {t.n > 0 && <span data-no-translate>{` pour CHF ${chf(t.total)}`}</span>}
-                    {t.sansTTC > 0 && <span>{t.sansTTC > 1 ? `, dont ${t.sansTTC} sans montant TTC` : ', dont une sans montant TTC'}</span>}
-                    {liste.length !== t.n && <span>{`, ${liste.length} affichée${liste.length > 1 ? 's' : ''}`}</span>}
+                    <N>{t.n}</N> <span>{t.n > 1 ? 'factures' : 'facture'}</span>
+                    {t.n > 0 && <>, <N>CHF {chf(t.total)}</N></>}
+                    {t.sansTTC > 0 && <>, <span>{t.sansTTC > 1 ? <><span>dont</span> <N>{t.sansTTC}</N> <span>sans montant TTC</span></> : 'dont une sans montant TTC'}</span></>}
+                    {liste.length !== t.n && <>, <N>{liste.length}</N> <span>{liste.length > 1 ? 'affichées' : 'affichée'}</span></>}
                   </span>
                   {/* Montant à régler seulement s'il diffère du total : « 3 factures,
                       CHF 2 432,40, à régler CHF 2 432,40 » se répétait. */}
                   {t.aRegler.n > 0 && (
-                    <span style={{ ...st.pastille, ...(t.enRetard.n ? st.pastilleRetard : st.pastilleARegler) }}>
-                      {t.aRegler.n === t.n
-                        ? (t.enRetard.n ? `à régler, ${t.enRetard.n} en retard` : 'à régler')
-                        : <>à régler <span data-no-translate>CHF {chf(t.aRegler.montant)}</span>{t.enRetard.n ? `, ${t.enRetard.n} en retard` : ''}</>}
-                    </span>
+                    <Etat ton={t.enRetard.n ? 'danger' : 'warning'}>
+                      {t.aRegler.n !== t.n && <><N>CHF {chf(t.aRegler.montant)}</N> </>}
+                      <span>à régler</span>
+                      {t.enRetard.n > 0 && <>, <N>{t.enRetard.n}</N> <span>en retard</span></>}
+                    </Etat>
                   )}
-                  {t.n > 0 && t.aRegler.n === 0 && <span style={{ ...st.pastille, ...st.pastilleOk }}>tout est réglé</span>}
+                  {t.n > 0 && t.aRegler.n === 0 && <Etat ton="success">tout est réglé</Etat>}
                 </span>
+                <ChevronDown size={18} strokeWidth={2} aria-hidden="true" className="ach-chevron" />
               </button>
             </div>
 
-            {deplie && liste.length === 0 && (
-              <div style={st.vide}>Aucune facture importée pour cette période.</div>
+            {deplie && (
+              <div className="bandes">
+                {liste.length === 0 && <p>Aucune facture importée pour cette période.</p>}
+                {liste.map(f => (
+                  <LigneFacture
+                    key={f.id}
+                    f={f}
+                    aujourdhui={aujourdhui}
+                    ouverte={ouverte === f.id}
+                    onBasculer={() => setOuverte(o => (o === f.id ? null : f.id))}
+                    selectionActive={sel.active}
+                    coche={sel.ids.has(f.id)}
+                    onCocher={() => sel.toggle(f.id)}
+                    canRegler={canRegler}
+                    canModifier={canModifier}
+                    avecPiece={avecPieces.has(f.id)}
+                    onVoir={() => setApercu(f)}
+                    onRegler={() => ouvrirReglement([f.id])}
+                    onModifierReglement={() => ouvrirReglement([f.id], f)}
+                    onAnnulerReglement={() => annulerReglement([f.id])}
+                    onMaj={(patch) => majFacture(f, patch)}
+                  />
+                ))}
+              </div>
             )}
-            {deplie && liste.map(f => (
-              <LigneFacture
-                key={f.id}
-                f={f}
-                aujourdhui={aujourdhui}
-                ouverte={ouverte === f.id}
-                onBasculer={() => setOuverte(o => (o === f.id ? null : f.id))}
-                selectionActive={sel.active}
-                coche={sel.ids.has(f.id)}
-                onCocher={() => sel.toggle(f.id)}
-                canRegler={canRegler}
-                canModifier={canModifier}
-                avecPiece={avecPieces.has(f.id)}
-                onVoir={() => setApercu(f)}
-                onRegler={() => ouvrirReglement([f.id])}
-                onModifierReglement={() => ouvrirReglement([f.id], f)}
-                onAnnulerReglement={() => annulerReglement([f.id])}
-                onMaj={(patch) => majFacture(f, patch)}
-              />
-            ))}
-          </div>
+          </section>
         );
       })}
+
+      {factures.length > 0 && (
+        <Precisions titre="Classement des factures">
+          <p>
+            <span>Elles suivent les périodes d'inventaire : chaque inventaire</span> « <N>{perimetreActif}</N> » <span>clôt une période. « Écarts et documents » calcule la consommation de chaque période.</span>
+          </p>
+        </Precisions>
+      )}
 
       {apercu && <VisionneusePieces doc={apercu} etabId={etabId} onClose={fermerApercu} />}
 
@@ -500,16 +497,15 @@ export default function FacturesPanel({
         />
       )}
 
-      {reglement && createPortal(
-        <ModaleReglement
+      {reglement && (
+        <FenetreReglement
           reglement={reglement}
           factures={factures.filter(f => reglement.ids.includes(f.id))}
           aujourdhui={aujourdhui}
           onChange={(patch) => setReglement(r => ({ ...r, ...patch }))}
           onValider={validerReglement}
           onFermer={fermerReglement}
-        />,
-        document.body,
+        />
       )}
     </div>
   );
@@ -520,7 +516,7 @@ export default function FacturesPanel({
 function enteteDePeriode(p, perimetre) {
   const nom = <span data-no-translate>{perimetre}</span>;
   if (p.sansDate) {
-    return { titre: 'Sans date', detail: 'Date de facture non lue : saisissez-la pour ranger la facture dans sa période.' };
+    return { titre: 'Sans date', detail: 'Saisissez la date pour ranger la facture dans sa période.' };
   }
   if (p.ouverte) {
     return p.debut
@@ -582,19 +578,21 @@ function LigneFacture({
   const [montant, setMontant] = React.useState(f.totalTTC != null ? String(f.totalTTC) : '');
   React.useEffect(() => { setMontant(f.totalTTC != null ? String(f.totalTTC) : ''); }, [f.totalTTC]);
 
+  const langue = useLangueAffichee();
+  const enLettres = (iso, annee = true) => jourEtMois(iso, langue, { annee });
   const retard = statut === 'en_retard' ? joursEntre(f.dateEcheance, aujourdhui) : 0;
   const echeance = statut === 'reglee' ? null
     : statut === 'en_retard'
       ? {
         // Au-delà de deux mois, le nombre de jours ne dit plus rien : la date suffit.
         texte: retard > 60
-          ? `Échéance dépassée depuis le ${dateLongue(f.dateEcheance)}`
-          : `Échéance dépassée de ${retard} jour${retard > 1 ? 's' : ''} (${dateLongue(f.dateEcheance)})`,
-        ton: st.retard,
+          ? <><span>échéance dépassée depuis le</span> <N>{enLettres(f.dateEcheance)}</N></>
+          : <><span>échéance dépassée de</span> <N>{retard}</N> <span>{retard > 1 ? 'jours' : 'jour'}</span> <N>({enLettres(f.dateEcheance)})</N></>,
+        presse: true,
       }
       : f.dateEcheance
-        ? { texte: `À régler avant le ${dateLongue(f.dateEcheance)}`, ton: null }
-        : { texte: 'Échéance non lue', ton: null };
+        ? { texte: <><span>à régler avant le</span> <N>{enLettres(f.dateEcheance)}</N></> }
+        : { texte: 'échéance non lue' };
 
   const enregistrerMontant = () => {
     const v = lireMontant(montant);
@@ -604,71 +602,61 @@ function LigneFacture({
     onMaj({ totalTTC: v, montantTva: montantTvaAEnregistrer({ totalHT: f.totalHT, totalTTC: v }) });
   };
   const tva = montantTvaDepuisTotaux(f);
-  const ligneTva = (
-    <div style={st.detailTexte}>
-      {tva.montantTva != null
-        ? <>TVA{f.tvaTaux != null ? <> <span data-no-translate>{libelleTaux(f.tvaTaux)}</span></> : null} : <span data-no-translate>CHF {chf(tva.montantTva)}</span>{tva.estime ? <>, <span>estimée depuis le taux</span></> : null}.</>
-        : <>TVA : <span>taux ou montant non lu</span>.</>}
-      {tva.coherent === false && <span style={st.incoherent}> Le taux ne correspond pas aux totaux : à vérifier.</span>}
-    </div>
+  // Une facture réglée est une pièce comptable : montant, échéance et date ne
+  // se changent plus sans le droit de régler (vérifié en base).
+  const saisie = canModifier && (!f.regleLe || canRegler);
+  const contenu = (
+    <>
+      <span className="rangee-corps">
+        <span className="rangee-titre" data-no-translate={f.fournisseurNom ? '' : undefined}>{f.fournisseurNom || 'Fournisseur non lu'}</span>
+        <span className="rangee-detail">
+          {f.numero ? <><N>n° {f.numero}</N>, </> : null}
+          {f.dateDocument ? <><span>facture du</span> <N>{enLettres(f.dateDocument)}</N></> : <span style={{ color: 'var(--warning-text)' }}>date non lue</span>}
+          {echeance && <>, <span style={echeance.presse ? { color: 'var(--danger-text)', fontWeight: 'var(--g2)' } : undefined}>{echeance.texte}</span></>}
+          {statut === 'reglee' && (
+            <>, <span>réglée le</span> <N>{enLettres(f.regleLe, f.regleLe?.slice(0, 4) !== aujourdhui.slice(0, 4))}</N>
+              {f.regleMode ? <>, <span>{libelleMode(f.regleMode).toLowerCase()}</span></> : null}</>
+          )}
+        </span>
+      </span>
+      <span className="rangee-droite">
+        {f.totalTTC != null ? <N>CHF {chf(f.totalTTC)}</N> : (
+          <>
+            {f.totalHT != null && <N>CHF {chf(f.totalHT)}</N>}
+            <span className="rangee-detail" style={{ color: 'var(--warning-text)' }}>{f.totalHT != null ? 'HT, TTC à saisir' : 'montant à saisir'}</span>
+          </>
+        )}
+      </span>
+    </>
   );
 
+  // En sélection, toucher la ligne la coche.
+  if (selectionActive) {
+    return (
+      <label className="rangee" style={{ cursor: 'pointer' }}>
+        <span className="ach-case">
+          <input type="checkbox" checked={coche} onChange={onCocher} aria-label={`Sélectionner la facture ${f.fournisseurNom || ''} ${f.numero || ''}`} />
+        </span>
+        {contenu}
+      </label>
+    );
+  }
+
   return (
-    <div style={{ ...st.facture, ...(coche ? st.factureCochee : {}) }}>
-      <div style={st.factureLigne}>
-        {selectionActive && (
-          <label style={st.caseCible}>
-            <input type="checkbox" checked={coche} onChange={onCocher} style={st.case}
-              aria-label={`Sélectionner la facture ${f.fournisseurNom || ''} ${f.numero || ''}`} />
-          </label>
+    <div data-facture={f.id}>
+      <div className="rangee">
+        <button type="button" className="rangee-bouton" onClick={onBasculer} aria-expanded={ouverte}>{contenu}</button>
+        {statut !== 'reglee' && canRegler && (
+          <span className="rangee-gestes"><Btn variant="success" onClick={onRegler}>Marquer réglée</Btn></span>
         )}
-        <button type="button" style={st.factureBouton} onClick={onBasculer} aria-expanded={ouverte}>
-          <span style={st.factureFournisseur}>
-            <span data-no-translate>{f.fournisseurNom || 'Fournisseur non lu'}</span>
-            {f.numero ? <span style={st.factureNumero} data-no-translate>{` n° ${f.numero}`}</span> : null}
-          </span>
-          <span style={st.factureMeta}>
-            {f.dateDocument ? `Facture du ${dateLongue(f.dateDocument)}` : 'Date non lue'}
-            {echeance && <span style={echeance.ton || undefined}>{`, ${echeance.texte}`}</span>}
-          </span>
-        </button>
-        <div style={st.factureMontant}>
-          {f.totalTTC != null ? (
-            <>
-              <span style={st.montant} data-no-translate>CHF {chf(f.totalTTC)}</span>
-              <span style={st.montantNote}>TTC</span>
-            </>
-          ) : (
-            <>
-              <span style={{ ...st.montant, color: 'var(--text2)' }} data-no-translate>{f.totalHT != null ? `CHF ${chf(f.totalHT)}` : '-'}</span>
-              <span style={{ ...st.montantNote, color: 'var(--warning-text)' }}>{f.totalHT != null ? 'HT, TTC à saisir' : 'montant à saisir'}</span>
-            </>
-          )}
-        </div>
-        <div style={st.factureStatut}>
-          {statut === 'reglee' ? (
-            <span style={{ ...st.pastille, ...st.pastilleOk }}>
-              Réglée le {dateLongue(f.regleLe, { sansAnnee: f.regleLe?.slice(0, 4) === aujourdhui.slice(0, 4) })}
-              {f.regleMode ? `, ${libelleMode(f.regleMode).toLowerCase()}` : ''}
-            </span>
-          ) : canRegler && !selectionActive ? (
-            <Btn variant="ghost" onClick={onRegler}>Marquer réglée</Btn>
-          ) : (
-            <span style={{ ...st.pastille, ...(statut === 'en_retard' ? st.pastilleRetard : st.pastilleARegler) }}>
-              {statut === 'en_retard' ? 'En retard' : 'À régler'}
-            </span>
-          )}
-        </div>
       </div>
 
       {ouverte && (
-        <div style={st.detail}>
-          {/* Une facture réglée est une pièce comptable : montant, échéance et
-              date ne se changent plus sans le droit de régler (vérifié en base). */}
-          {canModifier && (!f.regleLe || canRegler) ? (
-            <div style={st.champs}>
-              <label style={st.champ}>
-                <span style={st.champLabel}>Montant à payer TTC, en CHF</span>
+        <div className="ach-detail">
+          {saisie && (
+            <div className="ach-champs">
+              <label>
+                <span style={stF.label}>Montant à payer TTC, en CHF</span>
                 <input
                   type="text"
                   inputMode="decimal"
@@ -678,204 +666,115 @@ function LigneFacture({
                   onBlur={enregistrerMontant}
                   onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur(); }}
                   placeholder={f.totalHT != null ? `HT : ${chf(f.totalHT)}` : '0.00'}
-                  style={st.input}
+                  style={stF.champ}
                 />
               </label>
-              <label style={st.champ}>
-                <span style={st.champLabel}>Échéance</span>
-                <ChampDate valeur={f.dateEcheance} onValider={v => onMaj({ dateEcheance: v })} style={st.input} />
+              <label>
+                <span style={stF.label}>Échéance</span>
+                <ChampDate valeur={f.dateEcheance} onValider={v => onMaj({ dateEcheance: v })} style={stF.champ} />
               </label>
-              <label style={st.champ}>
-                <span style={st.champLabel}>Date de la facture</span>
+              <label>
+                <span style={stF.label}>Date de la facture</span>
                 <ChampDate
                   valeur={f.dateDocument}
                   onValider={v => onMaj({ dateDocument: v })}
-                  style={{ ...st.input, ...(f.dateDocument ? {} : { borderColor: 'var(--warning-bd)' }) }}
+                  style={{ ...stF.champ, ...(f.dateDocument ? {} : { borderColor: 'var(--warning-bd)' }) }}
                 />
               </label>
               {/* Le taux se corrige avec le droit de régler ; les autres le lisent. */}
-              <div style={st.champ}>
-                <span style={st.champLabel}>Taux de TVA</span>
-                {canRegler
-                  ? <ChampTauxTva valeur={f.tvaTaux} onChange={t => onMaj({ tvaTaux: t, montantTva: montantTvaAEnregistrer(f) })} style={st.input} />
-                  : <span style={st.lecture} data-no-translate>{libelleTaux(f.tvaTaux) || '-'}</span>}
-              </div>
-            </div>
-          ) : (
-            <div style={st.detailTexte}>
-              {f.totalHT != null && <>Total hors taxes : <span data-no-translate>CHF {chf(f.totalHT)}</span>. </>}
-              {f.dateEcheance ? `Échéance : ${dateLongue(f.dateEcheance)}.` : 'Échéance non lue.'}
-              {canModifier && f.regleLe && ' Facture réglée : montant, échéance et date ne se modifient plus qu’avec le droit de régler les factures.'}
+              {canRegler && (
+                <div>
+                  <span style={stF.label}>Taux de TVA</span>
+                  <ChampTauxTva valeur={f.tvaTaux} onChange={t => onMaj({ tvaTaux: t, montantTva: montantTvaAEnregistrer(f) })} style={stF.champ} />
+                </div>
+              )}
             </div>
           )}
-          {f.totalHT != null && f.totalTTC != null && canModifier && (!f.regleLe || canRegler) && (
-            <div style={st.detailTexte}>Total hors taxes lu sur la facture : <span data-no-translate>CHF {chf(f.totalHT)}</span>.</div>
+          <p>
+            {f.totalHT != null && <><span>Total hors taxes :</span> <N>CHF {chf(f.totalHT)}</N>. </>}
+            {tva.montantTva != null
+              ? <><span>TVA</span>{f.tvaTaux != null ? <> <N>{libelleTaux(f.tvaTaux)}</N></> : null} : <N>CHF {chf(tva.montantTva)}</N>{tva.estime ? <>, <span>estimée depuis le taux</span></> : null}.</>
+              : <span>TVA : taux ou montant non lu.</span>}
+            {tva.coherent === false && <span style={{ color: 'var(--warning-text)' }}> Le taux ne correspond pas aux totaux : à vérifier.</span>}
+          </p>
+          {canModifier && f.regleLe && !canRegler && (
+            <p>Facture réglée. Modification réservée au droit « Régler les factures ».</p>
           )}
-          {ligneTva}
-
-          {statut === 'reglee' && (
-            <div style={st.detailTexte}>
-              Réglée le {dateLongue(f.regleLe)}
-              {f.regleMode ? `, par ${libelleMode(f.regleMode).toLowerCase()}` : ''}.
-              {f.regleNote ? <> Note : <span data-no-translate>{f.regleNote}</span></> : null}
+          {f.regleNote && <p><span>Note du règlement :</span> <N>{f.regleNote}</N></p>}
+          {f.exclu && <p>Facture exclue du calcul des achats.</p>}
+          {!avecPiece && <p>Aucune photo n'est gardée pour cette facture.</p>}
+          {(avecPiece || (statut === 'reglee' && canRegler)) && (
+            <div className="module-actions">
+              {avecPiece && <Btn onClick={onVoir}>{libelleVoir(f)}</Btn>}
+              {statut === 'reglee' && canRegler && (
+                <>
+                  <Btn onClick={onModifierReglement}>Modifier le règlement</Btn>
+                  <Btn onClick={onAnnulerReglement}>Annuler le règlement</Btn>
+                </>
+              )}
             </div>
           )}
-
-          <div style={st.detailActions}>
-            {avecPiece
-              ? <Btn small variant="ghost" onClick={onVoir}>{libelleVoir(f)}</Btn>
-              : <span style={st.detailNote}>Pas de photo conservée pour cette facture.</span>}
-            {statut === 'reglee' && canRegler && (
-              <>
-                <Btn small variant="ghost" onClick={onModifierReglement}>Modifier le règlement</Btn>
-                <Btn small variant="ghost" onClick={onAnnulerReglement}>Annuler le règlement</Btn>
-              </>
-            )}
-            {f.exclu && <span style={st.detailNote}>Exclue du calcul des achats (Écarts et documents).</span>}
-          </div>
         </div>
       )}
     </div>
   );
 }
-
-function ModaleReglement({ reglement, factures, aujourdhui, onChange, onValider, onFermer }) {
+// Marquer une ou plusieurs factures réglées : la date, le moyen, une note.
+function FenetreReglement({ reglement, factures, aujourdhui, onChange, onValider, onFermer }) {
   const n = factures.length;
   const total = factures.reduce((t, f) => t + (Number(f.totalTTC) || 0), 0);
   const sansTTC = factures.filter(f => f.totalTTC == null).length;
-  const titre = reglement.modification ? 'Modifier le règlement'
-    : n > 1 ? `Marquer ${n} factures réglées` : 'Marquer la facture réglée';
   const seule = n === 1 ? factures[0] : null;
   return (
-    // Styles inline = desktop/tablette ; les classes modal-* ne stylent qu'en
-    // mobile (≤767px), où la modale devient une feuille posée en bas d'écran.
-    <div className="modal-sheet-overlay" style={st.modaleFond} onClick={onFermer}>
-      <div
-        className="modal-sheet"
-        style={st.modale}
-        role="dialog"
-        aria-modal="true"
-        aria-label={titre}
-        onClick={e => e.stopPropagation()}
-      >
-        <div style={st.modaleTitre}>{titre}</div>
-        <div style={st.modaleSous}>
-          {seule
-            ? <><span data-no-translate>{seule.fournisseurNom || 'Fournisseur non lu'}{seule.numero ? `, n° ${seule.numero}` : ''}</span>{seule.totalTTC != null ? `, CHF ${chf(seule.totalTTC)}` : ''}</>
-            : `Total CHF ${chf(total)}${sansTTC ? `, hors ${sansTTC > 1 ? `${sansTTC} factures` : 'une facture'} sans montant TTC` : ''}`}
-        </div>
-        <form
-          onSubmit={e => { e.preventDefault(); onValider(); }}
-          style={{ display: 'flex', flexDirection: 'column', gap: 12, marginTop: 14 }}
-        >
-          <label style={st.champ}>
-            <span style={st.champLabel}>Date du règlement</span>
-            <input
-              type="date"
-              required
-              value={reglement.regleLe}
-              max={aujourdhui}
-              onChange={e => onChange({ regleLe: e.target.value })}
-              style={st.input}
-            />
-          </label>
-          <label style={st.champ}>
-            <span style={st.champLabel}>Mode de paiement</span>
-            <select value={reglement.regleMode} onChange={e => onChange({ regleMode: e.target.value })} style={st.input}>
-              <option value="">Non précisé</option>
-              {MODES_REGLEMENT.map(m => <option key={m.id} value={m.id}>{m.label}</option>)}
-            </select>
-          </label>
-          <label style={st.champ}>
-            <span style={st.champLabel}>Note ou référence</span>
-            <input
-              type="text"
-              value={reglement.regleNote}
-              onChange={e => onChange({ regleNote: e.target.value })}
-              placeholder="Référence du virement, remarque…"
-              maxLength={300}
-              style={st.input}
-            />
-          </label>
-          <div style={st.modaleActions}>
-            <Btn variant="ghost" onClick={onFermer}>Annuler</Btn>
-            <Btn variant="primary" type="submit" disabled={!reglement.regleLe}>
-              {reglement.modification ? 'Enregistrer' : n > 1 ? `Marquer ${n} factures réglées` : 'Marquer réglée'}
-            </Btn>
+    <Fenetre
+      id="factures-reglement"
+      titre={reglement.modification ? 'Modifier le règlement'
+        : n > 1 ? <><span>Marquer</span> <N>{n}</N> <span>factures réglées</span></> : 'Marquer la facture réglée'}
+      sousTitre={seule
+        ? <><span data-no-translate={seule.fournisseurNom ? '' : undefined}>{seule.fournisseurNom || 'Fournisseur non lu'}</span>{seule.numero ? <>, <N>n° {seule.numero}</N></> : null}{seule.totalTTC != null ? <>, <N>CHF {chf(seule.totalTTC)}</N></> : null}</>
+        : <><span>Total</span> <N>CHF {chf(total)}</N>{sansTTC > 0 && <>, <span>{sansTTC > 1 ? <><span>hors</span> <N>{sansTTC}</N> <span>factures sans montant TTC</span></> : 'hors une facture sans montant TTC'}</span></>}</>}
+      onClose={onFermer}
+      pied={(
+        <>
+          <Btn onClick={onFermer}>Annuler</Btn>
+          <Btn variant="primary" type="submit" form="factures-reglement-saisie" disabled={!reglement.regleLe}>
+            {reglement.modification ? 'Enregistrer' : n > 1 ? 'Marquer réglées' : 'Marquer réglée'}
+          </Btn>
+        </>
+      )}
+    >
+      <form id="factures-reglement-saisie" onSubmit={e => { e.preventDefault(); onValider(); }} style={fen.colonne}>
+        <label>
+          <span style={stF.label}>Date du règlement</span>
+          <input
+            type="date"
+            required
+            value={reglement.regleLe}
+            max={aujourdhui}
+            onChange={e => onChange({ regleLe: e.target.value })}
+            style={stF.champ}
+          />
+        </label>
+        <div>
+          <span style={stF.label} id="factures-reglement-mode">Mode de paiement</span>
+          <div className="mots" role="group" aria-labelledby="factures-reglement-mode">
+            {[...MODES_REGLEMENT, { id: '', label: 'Non précisé' }].map(m => (
+              <button key={m.id || 'aucun'} type="button" aria-pressed={reglement.regleMode === m.id} onClick={() => onChange({ regleMode: m.id })}>{m.label}</button>
+            ))}
           </div>
-        </form>
-      </div>
-    </div>
+        </div>
+        <label>
+          <span style={stF.label}>Note ou référence</span>
+          <input
+            type="text"
+            value={reglement.regleNote}
+            onChange={e => onChange({ regleNote: e.target.value })}
+            placeholder="Référence du virement, remarque…"
+            maxLength={300}
+            style={stF.champ}
+          />
+        </label>
+      </form>
+    </Fenetre>
   );
 }
-
-function Kpi({ label, valeur, note, fort, alerte }) {
-  return (
-    <div style={{ ...st.kpi, ...(fort ? st.kpiFort : {}), ...(alerte ? st.kpiAlerte : {}) }}>
-      <div style={st.kpiLabel}>{label}</div>
-      <div style={st.kpiVal} data-no-translate>{valeur}</div>
-      {note && <div style={st.kpiNote}>{note}</div>}
-    </div>
-  );
-}
-
-const st = {
-  root: { display: 'flex', flexDirection: 'column', gap: 14, minWidth: 0 },
-  carte: { background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 'var(--r)', padding: '14px 16px', display: 'flex', flexDirection: 'column', gap: 10, minWidth: 0 },
-  titre: { fontSize: 'var(--t2)', fontWeight: 'var(--g3)', fontFamily: 'var(--font)', color: 'var(--text)' },
-  sousTitre: { fontSize: 'var(--t1)', color: 'var(--text2)', lineHeight: 1.45 },
-  info: { fontSize: 'var(--t2)', color: 'var(--text2)', padding: '12px 14px', background: 'var(--bg)', border: '1px dashed var(--border)', borderRadius: 'var(--r)', lineHeight: 1.45 },
-  alerte: { fontSize: 'var(--t1)', lineHeight: 1.5, padding: '10px 0 10px 12px',   color: 'var(--warning-text)', borderLeft: '2px solid var(--warning-bd)', display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 6 },
-  btn: { padding: '9px 14px', borderRadius: 'var(--r)', borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--btn-bord)', background: 'var(--btn-fond)', color: 'var(--btn-texte)', fontWeight: 'var(--g2)', fontSize: 'var(--t2)', cursor: 'pointer', fontFamily: 'var(--font)', minHeight: 44 },
-  kpis: { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 170px), 1fr))', gap: 10 },
-  kpi: { background: 'var(--bg)', borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--border)', borderRadius: 'var(--r)', padding: '10px 12px', minWidth: 0 },
-  kpiFort: { borderColor: 'var(--btn-bord)' },
-  kpiAlerte: { borderColor: 'var(--danger-bd)' },
-  kpiLabel: { fontSize: 'var(--t1)', fontWeight: 'var(--g2)', color: 'var(--text2)', letterSpacing: 0.2 },
-  kpiVal: { fontSize: 'var(--t4)', fontWeight: 'var(--g-chiffre)', fontFamily: 'var(--font-num)', color: 'var(--text)', marginTop: 4 },
-  kpiNote: { fontSize: 'var(--t1)', color: 'var(--text2)', marginTop: 2, lineHeight: 1.4 },
-  avertissements: { margin: 0, paddingLeft: 18, fontSize: 'var(--t1)', color: 'var(--warning-text)', lineHeight: 1.55 },
-  barre: { display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', minWidth: 0 },
-  barreDroite: { display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginLeft: 'auto', minWidth: 0 },
-  selectionMontant: { display: 'inline-flex', flexDirection: 'column', fontSize: 'var(--t2)', fontWeight: 'var(--g-chiffre)', fontFamily: 'var(--font-num)', color: 'var(--text)' },
-  selectionNote: { fontSize: 'var(--t1)', fontWeight: 'var(--g1)', fontFamily: 'var(--font)', color: 'var(--warning-text)' },
-  periodeTete: { display: 'flex', alignItems: 'center', gap: 4, minWidth: 0 },
-  periodeBouton: { flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', background: 'none', border: 'none', padding: '4px 0', cursor: 'pointer', fontFamily: 'var(--font)', textAlign: 'left', color: 'var(--text)', minHeight: 44 },
-  periodeTitre: { display: 'block', fontSize: 'var(--t2)', fontWeight: 'var(--g3)', fontFamily: 'var(--font)', color: 'var(--text)' },
-  periodeDetail: { display: 'block', fontSize: 'var(--t1)', color: 'var(--text2)', marginTop: 2, lineHeight: 1.4 },
-  periodeTotaux: { display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', fontSize: 'var(--t1)', color: 'var(--text2)', fontFamily: 'var(--font-num)' },
-  pastille: { display: 'inline-flex', alignItems: 'center', fontSize: 'var(--t1)', fontWeight: 'var(--g2)', padding: '3px 9px', borderRadius: 'var(--r)', borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--border)', background: 'var(--bg)', color: 'var(--text2)', whiteSpace: 'nowrap' },
-  pastilleOk: { background: 'var(--success-bg)', color: 'var(--success-text)', borderColor: 'var(--success-bd)' },
-  pastilleARegler: { background: 'var(--warning-bg)', color: 'var(--warning-text)', borderColor: 'var(--warning-bd)' },
-  pastilleRetard: { background: 'var(--danger-bg-soft)', color: 'var(--danger-text)', borderColor: 'var(--danger-bd)' },
-  vide: { fontSize: 'var(--t1)', color: 'var(--text2)', padding: '4px 0 2px 22px' },
-  facture: { borderTop: '1px solid var(--border)', padding: '6px 0' },
-  factureCochee: { background: 'var(--bg)' },
-  factureLigne: { display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', minWidth: 0 },
-  caseCible: { display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: 44, height: 44, flexShrink: 0, cursor: 'pointer' },
-  case: { width: 20, height: 20, cursor: 'pointer', margin: 0 },
-  factureBouton: { flex: '1 1 240px', minWidth: 0, display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 2, background: 'none', border: 'none', padding: '6px 0', cursor: 'pointer', fontFamily: 'var(--font)', textAlign: 'left', minHeight: 44 },
-  factureFournisseur: { fontSize: 'var(--t2)', fontWeight: 'var(--g3)', color: 'var(--text)', wordBreak: 'break-word' },
-  factureNumero: { fontWeight: 'var(--g1)', color: 'var(--text2)' },
-  factureMeta: { fontSize: 'var(--t1)', color: 'var(--text2)', lineHeight: 1.4 },
-  retard: { color: 'var(--danger-text)', fontWeight: 'var(--g2)' },
-  factureMontant: { display: 'flex', flexDirection: 'column', alignItems: 'flex-end', flex: '0 0 auto', minWidth: 110 },
-  montant: { fontSize: 'var(--t2)', fontWeight: 'var(--g-chiffre)', fontFamily: 'var(--font-num)', color: 'var(--text)', whiteSpace: 'nowrap' },
-  montantNote: { fontSize: 'var(--t1)', color: 'var(--text2)', whiteSpace: 'nowrap' },
-  factureStatut: { flex: '0 0 auto', display: 'flex', justifyContent: 'flex-end', minWidth: 120 },
-  detail: { margin: '6px 0 4px', padding: '10px 12px', background: 'var(--bg)', borderRadius: 'var(--r)', display: 'flex', flexDirection: 'column', gap: 10 },
-  champs: { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 200px), 1fr))', gap: 10 },
-  champ: { display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0 },
-  champLabel: { fontSize: 'var(--t1)', fontWeight: 'var(--g2)', color: 'var(--text2)' },
-  input: { padding: '9px 10px', borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--champ-bord)', borderRadius: 'var(--r)', background: 'var(--surface)', color: 'var(--text)', fontSize: 'var(--t2)', fontFamily: 'var(--font)', minHeight: 44, boxSizing: 'border-box', width: '100%', minWidth: 0 },
-  lecture: { display: 'flex', alignItems: 'center', minHeight: 44, fontSize: 'var(--t2)', color: 'var(--text)', fontFamily: 'var(--font-num)' },
-  incoherent: { color: 'var(--warning-text)', fontWeight: 'var(--g2)' },
-  detailTexte: { fontSize: 'var(--t1)', color: 'var(--text)', lineHeight: 1.5 },
-  detailActions: { display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
-  detailNote: { fontSize: 'var(--t1)', color: 'var(--text2)' },
-  modaleFond: { position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.45)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1200, padding: 16 },
-  modale: { background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)', padding: '22px 24px', width: 440, maxWidth: '100%', boxShadow: 'var(--sh-lg)', boxSizing: 'border-box' },
-  modaleTitre: { fontSize: 'var(--t3)', fontWeight: 'var(--g3)', fontFamily: 'var(--font)', color: 'var(--text)' },
-  modaleSous: { fontSize: 'var(--t2)', color: 'var(--text2)', marginTop: 4, lineHeight: 1.45 },
-  modaleActions: { display: 'flex', justifyContent: 'flex-end', gap: 8, flexWrap: 'wrap', marginTop: 4 },
-};

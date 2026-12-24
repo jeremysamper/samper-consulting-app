@@ -1,0 +1,207 @@
+/* ─────────────────────────────────────────────────────────────────────────────
+   Prendre une demande de groupe (demande/DemandeEcran.jsx) ou modifier un groupe
+   (demande/ChangerGroupe.jsx). À gauche ce que le client dit, à droite ce qu'on
+   lui répond. .dmg-page est le conteneur de
+   requêtes ; en dessous de 900 px, les deux colonnes se mêlent en une seule, la
+   réponse à la date juste sous la note.
+   ───────────────────────────────────────────────────────────────────────────── */
+.dmg-page { container: dmg / inline-size; min-width: 0; }
+.dmg-cols { display: flex; flex-direction: column; min-width: 0; margin-top: 18px; margin-inline: calc(-1 * var(--debord, 0px)); }
+.dmg-cols > div { display: contents; }
+.dmg-cols section { min-width: 0; padding: 20px max(14px, var(--debord, 14px)); background: var(--zone); }
+.dmg-droite > section { background: var(--ton-doux); }
+.dmg-note { order: 1; padding-bottom: 4px !important; }
+.dmg-essentiel { order: 3; }
+.dmg-date { order: 2; }
+.dmg-cols[data-date-par-case] .dmg-date { order: 3; }
+.dmg-client { order: 4; }
+.dmg-questions, .dmg-allergies { order: 5; }
+.dmg-prix { order: 6; }
+.dmg-reponses { order: 7; }
+.dmg-brigade { order: 8; }
+/* Une seule colonne : la note est suivie de la réponse à la date, sur son propre
+   fond. */
+@container dmg (max-width: 899.98px) {
+  .dmg-cols:not([data-date-par-case]) .dmg-note { padding-bottom: 20px !important; }
+}
+@container dmg (min-width: 900px) {
+  .dmg-cols { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); }
+  .dmg-cols > div { display: block; }
+  .dmg-gauche { background: var(--zone); }
+  .dmg-droite { background: var(--ton-doux); }
+  .dmg-gauche > section { padding-right: 36px; }
+  .dmg-droite > section { padding-left: 32px; }
+}
+
+.dmg-page h3 { margin: 0; color: var(--text); font-size: var(--t3); font-weight: var(--g3); line-height: 1.3; }
+.dmg-tete { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 18px; min-height: 40px; }
+
+/* Les champs : leur nom au-dessus, écrits assez grand pour être relus au
+   client. */
+.dmg-ligne { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 14px 24px; min-width: 0; margin-top: 12px; }
+.dmg-case { display: grid; align-content: start; gap: 4px; min-width: 0; }
+.dmg-case--large { flex: 1 1 220px; }
+.dmg-nom { color: var(--text2); font-size: var(--t2); line-height: 1.4; }
+.dmg-suite { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; min-width: 0; }
+.dmg-champ { width: 100%; min-width: 0; min-height: 44px; margin: 0; padding: 8px 12px; box-sizing: border-box; border-width: 1px; border-style: solid; border-color: var(--champ-bord); border-radius: var(--r); background: var(--surface); color: var(--text); font: inherit; font-size: var(--t3); line-height: 1.4; }
+.dmg-champ:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 1px; }
+.dmg-champ::placeholder { color: var(--text3); opacity: 1; }
+textarea.dmg-champ { display: block; padding: 11px 13px; resize: none; overflow: hidden; }
+.dmg-note > textarea.dmg-champ { min-height: 104px; }
+.dmg-champ--nombre { width: 76px; font-family: var(--font-num); }
+.dmg-champ--date { width: 172px; }
+.dmg-champ--heure { width: 116px; }
+.dmg-champ--tel { width: 210px; }
+/* Une date en tête d'un titre, d'une ligne ou d'un choix prend sa majuscule. */
+.dmg-jour-tete > h3::first-letter, .dmg-voisines > p::first-letter, .dmg-avis .dmg-date-lue::first-letter, .dmg-case .dmg-date-lue::first-letter, .dmg-sejour .dmg-date-lue::first-letter, .dmg-connu .rangee-detail::first-letter { text-transform: capitalize; }
+.dmg-case .dmg-date-lue, .dmg-sejour .dmg-date-lue { display: inline-block; }
+/* Ce que la note dit et qui n'a pas de case. */
+.dmg-lu { display: flex; flex-wrap: wrap; align-items: center; gap: 0 20px; min-width: 0; margin-top: 8px; color: var(--text2); font-size: var(--t2); }
+.dmg-lu > button { min-width: 0; min-height: 40px; margin: 0; padding: 0; border: 0; border-radius: 0; background: transparent; color: var(--text); font: inherit; font-weight: var(--g2); line-height: 1.4; text-align: left; overflow-wrap: anywhere; cursor: pointer; }
+.dmg-lu > button[data-alerte] { color: var(--danger-text); font-weight: var(--g3); }
+.dmg-lu > button:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+@media (hover: hover) { .dmg-lu > button:hover { text-decoration: underline; text-underline-offset: 3px; } }
+@media (pointer: coarse) { .dmg-lu > button { min-height: 44px; } }
+.dmg-ecart { color: var(--danger-text); font-size: var(--t2); }
+.dmg-appel { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; margin-left: -10px; border-radius: var(--r); color: var(--lien); }
+@media (hover: hover) { .dmg-appel:hover { background: var(--piste); } }
+
+/* La liste des demandes en cours : au téléphone, l'échéance sous le nom. */
+@container grp (max-width: 559.98px) {
+  .dmg-liste .rangee-bouton > .rangee-corps { flex-basis: 100%; }
+}
+
+/* Le client reconnu. */
+.dmg-connu { margin-top: 12px; margin-inline: calc(-1 * max(14px, var(--debord, 14px))); padding-inline: max(14px, var(--debord, 14px)); background: var(--piste); }
+.dmg-geste { color: var(--lien); font-size: var(--t2); font-weight: var(--g3); }
+
+/* La date : sa réponse en grand, les places, puis le mois. */
+.dmg-jour + .dmg-jour { margin-top: 18px; }
+.dmg-jour-tete { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; min-width: 0; }
+.dmg-jour-tete > h3, .dmg-reponse > h3 { font-size: var(--t5); font-weight: var(--g2); line-height: 1.2; }
+.dmg-jour-tete > .etat { font-size: var(--t3); font-weight: var(--g3); }
+.dmg-motif { margin: 4px 0 0; color: var(--text2); font-size: var(--t2); }
+/* Trois colonnes communes aux deux services : les jauges partent et s'arrêtent au
+   même endroit, quel que soit le mot de la langue. */
+.dmg-services { display: grid; grid-template-columns: max-content minmax(40px, 1fr) minmax(0, max-content); align-items: center; gap: 8px 12px; margin-top: 12px; }
+.dmg-service { display: contents; color: var(--text2); font-size: var(--t2); line-height: 1.4; }
+.dmg-service > :first-child { grid-column: 1; }
+.dmg-service[data-vise] { color: var(--text); font-weight: var(--g3); }
+.dmg-jauge { display: flex; height: 8px; overflow: hidden; border-radius: 4px; background: var(--zone); }
+.dmg-jauge > i { flex: none; background: var(--text3); }
+.dmg-jauge > b { flex: none; background: var(--accent-encre); }
+.dmg-jauge[data-manque] > b { background: var(--danger-strong); }
+.dmg-deja { display: grid; gap: 2px; margin: 12px 0 0; padding: 0; list-style: none; color: var(--text2); font-size: var(--t2); line-height: 1.45; }
+
+/* D'autres dates, à toucher. */
+.dmg-voisines { margin-top: 16px; }
+.dmg-reponse > .dmg-voisines:first-child { margin-top: 0; }
+.dmg-voisines > p { margin: 0; color: var(--text); font-size: var(--t2); font-weight: var(--g3); line-height: 1.45; }
+.dmg-voisines > div { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 0 18px; margin-top: 4px; }
+.dmg-voisines button { display: grid; align-content: center; justify-items: start; gap: 1px; min-width: 0; min-height: 56px; margin: 0; padding: 6px 0; border: 0; border-radius: 0; background: transparent; color: var(--text); font: inherit; font-size: var(--t2); font-weight: var(--g3); line-height: 1.35; text-align: left; cursor: pointer; }
+.dmg-voisines button > .etat { font-size: var(--t1); font-weight: var(--g1); }
+.dmg-voisines button:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+@media (hover: hover) { .dmg-voisines button:hover > :first-child { text-decoration: underline; text-underline-offset: 3px; } }
+
+.dmg-reponse:not(:empty) + .dmg-mois { margin-top: 14px; }
+.dmg-reponse:not(:empty) + .dmg-mois-pli { margin-top: 10px; }
+.dmg-mois-pli > summary { display: flex; align-items: center; min-height: 44px; color: var(--lien); font-size: var(--t2); font-weight: var(--g3); cursor: pointer; list-style: none; }
+.dmg-mois-pli > summary::-webkit-details-marker { display: none; }
+.dmg-mois-nom::first-letter { text-transform: capitalize; }
+.dmg-mois-nom { display: inline-block; }
+.dmg-an { margin-left: auto; }
+.dmg-an > button { min-height: 44px; padding: 0; border: 0; background: transparent; color: var(--text2); font: inherit; font-size: var(--t2); cursor: pointer; }
+.dmg-grille { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; text-align: center; }
+.dmg-grille > span { padding-bottom: 2px; color: var(--text2); font-size: var(--t1); }
+.dmg-grille > button { position: relative; min-width: 0; min-height: 46px; margin: 0; padding: 0 0 7px; border: 0; border-radius: 0; background: transparent; color: var(--text); font-family: var(--font-num); font-size: var(--t2); cursor: pointer; }
+.dmg-grille > button::after { content: ''; position: absolute; bottom: 8px; left: 50%; width: 7px; height: 7px; margin-left: -3.5px; box-sizing: border-box; border-radius: 50%; }
+.dmg-grille > button[data-aujourdhui] { font-weight: var(--g3); }
+.dmg-grille > button[aria-pressed="true"] { background: var(--zone); box-shadow: inset 0 -3px 0 var(--accent-encre); font-weight: var(--g3); }
+.dmg-grille > button[data-etat="ferme"] { color: var(--text2); text-decoration: line-through; }
+.dmg-grille > button:disabled { color: var(--text2); opacity: 0.65; cursor: default; }
+.dmg-grille > button:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
+@media (hover: hover) { .dmg-grille > button:not(:disabled, [aria-pressed="true"]):hover { background: var(--piste); } }
+/* Un point plein : c'est posé. Un cercle vide : c'est gardé, pas encore dit oui. */
+.dmg-grille > button[data-etat="occupe"]::after, .dmg-legende > [data-etat="occupe"]::before { background: var(--text2); }
+.dmg-grille > button[data-etat="option"]::after, .dmg-legende > [data-etat="option"]::before { border: 2px solid var(--warning-strong); }
+.dmg-grille > button[data-etat="juste"]::after, .dmg-legende > [data-etat="juste"]::before { background: var(--warning-strong); }
+.dmg-grille > button[data-etat="complet"]::after, .dmg-legende > [data-etat="complet"]::before { background: var(--danger-strong); }
+.dmg-legende { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 12px 0 0; color: var(--text2); font-size: var(--t2); }
+.dmg-legende > span { display: inline-flex; align-items: center; gap: 7px; }
+.dmg-legende > span:not([data-etat="ferme"])::before { content: ''; flex: none; width: 8px; height: 8px; box-sizing: border-box; border-radius: 50%; }
+.dmg-legende > [data-etat="ferme"] { text-decoration: line-through; }
+@container dmg (min-width: 620px) and (max-width: 899.98px) {
+  .dmg-date:has(> .dmg-mois) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 36px; }
+  .dmg-date > .dmg-reponse + .dmg-mois { margin-top: 0; }
+}
+
+/* Les menus et leur prix : par personne, puis pour tout le groupe. */
+.dmg-prix > ul { display: grid; margin: 6px 0 0; padding: 0; list-style: none; }
+.dmg-prix li { display: grid; grid-template-columns: minmax(0, 1fr) 44px; align-items: center; min-width: 0; }
+.dmg-menu { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 1px 16px; min-width: 0; min-height: 60px; margin: 0; padding: 9px 0; border: 0; border-radius: 0; background: transparent; color: var(--text2); font: inherit; font-size: var(--t2); line-height: 1.4; text-align: left; cursor: pointer; }
+.dmg-menu-nom { justify-self: start; padding-bottom: 2px; color: var(--text); font-size: var(--t3); font-weight: var(--g2); overflow-wrap: anywhere; }
+.dmg-menu[aria-pressed="true"] > .dmg-menu-nom { font-weight: var(--g3); box-shadow: inset 0 -3px 0 var(--accent-encre); }
+.dmg-menu-prix { grid-column: 2; text-align: right; }
+.dmg-menu-prix > b { color: var(--text); font-family: var(--font-num); font-size: var(--t4); font-weight: var(--g-chiffre); }
+.dmg-menu-total { grid-column: 1 / -1; color: var(--text); }
+.dmg-menu > .etat { grid-column: 1 / -1; }
+.dmg-menu:focus-visible, .dmg-deplier:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+.dmg-deplier { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; margin: 0 -12px 0 0; padding: 0; border: 0; border-radius: var(--r); background: transparent; color: var(--text2); cursor: pointer; }
+.dmg-deplier > svg { transition: rotate var(--mvt-2) var(--courbe); }
+.dmg-deplier[aria-expanded="true"] > svg { rotate: 180deg; }
+.dmg-plats { grid-column: 1 / -1; display: grid; gap: 8px; margin: 0; padding-bottom: 14px; color: var(--text); font-size: var(--t2); line-height: 1.45; }
+.dmg-plats > p { margin: 0; }
+.dmg-plats > p > span:first-child { display: block; color: var(--text2); }
+.dmg-plats > p > span + span > span { display: block; }
+
+/* Les questions, à lire telles quelles. */
+.dmg-questions > ul { display: grid; gap: 14px 36px; margin: 10px 0 0; padding: 0; list-style: none; }
+.dmg-questions li { min-width: 0; }
+.dmg-questions li > p { margin: 0 0 2px; color: var(--text); font-size: var(--t2); font-weight: var(--g2); line-height: 1.45; }
+.dmg-questions li > .dmg-champ, .dmg-questions li > .dmg-suite { margin-top: 5px; }
+.dmg-questions > .ui-btn { margin: 8px 0 0 -8px; }
+@container dmg (min-width: 620px) {
+  .dmg-questions > ul { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .dmg-questions li:has(> div + *) { grid-column: 1 / -1; }
+}
+
+.dmg-reponses > .mots { margin-top: 6px; }
+.dmg-reponses > .ui-btn { margin: 6px 0 0 -8px; }
+.dmg-dit { margin: 8px 0 0; color: var(--text); font-size: var(--t2); line-height: 1.5; white-space: pre-line; }
+.dmg-dit > b { display: block; font-weight: var(--g3); }
+.dmg-attend { margin-top: 10px; padding: 10px 14px; border-radius: var(--r); background: var(--zone); font-size: var(--t2); line-height: 1.45; }
+.dmg-attend > p { margin: 0; color: var(--text2); }
+.dmg-attend > ul { margin: 2px 0 0; padding: 0; list-style: none; color: var(--text); font-weight: var(--g3); }
+
+.dmg-brigade > textarea, .dmg-allergies > textarea { margin-top: 6px; font-size: var(--t2); }
+
+/* Un groupe confirmé : les jours du séjour en tête, le nombre entre ses deux
+   touches, ce qui change au pied. */
+.dmg-sejour { min-width: 0; padding: 12px max(14px, var(--debord, 14px)) 0; background: var(--zone); }
+.dmg-sejour + .dmg-note { padding-top: 10px; }
+.dmg-note > .rangee-ligne, .dmg-note > .rangee { margin-top: 8px; }
+.dmg-pas { display: inline-flex; align-items: center; gap: 2px; margin-left: -10px; }
+.dmg-pas > .dmg-champ--nombre { text-align: center; }
+.dmg-change del { color: var(--text2); text-decoration-thickness: 1px; }
+.dmg-rappels { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; color: var(--text2); font-size: var(--t2); line-height: 1.45; }
+
+/* Le pied : ce qui est noté, une autre suite, et le geste. */
+.dmg-bilan { min-width: 0; font-size: var(--t2); line-height: 1.4; }
+.dmg-bilan > p { margin: 0; }
+.dmg-resume { color: var(--text2); }
+.dmg-connue { display: flex; flex-wrap: wrap; align-items: center; gap: 0 20px; padding-block: 0; }
+.dmg-connue > .lien-geste { padding: 0; border: 0; background: transparent; font-family: var(--font); cursor: pointer; }
+.dmg-avis { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.dmg-avis > li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 16px; font-size: var(--t3); }
+@container dmg (max-width: 619.98px) {
+  .dmg-champ--date { width: 150px; padding-inline: 10px 6px; }
+  .dmg-champ--heure { width: 108px; padding-inline: 10px 6px; }
+  .dmg-champ--nombre { width: 64px; }
+  .dmg-ligne { gap: 12px 14px; }
+  .dmg-suite { gap: 4px 10px; }
+  .dmg-ligne .mots, .dmg-client > .dmg-tete > .mots { column-gap: 14px; }
+  .dmg-resume { display: none; }
+  .dmg-bilan:not(:has(> :is(.phrase, .dmg-change))) { display: none; }
+  .dmg-bilan:has(> :is(.phrase, .dmg-change)) { flex-basis: 100% !important; }
+  .dmg-barre > .ui-btn--primary { flex: 1 1 200px; }
+}

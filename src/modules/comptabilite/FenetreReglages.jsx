@@ -76,7 +76,7 @@ export default function FenetreReglages({ etabId, userId, reglages, absente, onC
           </div>
           {f.methodeTva === 'tdfn' && (
             <div style={st.bloc}>
-              <label htmlFor="compta-tdfn" style={fs.label}>Votre taux de la dette fiscale nette (%)</label>
+              <label htmlFor="compta-tdfn" style={fs.label}>Taux de la dette fiscale nette (%)</label>
               <input id="compta-tdfn" style={fs.champ} inputMode="decimal" autoComplete="off" value={f.tauxTdfn} onChange={e => set('tauxTdfn', e.target.value)} />
             </div>
           )}
@@ -92,7 +92,7 @@ export default function FenetreReglages({ etabId, userId, reglages, absente, onC
           </div>
           {!valide && (
             <div style={{ ...fs.remarque, color: 'var(--danger-text)' }}>
-              Un taux de la dette fiscale nette entre 0 et 100, des charges sociales entre 0 et 50 %, un coût horaire positif.
+              À vérifier : taux de 0 à 100, charges sociales de 0 à 50 %, coût horaire positif.
             </div>
           )}
         </>

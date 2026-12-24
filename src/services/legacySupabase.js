@@ -778,6 +778,23 @@ export function installLegacySupabase() {
       return ingredients;
     },
 
+    // Lie des lignes au catalogue : relit la fiche juste avant d'écrire, et
+    // n'écrit que ses lignes et ses allergènes. `calculer` reçoit
+    // { id, ingredients, allergenesIds } tels qu'en base, et rend les deux
+    // champs à écrire, ou rien quand la fiche n'a plus rien à lier.
+    async majRecetteLignes(id, calculer) {
+      const { data: row, error: e1 } = await client.from('recettes').select('ingredients, allergenes_ids').eq('id', id).single();
+      if (e1) throw e1;
+      const suite = calculer({ id, ingredients: row?.ingredients || [], allergenesIds: row?.allergenes_ids || [] });
+      if (!suite) return null;
+      const { data, error } = await client.from('recettes')
+        .update({ ingredients: suite.ingredients, allergenes_ids: suite.allergenesIds || [] })
+        .eq('id', id).select('id');
+      if (error) throw error;
+      if (!data || data.length === 0) throw new Error('Aucune recette modifiée (droits insuffisants ?)');
+      return suite;
+    },
+
     // RLS (20261118) : seul l'auteur de la fiche, ou le consultant, la supprime.
     // Un refus RLS ne lève pas d'erreur : il supprime zéro ligne.
     async deleteRecette(id) {
@@ -2728,7 +2745,6 @@ export function installLegacySupabase() {
         id: p.id || ('prod-' + Date.now() + Math.floor(Math.random() * 1000)),
         etablissement_id: p.etablissementId,
         nom: p.nom, categorie: p.categorie || 'Autres',
-        sous_categorie: p.sousCategorie || null,
         unite_ref: p.uniteRef || 'g',
         // Garde anti-ecrasement du prix saisi.
         //
@@ -2744,11 +2760,16 @@ export function installLegacySupabase() {
         prix_unitaire: Object.prototype.hasOwnProperty.call(p, 'prixUnitaireManuel')
           ? (p.prixUnitaireManuel != null ? parseFloat(p.prixUnitaireManuel) : null)
           : (p.prixUnitaire != null ? parseFloat(p.prixUnitaire) : null),
-        fournisseur_id: p.fournisseurId || null,
-        reference_fourn: p.referenceFourn || null,
-        conditionnement: p.conditionnement || null,
-        actif: p.actif !== false, notes: p.notes || null,
-        allergenes: p.allergenes || [],
+        actif: p.actif !== false,
+        // Une colonne que l'appelant ne porte pas n'est pas envoyée : un fichier de
+        // fournisseur ne connaît ni les allergènes ni les notes, et les remettait à
+        // vide. Sur un produit neuf, la base pose ses valeurs par défaut.
+        ...(Object.prototype.hasOwnProperty.call(p, 'sousCategorie') ? { sous_categorie: p.sousCategorie || null } : {}),
+        ...(Object.prototype.hasOwnProperty.call(p, 'fournisseurId') ? { fournisseur_id: p.fournisseurId || null } : {}),
+        ...(Object.prototype.hasOwnProperty.call(p, 'referenceFourn') ? { reference_fourn: p.referenceFourn || null } : {}),
+        ...(Object.prototype.hasOwnProperty.call(p, 'conditionnement') ? { conditionnement: p.conditionnement || null } : {}),
+        ...(Object.prototype.hasOwnProperty.call(p, 'notes') ? { notes: p.notes || null } : {}),
+        ...(Object.prototype.hasOwnProperty.call(p, 'allergenes') ? { allergenes: p.allergenes || [] } : {}),
         // N'envoyées que si l'appelant les porte : un front déployé avant la
         // migration 20260811 ne doit pas casser l'upsert en écrivant des colonnes absentes.
         ...(Object.prototype.hasOwnProperty.call(p, 'strategiePrix')

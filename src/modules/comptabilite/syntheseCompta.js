@@ -78,7 +78,7 @@ export function variationStock(inventaires, periode) {
 export function ecart(a, b) {
   if (a == null || b == null || b === 0) return 'n/a';
   const p = Math.round(((a - b) / Math.abs(b)) * 100);
-  return `${p > 0 ? '+' : ''}${p} %`;
+  return `${p > 0 ? '+' : ''}${p}\u00a0%`;
 }
 
 // Une période dont le chiffre d'affaires n'est connu que pour une partie des

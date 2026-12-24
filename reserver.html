@@ -5,20 +5,21 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="robots" content="noindex" />
     <title>Réservation en ligne</title>
-    <!-- IBM Plex Sans (texte) + IBM Plex Serif (titres) : les mêmes fichiers que
-         vite-index.html, déclarés par src/styles/fonts.css via src/reservation/main.jsx. -->
+    <!-- IBM Plex Sans : les mêmes fichiers que vite-index.html, déclarés par
+         src/styles/fonts.css via src/reservation/main.jsx. -->
     <link rel="preload" href="/fonts/ui/IBMPlexSans-latin-wght.woff2" as="font" type="font/woff2" crossorigin />
     <style>
       /* Page publique autonome : n'embarque ni app.css ni le bundle de l'app.
          Mêmes jetons de police que app.css. */
       :root {
         --font: "IBM Plex Sans", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
-        --font-serif: "IBM Plex Serif", Georgia, serif;
-        --font-num: "IBM Plex Sans", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
       }
-      html, body { margin: 0; padding: 0; overflow-x: hidden; }
+      /* Le débord se coupe sur html seul : sur body aussi, plus rien ne
+         resterait collé en haut ou en bas de l'écran. */
+      html { overflow-x: hidden; }
+      html, body { margin: 0; padding: 0; }
       *, *::before, *::after { box-sizing: border-box; }
-      button { font: inherit; }
+      button, input { font: inherit; }
     </style>
   </head>
   <body>

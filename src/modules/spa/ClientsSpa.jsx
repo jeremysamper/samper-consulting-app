@@ -1,14 +1,15 @@
 import { useMemo, useState } from 'react';
-import { Cake, HeartPulse, History, MailCheck, Search, Users } from 'lucide-react';
+import { HeartPulse, MailCheck, UserPlus } from 'lucide-react';
+import { Btn, SegmentedTabs } from '../../components/ui/index.jsx';
 import { makeSearchMatcher } from '../../utils/searchText.js';
-import {
-  Avatar, EtatVide, Puce, jourMois, nomClient, prochainAnniversaire, st,
-} from './spaUi.jsx';
+import { Encart, EtatVide, jourMois, nomClient, prochainAnniversaire, st } from './spaUi.jsx';
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Fichier clients, en cartes. Recherche par mots (nom, prénom, téléphone,
-// e-mail, dans n'importe quel ordre) et quatre filtres : tous, anniversaires
-// des 30 prochains jours, clients qui acceptent les e-mails, fiches archivées.
+// Fichier clients, une bande par personne. Recherche par mots (nom, prénom,
+// téléphone, e-mail, dans n'importe quel ordre) et quatre filtres : tous,
+// anniversaires des 30 prochains jours, clients qui acceptent les e-mails,
+// fiches archivées. Le champ de recherche reste ouvert : c'est le premier geste
+// de la réception.
 // ─────────────────────────────────────────────────────────────────────────────
 
 export default function ClientsSpa({
@@ -40,99 +41,74 @@ export default function ClientsSpa({
   }, [enrichis, recherche, filtre]);
 
   const filtres = [
-    { id: 'tous', label: 'Tous' },
-    { id: 'anniversaires', label: 'Anniversaires à venir', icone: Cake },
-    { id: 'emails', label: 'Acceptent les e-mails', icone: MailCheck },
-    { id: 'archives', label: 'Archivés' },
-  ];
+    ['tous', 'Tous'], ['anniversaires', 'Anniversaires à venir'], ['emails', 'Acceptent les e-mails'], ['archives', 'Archivés'],
+  ].map(([id, mot]) => ({ id, label: <><span>{mot}</span> <span data-no-translate>{compte[id]}</span></> }));
 
   return (
     <div>
-      <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 12 }}>
-        <div style={{ position: 'relative', flex: '1 1 260px', minWidth: 0 }}>
-          <Search size={18} strokeWidth={1.8} aria-hidden="true" style={s.loupe} />
-          <input
-            type="search"
-            value={recherche}
-            onChange={(e) => setRecherche(e.target.value)}
-            placeholder="Rechercher un client"
-            aria-label="Rechercher un client"
-            style={{ ...st.champ, paddingLeft: 44, borderRadius: 999, background: 'var(--spa-surface)' }}
-            autoComplete="off"
-          />
-        </div>
+      <div className="spa-barre">
+        <SegmentedTabs tabs={filtres} active={filtre} onChange={setFiltre} size="sm" titre="Filtrer les clients" />
+        <input
+          type="search"
+          className="spa-recherche"
+          value={recherche}
+          onChange={(e) => setRecherche(e.target.value)}
+          placeholder="Rechercher un client"
+          aria-label="Rechercher un client"
+          style={st.champ}
+          autoComplete="off"
+        />
       </div>
 
-      <div className="spa-defile" style={{ display: 'flex', gap: 8, paddingBottom: 4, marginBottom: 16 }}>
-        {filtres.map(({ id, label, icone: Icone }) => (
-          <button key={id} type="button" aria-pressed={filtre === id} onClick={() => setFiltre(id)} style={{ ...st.choix, flexShrink: 0, ...(filtre === id ? st.choixActif : null) }}>
-            {Icone && <Icone size={15} strokeWidth={1.8} aria-hidden="true" />}
-            {label}
-            <span style={{ opacity: 0.7, fontWeight: 500 }}>{compte[id]}</span>
-          </button>
-        ))}
-      </div>
-
-      {status === 'error' && <div style={{ ...st.encartDanger, marginBottom: 12 }}>Les clients ne se sont pas chargés. Vérifiez la connexion internet : l'app réessaie toute seule.</div>}
+      {status === 'error' && <Encart ton="danger">Clients non lus. Nouvel essai en cours.</Encart>}
 
       {status === 'ready' && !clients.length && (
         <EtatVide
-          icone={Users}
           titre="Premier client"
-          texte="Les fiches se créent ici, ou directement en prenant un rendez-vous."
+          texte="Créez une fiche ici ou en prenant un rendez-vous."
           action={onNouveau && (
-            <button type="button" onClick={onNouveau} style={{ ...st.secondaire, marginTop: 6 }}>Accueillir un client</button>
+            <Btn onClick={onNouveau} style={{ marginLeft: -8 }}>
+              <UserPlus size={18} strokeWidth={1.75} aria-hidden="true" /> <span>Accueillir un client</span>
+            </Btn>
           )}
         />
       )}
-      {status === 'ready' && clients.length > 0 && !visibles.length && (
-        <EtatVide icone={Search} texte="Aucun client ne correspond." />
-      )}
+      {status === 'ready' && clients.length > 0 && !visibles.length && <EtatVide texte="Aucun client ne correspond." />}
 
-      <div style={s.grille}>
-        {visibles.map(({ c, anniv }) => {
-          const stat = statsClients.get(c.id);
-          return (
-            <button key={c.id} type="button" onClick={() => onOuvrir(c)} className="spa-carte-action" style={{ ...s.carte, opacity: c.archive ? 0.65 : 1 }}>
-              <span style={{ display: 'flex', alignItems: 'center', gap: 14, minWidth: 0, width: '100%' }}>
-                <Avatar client={c} taille={48} />
-                <span style={{ minWidth: 0, flex: '1 1 auto' }}>
-                  <span style={s.nom} data-no-translate>{nomClient(c)}</span>
-                  <span style={s.contact} data-no-translate>{c.telephone || c.email || 'Pas de coordonnées'}</span>
+      {visibles.length > 0 && (
+        <div className="bandes">
+          {visibles.map(({ c, anniv }) => {
+            const stat = statsClients.get(c.id);
+            const accord = c.consentementMarketing && c.email;
+            return (
+              <button key={c.id} type="button" className="spa-ligne spa-client" data-archive={c.archive ? '' : undefined} onClick={() => onOuvrir(c)}>
+                <span className="spa-ligne-corps">
+                  <span className="spa-ligne-nom"><span data-no-translate>{nomClient(c)}</span></span>
+                  {c.telephone || c.email
+                    ? <span className="spa-ligne-detail" data-no-translate>{c.telephone || c.email}</span>
+                    : <span className="spa-ligne-detail">Pas de coordonnées</span>}
                 </span>
-                {c.notesSante && <HeartPulse size={17} strokeWidth={1.8} color="var(--spa-sakura)" aria-label="Note santé" style={{ flexShrink: 0 }} />}
-              </span>
-              <span style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-                <Puce icone={History}>
-                  {stat ? `${stat.nb} séance${stat.nb > 1 ? 's' : ''}, ${jourMois(stat.derniere)}` : 'Nouveau'}
-                </Puce>
-                {anniv && anniv.jours <= 30 && (
-                  <Puce icone={Cake} ton="kin">{anniv.jours === 0 ? 'Aujourd\'hui' : jourMois(anniv.date)}</Puce>
-                )}
-                {c.consentementMarketing && c.email && <Puce icone={MailCheck} ton="matcha">E-mails</Puce>}
-              </span>
-            </button>
-          );
-        })}
-      </div>
+                <span className="spa-client-suite">
+                  {stat ? (
+                    <><span data-no-translate>{stat.nb}</span> <span>{stat.nb > 1 ? 'séances, la dernière le' : 'séance, le'}</span> <span data-no-translate>{jourMois(stat.derniere)}</span></>
+                  ) : <span>Pas encore de séance</span>}
+                </span>
+                <span className="spa-client-suite">
+                  {anniv && anniv.jours <= 30 && (anniv.jours === 0
+                    ? <span>Anniversaire aujourd'hui</span>
+                    : <><span>Anniversaire le</span> <span data-no-translate>{jourMois(anniv.date)}</span></>)}
+                </span>
+                <span className="spa-client-signes">
+                  {c.notesSante && <HeartPulse size={18} strokeWidth={1.75} data-sante="" aria-label="Note santé" />}
+                  {accord && <MailCheck size={18} strokeWidth={1.75} aria-label="Accepte les e-mails" />}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 }
 
 const nomTri = (c) => `${c.nom || ''} ${c.prenom || ''}`.trim().toLowerCase();
-
-const s = {
-  loupe: { position: 'absolute', left: 16, top: '50%', marginTop: -9, color: 'var(--spa-ink3)', pointerEvents: 'none' },
-  grille: { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 280px), 1fr))', gap: 12 },
-  carte: {
-    display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 14, minWidth: 0,
-    padding: 16, borderRadius: 'var(--spa-r)', cursor: 'pointer', textAlign: 'left',
-    background: 'var(--spa-surface)', border: '1px solid var(--spa-line)', boxShadow: 'var(--spa-shadow)',
-    fontFamily: 'var(--font)', color: 'var(--spa-ink)',
-  },
-  nom: {
-    display: 'block', fontFamily: 'var(--font-serif)', fontSize: 18, lineHeight: 1.25,
-    whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
-  },
-  contact: { display: 'block', fontSize: 13, color: 'var(--spa-ink2)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' },
-};

@@ -30,7 +30,7 @@ test('réponse : arrivée, départ, déjà, hors planning', () => {
   const d = lireReponse({ ok: true, raison: 'depart', type: 'depart', heure: '17:02', prenom: 'Lina', nom: '' });
   assert.deepEqual([d.titre, d.nom, d.heure, d.detail], ['Départ enregistré', 'Lina', '17:02', 'Bonne fin de journée.']);
   const h = lireReponse({ ok: true, raison: 'arrivee', heure: '10:00', hors_planning: true });
-  assert.equal(h.detail, 'Elle est ajoutée au planning.');
+  assert.equal(h.detail, 'Ajoutée au planning.');
   const j = lireReponse({ ok: true, raison: 'deja', type: 'depart', heure: '17:02' });
   assert.deepEqual([j.ton, j.titre, j.heure], ['info', 'Départ déjà enregistré', '17:02']);
   assert.equal(lireReponse({ ok: true, raison: 'deja', doublon: true }).titre, 'Pointage déjà enregistré');

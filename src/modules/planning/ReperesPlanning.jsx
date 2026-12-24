@@ -98,14 +98,14 @@ export function CartePlanningEquipe({ etats }) {
         <span style={{ ...cs.chiffre, ...st.totalChiffre }} data-no-translate="">{etats.total}</span>
         <span style={cs.libelle}>{etats.total > 1 ? 'personnes au planning' : 'personne au planning'}</span>
       </span>
-      <div className="pl-tuiles">
+      <div className="pl-tuiles detail">
         {ETATS.map(e => (
           <div key={e.id} data-tuile-equipe={e.id} style={{ ...cs.tuile, ...st.tuile }}>
             <span style={{ minWidth: 0 }}>
               <span style={{ ...cs.chiffre, ...st.tuileChiffre }} data-no-translate="">{etats[e.id]}</span>
               <span style={{ ...cs.libelle, ...st.tuileNom }}>{e.label}</span>
             </span>
-            <Anneau part={etats.total ? etats[e.id] / etats.total : 0} couleur={e.couleur} piste="var(--carte-nuit)" />
+            <Anneau part={etats.total ? etats[e.id] / etats.total : 0} couleur={e.couleur} piste="var(--carte-nuit-piste)" />
           </div>
         ))}
       </div>

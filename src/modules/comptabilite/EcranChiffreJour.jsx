@@ -2,28 +2,25 @@ import React from 'react';
 import { supabase } from '../../services/supabase.js';
 import { clotureDuJour } from '../../services/caisseService.js';
 import { notify } from '../../components/toast/index.js';
-import { Btn } from '../../components/ui/index.jsx';
-import SegmentedTabs from '../../components/ui/SegmentedTabs.jsx';
+import { Btn, NavPeriode } from '../../components/ui/index.jsx';
 import EtatAbsent from './EtatAbsent.jsx';
 import { MAPPERS, enregistrerChiffreJour, useLecture } from './comptaService.js';
 import { TAUX_VENTES, derniersJours } from './ventesCompta.js';
 import { ajouterJours } from './periodesCompta.js';
-import { Chf, chf, dateCH, jourCourt, lireMontant, st as ui } from './comptaUi.jsx';
+import { mouvementReduit } from '../../utils/mouvement.js';
+import { dateLongue } from '../inventaire/facturesLogic.js';
+import { Chf, chf, chfEntier, dateCH, jourCourt, lireMontant } from './comptaUi.jsx';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Chiffre du jour : le chiffre d'affaires d'un jour, TVA comprise, par taux,
 // comme sur le ticket de caisse du soir. Une saisie remplace la caisse pour ce
 // jour. Le jour choisi est relu en base à chaque changement (un jour hors de
 // la fenêtre lue par l'accueil n'est jamais pris pour vide : enregistrer
-// effacerait alors un taux déjà saisi). Les 14 derniers jours dessous :
-// toucher un jour le choisit.
+// effacerait alors un taux déjà saisi). Le jour se change par ses flèches, par
+// le calendrier, ou en touchant l'un des 14 derniers jours, dessous.
 // ─────────────────────────────────────────────────────────────────────────────
 
-const CHOIX = [
-  { id: 'aujourdhui', label: 'Aujourd\'hui' },
-  { id: 'hier', label: 'Hier' },
-  { id: 'autre', label: 'Autre jour' },
-];
+const JOURS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
 
 // La clôture de la caisse native pour ce jour (caisse v8), dite sous le
 // formulaire : soit le chiffre affiché vient d'elle, soit une saisie a pris sa
@@ -33,15 +30,15 @@ function MentionCloture({ cloture, lignes }) {
   if (!cloture) return null;
   const deLaCaisse = lignes.length > 0 && lignes.every(l => l.source === 'caisse');
   return (
-    <div style={ui.remarque} data-mention-cloture={deLaCaisse ? 'caisse' : 'saisie'}>
+    <p data-mention-cloture={deLaCaisse ? 'caisse' : 'saisie'}>
       {deLaCaisse ? (
         <><span>Ce chiffre vient de la clôture de caisse n°</span> <span>{cloture.numero}</span><span>. Une saisie ici le remplace pour ce jour.</span></>
       ) : lignes.length > 0 ? (
         <><span>La clôture de caisse n°</span> <span>{cloture.numero}</span> <span>a enregistré</span> <Chf v={cloture.netTtc} /> <span>ce jour-là. La saisie ci-dessus garde la main.</span></>
       ) : (
-        <><span>La clôture de caisse n°</span> <span>{cloture.numero}</span> <span>a enregistré</span> <Chf v={cloture.netTtc} /> <span>ce jour-là. Une clôture complémentaire, dans la caisse, reprend ce chiffre.</span></>
+        <><span>La clôture de caisse n°</span> <span>{cloture.numero}</span> <span>a enregistré</span> <Chf v={cloture.netTtc} /> <span>ce jour-là. Pour corriger, faites une clôture complémentaire en caisse.</span></>
       )}
-    </div>
+    </p>
   );
 }
 
@@ -70,44 +67,47 @@ function Formulaire({ etabId, jour, lignes, taux, peutEcrire, posTtc, cloture, o
   }
 
   return (
-    <div style={st.formulaire} data-formulaire-jour={jour}>
-      {taux.map(t => (
-        <label key={t.cle} className="compta-champ-taux" htmlFor={`compta-jour-${t.cle}`}>
-          <span style={st.label}>{t.label}</span>
-          <span style={st.champLigne}>
-            <input
-              id={`compta-jour-${t.cle}`}
-              type="text"
-              inputMode="decimal"
-              autoComplete="off"
-              value={valeurs[t.cle]}
-              readOnly={!peutEcrire}
-              onChange={e => setValeurs(v => ({ ...v, [t.cle]: e.target.value }))}
-              style={{ ...st.champ, ...(Number.isNaN(lus[t.cle]) ? { borderColor: 'var(--danger-bd)' } : null) }}
-            />
-            <span style={st.unite}>CHF</span>
-          </span>
-        </label>
-      ))}
-      {!valide && <div style={{ ...ui.remarque, color: 'var(--danger-text)' }}>Un montant en francs, avec au plus deux décimales.</div>}
-      <div style={st.total}>
-        <span>Total du jour :</span> <span style={{ fontFamily: 'var(--font-num)' }}><span>CHF</span> <span>{chf(total)}</span></span>
+    <div className="bandeau compta-saisie" data-formulaire-jour={jour}>
+      <div className="compta-saisie-champs">
+        {taux.map(t => (
+          <label key={t.cle} className="compta-champ-taux" htmlFor={`compta-jour-${t.cle}`}>
+            <span>{t.label}</span>
+            <span>
+              <input
+                id={`compta-jour-${t.cle}`}
+                type="text"
+                inputMode="decimal"
+                autoComplete="off"
+                value={valeurs[t.cle]}
+                readOnly={!peutEcrire}
+                aria-invalid={Number.isNaN(lus[t.cle])}
+                onChange={e => setValeurs(v => ({ ...v, [t.cle]: e.target.value }))}
+              />
+              <span>CHF</span>
+            </span>
+          </label>
+        ))}
+        {!valide && <p className="phrase" data-ton="danger">Un montant en francs, avec au plus deux décimales.</p>}
       </div>
-      {posTtc != null && (
-        <div style={ui.remarque}>
-          <span>La caisse a enregistré</span> <Chf v={posTtc} /> <span>ce jour-là. Une saisie ici la remplace pour ce jour.</span>
+      <div className="compta-saisie-total">
+        <div>
+          <h2 className="couleur-titre">Total du jour</h2>
+          <p className="couleur-chiffre" style={{ paddingTop: 10 }}><span className="couleur-valeur" data-no-translate="">{chf(total)}</span><span className="couleur-unite">CHF</span></p>
         </div>
-      )}
-      <MentionCloture cloture={cloture} lignes={lignes} />
-      {peutEcrire ? (
-        <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-          <Btn variant="primary" onClick={enregistrer} disabled={!valide || enCours || (!saisi && !lignes.length)} style={ui.primaire}>
+        {posTtc != null && (
+          <p>
+            <span>La caisse a enregistré</span> <Chf v={posTtc} /> <span>ce jour-là. Une saisie ici la remplace pour ce jour.</span>
+          </p>
+        )}
+        <MentionCloture cloture={cloture} lignes={lignes} />
+        {peutEcrire ? (
+          <Btn variant="primary" onClick={enregistrer} disabled={!valide || enCours || (!saisi && !lignes.length)}>
             {enCours ? 'Enregistrement…' : 'Enregistrer'}
           </Btn>
-        </div>
-      ) : (
-        <div style={ui.remarque}>Seule une personne qui règle les factures peut saisir le chiffre d'affaires.</div>
-      )}
+        ) : (
+          <p>Saisie réservée au droit « Régler les factures ».</p>
+        )}
+      </div>
     </div>
   );
 }
@@ -115,10 +115,8 @@ function Formulaire({ etabId, jour, lignes, taux, peutEcrire, posTtc, cloture, o
 export default function EcranChiffreJour({
   etabId, aujourdhui, jourInitial, peutEcrire, hebergement, absente, parJourTout, joursOuverts, horairesPrets, onEnregistre, notesCouvrent = false,
 }) {
-  const hier = ajouterJours(aujourdhui, -1);
-  const [choix, setChoix] = React.useState(() => (!jourInitial || jourInitial === aujourdhui ? 'aujourdhui' : jourInitial === hier ? 'hier' : 'autre'));
-  const [dateAutre, setDateAutre] = React.useState(jourInitial && jourInitial !== aujourdhui && jourInitial !== hier ? jourInitial : hier);
-  const jour = choix === 'aujourdhui' ? aujourdhui : choix === 'hier' ? hier : dateAutre;
+  const [jour, setJour] = React.useState(jourInitial && jourInitial <= aujourdhui ? jourInitial : aujourdhui);
+  const tete = React.useRef(null);
   const jourValide = /^\d{4}-\d{2}-\d{2}$/.test(String(jour || '')) && jour <= aujourdhui;
 
   const lireJour = React.useCallback(async () => {
@@ -137,37 +135,32 @@ export default function EcranChiffreJour({
 
   const quatorze = derniersJours(aujourdhui, 14);
   const ouvertsConnus = horairesPrets && quatorze.some(j => joursOuverts.has(j));
+  // La saisie est au-dessus des jours : au téléphone, elle revient à l'écran.
   const choisir = (j) => {
-    if (j === aujourdhui) setChoix('aujourdhui');
-    else if (j === hier) setChoix('hier');
-    else { setChoix('autre'); setDateAutre(j); }
+    setJour(j);
+    tete.current?.scrollIntoView({ block: 'nearest', behavior: mouvementReduit() ? 'auto' : 'smooth' });
   };
 
   if (absente) return <EtatAbsent />;
 
   return (
-    <div style={ui.page}>
-      <div style={st.choixJour}>
-        <SegmentedTabs tabs={CHOIX} active={choix} onChange={setChoix} />
-        {choix === 'autre' && (
-          <input
-            type="date"
-            data-saisie-libre=""
-            aria-label="Jour"
-            value={dateAutre || ''}
-            max={aujourdhui}
-            onChange={e => setDateAutre(e.target.value)}
-            style={st.date}
-          />
-        )}
+    <div className="pile">
+      <div className="pile-tete no-print" ref={tete}>
+        <NavPeriode
+          titre={<><span>{JOURS[new Date(`${jour}T12:00:00Z`).getUTCDay()]}</span> <span>{dateLongue(jour, { sansAnnee: jour.slice(0, 4) === aujourdhui.slice(0, 4) })}</span></>}
+          precedent="Jour précédent" suivant="Jour suivant"
+          onPrecedent={() => setJour(ajouterJours(jour, -1))} onSuivant={() => setJour(ajouterJours(jour, 1))} peutSuivant={jour < aujourdhui}
+          date={jour} onDate={(d) => setJour(d > aujourdhui ? aujourdhui : d)}
+          onAujourdhui={jour === aujourdhui ? null : () => setJour(aujourdhui)}
+        />
       </div>
 
       {!jourValide ? (
-        <div style={ui.remarque}>Choisissez un jour passé ou aujourd'hui.</div>
+        <p className="phrase">Choisissez un jour passé ou aujourd'hui.</p>
       ) : duJour.status === 'loading' ? (
-        <div style={ui.remarque}>Chargement…</div>
+        <p className="phrase">Chargement…</p>
       ) : duJour.status === 'error' ? (
-        <div style={{ ...ui.remarque, color: 'var(--danger-text)' }}>Lecture impossible pour l'instant. Nouvel essai en cours.</div>
+        <p className="phrase" data-ton="danger">Lecture impossible pour l'instant. Nouvel essai en cours.</p>
       ) : (
         <Formulaire
           key={jour}
@@ -182,30 +175,25 @@ export default function EcranChiffreJour({
         />
       )}
 
-      <section style={ui.section} data-quatorze="">
-        <div style={ui.sectionTitre}>Les 14 derniers jours</div>
-        <div>
-          {quatorze.map((j) => {
+      <section className="groupe" data-quatorze="">
+        <div className="groupe-tete"><h2 className="groupe-titre">14 derniers jours</h2></div>
+        <div className="compta-jours">
+          {quatorze.map((j, i) => {
             const v = parJourTout.find(x => x.jour === j);
-            const etat = v?.source
-              ? <><Chf v={v.ttc} /> <span style={st.etatJour}>{v.source === 'manuel' ? 'saisi' : 'caisse'}</span></>
-              // Hôtel sans saisie ni caisse : les notes de séjour font le jour.
-              : notesCouvrent && v?.avecNotes ? <><Chf v={v.ttc} /> <span style={st.etatJour}>notes de séjour</span></>
-              : j === aujourdhui ? <span style={st.etatJour}>pas encore saisi</span>
-                : ouvertsConnus && !joursOuverts.has(j) ? <span style={st.etatJour}>fermé</span>
-                  : <span style={{ ...st.etatJour, color: 'var(--warning-text)' }}>manque</span>;
+            // Hôtel sans saisie ni caisse : les notes de séjour font le jour.
+            const connu = v?.source || (notesCouvrent && v?.avecNotes);
+            const ferme = ouvertsConnus && !joursOuverts.has(j);
             return (
-              <button
-                key={j}
-                type="button"
-                className="compta-jour"
-                data-cadre=""
-                data-jour={j}
-                onClick={() => choisir(j)}
-                style={{ ...st.jour, ...(j === jour ? st.jourActif : null) }}
-              >
-                <span style={{ minWidth: 0 }}>{jourCourt(j)}</span>
-                <span style={st.jourDroite}>{etat}</span>
+              <button key={j} type="button" data-jour={j} aria-pressed={j === jour} style={{ '--rang': i }} onClick={() => choisir(j)}>
+                <b>{j === aujourdhui ? 'Aujourd\'hui' : jourCourt(j)}</b>
+                {connu ? (
+                  <>
+                    <span data-chiffre="" data-no-translate="">{chfEntier(v.ttc)}</span>
+                    <span>{v.source === 'manuel' ? 'saisi' : v.source ? 'caisse' : 'notes de séjour'}</span>
+                  </>
+                ) : j === aujourdhui ? <span>pas encore saisi</span>
+                  : ferme ? <span>fermé</span>
+                    : <span style={{ color: 'var(--warning-text)' }}>à saisir</span>}
               </button>
             );
           })}
@@ -214,29 +202,3 @@ export default function EcranChiffreJour({
     </div>
   );
 }
-
-const st = {
-  choixJour: { display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', minWidth: 0 },
-  date: {
-    minWidth: 200, minHeight: 44, padding: '8px 10px', borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--border)',
-    borderRadius: 8, background: 'var(--bg)', color: 'var(--text)', fontFamily: 'var(--font)', fontSize: 'var(--t2)', boxSizing: 'border-box',
-  },
-  formulaire: { display: 'flex', flexDirection: 'column', gap: 12, maxWidth: 560 },
-  label: { fontSize: 'var(--t2)', color: 'var(--text)' },
-  champLigne: { display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 },
-  champ: {
-    flex: '1 1 auto', minWidth: 0, minHeight: 44, padding: '10px 12px', textAlign: 'right',
-    borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--border)', borderRadius: 8,
-    background: 'var(--bg)', color: 'var(--text)', fontFamily: 'var(--font-num)', fontSize: 16, boxSizing: 'border-box',
-  },
-  unite: { fontSize: 'var(--t2)', color: 'var(--text2)', flexShrink: 0 },
-  total: { fontSize: 'var(--t3)', color: 'var(--text)', fontWeight: 'var(--g2)' },
-  jour: {
-    display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, width: '100%', minHeight: 44,
-    padding: '8px 10px', borderRadius: 8, border: 'none', background: 'transparent', color: 'var(--text)',
-    fontFamily: 'var(--font)', fontSize: 'var(--t2)', textAlign: 'left', cursor: 'pointer', boxSizing: 'border-box',
-  },
-  jourActif: { background: 'var(--accent-light)' },
-  jourDroite: { display: 'flex', alignItems: 'baseline', gap: 8, flexShrink: 0 },
-  etatJour: { fontSize: 'var(--t1)', color: 'var(--text2)' },
-};

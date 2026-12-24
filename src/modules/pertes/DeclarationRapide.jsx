@@ -7,6 +7,7 @@ import { Fenetre, st as fs } from '../../components/ui/Fenetres.jsx';
 import { useReglagesModule } from '../../hooks/useReglagesModule.js';
 import { zurichToday } from '../../utils/zurichTime.js';
 import { messageErreur } from '../../utils/messageErreur.js';
+import { unitePerte } from './calculPertes.js';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Pertes en deux touches (plan 15, lot 4) : un toucher sur le produit (la
@@ -64,7 +65,7 @@ export function FenetreDeclaration({ etablissement, user, depart, onClose, onDec
   return (
     <Fenetre
       id="pertes-declaration-rapide"
-      titre="Je jette"
+      titre="Déclarer une perte"
       sousTitre={<span data-no-translate="">{depart.produit}</span>}
       onClose={onClose}
       pied={(
@@ -80,9 +81,9 @@ export function FenetreDeclaration({ etablissement, user, depart, onClose, onDec
       </label>
       <div style={fs.section}>
         <span style={fs.label} id="pertes-rapide-motif">Motif</span>
-        <div role="radiogroup" aria-labelledby="pertes-rapide-motif" style={st.motifs}>
+        <div role="radiogroup" aria-labelledby="pertes-rapide-motif" className="mots">
           {[...new Set([...motifs, motif])].map((m) => (
-            <button key={m} type="button" role="radio" aria-checked={m === motif} style={{ ...st.motif, ...(m === motif ? st.motifChoisi : null) }} onClick={() => setMotif(m)}>{m}</button>
+            <button key={m} type="button" role="radio" aria-checked={m === motif} onClick={() => setMotif(m)}>{m}</button>
           ))}
         </div>
       </div>
@@ -90,7 +91,7 @@ export function FenetreDeclaration({ etablissement, user, depart, onClose, onDec
   );
 }
 
-// Carte « Produits fréquents » du module Pertes.
+// Bandeau « Produits fréquents » du module Pertes : une grille de petites cases.
 export function PertesFrequentes({ etablissement, user, onDeclaree }) {
   const etabId = etablissement?.id || null;
   const [etat, setEtat] = React.useState({ status: 'loading', lignes: [] });
@@ -109,17 +110,17 @@ export function PertesFrequentes({ etablissement, user, onDeclaree }) {
   }, [relire]);
 
   // Sans donnée (aucune perte reliée au catalogue) ou en échec : la carte
-  // n'est pas rendue, le formulaire « Je jette » reste l'entrée.
+  // n'est pas rendue, le formulaire « Déclarer une perte » reste l'entrée.
   if (etat.status !== 'ready' || etat.lignes.length === 0) return null;
   return (
-    <Panneau style={st.carte} data-pertes-frequentes="">
-      <div style={st.titre}>Produits fréquents</div>
-      <div style={st.grille}>
+    <section data-pertes-frequentes="" className="groupe pertes-frequents no-print">
+      <div className="groupe-tete"><h2 className="groupe-titre">Produits fréquents</h2></div>
+      <div className="grille grille--serre">
         {etat.lignes.map((l) => (
           <button key={l.cle || l.produit_id || l.produit} type="button" style={st.tuile} onClick={() => setChoisi(l)} data-perte-frequente="">
             <span style={st.nom} data-no-translate="">{l.produit}</span>
             <span style={st.detail}>
-              <span data-no-translate="">{nombre(l.quantite)} {l.unite}</span>{l.motif ? <>, <span>{l.motif}</span></> : null}
+              <span data-no-translate="">{nombre(l.quantite)} {unitePerte(l.quantite, l.unite)}</span>{l.motif ? <>, <span>{l.motif}</span></> : null}
             </span>
           </button>
         ))}
@@ -136,21 +137,14 @@ export function PertesFrequentes({ etablissement, user, onDeclaree }) {
           onDeclaree={() => { relire(); onDeclaree?.(); }}
         />
       )}
-    </Panneau>
+    </section>
   );
 }
 
 const st = {
-  carte: { padding: 16, display: 'flex', flexDirection: 'column', gap: 10 },
-  titre: { fontSize: 'var(--t2)', fontWeight: 'var(--g3)', color: 'var(--text)' },
-  grille: { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 160px), 1fr))', gap: 8 },
   tuile: {
-    display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 2, minHeight: 56, padding: '8px 12px', textAlign: 'left',
-    background: 'var(--piste)', borderWidth: 0, borderStyle: 'none', borderRadius: 'var(--r)', cursor: 'pointer', fontFamily: 'var(--font)', color: 'var(--text)',
+    display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 2, minHeight: 64, textAlign: 'left', cursor: 'pointer', fontFamily: 'var(--font)', color: 'var(--text)',
   },
   nom: { fontSize: 'var(--t2)', fontWeight: 'var(--g2)', overflowWrap: 'anywhere' },
   detail: { fontSize: 'var(--t1)', color: 'var(--text2)' },
-  motifs: { display: 'flex', flexWrap: 'wrap', gap: 6 },
-  motif: { minHeight: 44, padding: '0 14px', borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--btn-bord)', background: 'var(--btn-fond)', color: 'var(--btn-texte)', borderRadius: 'var(--r-full)', fontSize: 'var(--t2)', fontWeight: 'var(--g2)', fontFamily: 'var(--font)', cursor: 'pointer' },
-  motifChoisi: { background: 'var(--accent)', color: 'var(--on-accent)', borderColor: 'var(--accent)' },
 };

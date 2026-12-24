@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { notify } from '../../../components/toast/index.js';
-import { Btn, Input } from '../../../components/ui/index.jsx';
+import { Btn, GroupeListe, Input, Rangee, encadreStyle } from '../../../components/ui/index.jsx';
 import { BoutonActions, Fenetre, st as fst } from '../../../components/ui/Fenetres.jsx';
 import { usePostePartage } from '../../../hooks/usePostePartage.js';
 import FenetreCodePin, { raisonSansCodePin } from '../../auth/FenetreCodePin.jsx';
@@ -148,7 +148,7 @@ export default function SectionTablettePartagee({ user, etablissement }) {
     <BoutonActions
       id={`poste-${p.id}`}
       label="Gérer"
-      style={{ ...fst.secondaire, minHeight: 40, padding: '0 16px' }}
+      style={fst.secondaire}
       titre="Gérer la tablette"
       sousTitre={<span data-no-translate="">{p.nom || 'Tablette'}</span>}
       sections={[{
@@ -167,21 +167,22 @@ export default function SectionTablettePartagee({ user, etablissement }) {
     <div style={s.alerte}>
       <span>{phraseGesteRefuse(user?.role)}</span>
       {user?.role === 'consultant' && (
-        <div style={{ marginTop: 10 }}>
-          <Btn variant="ghost" onClick={() => ouvrirCompte('mon_compte')} style={ui.btn44}>Ouvrir Mon compte</Btn>
+        <div style={{ marginTop: 6 }}>
+          <Btn onClick={() => ouvrirCompte('mon_compte')} style={{ marginLeft: -8 }}>Ouvrir Mon compte</Btn>
         </div>
       )}
     </div>
   );
 
   return (
-    <div style={ui.liste}>
-      {erreur && <div style={{ ...s.alerte, marginBottom: 8 }} role="alert">{erreur}</div>}
+    <>
+      <div style={ui.liste}>
+      {erreur && <p className="phrase" data-ton="danger" role="alert">{erreur}</p>}
 
       {/* Cette tablette */}
       {poste ? (
         <Ligne
-          titre="Cette tablette est verrouillée"
+          titre="Tablette verrouillée"
           aide={(
             <>
               <span data-no-translate="">{posteLocal?.nom || poste.nom || 'Tablette'}</span>
@@ -196,7 +197,7 @@ export default function SectionTablettePartagee({ user, etablissement }) {
         <Ligne
           colonne
           titre="Verrouiller cette tablette"
-          aide="Pendant 30 jours, la tablette affiche les prénoms de l'équipe. Chacun entre avec son code à 4 chiffres. Votre session se ferme aussitôt."
+          aide="Affiche les prénoms de l'équipe pendant 30 jours. Chacun entre avec son code à 4 chiffres."
         >
           {niveau === null ? null : permis ? (
             <form
@@ -215,52 +216,46 @@ export default function SectionTablettePartagee({ user, etablissement }) {
 
       {sessionPin && (
         <div style={{ ...ui.aide, padding: '12px 0' }}>
-          Cette session est ouverte par code. Pour créer un code, renouveler ou révoquer une tablette, connectez-vous avec votre mot de passe.
+          Connectez-vous avec votre mot de passe pour gérer les codes et les tablettes.
         </div>
       )}
+      </div>
 
       {/* Autres tablettes de la maison */}
       {autresPostes.length > 0 && (
-        <>
-          <div style={s.sousTitre}>Tablettes de la maison</div>
+        <GroupeListe titre="Tablettes de la maison">
           {autresPostes.map((p) => (
-            <Ligne key={p.id} titre={<span data-no-translate="">{p.nom || 'Tablette'}</span>} aide={<Valeur {...etatPoste(p)} />}>
-              {gerer(p)}
-            </Ligne>
+            <Rangee key={p.id} brut titre={p.nom || 'Tablette'} detail={<Valeur {...etatPoste(p)} />} geste={gerer(p)} />
           ))}
-        </>
+        </GroupeListe>
       )}
 
       {/* Codes PIN de l'équipe */}
-      <div style={s.sousTitre}>Codes PIN de l&apos;équipe</div>
-      {postes === null ? (
-        <div style={{ ...ui.aide, padding: '12px 0' }} role="status">Chargement…</div>
-      ) : equipe.length === 0 ? (
-        <div style={{ ...ui.aide, padding: '12px 0' }}>Aucune personne de l&apos;équipe dans cette maison.</div>
-      ) : equipe.map((p, i) => {
-        const etat = pinDe(p.id);
-        const peutInviter = !sessionPin && etat?.peut_inviter === true;
-        const invitation = etat?.invitation_expire_le && Date.parse(etat.invitation_expire_le) > Date.now()
-          ? zurichDateHeure(etat.invitation_expire_le)
-          : null;
-        const etatCode = etat?.a_un_pin
-          ? 'Code actif'
-          : invitation
-            ? <Valeur texte="Invitation valable jusqu'au" valeur={`${invitation.date}, ${invitation.heure}`} />
-            : 'Aucun code';
-        return (
-          <Ligne
-            key={p.id}
-            derniere={i === equipe.length - 1}
-            titre={<span data-no-translate="">{nomPersonne(p)}</span>}
-            aide={peutInviter || sessionPin ? etatCode : <>{etatCode}<br /><span>{raisonSansCodePin(p, user)}</span></>}
-          >
-            {peutInviter && (
-              <Btn variant="ghost" onClick={() => setFenetre({ type: 'pin', personne: p, aPin: Boolean(etat?.a_un_pin) })} style={ui.btn44}>Code PIN</Btn>
-            )}
-          </Ligne>
-        );
-      })}
+      <GroupeListe titre="Codes PIN de l'équipe">
+        {postes === null && <p role="status">Chargement…</p>}
+        {postes !== null && equipe.length === 0 && <p>Aucune personne de l&apos;équipe dans cette maison.</p>}
+        {postes !== null && equipe.map((p) => {
+          const etat = pinDe(p.id);
+          const peutInviter = !sessionPin && etat?.peut_inviter === true;
+          const invitation = etat?.invitation_expire_le && Date.parse(etat.invitation_expire_le) > Date.now()
+            ? zurichDateHeure(etat.invitation_expire_le)
+            : null;
+          const etatCode = etat?.a_un_pin
+            ? <span>Code actif</span>
+            : invitation
+              ? <Valeur texte="Invitation valable jusqu'au" valeur={`${invitation.date}, ${invitation.heure}`} />
+              : <span>Aucun code</span>;
+          return (
+            <Rangee
+              key={p.id} brut titre={nomPersonne(p)}
+              detail={peutInviter || sessionPin ? etatCode : <>{etatCode}<br /><span>{raisonSansCodePin(p, user)}</span></>}
+              geste={peutInviter
+                ? <Btn onClick={() => setFenetre({ type: 'pin', personne: p, aPin: Boolean(etat?.a_un_pin) })}>Code PIN</Btn>
+                : null}
+            />
+          );
+        })}
+      </GroupeListe>
 
       {fenetre?.type === 'verrouiller' && <FenetreVerrouiller etabId={etabId} nom={nom} role={user?.role} onClose={fermer} />}
       {fenetre?.type === 'revoquer' && <FenetreRevoquer key={fenetre.poste.id} poste={fenetre.poste} role={user?.role} onClose={fermer} onFait={charger} />}
@@ -280,7 +275,7 @@ export default function SectionTablettePartagee({ user, etablissement }) {
           onCree={charger}
         />
       )}
-    </div>
+    </>
   );
 }
 
@@ -306,8 +301,8 @@ function FenetreVerrouiller({ etabId, nom, role, onClose }) {
       onClose={onClose}
       pied={(
         <>
-          <button type="button" style={fst.secondaire} onClick={onClose}>{enCours ? 'Fermer' : 'Annuler'}</button>
-          <button type="button" style={fst.primaire} disabled={enCours} onClick={verrouiller}>{enCours ? 'Verrouillage…' : 'Verrouiller'}</button>
+          <Btn onClick={onClose}>{enCours ? 'Fermer' : 'Annuler'}</Btn>
+          <Btn variant="primary" disabled={enCours} onClick={verrouiller}>{enCours ? 'Verrouillage…' : 'Verrouiller'}</Btn>
         </>
       )}
     >
@@ -343,20 +338,13 @@ function FenetreRevoquer({ poste, role, onClose, onFait }) {
       onClose={onClose}
       pied={(
         <>
-          <button type="button" style={fst.secondaire} onClick={onClose}>{enCours ? 'Fermer' : 'Annuler'}</button>
-          <button
-            type="button"
-            style={{ ...fst.primaire, background: 'var(--danger-bg-soft)', color: 'var(--danger-text)' }}
-            disabled={enCours}
-            onClick={revoquer}
-          >
-            {enCours ? 'Révocation…' : 'Révoquer'}
-          </button>
+          <Btn onClick={onClose}>{enCours ? 'Fermer' : 'Annuler'}</Btn>
+          <Btn variant="danger" disabled={enCours} onClick={revoquer}>{enCours ? 'Révocation…' : 'Révoquer'}</Btn>
         </>
       )}
     >
-      <div style={s.texte}>La liste des prénoms disparaît de cette tablette, et les sessions ouvertes par code s&apos;y ferment.</div>
-      <div style={fst.remarque}>Pour s&apos;y connecter ensuite, il faudra un mot de passe, jusqu&apos;au prochain verrouillage.</div>
+      <div style={s.texte}>Les prénoms ne s&apos;affichent plus et les sessions ouvertes par code se ferment.</div>
+      <div style={fst.remarque}>La connexion se fait ensuite avec un mot de passe.</div>
     </Fenetre>
   );
 }
@@ -388,8 +376,8 @@ function FenetreRenommer({ poste, onClose, onFait }) {
       onClose={onClose}
       pied={(
         <>
-          <button type="button" style={fst.secondaire} onClick={onClose}>{enCours ? 'Fermer' : 'Annuler'}</button>
-          <button type="submit" form="tablette-renommer-form" style={fst.primaire} disabled={enCours}>{enCours ? 'Enregistrement…' : 'Enregistrer'}</button>
+          <Btn onClick={onClose}>{enCours ? 'Fermer' : 'Annuler'}</Btn>
+          <Btn type="submit" form="tablette-renommer-form" variant="primary" disabled={enCours}>{enCours ? 'Enregistrement…' : 'Enregistrer'}</Btn>
         </>
       )}
     >
@@ -446,47 +434,38 @@ function FenetreComptes({ poste, equipe, pinDe, onClose, onFait }) {
       largeur={500}
       pied={(
         <>
-          <button type="button" style={fst.secondaire} onClick={onClose}>{enCours ? 'Fermer' : 'Annuler'}</button>
-          <button type="button" style={fst.primaire} onClick={enregistrer} disabled={enCours}>{enCours ? 'Enregistrement…' : 'Enregistrer'}</button>
+          <Btn onClick={onClose}>{enCours ? 'Fermer' : 'Annuler'}</Btn>
+          <Btn variant="primary" onClick={enregistrer} disabled={enCours}>{enCours ? 'Enregistrement…' : 'Enregistrer'}</Btn>
         </>
       )}
     >
-      <label style={s.case}>
-        <input type="checkbox" checked={tous} onChange={(e) => { setTous(e.target.checked); setMessage(null); }} style={s.coche} />
-        <span style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-          <span style={s.caseTitre}>Tout le monde</span>
-          <span style={fst.remarque}>Chaque personne de la maison qui a un code.</span>
-        </span>
-      </label>
+      <div className="cases cases--une">
+        <label>
+          <input type="checkbox" checked={tous} onChange={(e) => { setTous(e.target.checked); setMessage(null); }} />
+          <span>Tout le monde<span className="cases-aide">Chaque personne de la maison qui a un code.</span></span>
+        </label>
+      </div>
       {!tous && (
-        <div style={s.listeCases}>
-          {equipe.map((p) => {
-            const sansCode = !pinDe(p.id)?.a_un_pin;
-            return (
-              <label key={p.id} style={s.case}>
-                <input type="checkbox" checked={choisis.has(String(p.id))} onChange={() => { basculer(String(p.id)); setMessage(null); }} style={s.coche} />
-                <span style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 }}>
-                  <span style={s.caseTitre} data-no-translate="">{nomPersonne(p)}</span>
-                  {sansCode && <span style={fst.remarque}>Pas encore de code</span>}
-                </span>
-              </label>
-            );
-          })}
+        <div className="cases">
+          {equipe.map((p) => (
+            <label key={p.id}>
+              <input type="checkbox" checked={choisis.has(String(p.id))} onChange={() => { basculer(String(p.id)); setMessage(null); }} />
+              <span>
+                <span data-no-translate="">{nomPersonne(p)}</span>
+                {!pinDe(p.id)?.a_un_pin && <span className="cases-aide">Pas encore de code</span>}
+              </span>
+            </label>
+          ))}
         </div>
       )}
-      {message && <div style={s.alerte} role="alert">{message}</div>}
+      {message && <p className="phrase" data-ton="danger" role="alert">{message}</p>}
     </Fenetre>
   );
 }
 
 const s = {
-  sousTitre: { fontSize: 'var(--t1)', fontWeight: 'var(--g2)', color: 'var(--text2)', marginTop: 22, paddingBottom: 2 },
   formulaire: { display: 'flex', flexDirection: 'column', gap: 6, minWidth: 0 },
   rangee: { display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' },
   texte: { fontSize: 'var(--t2)', color: 'var(--text)', lineHeight: 1.5 },
-  alerte: { borderLeftWidth: 2, borderLeftStyle: 'solid', borderLeftColor: 'var(--warning-bd)', paddingLeft: 12, fontSize: 'var(--t2)', color: 'var(--text)', lineHeight: 1.5 },
-  listeCases: { display: 'flex', flexDirection: 'column', borderTopWidth: 1, borderTopStyle: 'solid', borderTopColor: 'var(--rule-soft)' },
-  case: { display: 'flex', alignItems: 'flex-start', gap: 12, minHeight: 44, padding: '10px 2px', cursor: 'pointer', borderBottomWidth: 1, borderBottomStyle: 'solid', borderBottomColor: 'var(--rule-soft)', boxSizing: 'border-box' },
-  coche: { width: 20, height: 20, marginTop: 1, flexShrink: 0, accentColor: 'var(--accent)' },
-  caseTitre: { fontSize: 'var(--t2)', fontWeight: 'var(--g2)', color: 'var(--text)' },
+  alerte: { ...encadreStyle('alerte'), fontSize: 'var(--t2)', lineHeight: 1.5 },
 };

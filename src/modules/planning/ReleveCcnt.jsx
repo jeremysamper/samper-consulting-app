@@ -1,6 +1,6 @@
 import React from 'react';
 import { Fenetre } from './planningUi.jsx';
-import { encadreStyle } from '../../components/ui/index.jsx';
+import { Btn, encadreStyle } from '../../components/ui/index.jsx';
 import { ccnt, ccntCell, pls } from './Planning.styles.js';
 import { heuresContractuelles } from './gardesPlanning.js';
 import { calcHeures } from './soldesHeures.js';
@@ -136,7 +136,7 @@ export default function ReleveCcnt({
     {showCCNTModal && (
       <Fenetre id="planning-ccnt" titre="Générer un relevé CCNT" onClose={() => setShowCCNTModal(false)} largeur={560}>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-            <div style={{ ...encadreStyle('alerte'), fontSize: 'var(--t1)', lineHeight: 1.5 }}>
+            <div style={encadreStyle('info')}>
               Document conforme aux <strong>articles 15 &amp; 21 CCNT</strong> hôtellerie-restauration suisse. À signer <strong>chaque mois</strong> par le collaborateur et l'employeur, à conserver <strong>5 ans</strong>.
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 10 }}>
@@ -182,10 +182,10 @@ export default function ReleveCcnt({
                 <input type="number" step="0.5" style={pls.fieldInput} value={ccntJoursFeries.pris} onChange={e => setCcntJoursFeries({ ...ccntJoursFeries, pris: parseFloat(e.target.value) || 0 })} />
               </div>
             </div>
-            <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 6, flexWrap: 'wrap' }}>
-              <button style={pls.exportBtn} onClick={() => setShowCCNTModal(false)}>Annuler</button>
-              <button style={releveCcntPret ? pls.exportBtn : { ...pls.exportBtn, opacity: 0.5 }} onClick={() => exportCCNT('print')} disabled={!releveCcntPret}>Imprimer</button>
-              <button style={releveCcntPret ? pls.addBtn : { ...pls.addBtn, opacity: 0.5 }} onClick={() => exportCCNT('pdf')} disabled={!releveCcntPret}>Exporter en PDF</button>
+            <div style={pls.pied}>
+              <Btn onClick={() => setShowCCNTModal(false)}>Annuler</Btn>
+              <Btn onClick={() => exportCCNT('print')} disabled={!releveCcntPret}>Imprimer</Btn>
+              <Btn variant="primary" onClick={() => exportCCNT('pdf')} disabled={!releveCcntPret}>Exporter en PDF</Btn>
             </div>
           </div>
       </Fenetre>

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { usePlanSalle } from '../../hooks/usePlanSalle.js';
-import { encadreStyle } from '../../components/ui/index.jsx';
+import Interrupteur from '../roles/Interrupteur.jsx';
+import { Ligne } from '../compte/sections/reglagesUi.jsx';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Réglage « Choix de la table » de la réservation en ligne (lot L9), dans la
@@ -12,7 +13,7 @@ import { encadreStyle } from '../../components/ui/index.jsx';
 // les tables libres pour son nombre de personnes (RPC table_en_ligne_plan).
 // ─────────────────────────────────────────────────────────────────────────────
 
-export default function ChoixTableReglage({ etablissementId, actif, salles: choisies, onActif, onSalles, styles }) {
+export default function ChoixTableReglage({ etablissementId, actif, salles: choisies, onActif, onSalles }) {
   const plan = usePlanSalle(etablissementId);
   const [salles, setSalles] = useState(null);
   const [erreur, setErreur] = useState(false);
@@ -30,48 +31,39 @@ export default function ChoixTableReglage({ etablissementId, actif, salles: choi
   }, [plan]);
 
   const basculer = (id) => onSalles(choisies.includes(id) ? choisies.filter((x) => x !== id) : [...choisies, id]);
-  const aucuneCochee = actif && salles?.length > 0 && !salles.some((s) => choisies.includes(s.id));
+  const aucuneCochee = salles?.length > 0 && !salles.some((s) => choisies.includes(s.id));
 
   return (
-    <div style={styles.carte}>
-      <div style={styles.titre}>Choix de la table</div>
-      <label style={{ ...styles.option, minHeight: 44 }}>
-        <input type="checkbox" checked={actif} onChange={(e) => onActif(e.target.checked)} style={{ width: 18, height: 18, margin: '2px 0 0', flexShrink: 0 }} />
-        <span>
-          <span style={{ fontWeight: 'var(--g2)', fontSize: 'var(--t2)', color: 'var(--text)' }}>Laisser le client choisir sa table</span>
-          <span style={{ display: 'block', fontSize: 'var(--t1)', color: 'var(--text2)', lineHeight: 1.5 }}>
-            Après le jour et l'heure, il voit le plan des salles cochées, avec les tables libres pour son nombre de personnes. Il peut aussi vous laisser choisir. La table choisie est posée sur le plan : vous pouvez la changer.
-          </span>
-        </span>
-      </label>
+    <>
+      <Ligne
+        titre="Laisser le client choisir sa table"
+        aide="Le client voit les tables libres des salles cochées. Vous pouvez changer sa table ensuite."
+      >
+        <Interrupteur checked={actif} onChange={() => onActif(!actif)} label="Laisser le client choisir sa table" />
+      </Ligne>
       {actif && (
-        <div style={{ marginTop: 6, paddingLeft: 28 }}>
-          {erreur && <div style={{ ...encadreStyle('erreur'), fontSize: 'var(--t1)' }}>Les salles n'ont pas pu être lues. Réessayez dans un instant.</div>}
-          {!erreur && salles === null && <div style={{ fontSize: 'var(--t1)', color: 'var(--text2)' }}>Chargement…</div>}
-          {!erreur && salles?.length === 0 && (
-            <div style={{ ...encadreStyle('info'), fontSize: 'var(--t1)', lineHeight: 1.5 }}>Aucune salle n'est encore dessinée sur le plan de salle.</div>
-          )}
+        <Ligne
+          colonne titre="Salles proposées"
+          aide={aucuneCochee ? <span style={{ color: 'var(--warning-text)' }}>Cochez au moins une salle.</span> : null}
+        >
+          {erreur && <p className="phrase" data-ton="danger" style={{ paddingTop: 0 }}>Les salles n&apos;ont pas pu être lues. Réessayez dans un instant.</p>}
+          {!erreur && salles === null && <p className="phrase" style={{ paddingTop: 0 }}>Chargement…</p>}
+          {!erreur && salles?.length === 0 && <p className="phrase" style={{ paddingTop: 0 }}>Aucune salle n&apos;est encore dessinée sur le plan de salle.</p>}
           {!erreur && salles?.length > 0 && (
-            <div role="group" aria-label="Salles ouvertes au choix" style={{ display: 'flex', flexDirection: 'column' }}>
-              <div style={{ fontSize: 'var(--t1)', color: 'var(--text2)', marginBottom: 2 }}>Salles proposées</div>
+            <div className="cases" role="group" aria-label="Salles ouvertes au choix">
               {salles.map((s) => (
-                <label key={s.id} style={{ display: 'flex', alignItems: 'center', gap: 10, minHeight: 44, cursor: 'pointer' }}>
-                  <input type="checkbox" checked={choisies.includes(s.id)} onChange={() => basculer(s.id)} style={{ width: 18, height: 18, margin: 0, flexShrink: 0 }} />
-                  <span style={{ fontSize: 'var(--t2)', color: 'var(--text)' }}>
-                    <span data-no-translate>{s.nom}</span>
-                    <span style={{ color: 'var(--text3)' }}> (<span data-no-translate>{s.tables}</span> {s.tables > 1 ? 'tables' : 'table'})</span>
+                <label key={s.id}>
+                  <input type="checkbox" checked={choisies.includes(s.id)} onChange={() => basculer(s.id)} />
+                  <span>
+                    <span data-no-translate="">{s.nom}</span>
+                    <span className="cases-aide"><span data-no-translate="">{s.tables}</span> <span>{s.tables > 1 ? 'tables' : 'table'}</span></span>
                   </span>
                 </label>
               ))}
             </div>
           )}
-          {aucuneCochee && (
-            <div style={{ ...encadreStyle('alerte'), fontSize: 'var(--t1)', lineHeight: 1.5, marginTop: 6 }}>
-              Cochez au moins une salle : sans elle, le client ne voit pas de plan.
-            </div>
-          )}
-        </div>
+        </Ligne>
       )}
-    </div>
+    </>
   );
 }

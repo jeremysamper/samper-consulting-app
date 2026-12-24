@@ -43,14 +43,14 @@ export default function SaisieRapide({ date, userId: userIdInitial = '', employe
           <label style={st.label} htmlFor="saisie-rapide-personne">Personne</label>
           <select id="saisie-rapide-personne" style={{ ...st.champ, marginTop: 4 }} value={userId} onChange={e => setUserId(e.target.value)}>
             <option value="">Choisir…</option>
-            {employees.map(e => <option key={e.id} value={e.id}>{e.prenom} {e.nom}</option>)}
+            {employees.map(e => <option data-no-translate="" key={e.id} value={e.id}>{e.prenom} {e.nom}</option>)}
           </select>
         </div>
       )}
 
       {duJour.length > 0 && (
         <div style={st.remarque}>
-          Déjà prévu ce jour : {duJour.map(s => `${typeHoraire(s.typeShift).label.toLowerCase()} ${libelleSegment(s)}`).join(', ')}.
+          Déjà prévu ce jour&nbsp;: {duJour.map(s => `${typeHoraire(s.typeShift).label.toLowerCase()} ${libelleSegment(s)}`).join(', ')}.
         </div>
       )}
 

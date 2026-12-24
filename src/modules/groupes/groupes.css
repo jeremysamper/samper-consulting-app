@@ -1,158 +1,175 @@
 /* ─────────────────────────────────────────────────────────────────────────────
-   Module Groupes : mise en page de l'accueil (direction Galet). Les couleurs
-   passent par les jetons d'app.css, jamais par une fonction de couleur.
-   Le calendrier garde ses cases, leurs couleurs d'état et leurs gestes ; il
-   est posé, avec la barre du mois et la légende, dans une carte blanche.
-   Requêtes de conteneur sur .grp-page, l'enveloppe des repères et de la
-   carte du calendrier seulement : la fiche, le formulaire et la feuille du
-   jour (voiles en position fixe) sont rendus hors d'elle.
+   Module Groupes : la page d'accueil, une pile (app.css, « Bandeaux »). Les
+   repères et les groupes à anticiper, puis le mois : une semaine par bandeau,
+   les groupes écrits dans leur jour, un point pour leur état.
+   .grp-page est le conteneur de requêtes de cet accueil et de la synthèse : la
+   fiche, le formulaire et la feuille du jour (en position fixe) sont rendus
+   hors de lui.
    ───────────────────────────────────────────────────────────────────────────── */
 .grp-page {
   container-type: inline-size;
   container-name: grp;
   min-width: 0;
 }
-.grp-reperes {
-  display: grid;
-  gap: 10px;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  align-items: stretch;
-  min-width: 0;
-  margin-bottom: 16px;
-}
-.grp-page .ui-repere { padding: 12px; }
-.grp-page .ui-repere-icone { display: none !important; }
-
-/* Le calendrier du mois dans une carte blanche (data-cadre la garde). */
-.grp-carte {
-  min-width: 0;
-  padding: 12px;
-  margin-bottom: 16px;
-  border-radius: var(--r-lg);
-  background: var(--zone);
-  box-shadow: inset 0 0 0 1px var(--rule-soft), var(--sh);
-}
-
-/* Téléphone : deux repères sur une ligne ; « Lu, à préparer » est déjà dit
-   par le bandeau d'anticipation (!important : la carte pose son display en
-   style inline). */
+/* Téléphone : deux repères sur une ligne ; « Lu, à préparer » est déjà dit par
+   les groupes à anticiper (!important : la carte pose son display en ligne). */
 @container grp (max-width: 559.98px) {
   .grp-reperes > [data-repere="a-preparer"] { display: none !important; }
 }
-@container grp (min-width: 560px) {
-  .grp-page .ui-repere { padding: 14px 16px; }
-  .grp-page .ui-repere-icone { display: inline-flex !important; }
-  .grp-reperes { gap: 12px; grid-template-columns: repeat(3, minmax(0, 1fr)); margin-bottom: 24px; }
-  .grp-carte { padding: 20px; margin-bottom: 24px; }
+
+/* À anticiper : une phrase, puis une case par groupe. */
+.grp-anticiper { padding-block: 26px 28px; }
+.grp-anticiper-tete { display: flex; align-items: flex-start; gap: 12px; width: 100%; min-height: 44px; padding: 0; border: 0; background: transparent; color: var(--text2); font: inherit; font-size: var(--t2); line-height: 1.4; text-align: left; cursor: pointer; }
+.grp-anticiper-tete > :first-child { flex: 1 1 auto; min-width: 0; }
+.grp-anticiper-tete strong { display: block; color: var(--text); font-size: var(--t4); font-weight: var(--g2); line-height: 1.25; }
+.grp-anticiper-tete > svg { flex: none; margin-top: 2px; transition: rotate var(--mvt-2) var(--courbe); }
+.grp-anticiper-tete[aria-expanded="true"] > svg { rotate: 180deg; }
+.grp-anticiper-tete:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+.grp-anticiper .grille { margin-top: 14px; }
+
+/* Une fiche de groupe : la date, le nom, le détail, puis l'état. */
+.grp-fiche { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; width: 100%; color: var(--text2); font: inherit; font-size: var(--t2); line-height: 1.4; text-align: left; }
+button.grp-fiche { cursor: pointer; }
+.grp-fiche > .grp-fiche-nom { color: var(--text); font-size: var(--t3); font-weight: var(--g3); line-height: 1.3; overflow-wrap: anywhere; }
+.grp-etat { display: inline-flex; align-items: center; gap: 7px; margin-top: 5px; color: var(--text); font-weight: var(--g2); }
+/* Un appel à faire dans la fiche : le texte, son geste, à la même marge. */
+.grp-appel > .ui-btn { margin-inline: -8px; }
+.grp-point { flex: none; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+.grp-point--garde { box-sizing: border-box; border: 2px solid var(--warning-strong); background: transparent; }
+.grp-fiche[data-annule] > .grp-fiche-nom { color: var(--text2); text-decoration: line-through; }
+.grp-fiche-geste { padding: 0; border: 0; background: transparent; cursor: pointer; }
+@media (hover: hover) { :is(button.grp-fiche, .grp-fiche-geste):hover .grp-fiche-nom { text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; } }
+:is(button.grp-fiche, .grp-fiche-geste):focus-visible { outline: 3px solid var(--focus-ring); outline-offset: -4px; }
+
+/* Le mois : une semaine par bandeau, un ton sur deux. */
+.grp-mois { padding-bottom: 4px; }
+.cal { min-width: 0; margin-inline: calc(-1 * var(--debord, 0px)); }
+.cal-tete, .cal-jours { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
+.cal-jours { grid-auto-rows: minmax(104px, auto); }
+.cal-tete { padding-bottom: 8px; color: var(--text2); font-size: var(--t2); font-weight: var(--g2); }
+.cal-tete > *, .cal-jour { min-width: 0; padding-inline: 12px; }
+.cal-jour { --fond: var(--zone); display: flex; flex-direction: column; align-items: stretch; gap: 7px; margin: 0; padding-block: 10px 12px; border: 0; border-radius: 0; background: var(--fond); box-shadow: 1px 0 var(--fond); color: var(--text); font: inherit; text-align: left; }
+.cal-jour:is(:nth-child(14n + 8), :nth-child(14n + 9), :nth-child(14n + 10), :nth-child(14n + 11), :nth-child(14n + 12), :nth-child(14n + 13), :nth-child(14n + 14)) { --fond: var(--ton-doux); }
+.cal-jour[data-hors] { color: var(--text3); }
+button.cal-jour { cursor: pointer; }
+.cal-numero { align-self: flex-start; padding-bottom: 2px; font-family: var(--font-num); font-size: var(--t2); line-height: 1.25; }
+.cal-jour[data-aujourdhui] .cal-numero { box-shadow: inset 0 -3px 0 var(--accent-encre); color: var(--text); font-weight: var(--g3); }
+.cal-jour[data-passe] { color: var(--text2); }
+.cal-groupe { display: grid; grid-template-columns: 8px minmax(0, 1fr); column-gap: 7px; align-items: baseline; font-size: var(--t2); line-height: 1.3; }
+.cal-groupe > .grp-point { align-self: start; margin-top: 5px; }
+.cal-groupe > .cal-nom { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font-weight: var(--g3); overflow-wrap: break-word; hyphens: auto; }
+.cal-groupe > .cal-couverts { grid-column: 2; color: var(--text2); font-size: var(--t1); }
+.cal-reste { padding-left: 15px; color: var(--text2); font-size: var(--t1); font-weight: var(--g3); }
+@media (hover: hover) { button.cal-jour:hover .cal-numero { box-shadow: inset 0 -1px 0 var(--text2); } button.cal-jour[data-aujourdhui]:hover .cal-numero { box-shadow: inset 0 -3px 0 var(--accent-encre); } }
+button.cal-jour:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: -3px; }
+/* Au téléphone : le sigle du groupe et ses couverts, le point au-dessus. */
+.cal[data-densite="moyenne"] :is(.cal-tete > *, .cal-jour) { padding-inline: 7px; }
+.cal[data-densite="moyenne"] .cal-groupe { grid-template-columns: minmax(0, 1fr); }
+.cal[data-densite="moyenne"] .cal-groupe > .grp-point { margin: 0 0 3px; }
+.cal[data-densite="moyenne"] .cal-groupe > .cal-couverts { grid-column: 1; }
+.cal[data-densite="moyenne"] .cal-reste { padding-left: 0; }
+.cal[data-densite="compacte"] :is(.cal-tete > *, .cal-jour) { padding-inline: 5px; }
+.cal[data-densite="compacte"] .cal-jours { grid-auto-rows: minmax(72px, auto); }
+.cal[data-densite="compacte"] .cal-jour { gap: 4px; padding-block: 7px 8px; }
+.cal[data-densite="compacte"] .cal-groupe { grid-template-columns: minmax(0, 1fr); }
+.cal[data-densite="compacte"] .cal-groupe > .grp-point { margin: 0 0 2px; }
+.cal[data-densite="compacte"] .cal-groupe > .cal-couverts { grid-column: 1; }
+.grp-legende { display: flex; flex-wrap: wrap; gap: 4px 18px; margin-top: 12px; color: var(--text2); font-size: var(--t2); }
+.grp-legende > span { display: inline-flex; align-items: center; gap: 7px; }
+/* La fenêtre d'un jour à plusieurs groupes. */
+.grp-feuille-liste { display: grid; gap: 8px; }
+.grp-feuille-liste > * { padding: 8px 0; border: 0; border-radius: 0; background: transparent; }
+
+/* Un menu, rubrique par rubrique : son nom à gauche, ses plats à droite, ce qui
+   se compte au bout. La carte d'un menu et la fiche d'un groupe le partagent. */
+.grp-menu-tete { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 16px; min-width: 0; min-height: 44px; }
+.grp-menu { container: grpmenu / inline-size; min-width: 0; }
+.grp-menu > div { min-width: 0; }
+.grp-menu > div + div { margin-top: 14px; }
+.grp-menu > div > span { display: block; padding-bottom: 2px; color: var(--text2); font-size: var(--t2); line-height: 1.4; }
+.grp-menu p { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 16px; margin: 0; padding-block: 3px; font-size: var(--t2); line-height: 1.4; }
+.grp-menu b { flex: 0 1 auto; min-width: 0; font-weight: var(--g3); overflow-wrap: anywhere; }
+.grp-menu p > span, .grp-menu small { color: var(--text2); font-size: var(--t2); }
+.grp-menu small { flex: 1 1 100%; }
+@container grpmenu (min-width: 430px) {
+  .grp-menu > div { display: grid; grid-template-columns: 132px minmax(0, 1fr); gap: 0 16px; }
+  .grp-menu > div > span { padding-block: 3px; }
 }
 
+/* Les menus d'un type de groupe : une case chacun, deux de front, trois sur un
+   grand écran. */
+@container (min-width: 700px) { .grp-page .grp-menus.grille { --cols: 2; } }
+@container (min-width: 1320px) { .grp-page .grp-menus.grille { --cols: 3; } }
+.grp-carte-menu { display: flex; flex-direction: column; gap: 14px; }
+.grp-carte-menu > header { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; }
+.grp-carte-menu h3 { margin: 0; min-width: 0; font-size: var(--t4); font-weight: var(--g2); line-height: 1.25; overflow-wrap: anywhere; }
+.grp-carte-menu > p { margin: 0; color: var(--text2); font-size: var(--t2); }
+.grp-carte-prix { flex: none; font-family: var(--font-num); font-size: var(--t3); }
+.grp-carte-prix > small { color: var(--text2); font-family: var(--font); font-size: var(--t2); }
+.grp-carte-menu > footer { display: flex; flex-wrap: wrap; gap: 0 18px; margin-top: auto; }
+.grp-ajouts { display: flex; flex-wrap: wrap; gap: 0 22px; padding-top: 14px; }
+
+/* Choisir un menu par son numéro : deux lignes, le choix souligné. */
+.grp-numeros { display: flex; flex-wrap: wrap; gap: 4px 28px; }
+.grp-numeros > button { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; min-height: 44px; margin: 0; padding: 4px 0 8px; border: 0; border-radius: 0; background: transparent; color: var(--text2); font: inherit; font-size: var(--t2); line-height: 1.35; text-align: left; cursor: pointer; }
+.grp-numeros b { font-weight: var(--g2); }
+.grp-numeros > button[aria-pressed="true"] { color: var(--text); box-shadow: inset 0 -3px 0 var(--accent-encre); }
+.grp-numeros > button[aria-pressed="true"] b { font-weight: var(--g3); }
+.grp-numeros > button:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+
+/* La liste de courses d'un groupe. */
+.grp-courses > div { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; padding-block: 5px; font-size: var(--t2); line-height: 1.4; }
+.grp-courses > div > :first-child { min-width: 0; overflow-wrap: anywhere; }
+.grp-courses b { flex: none; font-weight: var(--g3); font-variant-numeric: tabular-nums; }
+
+/* Composer un menu : une bande par plat, de bord à bord de la fenêtre. */
+.grp-composition { margin-inline: -22px; }
+.grp-composition > div { display: grid; gap: 8px; padding: 12px 22px; }
+.grp-composition > div:nth-child(odd) { background: var(--zone-demi); }
+.grp-ordre { display: inline-flex; margin-left: auto; margin-right: -12px; }
+.grp-ordre > button { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; margin: 0; padding: 0; border: 0; border-radius: var(--r); background: transparent; color: var(--text2); cursor: pointer; }
+@media (hover: hover) { .grp-ordre > button:hover { background: var(--piste); color: var(--text); } }
+.grp-ordre > button:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
+
+/* La règle d'une rubrique : son nom, le choix, puis ses précisions dessous. */
+.grp-regle { display: grid; grid-template-columns: 120px minmax(0, 1fr); align-items: center; gap: 8px 12px; padding-block: 6px 10px; font-size: var(--t2); }
+.grp-regle-nom { font-weight: var(--g3); }
+.grp-regle-suite { grid-column: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; }
+.grp-regle-suite:empty { display: none; }
+@media (max-width: 559.98px) {
+  .grp-regle { grid-template-columns: minmax(0, 1fr); }
+  .grp-regle-suite { grid-column: 1; }
+}
+
+/* Relier un plat à sa fiche : la liste de l'appareil, écrite comme un mot. */
+.grp-relier { flex: 0 1 300px; width: 300px; min-width: 0; min-height: 44px; margin: 0; padding: 0; border: 0; background: transparent; color: var(--lien); font: inherit; font-size: var(--t2); font-weight: var(--g3); text-align: right; text-align-last: right; text-overflow: ellipsis; cursor: pointer; }
+.grp-relier:disabled { opacity: 0.65; cursor: default; }
+.grp-relier:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; border-radius: var(--r); }
+@container (max-width: 639.98px) {
+  .rangee:has(> .grp-relier) { flex-wrap: wrap; }
+  .rangee:has(> .grp-relier) > .rangee-corps { flex-basis: 100%; }
+  .grp-relier { flex-basis: 100%; text-align: left; text-align-last: left; }
+}
+.grp-liste-titre { margin: 32px 0 12px; color: var(--text); font-size: var(--t4); font-weight: var(--g2); line-height: 1.25; }
 /* ─────────────────────────────────────────────────────────────────────────────
-   Synthèse des plats (SyntheseGroupes.jsx). L'onglet est sa propre enveloppe
-   .grp-page : les requêtes de conteneur ci-dessous lisent sa largeur.
+   Synthèse des plats (SyntheseGroupes.jsx), une pile dans son propre .grp-page.
    ───────────────────────────────────────────────────────────────────────────── */
-/* Barre de période : le type, les flèches autour de la période, puis le
-   retour à aujourd'hui. Sur une ligne dès 620 px ; plus étroit, le type prend
-   sa ligne et le reste tient sur la suivante. Aucun des trois ne se retrouve
-   seul à la ligne. */
-.grp-periode {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 12px;
-  min-width: 0;
-  margin-bottom: 16px;
-}
-.grp-periode-nav {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-  flex: 1 1 220px;
-  max-width: 440px;
-}
-.grp-periode-libelle { font-size: var(--t2); }
-.grp-periode-retour { flex: 0 0 auto; }
-@container grp (max-width: 619.98px) {
-  .grp-periode-types { flex-basis: 100%; }
-  .grp-periode-nav { flex-basis: 0; max-width: none; }
-}
-/* Dès 760 px le libellé a la place d'être plus grand sans passer à la ligne. */
-@container grp (min-width: 760px) {
-  .grp-periode-libelle { font-size: var(--t3); }
-}
-.grp-periode-dates {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-  flex: 1 1 auto;
-  min-width: 0;
-}
-/* Dates choisies : deux dates lisibles en entier entre les flèches demandent
-   388 px. À défaut la période passe à la ligne ; au téléphone les flèches
-   s'effacent et les deux champs se partagent la largeur. */
-.grp-periode[data-synthese-periode="libre"] .grp-periode-nav { flex-basis: 388px; }
-@container grp (max-width: 399.98px) {
-  .grp-periode[data-synthese-periode="libre"] .grp-periode-nav > button { display: none; }
-}
-
-/* Les cartes (à compléter, puis une par rubrique) : une colonne, puis deux ou
-   trois dès que chacune garde 440 px. Chaque carte garde sa hauteur. */
-.grp-synthese-cartes {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 440px), 1fr));
-  align-items: start;
-  gap: 16px;
-  min-width: 0;
-  margin-bottom: 16px;
-}
-
-/* Listes dans leur carte blanche : une ligne en bouton est transparente, sans
-   rayon, pleine largeur. Un filet doux sépare un élément du suivant, le
-   dernier n'en porte pas. Le filet d'un plat est sous son bloc entier : sa
-   ligne, puis son détail quand il est déplié. */
-.grp-synthese-liste { margin-top: 8px; min-width: 0; }
-.grp-synthese-ligne {
-  appearance: none;
-  margin: 0;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-}
-.grp-synthese-ligne:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
-.grp-synthese-liste > *,
-.grp-synthese-detail > * { border-bottom: 1px solid var(--rule-soft); }
-.grp-synthese-liste > :last-child,
-.grp-synthese-detail > :last-child { border-bottom: 0; }
-
-/* Détail d'un plat, groupe par groupe : une tuile intérieure sous sa ligne. */
-.grp-synthese-detail {
-  margin: 0 0 12px;
-  padding: 2px 12px;
-  border-radius: var(--r);
-  background: var(--piste);
-  min-width: 0;
-}
-
-/* Groupe à compléter : ce qui lui manque, à droite de la ligne. */
-.grp-synthese-raison { flex: 0 1 46%; min-width: 0; text-align: right; }
-
-/* Total d'une ligne : le nombre puis ses mots, sur une ligne. */
-.grp-synthese-mesure {
-  display: inline-flex;
-  flex: 0 1 auto;
-  align-items: baseline;
-  justify-content: flex-end;
-  gap: 5px;
-  min-width: 0;
-  max-width: 60%;
-  text-align: right;
-}
-
-/* Téléphone : les mots du total sous son nombre, ce qui manque à un groupe
-   sous son nom, et le troisième repère sur toute la largeur. */
+/* Dates choisies : deux champs à côté des flèches. */
+.grp-dates { display: grid; grid-template-columns: repeat(2, minmax(0, 170px)); gap: 8px; }
+/* Total d'un plat : le nombre puis son mot. */
+.grp-mesure { display: inline-flex; align-items: baseline; justify-content: flex-end; gap: 6px; color: var(--text2); }
+.grp-mesure > b { color: var(--text); font-family: var(--font-num); font-size: var(--t4); font-weight: var(--g-chiffre); line-height: 1.1; font-variant-numeric: tabular-nums; }
+.grp-detail .grp-mesure > b { font-size: var(--t3); }
+.grp-plat > .rangee > svg { flex: none; color: var(--text2); transition: rotate var(--mvt-2) var(--courbe); }
+.grp-plat > .rangee[aria-expanded="true"] > svg { rotate: 180deg; }
+.grp-plat > .rangee > .rangee-droite { margin-left: auto; }
+/* Le détail d'un plat, groupe par groupe, sous sa ligne. */
+.grp-detail { padding: 0 38px 10px 0; }
+.grp-detail > .rangee { min-height: 44px; padding-block: 5px; }
+.grp-detail .rangee-titre { font-size: var(--t2); font-weight: var(--g2); }
+.grp-notes { display: grid; gap: 6px; }
+/* Au téléphone, le mot se lit sous son nombre. */
 @container grp (max-width: 559.98px) {
-  .grp-synthese-mesure { flex-direction: column; align-items: flex-end; gap: 0; }
-  .grp-synthese-ligne-groupe { flex-wrap: wrap; row-gap: 2px; }
-  .grp-synthese-ligne-groupe > .grp-synthese-raison { flex: 1 1 100%; text-align: left; }
-  .grp-synthese-reperes > [data-repere="a-completer"] { grid-column: 1 / -1; }
+  .grp-mesure { flex-direction: column; align-items: flex-end; gap: 0; }
+  .grp-detail { padding-right: 0; }
 }

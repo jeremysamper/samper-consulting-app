@@ -1,9 +1,8 @@
 import { useState } from 'react';
-import SamperMark from '../../components/brand/SamperMark.jsx';
 import { notify } from '../../components/toast/index.js';
 import { authService } from '../../services/supabase.js';
 import { authErrorMessage, MIN_PASSWORD_LENGTH, validateNewPassword } from './authMessages.js';
-import { authStyles as as } from './authStyles.js';
+import CadreConnexion, { ChampMotDePasse, Erreur, Titre } from './CadreConnexion.jsx';
 
 /**
  * Écran « nouveau mot de passe », affiché quand l'app est ouverte depuis le
@@ -51,103 +50,44 @@ export default function ResetPassword({ ready, hasSession, email, linkErrorCode,
     }
   }
 
+  if (!ready) {
+    return (
+      <CadreConnexion etape="verification">
+        <Titre>Nouveau mot de passe</Titre>
+        <p className="cx-texte" role="status">Vérification du lien…</p>
+      </CadreConnexion>
+    );
+  }
+
+  if (linkIsDead) {
+    return (
+      <CadreConnexion etape="lien-mort">
+        <Titre>Lien expiré</Titre>
+        <p className="cx-texte">Un lien est valable une heure, pour une seule utilisation.</p>
+        <p className="cx-texte">Demandez-en un nouveau avec « Mot de passe oublié ? », puis ouvrez l&apos;e-mail sur ce même appareil.</p>
+        <button type="button" className="cx-action" onClick={onDismiss}>Retour à la connexion</button>
+      </CadreConnexion>
+    );
+  }
+
   return (
-    <div style={as.screen}>
-      <div style={as.panel}>
-        <div style={as.logoWrap}>
-          <SamperMark size={48} radius={10} title={null} />
-          <div style={as.brandText}>
-            <div style={as.brandTitle} data-no-translate="">Jouanet</div>
-            <div style={as.brandSub}>Hôtellerie et restauration, par Samper Consulting</div>
-          </div>
-        </div>
-
-        <div style={as.title}>Nouveau mot de passe</div>
-
-        {!ready && (
-          <div style={as.infoBox}>Vérification du lien…</div>
-        )}
-
-        {linkIsDead && (
-          <>
-            <div style={as.errorBox}>
-              Ce lien a expiré ou a déjà été utilisé. Les liens de réinitialisation
-              ne sont valables qu'une heure et une seule fois.
-            </div>
-            <div style={as.hint}>
-              Retournez à l'écran de connexion, cliquez sur « Mot de passe oublié ? »
-              et ouvrez le nouveau mail sur ce même appareil.
-            </div>
-            <button type="button" style={as.submitBtn} onClick={onDismiss}>
-              Retour à la connexion
-            </button>
-          </>
-        )}
-
-        {ready && !linkIsDead && (
-          <>
-            <div style={as.hint}>
-              Choisissez un nouveau mot de passe pour ce compte.
-              {email ? <><br /><span style={as.emailBadge}>{email}</span></> : null}
-            </div>
-
-            {error && <div style={as.errorBox}>{error}</div>}
-
-            <form onSubmit={handleSubmit}>
-              <div style={as.field}>
-                <label style={as.label}>Nouveau mot de passe</label>
-                <input
-                  type={reveal ? 'text' : 'password'}
-                  autoComplete="new-password"
-                  style={as.input}
-                  value={password}
-                  onChange={(event) => setPassword(event.target.value)}
-                  placeholder={`${MIN_PASSWORD_LENGTH} caractères minimum`}
-                  required
-                  disabled={loading}
-                  autoFocus
-                />
-              </div>
-
-              <div style={as.field}>
-                <label style={as.label}>Confirmer le mot de passe</label>
-                <input
-                  type={reveal ? 'text' : 'password'}
-                  autoComplete="new-password"
-                  style={as.input}
-                  value={confirmation}
-                  onChange={(event) => setConfirmation(event.target.value)}
-                  placeholder="Retapez le même mot de passe"
-                  required
-                  disabled={loading}
-                />
-                <button type="button" style={as.toggleReveal} onClick={() => setReveal(v => !v)}>
-                  {reveal ? 'Masquer les mots de passe' : 'Afficher les mots de passe'}
-                </button>
-              </div>
-
-              <button
-                type="submit"
-                style={{ ...as.submitBtn, opacity: loading ? 0.6 : 1, cursor: loading ? 'wait' : 'pointer' }}
-                disabled={loading}
-              >
-                {loading ? 'Enregistrement…' : 'Enregistrer le mot de passe'}
-              </button>
-            </form>
-
-            <div style={{ marginTop: 16, textAlign: 'center', fontSize: 12 }}>
-              <button type="button" onClick={onDismiss} style={as.linkBtn}>
-                Annuler
-              </button>
-            </div>
-          </>
-        )}
-
-        <div style={as.footer}>
-          Un souci persistant ? Contactez le consultant, il peut réinitialiser
-          l'accès depuis le module <strong>Rôles &amp; Accès</strong>.
-        </div>
-      </div>
-    </div>
+    <CadreConnexion etape="mot-de-passe" retour={{ enBas: true, libelle: 'Annuler', court: 'Annuler', onClick: onDismiss, desactive: loading }}>
+      <Titre>Nouveau mot de passe</Titre>
+      {email && <p className="cx-texte"><span>Pour le compte</span> <b data-no-translate="">{email}</b></p>}
+      <form onSubmit={handleSubmit}>
+        <ChampMotDePasse
+          id="cx-nouveau" libelle="Mot de passe" visible={reveal} onVisible={setReveal}
+          autoComplete="new-password" value={password} onChange={(event) => setPassword(event.target.value)}
+          placeholder={`${MIN_PASSWORD_LENGTH} caractères minimum`} required disabled={loading} autoFocus
+        />
+        <ChampMotDePasse
+          id="cx-confirmation" libelle="Confirmer le mot de passe" visible={reveal} onVisible={setReveal}
+          autoComplete="new-password" value={confirmation} onChange={(event) => setConfirmation(event.target.value)}
+          placeholder="Retapez le même mot de passe" required disabled={loading}
+        />
+        <Erreur>{error}</Erreur>
+        <button type="submit" className="cx-action" disabled={loading}>{loading ? 'Enregistrement…' : 'Enregistrer le mot de passe'}</button>
+      </form>
+    </CadreConnexion>
   );
 }

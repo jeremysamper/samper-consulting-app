@@ -5,7 +5,7 @@ import AccueilModule from '../../components/parcours/AccueilModule.jsx';
 import PastillePoints, { porteurPoints } from '../points/PastillePoints.jsx';
 import { usePastillesPoints } from '../points/IndicateursPoints.jsx';
 import ReperesPlanning, { CartePlanningEquipe } from './ReperesPlanning.jsx';
-import { Panneau } from '../../components/ui/index.jsx';
+import { Btn, Panneau } from '../../components/ui/index.jsx';
 import ATraiter from './ATraiter.jsx';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -53,21 +53,21 @@ export default function AccueilPlanning({ jour, prochain, equipe, semaine, etats
 
   const tuiles = [
     jour && {
-      id: 'pointer', Icone: jour.action === 'depart' ? LogOut : LogIn, libelle: jour.action === 'depart' ? 'Je pars' : 'J\'arrive',
+      id: 'pointer', Icone: jour.action === 'depart' ? LogOut : LogIn, libelle: jour.action === 'depart' ? 'Pointer le départ' : 'Pointer l\'arrivée',
       onClick: onPointer, etat: etatDuJour(jour),
       pastille: jour.action === 'arrivee' ? <PastillePoints n={pastilles.pastillePointage(jour.shift)} /> : null,
     },
     jour && {
       id: 'horaires', Icone: CalendarClock, libelle: 'Mes horaires', onClick: onHoraires,
-      etat: prochain ? <>prochain service : <span>{jourCH(prochain.date)}</span>, <span>{prochain.debut}</span></> : <>aucun service prévu</>,
+      etat: prochain ? <>Prochain service : <span>{jourCH(prochain.date)}</span>, <span>{prochain.debut}</span></> : <>Aucun service prévu</>,
     },
     {
-      id: 'equipe', Icone: Users, libelle: 'L\'équipe aujourd\'hui', onClick: onEquipe,
+      id: 'equipe', Icone: Users, libelle: 'Équipe du jour', onClick: onEquipe,
       // Les chiffres du service sont sur la carte : la tuile mène à la liste.
-      etat: equipe.total ? <>qui est là, qui a pointé</> : <>aucun horaire aujourd'hui</>,
+      etat: equipe.total ? <>Présents et pointages</> : <>Aucun horaire aujourd'hui</>,
     },
     {
-      id: 'planning', Icone: CalendarDays, libelle: canWrite ? 'Faire le planning' : 'La semaine de l\'équipe', onClick: onPlanning,
+      id: 'planning', Icone: CalendarDays, libelle: canWrite ? 'Faire le planning' : 'Semaine de l\'équipe', onClick: onPlanning,
       etat: semaine ? <><span>{semaine}</span> {semaine > 1 ? 'horaires cette semaine' : 'horaire cette semaine'}</> : <>aucun horaire cette semaine</>,
     },
     {
@@ -83,7 +83,7 @@ export default function AccueilPlanning({ jour, prochain, equipe, semaine, etats
           // Établissement neuf (lot A2) : sans équipe, « Faire le planning »
           // ouvre une grille vide. L'écran dit d'abord ce qui manque.
           <Panneau style={{ marginBottom: 24 }}>
-            <p style={st.vide} data-planning-sans-equipe="">Votre équipe n'est pas encore dans l'app. Votre consultant crée le compte de chaque personne : envoyez-lui la liste, avec le rôle de chacun. Le planning se remplit ensuite ici.</p>
+            <p style={st.vide} data-planning-sans-equipe="">Aucun compte d&apos;équipe. Envoyez à votre consultant la liste des personnes et leur rôle.</p>
           </Panneau>
         )}
         {/* Remplacer un absent (lot RH-R1) : propositions reçues, demandes suivies. */}
@@ -106,18 +106,16 @@ export default function AccueilPlanning({ jour, prochain, equipe, semaine, etats
           />
         )}
         {jour?.precedents?.length > 0 && onPointerPrecedent && (
-          <Panneau style={{ marginBottom: 24 }}>
+          <div style={{ marginBottom: 24 }}>
             {jour.precedents.map(sh => (
               <div key={sh.id} style={st.precedent} data-service-precedent={sh.id}>
-                <p style={st.vide}>Vous n'avez pas pointé le départ de votre service précédent.</p>
-                <button type="button" style={st.boutonPrecedent} onClick={() => onPointerPrecedent(sh)} disabled={jour.enCours}>
-                  Pointer ce départ
-                </button>
+                <p style={st.vide}>Départ du service précédent non pointé.</p>
+                <Btn onClick={() => onPointerPrecedent(sh)} disabled={jour.enCours} style={{ paddingInline: 0 }}>Pointer ce départ</Btn>
               </div>
             ))}
-          </Panneau>
+          </div>
         )}
-        <div className="pl-grille">
+        <div className="pile pl-pile">
           <ReperesPlanning equipe={equipe} heures={heures} mesHeures={mesHeures} absents={absents} avecCarte={etats.total > 0} />
           <CartePlanningEquipe etats={etats} />
           <AccueilModule tuiles={tuiles} />
@@ -138,9 +136,4 @@ const st = {
   choix: { display: 'flex', flexDirection: 'column', gap: 6 },
   vide: { margin: 0, fontSize: 'var(--t2)', lineHeight: 1.5, color: 'var(--text)' },
   precedent: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' },
-  boutonPrecedent: {
-    display: 'inline-flex', alignItems: 'center', minHeight: 44, padding: '0 18px', borderRadius: 'var(--r-full)',
-    background: 'var(--btn-fond)', color: 'var(--btn-texte)', borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--btn-bord)',
-    fontSize: 'var(--t2)', fontWeight: 'var(--g2)', fontFamily: 'var(--font)', cursor: 'pointer',
-  },
 };

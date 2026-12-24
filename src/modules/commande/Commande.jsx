@@ -36,7 +36,6 @@ const rayonDe = (item) => classerProduit(item?.nom, null, item?.categorie);
 // droite à l'ordinateur (commande.css). Aucun montant.
 // ─────────────────────────────────────────────────────────────────────────────
 
-const PRINT_ID = 'commande-print';
 const ONGLET_COMMANDE = 'commande';
 const ONGLET_FONDS = 'fonds';
 const cleOnglet = (etabId) => 'sc_commande_onglet_' + etabId;
@@ -397,8 +396,7 @@ const Commande = ({ user, etablissement }) => {
           (aria-labelledby de la quantité). */}
       <span id="commande-lbl-qte" hidden>Quantité</span>
       <span id="commande-lbl-unite" hidden>Unité</span>
-      <div className="commande-grille">
-        <div className="commande-cote">
+      <div className="pile">
           {/* Gros boutons : ajouter, envoyer (commande non vide). */}
           <AccueilCommande
             listeVide={commande.length === 0}
@@ -408,7 +406,7 @@ const Commande = ({ user, etablissement }) => {
             onImprimer={printList}
             onVider={viderCommande}
           />
-          <div className="commande-reperes no-print" data-commande-reperes="">
+          <div className="commande-reperes doux no-print" data-commande-reperes="">
             {ongletCommande ? (
               <>
                 <CarteRepere
@@ -439,14 +437,12 @@ const Commande = ({ user, etablissement }) => {
               </>
             ) : null}
           </div>
-        </div>
 
-        <div className="commande-corps">
           {/* Sur une ligne : la liste ouverte en pilule déroulante, la loupe,
               puis l'avancement de l'onglet (la barre est muette, le compte est
               dit par le premier repère). Dans la liste, un filet sépare
               « Ma commande », les cartes et « Fonds de cuisine ». */}
-          <div style={s.ligneEtat} className="no-print">
+          <div style={s.ligneEtat} className="commande-filtres no-print">
             {tabsPrets && (
               <SegmentedTabs
                 tabs={onglets.flatMap((o, i) => ((i === 1 || (i > 1 && i === onglets.length - 1)) ? [{ divider: true }, o] : [o]))}
@@ -466,7 +462,7 @@ const Commande = ({ user, etablissement }) => {
           </div>
 
           {ongletCommande ? (
-            <div id={PRINT_ID} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+            <div className="paire paire--large">
               {commande.length === 0 ? (
                 <Panneau style={s.empty}>
                   <div style={{ fontSize: 'var(--t3)', fontWeight: 'var(--g3)', fontFamily: 'var(--font)' }}>Rien à commander pour l'instant</div>
@@ -484,7 +480,7 @@ const Commande = ({ user, etablissement }) => {
                       <button
                         type="button"
                         aria-expanded={!isCollapsed}
-                        style={{ ...s.sectionHead, ...(isCollapsed ? s.sectionHeadSeul : null) }}
+                        style={s.sectionHead}
                         onClick={() => setCollapsed(prev => { const n = new Set(prev); n.has(group.categorie) ? n.delete(group.categorie) : n.add(group.categorie); return n; })}
                       >
                         <span style={{ display: 'inline-flex', color: 'var(--text3)' }} className="no-print">{!isCollapsed ? <ChevronDown size={16} aria-hidden="true" /> : <ChevronRight size={16} aria-hidden="true" />}</span>
@@ -494,7 +490,7 @@ const Commande = ({ user, etablissement }) => {
                       {!isCollapsed && group.items.map((item, i) => {
                         const qteVue = draftQty[item.id] !== undefined ? draftQty[item.id] : item.quantite;
                         return (
-                        <div key={item.id} style={{ ...ligneStyle({ derniere: i === group.items.length - 1 }), ...s.row }}>
+                        <div key={item.id} className="commande-rang" style={{ ...ligneStyle({ derniere: i === group.items.length - 1 }), ...s.row }}>
                           <div style={{ flex: 1, minWidth: 0 }}>
                             {editingId === item.id ? (
                               <input
@@ -558,7 +554,7 @@ const Commande = ({ user, etablissement }) => {
           ) : groupesVus.length === 0 ? (
             <Panneau style={s.empty}><div style={{ fontSize: 'var(--t2)', color: 'var(--text3)' }}>Aucun plat ni produit pour ce filtre.</div></Panneau>
           ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+            <div className="bandeaux">
               {groupesVus.map((g, i) => {
                 // Catégorie de plat (entrées, plats, desserts) posée avant son
                 // premier plat, quand la carte en a plusieurs.
@@ -580,7 +576,6 @@ const Commande = ({ user, etablissement }) => {
               })}
             </div>
           )}
-        </div>
       </div>
 
       {showAdd && <AddProductModal onClose={() => setShowAdd(false)} onAdd={addManual} />}
@@ -605,7 +600,7 @@ const GroupeProduits = ({ groupe, ouvert, onBasculer, estCochee, enCours, onTogg
       <button
         type="button"
         aria-expanded={ouvert}
-        style={{ ...s.sectionHead, ...(ouvert ? null : s.sectionHeadSeul) }}
+        style={s.sectionHead}
         onClick={onBasculer}
       >
         <span style={{ display: 'inline-flex', color: 'var(--text3)' }}>{ouvert ? <ChevronDown size={16} aria-hidden="true" /> : <ChevronRight size={16} aria-hidden="true" />}</span>
@@ -727,37 +722,32 @@ function groupByCategorie(list) {
 const s = {
   // Une seule ligne : la loupe à gauche, la barre d'avancement dans l'espace restant.
   ligneEtat: { display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 },
-  // Barre d'avancement : une piste en pilule, la part cochée à l'accent.
+  // Barre d'avancement : la part cochée à l'accent.
   progressBar: { flex: 1, minWidth: 0, height: 8, background: 'var(--piste)', borderRadius: 'var(--r-full)', overflow: 'hidden' },
   progressFill: { height: '100%', background: 'var(--accent)', borderRadius: 'var(--r-full)', transition: 'width 0.2s' },
-  // Carte d'un rayon ou d'un plat (Panneau) : sans retrait, l'en-tête et les lignes posent le leur.
-  section: { padding: 0, overflow: 'hidden' },
-  // En-tête repliable : un bouton (clavier, aria-expanded). Le filet bas passe
-  // par une ombre intérieure : avec une bordure, la règle « Plus de carrés »
-  // le prendrait pour une ligne de liste.
-  sectionHead: { display: 'flex', alignItems: 'center', gap: 8, width: '100%', minHeight: 'var(--ligne-aeree)', padding: '8px 16px', background: 'transparent', border: 'none', boxShadow: 'inset 0 -1px 0 var(--rule-soft)', cursor: 'pointer', fontFamily: 'var(--font)', textAlign: 'left', color: 'inherit' },
-  sectionHeadSeul: { boxShadow: 'none' },
-  sectionTitle: { flex: 1, fontSize: 'var(--t2)', fontWeight: 'var(--g3)', color: 'var(--text)' },
+  // Bandeau d'un rayon ou d'un plat (Panneau).
+  section: { padding: '10px 0 14px' },
+  // En-tête repliable : un bouton (clavier, aria-expanded).
+  sectionHead: { display: 'flex', alignItems: 'center', gap: 8, width: '100%', minHeight: 'var(--ligne-aeree)', padding: '8px 0', background: 'transparent', border: 'none', cursor: 'pointer', fontFamily: 'var(--font)', textAlign: 'left', color: 'inherit' },
+  sectionTitle: { flex: 1, fontSize: 'var(--t3)', fontWeight: 'var(--g3)', color: 'var(--text)' },
   groupeTitre: { flex: 1, minWidth: 0, fontSize: 'var(--t3)', fontWeight: 'var(--g3)', color: 'var(--text)' },
-  sectionCount: { fontSize: 'var(--t1)', fontWeight: 'var(--g2)', color: 'var(--text2)', background: 'var(--piste)', borderRadius: 'var(--r-full)', padding: '2px 10px', fontFamily: 'var(--font-num)', flexShrink: 0, whiteSpace: 'nowrap' },
-  // Un plat entamé : son compte passe à l'aplat sombre du choix en cours.
-  sectionCountActif: { background: 'var(--accent)', color: 'var(--on-accent)' },
-  // Catégorie de plat, posée sur la page entre les cartes.
-  categorie: { fontSize: 'var(--t2)', fontWeight: 'var(--g2)', color: 'var(--text2)', padding: '8px 4px 0' },
+  sectionCount: { fontSize: 'var(--t1)', fontWeight: 'var(--g2)', color: 'var(--text2)', fontFamily: 'var(--font-num)', flexShrink: 0, whiteSpace: 'nowrap' },
+  // Un plat entamé : son compte passe à l'encre pleine.
+  sectionCountActif: { color: 'var(--text)', fontWeight: 'var(--g3)' },
+  // Catégorie de plat, posée sur la page entre les bandeaux.
+  categorie: { fontSize: 'var(--t4)', fontWeight: 'var(--g2)', color: 'var(--text)', padding: '20px 0 10px' },
   // Titre d'une fiche dans un plat.
-  ficheTitre: { padding: '12px 16px 2px', fontSize: 'var(--t1)', fontWeight: 'var(--g2)', color: 'var(--text3)' },
-  // Ligne d'un produit : le style partagé d'une ligne de liste (ligneStyle),
-  // plus son retrait.
-  row: { padding: '6px 16px' },
-  // Produit coché : la ligne choisie de la direction (--selection).
-  rowChoisie: { background: 'var(--selection)' },
-  case: { width: 18, height: 18, cursor: 'pointer', accentColor: 'var(--accent)', flexShrink: 0, margin: 0 },
-  caseVide: { width: 18, flexShrink: 0 },
+  ficheTitre: { padding: '12px 0 2px', fontSize: 'var(--t1)', fontWeight: 'var(--g2)', color: 'var(--text3)' },
+  row: { padding: '4px 0' },
+  // Produit coché : l'encre s'efface, il est dans la commande.
+  rowChoisie: { color: 'var(--text2)' },
+  case: { width: 20, height: 20, cursor: 'pointer', accentColor: 'var(--accent-encre)', flexShrink: 0, margin: 0 },
+  caseVide: { width: 20, flexShrink: 0 },
   ligneNom: { flex: 1, minWidth: 0, fontSize: 'var(--t2)', fontWeight: 'var(--g2)', overflowWrap: 'anywhere' },
   ligneQte: { flexShrink: 0, fontSize: 'var(--t1)', color: 'var(--text2)', fontFamily: 'var(--font-num)', whiteSpace: 'nowrap' },
   rowName: { fontSize: 'var(--t2)', fontWeight: 'var(--g2)', color: 'var(--text)', overflow: 'hidden', textOverflow: 'ellipsis', cursor: 'text' },
   nameInput: { width: '100%', padding: '5px 8px', borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--champ-bord)', borderRadius: 'var(--r)', fontSize: 'var(--t2)', fontWeight: 'var(--g2)', fontFamily: 'var(--font)', background: 'var(--bg)', color: 'var(--text)', boxSizing: 'border-box', outline: 'none' },
-  tag: { marginLeft: 8, fontSize: 'var(--t1)', fontWeight: 'var(--g2)', color: 'var(--text2)', background: 'var(--piste)', borderRadius: 'var(--r-full)', padding: '1px 8px', whiteSpace: 'nowrap', display: 'inline-block' },
+  tag: { marginLeft: 8, fontSize: 'var(--t1)', fontWeight: 'var(--g2)', color: 'var(--text2)', whiteSpace: 'nowrap', display: 'inline-block' },
   qtyWrap: { display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 },
   qtyInput: { width: 70, padding: '6px 8px', borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--champ-bord)', borderRadius: 'var(--r)', fontSize: 'var(--t2)', textAlign: 'right', fontFamily: 'var(--font)', background: 'var(--surface)', color: 'var(--text)' },
   // Unité de la ligne : un champ de l'échelle, à côté de la quantité.

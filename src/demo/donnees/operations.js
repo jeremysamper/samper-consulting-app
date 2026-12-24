@@ -156,7 +156,7 @@ export const HACCP_ZONES = [
   { id: 'hz-cf1', etablissement_id: ETAB, nom: 'Chambre froide positive', type: 'froid', cible: 3, min_val: 0, max_val: 4, unite: '°C', icone: '❄', actif: true },
   { id: 'hz-cf2', etablissement_id: ETAB, nom: 'Frigo garde-manger', type: 'froid', cible: 3, min_val: 0, max_val: 4, unite: '°C', icone: '❄', actif: true },
   { id: 'hz-poisson', etablissement_id: ETAB, nom: 'Frigo poisson', type: 'froid', cible: 1, min_val: 0, max_val: 2, unite: '°C', icone: '❄', actif: true },
-  { id: 'hz-congel', etablissement_id: ETAB, nom: 'Congélateur', type: 'congelation', cible: -20, min_val: -25, max_val: -18, unite: '°C', icone: '❄', actif: true },
+  { id: 'hz-congel', etablissement_id: ETAB, nom: 'Congélateur', type: 'negatif', cible: -20, min_val: -25, max_val: -18, unite: '°C', icone: '❄', actif: true },
   { id: 'hz-bain', etablissement_id: ETAB, nom: 'Bain-marie du passe', type: 'chaud', cible: 65, min_val: 63, max_val: 80, unite: '°C', icone: '♨', actif: true },
 ].map((z) => ({ ...z, created_at: '2026-02-01T08:00:00Z', updated_at: '2026-02-01T08:00:00Z' }));
 
@@ -485,7 +485,8 @@ export function genererPointsMouvements() {
   const gens = EQUIPE.filter((u) => u.role !== 'patron');
   const out = [];
   let k = 0;
-  for (let d = -25; d <= 0; d += 1) {
+  // Trois mois de gestes : le solde couvre les cadeaux déjà commandés.
+  for (let d = -90; d <= 0; d += 1) {
     for (const u of gens) {
       if (alea() < 0.35) continue;
       const [action, libelle, pts] = actions[Math.floor(alea() * actions.length)];
@@ -562,6 +563,36 @@ export function genererAchats() {
     });
   }
   return docs;
+}
+
+// Le relevé du compte des deux dernières semaines : les factures payées (la
+// quatrième sans nom ni numéro, à confirmer), des frais bancaires sans facture,
+// et les encaissements par carte.
+export function genererBanque() {
+  const alea = graine('banque');
+  const debut = jour(-14);
+  const fin = jour(-1);
+  const lignes = [];
+  const ligne = (date, montant, contrepartie, libelle) => {
+    const n = lignes.length + 1;
+    lignes.push({
+      id: `rl-${n}`, etablissement_id: ETAB, releve_id: 'rel-1', cle: `demo-${n}`, date_operation: date, date_valeur: date,
+      montant: deuxDec(montant), devise: 'CHF', libelle, contrepartie, reference: null, document_id: null,
+      rapprochement: null, rapproche_le: null, rapproche_par: null, ignoree: false, note: null,
+    });
+  };
+  genererAchats().filter((a) => a.regle_le && a.regle_le >= debut && a.regle_le <= fin).forEach((a, i) => {
+    if (i === 3) ligne(a.regle_le, -a.total_ttc, 'Ordre e-banking', 'Paiement groupé');
+    else ligne(a.regle_le, -a.total_ttc, a.fournisseur_nom, `Facture ${a.numero}`);
+  });
+  ligne(jour(-5), -38.5, 'Banque', 'Frais de tenue de compte');
+  for (let d = -13; d <= -1; d += 3) ligne(jour(d), 9800 + alea() * 4200, 'Encaissements par carte', 'Remise du terminal');
+  const releve = {
+    id: 'rel-1', etablissement_id: ETAB, format: 'camt053', nom_fichier: 'releve-du-compte.xml', iban: 'CH93 0076 2011 6238 5295 7',
+    date_debut: debut, date_fin: fin, solde_debut: 21480.2, solde_fin: deuxDec(21480.2 + lignes.reduce((s, l) => s + l.montant, 0)),
+    nb_lignes: lignes.length, created_by: 'demo-patron', created_at: instant(fin, '17:20'),
+  };
+  return { releves: [releve], lignes };
 }
 
 export function genererVentesJour() {

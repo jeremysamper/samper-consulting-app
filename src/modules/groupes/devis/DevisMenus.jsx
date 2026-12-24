@@ -22,7 +22,7 @@ const s = {
   groupe: { ...st.sectionTitre, marginTop: 8 },
   replie: {
     display: 'flex', alignItems: 'center', gap: 8, width: '100%', minHeight: 48, padding: '8px 0',
-    background: 'transparent', borderWidth: 0, borderBottom: '1px solid var(--border)', cursor: 'pointer',
+    background: 'transparent', borderWidth: 0, cursor: 'pointer',
     fontFamily: 'var(--font)', fontSize: 'var(--t2)', fontWeight: 'var(--g2)', color: 'var(--text)', textAlign: 'left',
   },
   compte: { fontSize: 'var(--t1)', color: 'var(--text2)', fontWeight: 'var(--g1)' },
@@ -185,7 +185,7 @@ export function FenetreChoixPlat({
           )}
         </>
       ) : (
-        <p style={s.vide}>Tapez un mot pour chercher aussi dans la carte et les fiches techniques.</p>
+        <p style={s.vide}>Recherche aussi dans la carte et les fiches techniques.</p>
       )}
     </Fenetre>
   );

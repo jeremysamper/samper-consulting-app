@@ -66,7 +66,7 @@ const st = {
   zone: {
     position: 'fixed', zIndex: 1100, pointerEvents: 'none',
     left: 'var(--largeur-menu, 0px)', right: 0,
-    bottom: 'calc(88px + env(safe-area-inset-bottom, 0px))',
+    bottom: 'calc(88px + env(safe-area-inset-bottom, 0px) + var(--bas-coque, 0px))',
     display: 'flex', justifyContent: 'center', padding: '0 16px',
   },
   carte: {

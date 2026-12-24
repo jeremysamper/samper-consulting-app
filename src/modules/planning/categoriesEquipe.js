@@ -121,18 +121,6 @@ export function bilanSuppression({ groupeId, personnes, affectations, rolesOffic
   };
 }
 
-// Ordre des catégories après un déplacement d'un cran (sens -1 : monter,
-// +1 : descendre). Rend la liste des ids dans le nouvel ordre, ou null si la
-// catégorie est déjà au bord ou introuvable.
-export function ordreApresDeplacement(groupes, id, sens) {
-  const ids = (groupes || []).map((g) => g.id);
-  const i = ids.indexOf(id);
-  const j = i + sens;
-  if (i < 0 || j < 0 || j >= ids.length) return null;
-  [ids[i], ids[j]] = [ids[j], ids[i]];
-  return ids;
-}
-
 // Les écritures d'ordre à faire pour poser un ordre : [{ id, ordre }] pour les
 // seules catégories dont le rang change (ordre 1, 2, 3...).
 export function ecrituresOrdre(groupes, ids) {

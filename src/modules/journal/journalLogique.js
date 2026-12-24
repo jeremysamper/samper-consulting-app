@@ -50,22 +50,6 @@ export function champsChanges(lignes) {
   return [...vus];
 }
 
-// « nom, prix de vente et allergènes »
-export function listeEnMots(mots) {
-  if (!mots.length) return '';
-  if (mots.length === 1) return mots[0];
-  return `${mots.slice(0, -1).join(', ')} et ${mots[mots.length - 1]}`;
-}
-
-// Ce qui a changé, en une phrase : « nom et prix de vente changés ». Une
-// création ou une suppression n'a pas de champ à dire.
-export function phraseChangement(operation, lignes) {
-  if (operation !== 'UPDATE') return '';
-  const mots = champsChanges(lignes);
-  if (!mots.length) return '';
-  return `${listeEnMots(mots)} ${mots.length > 1 ? 'changés' : 'changé'}`;
-}
-
 // Le mot d'une action selon le nombre : « modifications » (7 modifications),
 // « Modification » (une seule). Le nombre s'écrit à part, dans son nœud.
 export function motAction(operation, n) {

@@ -36,12 +36,10 @@ import path from 'node:path';
 
 const ROOT = process.argv[2] || 'src';
 
-// Hors du périmètre de ce contrôle (décisions de Jérémy) : le Spa a son propre
-// système visuel, le KDS a son chantier, la FAQ est en pause, la page publique
-// de réservation est à part.
-const EXCLUS = [
-  'modules/spa/', 'modules/kds/', 'modules/faq/', 'reservation/',
-];
+// Hors du périmètre de ce contrôle (décision de Jérémy) : la FAQ, en pause.
+// Le Spa, le KDS et la réservation en ligne en sont sortis le 23.12.2026 : ils
+// suivent la direction de l'app.
+const EXCLUS = ['modules/faq/'];
 // Fichiers en attente : modifiés sans commit dans le worktree
 // fix/exports-sans-capitales (sharp-greider-871ed9). Leurs sites sont listés
 // sans faire échouer le contrôle ; à corriger puis à retirer d'ici quand ce

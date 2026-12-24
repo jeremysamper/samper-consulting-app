@@ -1,9 +1,10 @@
 import React from 'react';
 import { matriceQr } from '../../../services/qrFacture.js';
 
-// Un QR en SVG qui porte une adresse (même dessin que QrBon.jsx). Encre du
-// texte sur la surface ; à l'impression, la feuille d'export remet les jetons
-// en couleurs fixes.
+// Un QR en SVG qui porte une adresse (même dessin que QrBon.jsx). Encre
+// foncée sur fond clair dans les deux thèmes (--qr-*) : un téléphone lit mal un
+// QR inversé ; à l'impression, la feuille d'export remet les jetons en couleurs
+// fixes.
 export default function QrLien({ texte, taille = 184, label = 'QR' }) {
   const [chemin, setChemin] = React.useState(null);
   React.useEffect(() => {
@@ -29,9 +30,9 @@ export default function QrLien({ texte, taille = 184, label = 'QR' }) {
       viewBox={`0 0 ${chemin.n} ${chemin.n}`}
       role="img"
       aria-label={label}
-      style={{ display: 'block', background: 'var(--surface)', borderRadius: 'var(--r-sm)', shapeRendering: 'crispEdges' }}
+      style={{ display: 'block', background: 'var(--qr-fond)', borderRadius: 'var(--r-sm)', shapeRendering: 'crispEdges' }}
     >
-      <path d={chemin.d} fill="var(--text)" />
+      <path d={chemin.d} fill="var(--qr-encre)" />
     </svg>
   );
 }

@@ -16,6 +16,11 @@ const PREFIXE = 'sc_recipe_draft_';
 // Lu aussi par le passage à jouanet.com (DemenagementJouanet), qui compte les brouillons.
 export const PREFIXE_BROUILLON = PREFIXE;
 
+// La base rend les clés d'un objet dans son ordre à elle : l'empreinte les trie.
+const clesTriees = (cle, v) => (v && typeof v === 'object' && !Array.isArray(v)
+  ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1)))
+  : v);
+
 // Champs significatifs d'une recette (comparaison conflit / brouillon).
 export function empreinteRecette(r) {
   if (!r) return '';
@@ -26,7 +31,7 @@ export function empreinteRecette(r) {
     allergenesIds: r.allergenesIds || [], notesConsultant: r.notesConsultant || '',
     dressage: r.dressage || '', conservation: r.conservation || '',
     photoUrl: r.photoUrl || null, ingredients: r.ingredients || [], etapes: r.etapes || [],
-  });
+  }, clesTriees);
 }
 
 const stockage = () => {

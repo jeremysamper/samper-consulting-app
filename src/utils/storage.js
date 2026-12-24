@@ -44,7 +44,14 @@ export const UI_STORAGE_KEYS = {
   iconTipAck: 'sc_icon_tip_ack',
   // Ordre de la liste des réservations à côté du plan de salle : 'heure'
   // (d'origine) ou 'etat'. Préférence de l'appareil.
-  resaListeOrdre: 'sc_resa_liste_ordre'
+  resaListeOrdre: 'sc_resa_liste_ordre',
+  // '1' : quelqu'un a déjà tapé une quantité dans une fiche recette sur cet
+  // appareil ; la phrase qui le propose ne s'y affiche plus.
+  recetteQuantite: 'sc_recette_quantite',
+  // Page des réglages : les derniers réglages ouverts sur cet appareil (ids),
+  // et les conseils masqués ({ établissement: [ids] }).
+  reglagesRecents: 'sc_reglages_recents',
+  reglagesMasques: 'sc_reglages_masques'
 };
 
 export function readJson(key, fallback = null) {

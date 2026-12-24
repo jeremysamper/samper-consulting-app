@@ -44,9 +44,9 @@ export default function SectionReglagesFichesSalle({ etablissement }) {
 
   return (
     <div style={ui.liste} data-section-reglages="fiches_salle">
-      <Ligne colonne titre="Qui valide une fiche" aide="Ces rôles publient une fiche. Les autres rôles qui rédigent les fiches les laissent en brouillon.">
+      <Ligne colonne titre="Validation des fiches" aide="Rôles qui publient une fiche. Les autres la laissent en brouillon.">
         <ChoixMultiple
-          label="Qui valide une fiche"
+          label="Validation des fiches"
           options={ROLES_VALIDEURS}
           valeurs={valideurs}
           desactive={enCours}
@@ -60,7 +60,7 @@ export default function SectionReglagesFichesSalle({ etablissement }) {
         <CaseReglage libelle="Montrer les brouillons à la salle" aide="Ils portent la mention « Brouillon »." coche={reglages.brouillons_visibles_salle} desactive={enCours}
           onChange={(v) => ecrire({ brouillons_visibles_salle: v })} />
       </Ligne>
-      <Ligne colonne derniere titre="Ce que la salle voit" aide="Les champs montrés à la salle sur chaque fiche. Ceux qui rédigent les fiches voient toujours tout.">
+      <Ligne colonne titre="Champs visibles en salle" aide="Champs affichés en salle. Les rédacteurs voient toujours tout.">
         {CHAMPS.map((c) => (
           <CaseReglage key={c.id} libelle={c.libelle} aide={c.aide} coche={reglages.champs[c.id]} desactive={enCours}
             onChange={(v) => ecrire({ champs: { ...reglages.champs, [c.id]: v } })} />

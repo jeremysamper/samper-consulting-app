@@ -353,7 +353,7 @@ export function haussesPrix(docs, { seuilPct = SEUIL_HAUSSE_DEFAUT, depuis = nul
 }
 
 // Échéancier des factures non réglées, en TTC (le montant à payer, comme
-// « Je règle les factures ») ; une facture sans TTC est comptée à part.
+// « Régler les factures ») ; une facture sans TTC est comptée à part.
 export const TRANCHES = [
   { id: 'retard', label: 'En retard' },
   { id: 'semaine', label: 'Cette semaine' },

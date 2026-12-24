@@ -8,7 +8,7 @@
 // (recettes, plats + plat_recettes + carte_plats, fiches_salle).
 // ─────────────────────────────────────────────────────────────
 import { normalizeSearch } from '../../utils/searchText.js';
-import { grouperParCategorie } from '../../utils/categoriesPlat.js';
+import { grouperParCategorie, platCatRank } from '../../utils/categoriesPlat.js';
 import { partitionAllergenes, sortAllergenes } from '../../utils/allergenes.js';
 
 // Catégories de préparations techniques : sauces, fonds, bases, garnitures,
@@ -137,22 +137,27 @@ export function platsAEcrire(recette, plats) {
   });
 }
 
-// Section unique des préparations techniques dans la bibliothèque de Cartes &
-// Recettes :
-// une section par catégorie technique alignait un titre par fiche (« Bases »,
-// « Fonds », « Sauces », une fiche chacune). Chaque vignette garde sa
-// catégorie écrite sur elle.
-export const SECTION_PREPARATIONS = 'Préparations de base';
+// Ordre des préparations de base entre elles, celui où la cuisine les prépare ;
+// une autre catégorie passe après, dans l'ordre du service.
+const ORDRE_BASES = ['fond', 'base', 'sauce', 'preparation', 'garniture'];
+export const rangPreparation = (categorie) => {
+  if (!estCategorieTechnique(categorie)) return ORDRE_BASES.length + platCatRank(categorie);
+  const c = normalizeSearch(categorie).trim();
+  return ORDRE_BASES.findIndex((b) => c.startsWith(b));
+};
 
-// Sections de la bibliothèque : les fiches servies par catégorie,
-// dans l'ordre de service, puis les préparations de base en dernier.
+// Sections de la bibliothèque : les fiches servies par catégorie, dans l'ordre
+// de service, puis les préparations de base (fonds, sauces, garnitures), une
+// section chacune : les titres se rangent en colonnes, ils ne coûtent plus une
+// rangée, et une sauce se cherche sous « Sauces ».
 export function sectionsDeFiches(fiches) {
   const servies = [];
   const techniques = [];
   (fiches || []).forEach((r) => (estCategorieTechnique(r?.categorie) ? techniques : servies).push(r));
-  const sections = grouperParCategorie(servies);
-  if (techniques.length) sections.push([SECTION_PREPARATIONS, techniques]);
-  return sections;
+  return [
+    ...grouperParCategorie(servies),
+    ...grouperParCategorie(techniques).sort((a, b) => rangPreparation(a[0]) - rangPreparation(b[0]) || a[0].localeCompare(b[0], 'fr')),
+  ];
 }
 
 // Plats actifs à compléter : sans fiche visible (raison « sansFiche »), ou

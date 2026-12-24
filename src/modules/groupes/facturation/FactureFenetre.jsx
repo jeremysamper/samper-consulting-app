@@ -88,7 +88,7 @@ export default function FactureFenetre({ facture, ctx, onClose }) {
 
   async function annuler() {
     if (siens.length) { notify('Cette facture a des paiements : supprimez-les ou saisissez un remboursement avant de l\'annuler.', 'warning'); return; }
-    const motif = window.prompt(`Annuler la facture ${f.numero} ? Elle reste dans le suivi, barrée. Motif :`, '');
+    const motif = window.prompt(`Annuler la facture ${f.numero} ? Gardée dans le suivi, barrée. Motif :`, '');
     if (motif === null) return;
     const r = await facturation.annulerFacture(f.id, motif);
     if (r.error) notify(r.error, 'error'); else notify('Facture annulée.', 'success');
@@ -158,7 +158,7 @@ export default function FactureFenetre({ facture, ctx, onClose }) {
         sections={[{ items: [
           f.statut === 'emise' ? { titre: 'Envoyer par e-mail', detail: 'Brouillon Gmail préécrit, et le PDF à joindre', onClick: () => envoyer('facture') } : null,
           f.statut === 'emise' && e.reste > 0 ? { titre: 'Relancer le client', detail: f.relances?.length ? `${f.relances.length} relance${f.relances.length > 1 ? 's' : ''} déjà envoyée${f.relances.length > 1 ? 's' : ''}` : 'Rappel préécrit, avec le reste à payer', onClick: () => envoyer('relance') } : null,
-          f.statut === 'emise' ? { titre: 'Annuler la facture', detail: 'Elle reste dans le suivi, barrée', danger: true, onClick: annuler } : null,
+          f.statut === 'emise' ? { titre: 'Annuler la facture', detail: 'Gardée dans le suivi, barrée', danger: true, onClick: annuler } : null,
           ctx.user?.role === 'consultant' && !siens.length ? { titre: 'Supprimer la facture', detail: 'Réservé au consultant, pour un essai', danger: true, onClick: supprimer } : null,
         ] }]} />
       <button type="button" style={st.primaire} onClick={pdf} disabled={enCours}>PDF</button>
@@ -173,7 +173,7 @@ export default function FactureFenetre({ facture, ctx, onClose }) {
           {f.dateFacture && !prevue && <span style={sf.remarque}>Du <span data-no-translate>{dateFr(f.dateFacture)}</span></span>}
           {f.envoyeeLe && <span style={sf.remarque}>Envoyée le <span data-no-translate>{dateFr(String(f.envoyeeLe).slice(0, 10))}</span></span>}
           {f.relances?.length > 0 && <span style={sf.remarque}>Relancée le <span data-no-translate>{dateFr(f.relances[f.relances.length - 1])}</span></span>}
-          {f.statut === 'annulee' && f.motifAnnulation && <span style={sf.remarque}>Motif : {f.motifAnnulation}</span>}
+          {f.statut === 'annulee' && f.motifAnnulation && <span style={sf.remarque}>Motif&nbsp;: {f.motifAnnulation}</span>}
         </div>
 
         {prevue ? (
@@ -219,7 +219,7 @@ export default function FactureFenetre({ facture, ctx, onClose }) {
                   <input style={sf.champ} type="date" value={echeance} onChange={(ev) => setEcheance(ev.target.value)} />
                 </Champ>
                 {echeance !== (f.echeance || '') && <button type="button" style={st.secondaire} onClick={changerEcheance}>Changer l'échéance</button>}
-                <span style={{ ...sf.remarque, alignSelf: 'center' }}>Paiement prévu : {labelMode(f.modePrevu).toLowerCase()}</span>
+                <span style={{ ...sf.remarque, alignSelf: 'center' }}>Paiement prévu&nbsp;: {labelMode(f.modePrevu).toLowerCase()}</span>
               </div>
             )}
 
@@ -232,7 +232,7 @@ export default function FactureFenetre({ facture, ctx, onClose }) {
             </div>
             {siens.length === 0 && <div style={sf.remarque}>Aucun paiement saisi.</div>}
             {siens.map((p) => (
-              <div key={p.id} style={{ display: 'flex', alignItems: 'center', gap: 12, minHeight: 48, borderBottomWidth: 1, borderBottomStyle: 'solid', borderBottomColor: 'var(--rule-soft)' }}>
+              <div key={p.id} style={{ display: 'flex', alignItems: 'center', gap: 12, minHeight: 48 }}>
                 <span style={{ flex: '1 1 auto', minWidth: 0 }}>
                   <span style={{ display: 'block', fontSize: 'var(--t2)' }}>
                     <span data-no-translate>{dateFr(p.datePaiement)}</span>, {labelMode(p.mode)}
@@ -263,7 +263,7 @@ export default function FactureFenetre({ facture, ctx, onClose }) {
                     <input style={sf.champ} value={paiement.reference} onChange={(ev) => setPaiement((p) => ({ ...p, reference: ev.target.value }))} />
                   </Champ>
                 </div>
-                <button type="button" style={{ ...st.secondaire, alignSelf: 'flex-start' }} onClick={encaisser} disabled={enCours}>Enregistrer le paiement</button>
+                <button type="button" style={{ ...st.secondaire, alignSelf: 'flex-start', marginLeft: -8 }} onClick={encaisser} disabled={enCours}>Enregistrer le paiement</button>
               </div>
             )}
           </>

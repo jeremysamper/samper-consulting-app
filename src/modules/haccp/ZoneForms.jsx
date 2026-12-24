@@ -1,14 +1,28 @@
 import React from 'react';
 import { alertLegacy } from '../../legacy/legacyApi.js';
 import { CRENEAU_LABELS, CTRL_TYPES, FREQ_OPTIONS, ZONE_TYPES } from './HACCP.constants.js';
-import { hcfg, hs } from './HACCP.styles.js';
+import { hs } from './HACCP.styles.js';
 import { heureEnMinutes } from './HACCP.utils.js';
 import { JOURS_SEMAINE } from './JoursCreneau.jsx';
 import { ChoixMultiple } from '../compte/sections/reglagesMaisonUi.jsx';
+import { LigneInterrupteur } from '../roles/Interrupteur.jsx';
+import { Btn } from '../../components/ui/index.jsx';
 
 const TOUS_LES_JOURS = [1, 2, 3, 4, 5, 6, 7];
 
-export const ZoneForm = ({ zone, onSave, onCancel }) => {
+// Un réglage oui ou non d'un formulaire : sa phrase, puis l'interrupteur.
+// Le pied d'un formulaire : supprimer à gauche, annuler, puis enregistrer.
+function PiedForm({ onDelete, onCancel, onSave, libelle }) {
+  return (
+    <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '6px 18px', justifyContent: 'flex-end', marginTop: 20 }}>
+      {onDelete && <Btn variant="danger" onClick={onDelete} style={{ marginRight: 'auto' }}>Supprimer</Btn>}
+      <Btn onClick={onCancel}>Annuler</Btn>
+      <Btn variant="primary" onClick={onSave}>{libelle}</Btn>
+    </div>
+  );
+}
+
+export const ZoneForm = ({ zone, onSave, onDelete, onCancel }) => {
   const [f, setF] = React.useState(zone || { nom:'', type:'froid', cible:'', min:'', max:'', unite:'°C', icone:'❄', actif:true });
 
   const handleSave = () => {
@@ -48,9 +62,9 @@ export const ZoneForm = ({ zone, onSave, onCancel }) => {
             </div>
 
             {/* Températures */}
-            <div data-cadre="" style={{background:'var(--zone)',border:'1px solid var(--rule-soft)',borderRadius: 'var(--r)',padding:'14px'}}>
-              <div style={{fontSize: 'var(--t1)',fontWeight: 'var(--g3)',color:'var(--text2)',marginBottom:12}}>Plage de conformité</div>
-              <div style={{display:'grid',gridTemplateColumns:'1fr 1fr 1fr 80px',gap:10}}>
+            <div>
+              <div style={hs.rubrique}>Plage de conformité</div>
+              <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit, minmax(104px, 1fr))',gap:10}}>
                 <div style={hs.field}>
                   <label style={hs.fLabel}>Cible *</label>
                   <input type="number" step="0.5" style={hs.fInput} placeholder="ex. 4"
@@ -63,7 +77,7 @@ export const ZoneForm = ({ zone, onSave, onCancel }) => {
                 </div>
                 <div style={hs.field}>
                   <label style={hs.fLabel}>Max autorisé</label>
-                  <input type="number" step="0.5" style={hs.fInput} placeholder="ex. 6 (vide = aucun)"
+                  <input type="number" step="0.5" style={hs.fInput} placeholder="Vide = aucun"
                     value={f.max??''} onChange={e=>setF({...f,max:e.target.value})}/>
                 </div>
                 <div style={hs.field}>
@@ -75,26 +89,18 @@ export const ZoneForm = ({ zone, onSave, onCancel }) => {
               </div>
               {/* Aperçu plage */}
               {f.cible !== '' && (
-                <div style={{marginTop:10,padding:'8px 12px',background:'var(--surface)',borderRadius: 'var(--r)',fontSize: 'var(--t1)',color:'var(--text2)',display:'flex',gap:16}}>
-                  <span>Cible : <strong style={{color: 'var(--lien)'}}>{f.cible}{f.unite}</strong></span>
-                  <span>Plage : <strong>[{f.min!==''?f.min:'-'} ; {f.max!==''?f.max:'+∞'}]{f.unite}</strong></span>
+                <div style={{marginTop:10,fontSize: 'var(--t2)',color:'var(--text2)',display:'flex',flexWrap:'wrap',gap:'4px 16px'}}>
+                  <span>Cible : <strong style={{color: 'var(--text)'}}>{f.cible}{f.unite}</strong></span>
+                  <span>Plage : <strong style={{color: 'var(--text)'}}>{f.min!==''?f.min:'-'} à {f.max!==''?f.max:'+∞'}{f.unite}</strong></span>
                 </div>
               )}
             </div>
 
             {/* Actif */}
-            <div style={{display:'flex',alignItems:'center',gap:10}}>
-              <div style={{...hcfg.toggle,background:f.actif?'var(--accent)':'var(--border)'}} onClick={()=>setF({...f,actif:!f.actif})}>
-                <div style={{...hcfg.toggleThumb,left:f.actif?'calc(100% - 20px)':'2px'}}/>
-              </div>
-              <span style={{fontSize: 'var(--t2)',color:'var(--text)',fontWeight: 'var(--g2)'}}>Zone active (visible dans les relevés)</span>
-            </div>
+            <LigneInterrupteur checked={f.actif} onChange={()=>setF({...f,actif:!f.actif})} label="Zone active">Zone active (visible dans les relevés)</LigneInterrupteur>
           </div>
 
-          <div style={{display:'flex',gap:10,justifyContent:'flex-end',marginTop:20}}>
-            <button style={hs.cancelBtn} onClick={onCancel}>Annuler</button>
-            <button style={hs.saveBtn} onClick={handleSave}>{zone?.id ? 'Enregistrer' : 'Ajouter la zone'}</button>
-          </div>
+          <PiedForm onDelete={zone?.id ? onDelete : null} onCancel={onCancel} onSave={handleSave} libelle={zone?.id ? 'Enregistrer' : 'Ajouter la zone'} />
         </div>
       </div>
     </div>
@@ -102,7 +108,7 @@ export const ZoneForm = ({ zone, onSave, onCancel }) => {
 };
 
 // ─── Formulaire contrôle (add/edit) ───
-export const CtrlForm = ({ ctrl, onSave, onCancel }) => {
+export const CtrlForm = ({ ctrl, onSave, onDelete, onCancel }) => {
   const [f, setF] = React.useState(ctrl || { label:'', type:'hygiene', frequence:'Quotidien', actif:true, description:'' });
 
   const handleSave = () => {
@@ -144,17 +150,9 @@ export const CtrlForm = ({ ctrl, onSave, onCancel }) => {
                 placeholder="Détail du contrôle, méthode, seuils attendus…"
                 value={f.description||''} onChange={e=>setF({...f,description:e.target.value})}/>
             </div>
-            <div style={{display:'flex',alignItems:'center',gap:10}}>
-              <div style={{...hcfg.toggle,background:f.actif?'var(--accent)':'var(--border)'}} onClick={()=>setF({...f,actif:!f.actif})}>
-                <div style={{...hcfg.toggleThumb,left:f.actif?'calc(100% - 20px)':'2px'}}/>
-              </div>
-              <span style={{fontSize: 'var(--t2)',color:'var(--text)',fontWeight: 'var(--g2)'}}>Contrôle actif</span>
-            </div>
+            <LigneInterrupteur checked={f.actif} onChange={()=>setF({...f,actif:!f.actif})} label="Contrôle actif">Contrôle actif</LigneInterrupteur>
           </div>
-          <div style={{display:'flex',gap:10,justifyContent:'flex-end',marginTop:20}}>
-            <button style={hs.cancelBtn} onClick={onCancel}>Annuler</button>
-            <button style={hs.saveBtn} onClick={handleSave}>{ctrl?.id ? 'Enregistrer' : 'Ajouter le contrôle'}</button>
-          </div>
+          <PiedForm onDelete={ctrl?.id ? onDelete : null} onCancel={onCancel} onSave={handleSave} libelle={ctrl?.id ? 'Enregistrer' : 'Ajouter le contrôle'} />
         </div>
       </div>
     </div>
@@ -165,7 +163,7 @@ export const CtrlForm = ({ ctrl, onSave, onCancel }) => {
 // L'unicité de l'heure est garantie en base (uq_haccp_creneaux_etab_heure) ;
 // on la vérifie aussi ici pour rendre un message lisible plutôt qu'une erreur
 // Postgres brute en pleine configuration.
-export const CreneauForm = ({ creneau, creneaux = [], onSave, onCancel }) => {
+export const CreneauForm = ({ creneau, creneaux = [], onSave, onDelete, onCancel }) => {
   const [f, setF] = React.useState(() => {
     const base = creneau || { label: '', heure: '', actif: true };
     // Sans jours réglés, le créneau vaut chaque jour : les sept sont choisis.
@@ -196,26 +194,19 @@ export const CreneauForm = ({ creneau, creneaux = [], onSave, onCancel }) => {
               <label style={hs.fLabel}>Nom de la tournée *</label>
               <input style={hs.fInput} placeholder="ex. Ouverture, Avant service du soir…"
                 value={f.label} onChange={e => setF({ ...f, label: e.target.value })} />
-              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 4 }}>
+              <div className="mots" role="group" aria-label="Noms proposés">
                 {CRENEAU_LABELS.map(l => (
-                  <button key={l} onClick={() => setF({ ...f, label: l })}
-                    style={{
-                      padding: '5px 10px', fontSize: 'var(--t1)', borderRadius: 'var(--r)', cursor: 'pointer', fontFamily: 'var(--font)',
-                      borderWidth: 1, borderStyle: 'solid', borderColor: f.label === l ? 'var(--onglet)' : 'var(--btn-bord)',
-                      background: f.label === l ? 'var(--selection)' : 'var(--btn-fond)',
-                      color: f.label === l ? 'var(--text)' : 'var(--btn-texte)',
-                    }}>{l}</button>
+                  <button key={l} type="button" aria-pressed={f.label === l} onClick={() => setF({ ...f, label: l })}>{l}</button>
                 ))}
               </div>
             </div>
 
             <div style={hs.field}>
               <label style={hs.fLabel}>Heure prévue *</label>
-              <input type="time" style={{ ...hs.fInput, fontSize: 'var(--t3)', fontWeight: 'var(--g3)', textAlign: 'center', color: 'var(--lien)' }}
+              <input type="time" style={{ ...hs.fInput, fontSize: 'var(--t3)', maxWidth: 180 }}
                 value={f.heure} onChange={e => setF({ ...f, heure: e.target.value })} />
               <div style={{ fontSize: 'var(--t1)', color: 'var(--text2)', lineHeight: 1.4 }}>
-                Heure locale de l'établissement. Elle sert à pré-remplir la saisie et
-                à lister ce qui reste à relever : un relevé hors créneau reste possible.
+                Un relevé reste possible à une autre heure.
               </div>
             </div>
 
@@ -223,22 +214,14 @@ export const CreneauForm = ({ creneau, creneaux = [], onSave, onCancel }) => {
               <span style={hs.fLabel}>Jours de relevé</span>
               <ChoixMultiple label="Jours de relevé" options={JOURS_SEMAINE} valeurs={f.jours} onChange={(jours) => setF({ ...f, jours })} />
               <div style={{ fontSize: 'var(--t1)', color: 'var(--text2)', lineHeight: 1.4 }}>
-                Les jours où cette tournée est attendue. Les autres jours, elle n'est pas comptée comme manquante.
+                Jours où ce relevé est attendu.
               </div>
             </div>
 
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-              <div style={{ ...hcfg.toggle, background: f.actif ? 'var(--accent)' : 'var(--border)' }} onClick={() => setF({ ...f, actif: !f.actif })}>
-                <div style={{ ...hcfg.toggleThumb, left: f.actif ? 'calc(100% - 20px)' : '2px' }} />
-              </div>
-              <span style={{ fontSize: 'var(--t2)', color: 'var(--text)', fontWeight: 'var(--g2)' }}>Créneau actif (proposé à la saisie)</span>
-            </div>
+            <LigneInterrupteur checked={f.actif} onChange={() => setF({ ...f, actif: !f.actif })} label="Créneau actif">Créneau actif (proposé à la saisie)</LigneInterrupteur>
           </div>
 
-          <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end', marginTop: 20 }}>
-            <button style={hs.cancelBtn} onClick={onCancel}>Annuler</button>
-            <button style={hs.saveBtn} onClick={handleSave}>{creneau?.id ? 'Enregistrer' : 'Ajouter le créneau'}</button>
-          </div>
+          <PiedForm onDelete={creneau?.id ? onDelete : null} onCancel={onCancel} onSave={handleSave} libelle={creneau?.id ? 'Enregistrer' : 'Ajouter le créneau'} />
         </div>
       </div>
     </div>

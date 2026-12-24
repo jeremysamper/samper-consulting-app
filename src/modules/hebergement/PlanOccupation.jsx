@@ -1,6 +1,5 @@
 import React from 'react';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
-import { Btn } from '../../components/ui/index.jsx';
+import { NavPeriode } from '../../components/ui/index.jsx';
 import { zurichAjouterJours } from '../../utils/zurichTime.js';
 import { STATUTS_SEJOUR, dateCourte, libelleDe } from './hotelData.js';
 import { LigneSejour, Liste, Vide, h } from './hotelUi.jsx';
@@ -19,9 +18,9 @@ const JOURS = ['Dim', 'Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam'];
 const jourDe = (iso) => new Date(`${iso}T12:00:00Z`).getUTCDay();
 
 const TEINTES = {
-  en_maison: { background: 'var(--success-bg)', color: 'var(--success-text)' },
+  en_maison: { background: 'var(--accent)', color: 'var(--on-accent)' },
   prevu: { background: 'var(--info-bg)', color: 'var(--info-text)' },
-  parti: { background: 'var(--piste)', color: 'var(--text3)' },
+  parti: { background: 'var(--piste)', color: 'var(--text2)' },
 };
 
 export default function PlanOccupation({ chambres, sejours, aujourdhui, peutGerer, onOuvrirSejour, onCaseLibre }) {
@@ -32,7 +31,7 @@ export default function PlanOccupation({ chambres, sejours, aujourdhui, peutGere
   const actives = chambres.filter((c) => c.actif);
 
   if (!actives.length) {
-    return <Vide>Aucune chambre n'est encore créée. Les chambres se règlent dans les réglages.</Vide>;
+    return <Vide>Aucune chambre. Ajoutez-les dans les réglages.</Vide>;
   }
 
   const lignes = lignesDuPlan({ chambres, sejours, debut, n, aujourdhui });
@@ -41,28 +40,17 @@ export default function PlanOccupation({ chambres, sejours, aujourdhui, peutGere
   const idNuit = (iso) => `${uid}-nuit-${iso}`;
 
   return (
-    <div className="hotel-plan" style={{ display: 'flex', flexDirection: 'column', gap: 12, minWidth: 0, maxWidth: '100%' }}>
-      <div style={s.periode}>
-        <div style={s.periodeGroupe}>
-        <button type="button" className="hotel-plan-fleche" aria-label="Semaine précédente" onClick={() => setDebut((d) => zurichAjouterJours(d, -PAS))}>
-          <span className="hotel-plan-fleche-rond"><ChevronLeft size={20} strokeWidth={1.75} aria-hidden="true" /></span>
-        </button>
-        <div style={s.periodeTexte}>
-          <span>Nuits du</span> <span data-no-translate>{dateCourte(nuits[0])}</span> <span>jusqu'au</span> <span data-no-translate>{dateCourte(nuits[n - 1])}</span>
-        </div>
-        <button type="button" className="hotel-plan-fleche" aria-label="Semaine suivante" onClick={() => setDebut((d) => zurichAjouterJours(d, PAS))}>
-          <span className="hotel-plan-fleche-rond"><ChevronRight size={20} strokeWidth={1.75} aria-hidden="true" /></span>
-        </button>
-        </div>
-        {debut !== aujourdhui && (
-          <Btn variant="ghost" onClick={() => setDebut(aujourdhui)} style={{ minHeight: 44 }}>Aujourd'hui</Btn>
-        )}
-      </div>
+    <div className="hotel-plan">
+      <NavPeriode
+        titre={<><span>Du</span> <span data-no-translate>{dateCourte(nuits[0]).slice(0, 5)}</span> <span>au</span> <span data-no-translate>{dateCourte(nuits[n - 1])}</span></>}
+        precedent="Semaine précédente" suivant="Semaine suivante"
+        onPrecedent={() => setDebut((d) => zurichAjouterJours(d, -PAS))} onSuivant={() => setDebut((d) => zurichAjouterJours(d, PAS))}
+        onAujourdhui={debut !== aujourdhui ? () => setDebut(aujourdhui) : undefined}
+      />
 
-      <div data-cadre="" style={{ ...h.carte, padding: '8px 0' }}>
         {/* Nœuds des noms accessibles composés (aria-labelledby), masqués à la vue. */}
-        <span id={`${uid}-creer`} className="hotel-plan-masque">Créer un séjour, chambre</span>
-        {nuits.map((iso) => <span key={iso} id={idNuit(iso)} className="hotel-plan-masque" data-no-translate>{dateCourte(iso)}</span>)}
+        <span id={`${uid}-creer`} className="hotel-masque">Créer un séjour, chambre</span>
+        {nuits.map((iso) => <span key={iso} id={idNuit(iso)} className="hotel-masque" data-no-translate>{dateCourte(iso)}</span>)}
 
         <div className="hotel-plan-defile" data-defilement-natif="">
           <table>
@@ -127,12 +115,12 @@ export default function PlanOccupation({ chambres, sejours, aujourdhui, peutGere
                             onClick={() => onOuvrirSejour(sej)}
                           >
                             <span style={s.nomBarre} data-no-translate>{sej.nomHote}</span>
-                            <span className="hotel-plan-masque"> </span>
-                            <span className="hotel-plan-masque" data-no-translate>{dateCourte(sej.arrivee)}</span>
-                            <span className="hotel-plan-masque"> </span>
-                            <span className="hotel-plan-masque" data-no-translate>{dateCourte(sej.depart)}</span>
-                            <span className="hotel-plan-masque"> </span>
-                            <span className="hotel-plan-masque">{libelleDe(STATUTS_SEJOUR, sej.statut)}</span>
+                            <span className="hotel-masque"> </span>
+                            <span className="hotel-masque" data-no-translate>{dateCourte(sej.arrivee)}</span>
+                            <span className="hotel-masque"> </span>
+                            <span className="hotel-masque" data-no-translate>{dateCourte(sej.depart)}</span>
+                            <span className="hotel-masque"> </span>
+                            <span className="hotel-masque">{libelleDe(STATUTS_SEJOUR, sej.statut)}</span>
                           </button>
                         </td>
                       );
@@ -153,19 +141,11 @@ export default function PlanOccupation({ chambres, sejours, aujourdhui, peutGere
             </tfoot>
           </table>
         </div>
-      </div>
 
-      <div style={s.legende}>
+      <div className="hotel-plan-legende">
         {['en_maison', 'prevu', 'parti'].map((st) => (
-          <span key={st} style={s.legendeItem}>
-            <span aria-hidden="true" style={{ ...s.point, background: TEINTES[st].color }} />
-            <span>{libelleDe(STATUTS_SEJOUR, st)}</span>
-          </span>
+          <span key={st}><span aria-hidden="true" style={{ background: TEINTES[st].background }} /><span>{libelleDe(STATUTS_SEJOUR, st)}</span></span>
         ))}
-        <span style={s.legendeItem}>
-          <span aria-hidden="true" style={{ ...s.point, borderRadius: 0, background: 'var(--piste)', borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--rule-soft)' }} />
-          <span>Hors service</span>
-        </span>
       </div>
 
       {orphelins.length > 0 && (
@@ -181,17 +161,11 @@ export default function PlanOccupation({ chambres, sejours, aujourdhui, peutGere
 }
 
 const s = {
-  periode: { display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', minWidth: 0 },
-  periodeGroupe: { display: 'flex', alignItems: 'center', gap: 8, minWidth: 0, flex: '0 1 auto' },
-  periodeTexte: { minWidth: 0, lineHeight: 1.35, fontSize: 'var(--t2)', fontWeight: 'var(--g2)', color: 'var(--text)', fontVariantNumeric: 'tabular-nums' },
   jour: { display: 'block', fontSize: 'var(--t1)', fontWeight: 'var(--g2)', color: 'var(--text2)' },
   quantieme: { display: 'block', fontSize: 'var(--t2)', fontWeight: 'var(--g2)', color: 'var(--text)', fontVariantNumeric: 'tabular-nums' },
   numero: { display: 'block', fontSize: 'var(--t2)', fontWeight: 'var(--g2)', fontVariantNumeric: 'tabular-nums' },
-  categorie: { display: 'block', fontSize: 'var(--t1)', fontWeight: 'var(--g1)', color: 'var(--text3)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
-  horsService: { display: 'block', fontSize: 'var(--t1)', fontWeight: 'var(--g2)', color: 'var(--text3)', lineHeight: 1.25 },
+  categorie: { display: 'block', fontSize: 'var(--t1)', fontWeight: 'var(--g1)', color: 'var(--text2)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
+  horsService: { display: 'block', fontSize: 'var(--t1)', fontWeight: 'var(--g2)', color: 'var(--danger-text)', lineHeight: 1.25 },
   nomBarre: { display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', minWidth: 0 },
   libre: { fontFamily: 'var(--font-num)', fontWeight: 'var(--g-chiffre)', fontSize: 'var(--t2)', fontVariantNumeric: 'tabular-nums' },
-  legende: { display: 'flex', alignItems: 'center', gap: 16, flexWrap: 'wrap', fontSize: 'var(--t1)', color: 'var(--text2)' },
-  legendeItem: { display: 'inline-flex', alignItems: 'center', gap: 6 },
-  point: { display: 'inline-block', width: 10, height: 10, borderRadius: 'var(--r-full)' },
 };

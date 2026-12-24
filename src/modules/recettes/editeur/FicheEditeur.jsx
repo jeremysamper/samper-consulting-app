@@ -1,18 +1,19 @@
 import React from 'react';
-import { AlertTriangle, Link2, Loader2, Search } from 'lucide-react';
+import { Link2, MoreHorizontal, Unlink2, X } from 'lucide-react';
 import EcranTache from '../../../components/parcours/EcranTache.jsx';
 import DebouncedField from '../../../components/ui/DebouncedField.jsx';
 import { BoutonActions, Fenetre, st as fst } from '../../../components/ui/Fenetres.jsx';
-import { Encadre, Panneau, encadreStyle, encadreTitreStyle } from '../../../components/ui/index.jsx';
+import { Btn, Compte, Etat, GroupeListe, Rangee } from '../../../components/ui/index.jsx';
 import { ListeAncree } from '../../../components/ui/ListeAncree.jsx';
 import { getBrowserWindow, notifyLegacy } from '../../../legacy/legacyApi.js';
 import { dbService } from '../../../services/dbService.js';
 import { quandRetoursArrives } from '../../../services/historyNav.js';
-import { matchIngredient } from '../../../services/recipeProductMatching.js';
+import { propositionsUtiles } from '../../../services/recipeProductMatching.js';
 import { applyProductToIngredient } from '../../../services/prixResolution.js';
 import { estSurCarteActive, publierSurCarteActive } from '../../../services/carteActive.js';
 import { useIsMobile } from '../../../hooks/useIsMobile.js';
-import { partitionAllergenes, normalizeAllergenes, labelAllergene } from '../../../utils/allergenes.js';
+import ChoixAllergenes from '../../../components/fiches/ChoixAllergenes.jsx';
+import { ajouterAllergenes, partitionAllergenes, normalizeAllergenes, labelAllergene } from '../../../utils/allergenes.js';
 import { normalizeSearch } from '../../../utils/searchText.js';
 import { messageErreur } from '../../../utils/messageErreur.js';
 import {
@@ -20,10 +21,16 @@ import {
   peutSupprimerRecette,
 } from '../../../utils/brouillonRecette.js';
 import PhotoUploader from '../../consultant-tools/PhotoUploader.jsx';
-import { ALLERGENES_OPTIONS, CATEGORIES_REC, UNITES_REC, convertFactor } from '../../consultant-tools/ConsultantTools.constants.js';
+import ListeTriable from '../../caisse/ListeTriable.jsx';
+import { LigneInterrupteur } from '../../roles/Interrupteur.jsx';
+import { ALLERGENES_OPTIONS, CATEGORIES_REC, UNITES_REC } from '../../consultant-tools/ConsultantTools.constants.js';
+import {
+  changerUniteLigne, delierLigne, finirNom, lierParNom, poserProduit, renommerLigne, signalerDoute,
+} from './lignesLogic.js';
 import CataloguePicker from './CataloguePicker.jsx';
 import ColleListe from './ColleListe.jsx';
 import PlatPicker from './PlatPicker.jsx';
+import './ficheEditeur.css';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Éditeur d'une fiche (recette), dans Cartes & Recettes. Venu des Outils
@@ -41,9 +48,10 @@ import PlatPicker from './PlatPicker.jsx';
 // locale garde la main, sauf sur les champs tenus ailleurs : prix, masquage,
 // congélation, durées de vie, cf. fusionnerChampsExternes).
 //
-// Produit du catalogue choisi sur une ligne : il remplit le lien, l'unité, le
-// prix de repli (non affiché, lu par le Chiffrage) et ajoute ses allergènes à
-// la fiche. Délier la ligne ou retaper son nom remet le prix de repli d'avant
+// Produit du catalogue choisi sur une ligne : il remplit le lien, le prix de
+// repli (non affiché, lu par le Chiffrage) et ajoute ses allergènes à la fiche.
+// Un produit du même nom se lie seul quand on quitte le champ, jamais pendant la
+// frappe. Délier la ligne ou retaper son nom remet le prix de repli d'avant
 // le choix ; l'unité reste (visible) et les allergènes ajoutés restent : un
 // allergène ne se retire que d'un geste explicite.
 //
@@ -52,9 +60,25 @@ import PlatPicker from './PlatPicker.jsx';
 
 const DELAI_SAUVEGARDE = 600;
 
+// Une écriture part quand la précédente de la même fiche a répondu, même si
+// l'éditeur s'est fermé puis rouvert entre les deux : la dernière saisie gagne.
+const ecritures = new Map(); // id de la fiche -> dernière écriture demandée
+
+const N = ({ children }) => <span data-no-translate="">{children}</span>;
+
+// Hauteur d'un texte qui grandit avec lui (field-sizing), estimée pour les
+// navigateurs qui ne savent pas encore le faire.
+const rangsPour = (texte, parLigne, mini) => Math.max(mini, Math.ceil(String(texte || '').length / parLigne));
+
+// Le champ du nom est un texte qui grandit : ni saut de ligne ni espaces de trop.
+const nomPropre = (v) => String(v ?? '').replace(/\s+/g, ' ').trim();
+
+// « validée » se lit « Validée » : le statut est écrit tel quel en base.
+const enMajuscule = (s) => String(s).charAt(0).toUpperCase() + String(s).slice(1);
+
 export default function FicheEditeur({
   recette, user, etablissement, plats = [], cartes = [], reloadCartes,
-  nomEnMain = false, onChange, onFermer, onSupprimee, onRecharger,
+  nomEnMain = false, onChange, onEcriture, onFermer, onSupprimee, onRecharger,
 }) {
   const legacySB = dbService.getBridge();
   const etabId = etablissement?.id || 'etab-1';
@@ -66,28 +90,37 @@ export default function FicheEditeur({
   const [saveStatus, setSaveStatus] = React.useState('idle'); // idle | saving | saved | error
   const [saveError, setSaveError] = React.useState('');
   const timerRef = React.useRef(null);
+  const onChangeRef = React.useRef(onChange);
+  onChangeRef.current = onChange;
   const dirtyRef = React.useRef(false);
   const dernierEnregistreRef = React.useRef(empreinteRecette(recette));
   const avertiRef = React.useRef('');
+  // Une étape n'est qu'un texte : un identifiant par rang, gardé ici, pour que
+  // la ligne garde son champ quand on la déplace.
+  const clesEtapes = React.useRef([]);
+  const suivanteCle = React.useRef(0);
+  // Brouillon égal à la fiche de la liste : la liste garde la saisie d'ici, la
+  // base ne l'a jamais confirmée. L'écriture repart à l'ouverture.
+  const aRelancerRef = React.useRef(false);
   // Brouillon local plus récent que la base, trouvé à l'ouverture.
   const [brouillon, setBrouillon] = React.useState(() => {
     const d = recette ? lireBrouillon(recette.id) : null;
     if (!d?.recipe) return null;
-    if (empreinteRecette(d.recipe) === empreinteRecette(recette)) { effacerBrouillon(recette.id); return null; }
+    if (empreinteRecette(d.recipe) === empreinteRecette(recette)) { aRelancerRef.current = true; return null; }
     return d;
   });
 
   // ─── Sauvegarde ───────────────────────────────────────────────────────────
-  const enregistrer = React.useCallback(async () => {
+  const envoyer = React.useCallback(async () => {
     const courante = ficheRef.current;
-    if (!legacySB || !courante) return;
+    if (!legacySB || !courante || !dirtyRef.current) return;
     setSaveStatus('saving');
     const empreinte = empreinteRecette(courante);
     try {
       await legacySB.db.upsertRecette(courante);
-      if (empreinteRecette(ficheRef.current) === empreinte) dirtyRef.current = false;
+      // Une frappe plus récente garde son brouillon : sa propre écriture suit.
+      if (empreinteRecette(ficheRef.current) === empreinte) { dirtyRef.current = false; effacerBrouillon(courante.id); }
       dernierEnregistreRef.current = empreinte;
-      effacerBrouillon(courante.id);
       setSaveStatus('saved');
       setSaveError('');
       setTimeout(() => setSaveStatus(s => (s === 'saved' ? 'idle' : s)), 2000);
@@ -98,6 +131,24 @@ export default function FicheEditeur({
       // Le brouillon local reste : nouvel essai au retour du réseau.
     }
   }, [legacySB]);
+  const enregistrer = React.useCallback(() => {
+    // La liste a pu relire l'ancienne version pendant la saisie : elle garde la bonne.
+    if (dirtyRef.current && ficheRef.current) onChangeRef.current?.(ficheRef.current);
+    const id = ficheRef.current?.id;
+    onEcriture?.(true);
+    const suite = (ecritures.get(id) || Promise.resolve()).then(envoyer).finally(() => {
+      if (ecritures.get(id) === suite) ecritures.delete(id);
+      onEcriture?.(false);
+    });
+    ecritures.set(id, suite);
+  }, [envoyer, onEcriture]);
+
+  React.useEffect(() => {
+    if (!aRelancerRef.current) return;
+    aRelancerRef.current = false;
+    dirtyRef.current = true;
+    enregistrer();
+  }, [enregistrer]);
 
   const maj = (patch) => {
     const actuelle = ficheRef.current;
@@ -113,6 +164,19 @@ export default function FicheEditeur({
     if (timerRef.current) clearTimeout(timerRef.current);
     timerRef.current = setTimeout(() => { timerRef.current = null; enregistrer(); }, DELAI_SAUVEGARDE);
   };
+
+  // Nom en cours de frappe à la fermeture (retour par un geste, le champ encore
+  // actif) ou quand l'app passe derrière une autre : traité comme si on avait
+  // quitté le champ, avant la dernière écriture.
+  // { id, nom, produitId } à l'entrée dans le champ, puis `brut` (la frappe, avant
+  // le délai du champ) et `retape` (le nom a bougé).
+  const saisieNomRef = React.useRef(null);
+  const finirSaisieNomRef = React.useRef(() => {});
+  React.useEffect(() => {
+    const finir = () => { if (document.visibilityState === 'hidden') finirSaisieNomRef.current(); };
+    document.addEventListener('visibilitychange', finir);
+    return () => { document.removeEventListener('visibilitychange', finir); finirSaisieNomRef.current(); };
+  }, []);
 
   // Écriture en attente partie tout de suite à la fermeture de l'éditeur.
   React.useEffect(() => () => {
@@ -160,10 +224,16 @@ export default function FicheEditeur({
     return () => { monte = false; fin && fin(); };
   }, [legacySB, etabId]);
 
+  // Lignes nommées avant que le catalogue soit lu : rapprochées à son arrivée.
+  const sansCatalogueRef = React.useRef(new Set());
+  const rattraperRef = React.useRef(() => {});
+  React.useEffect(() => { if (catalogue.length) rattraperRef.current(); }, [catalogue]);
+
   // Prix de repli d'une ligne avant qu'un produit lui soit choisi : rendu si
-  // le choix est abandonné dans la même séance d'édition.
+  // le choix est abandonné dans la même séance d'édition (lignesLogic).
   const prixAvantLienRef = React.useRef(new Map());
   const [ligneFocus, setLigneFocus] = React.useState(null);
+  const [champsNeufs, setChampsNeufs] = React.useState({}); // ligne -> nombre de champs de nom recréés
   const [aFocaliser, setAFocaliser] = React.useState(null); // { id, champ: 'nom' | 'qte' }
   const [picker, setPicker] = React.useState(null); // null | 'multi' | id de ligne
   const [rechercheCatalogue, setRechercheCatalogue] = React.useState('');
@@ -208,7 +278,7 @@ export default function FicheEditeur({
   // ─── Lignes ───────────────────────────────────────────────────────────────
   const fusionAllergenes = (ids) => {
     const actuels = ficheRef.current.allergenesIds || [];
-    const fusion = [...new Set([...actuels, ...(ids || [])])];
+    const fusion = ajouterAllergenes(actuels, ids);
     return fusion.length > actuels.length ? { allergenesIds: fusion } : {};
   };
 
@@ -218,79 +288,76 @@ export default function FicheEditeur({
     setAFocaliser({ id: ligne.id, champ: 'nom' });
   };
 
-  const majLigne = (idx, patch) => {
-    const lignes = [...(ficheRef.current.ingredients || [])];
-    lignes[idx] = { ...lignes[idx], ...patch };
-    maj({ ingredients: lignes });
+  const poserLigne = (idx, ligne, allergenes) => {
+    const lignes = [...lignesCourantes()];
+    lignes[idx] = ligne;
+    maj({ ingredients: lignes, ...fusionAllergenes(allergenes) });
   };
+
+  const majLigne = (idx, patch) => poserLigne(idx, { ...lignesCourantes()[idx], ...patch });
 
   const retirerLigne = (idx) => {
     const lignes = (ficheRef.current.ingredients || []).filter((_, i) => i !== idx);
     maj({ ingredients: lignes });
   };
 
-  // Le prix d'avant le lien, si la ligne a été liée dans cette séance.
-  const prixRendu = (ligne) => {
-    const m = prixAvantLienRef.current;
-    if (!m.has(ligne.id)) return {};
-    const prix = m.get(ligne.id);
-    m.delete(ligne.id);
-    return { prixUnit: prix };
-  };
-
   const lierProduit = (idx, produit) => {
-    const lignes = [...(ficheRef.current.ingredients || [])];
-    const avant = lignes[idx];
+    const avant = lignesCourantes()[idx];
     if (!avant) return;
-    if (!prixAvantLienRef.current.has(avant.id)) prixAvantLienRef.current.set(avant.id, Number(avant.prixUnit) || 0);
-    lignes[idx] = applyProductToIngredient(avant, produit);
-    maj({ ingredients: lignes, ...fusionAllergenes(produit.allergenes) });
+    poserLigne(idx, poserProduit(avant, produit, prixAvantLienRef.current, catalogue), produit.allergenes);
+    // Le champ du nom repart à neuf : une frappe encore en attente déferait ce choix.
+    saisieNomRef.current = null;
+    setChampsNeufs(n => ({ ...n, [avant.id]: (n[avant.id] || 0) + 1 }));
     setLigneFocus(null);
   };
 
   const delier = (idx) => {
-    const ligne = (ficheRef.current.ingredients || [])[idx];
-    if (!ligne) return;
-    majLigne(idx, { produitId: null, ...prixRendu(ligne) });
+    saisieNomRef.current = null;
+    const ligne = lignesCourantes()[idx];
+    if (ligne) poserLigne(idx, delierLigne(ligne, prixAvantLienRef.current, catalogue));
   };
 
-  // Nom validé : rapprochement automatique au catalogue, comme avant.
+  // Produits proposés pour une ligne au nom incertain, faute de frappe comprise.
+  const propositionsDe = (ligne) => propositionsUtiles(ligne.nom, catalogue, ligne.matchSuggestions, ligne.unite).map(s => s.product);
+
+  // Nom enregistré pendant la frappe : l'ancien lien tombe, un nom voisin se
+  // propose. Le lien attend la sortie du champ : « Beurre » s'écrit en route vers
+  // « Beurre de cacahuète », et ses allergènes resteraient sur la fiche.
   const validerNom = (idx, nom) => {
-    const lignes = [...(ficheRef.current.ingredients || [])];
-    const avant = lignes[idx];
+    const avant = lignesCourantes()[idx];
     if (!avant || avant.nom === nom) return;
-    let next = { ...avant, nom, produitId: null, ...(avant.produitId ? prixRendu(avant) : {}) };
-    delete next.needsReview;
-    delete next.matchSuggestions;
-    const r = matchIngredient(nom, catalogue);
-    let allergenes = [];
-    if (r.status === 'matched' && r.product) {
-      if (!prixAvantLienRef.current.has(next.id)) prixAvantLienRef.current.set(next.id, Number(next.prixUnit) || 0);
-      next = applyProductToIngredient(next, r.product);
-      allergenes = r.product.allergenes || [];
-    } else if (r.status === 'ambiguous') {
-      next.needsReview = true;
-      next.matchSuggestions = (r.suggestions || []).filter(s => s.product).map(s => ({ produitId: s.product.id, nom: s.product.nom, confidence: s.confidence }));
-    }
-    lignes[idx] = next;
-    maj({ ingredients: lignes, ...fusionAllergenes(allergenes) });
+    if (saisieNomRef.current?.id === avant.id) saisieNomRef.current.retape = true;
+    poserLigne(idx, renommerLigne(avant, nom, prixAvantLienRef.current, catalogue));
   };
 
-  // Changer d'unité convertit la quantité, et le prix de repli en sens
-  // inverse (grandeur par unité), sans l'afficher.
+  const quitterNom = () => {
+    const entree = saisieNomRef.current;
+    saisieNomRef.current = null;
+    if (!entree) return;
+    setLigneFocus(cur => (cur === entree.id ? null : cur));
+    const idx = lignesCourantes().findIndex(l => l.id === entree.id);
+    const ligne = lignesCourantes()[idx];
+    if (ligne && !catalogue.length && (entree.retape || ligne.nom !== entree.nom)) sansCatalogueRef.current.add(ligne.id);
+    const lie = finirNom(ligne, entree, prixAvantLienRef.current, catalogue);
+    if (lie) { poserLigne(idx, lie.ligne, lie.produit.allergenes); return; }
+    // Nom validé avant l'arrivée du catalogue : le signal « à vérifier » manque.
+    if (!ligne || ligne.produitId || !entree.retape) return;
+    const signalee = signalerDoute(ligne, catalogue);
+    if (!!signalee.needsReview !== !!ligne.needsReview) poserLigne(idx, signalee);
+  };
+  finirSaisieNomRef.current = () => {
+    const { id, brut } = saisieNomRef.current || {};
+    const idx = lignesCourantes().findIndex(l => l.id === id);
+    if (idx === -1) return;
+    if (brut !== undefined) validerNom(idx, nomPropre(brut));
+    quitterNom();
+    // Le champ peut rester actif (app revenue devant) : la saisie continue de là.
+    saisieNomRef.current = { ...lignesCourantes()[idx] };
+  };
+
   const changerUnite = (idx, unite) => {
-    const ligne = (ficheRef.current.ingredients || [])[idx];
-    if (!ligne) return;
-    const f = convertFactor(ligne.unite, unite);
-    if (f !== null && f !== 1) {
-      majLigne(idx, {
-        unite,
-        quantite: Math.round((Number(ligne.quantite) || 0) * f * 10000) / 10000,
-        prixUnit: Math.round(((Number(ligne.prixUnit) || 0) / f) * 100000) / 100000,
-      });
-    } else {
-      majLigne(idx, { unite });
-    }
+    const ligne = lignesCourantes()[idx];
+    if (ligne) poserLigne(idx, changerUniteLigne(ligne, unite, prixAvantLienRef.current, catalogue));
   };
 
   const ajouterProduits = (produits) => {
@@ -304,23 +371,41 @@ export default function FicheEditeur({
     setPicker(null);
   };
 
-  // Liste collée : chaque ligne passe par le même rapprochement que le nom.
-  const ajouterListe = (lues) => {
-    const lignes = [...lignesCourantes()];
+  // Lignes nommées ailleurs que dans leur champ : le même rapprochement que le nom.
+  const rapprocher = (lignes) => {
     const allergenes = [];
-    lues.forEach((l, k) => {
-      let ligne = { id: nouvelId(k), nom: l.nom, quantite: l.quantite, unite: l.unite, prixUnit: 0, categorie: 'Autres' };
-      const r = matchIngredient(l.nom, catalogue);
-      if (r.status === 'matched' && r.product) {
-        ligne = applyProductToIngredient(ligne, r.product);
-        (r.product.allergenes || []).forEach(a => allergenes.push(a));
-      } else if (r.status === 'ambiguous') {
-        ligne.needsReview = true;
-        ligne.matchSuggestions = (r.suggestions || []).filter(s => s.product).map(s => ({ produitId: s.product.id, nom: s.product.nom, confidence: s.confidence }));
-      }
-      lignes.push(ligne);
+    // Quantité en cours de frappe, pas encore validée : la ligne n'est pas neuve,
+    // elle garde l'unité que la personne a sous les yeux.
+    const enSaisie = document.activeElement?.getAttribute?.('data-ing-qte');
+    const faites = lignes.map((ligne) => {
+      if (!catalogue.length) sansCatalogueRef.current.add(ligne.id);
+      const tenue = ligne.id === enSaisie;
+      const lie = lierParNom(tenue ? { ...ligne, quantite: null } : ligne, prixAvantLienRef.current, catalogue);
+      if (lie && tenue) lie.ligne.quantite = ligne.quantite;
+      if (lie) allergenes.push(...(lie.produit.allergenes || []));
+      return lie ? lie.ligne : signalerDoute(ligne, catalogue);
     });
-    maj({ ingredients: lignes, ...fusionAllergenes(allergenes) });
+    return { faites, allergenes };
+  };
+  const ajouterLignes = (neuves) => {
+    const { faites, allergenes } = rapprocher(neuves);
+    maj({ ingredients: [...lignesCourantes(), ...faites], ...fusionAllergenes(allergenes) });
+  };
+  rattraperRef.current = () => {
+    const ids = sansCatalogueRef.current;
+    if (!ids.size) return;
+    sansCatalogueRef.current = new Set();
+    // Le nom encore sous le curseur attend la sortie de son champ.
+    const enCours = saisieNomRef.current;
+    if (enCours && ids.delete(enCours.id)) enCours.retape = true;
+    const { faites, allergenes } = rapprocher(lignesCourantes().filter(l => ids.has(l.id) && !l.produitId));
+    if (!faites.length) return;
+    const parId = new Map(faites.map(l => [l.id, l]));
+    maj({ ingredients: lignesCourantes().map(l => parId.get(l.id) || l), ...fusionAllergenes(allergenes) });
+  };
+
+  const ajouterListe = (lues) => {
+    ajouterLignes(lues.map((l, k) => ({ id: nouvelId(k), nom: l.nom, quantite: l.quantite, unite: l.unite, prixUnit: 0, categorie: 'Autres' })));
     setColler(false);
     notifyLegacy(`${lues.length} ingrédient${lues.length > 1 ? 's' : ''} ajouté${lues.length > 1 ? 's' : ''}.`, 'success');
   };
@@ -340,12 +425,17 @@ export default function FicheEditeur({
 
   // ─── Étapes ───────────────────────────────────────────────────────────────
   const majEtape = (idx, v) => { const l = [...etapesCourantes()]; l[idx] = v; maj({ etapes: l }); };
-  const deplacerEtape = (idx, sens) => {
-    const l = [...etapesCourantes()];
-    const j = idx + sens;
-    if (j < 0 || j >= l.length) return;
-    [l[idx], l[j]] = [l[j], l[idx]];
-    maj({ etapes: l });
+  while (clesEtapes.current.length < etapes.length) clesEtapes.current.push(`etape-${suivanteCle.current++}`);
+  if (clesEtapes.current.length > etapes.length) clesEtapes.current.length = etapes.length;
+  const ordonnerEtapes = (cles) => {
+    const avant = clesEtapes.current;
+    const textes = etapesCourantes();
+    clesEtapes.current = [...cles];
+    maj({ etapes: cles.map(c => textes[avant.indexOf(c)]) });
+  };
+  const retirerEtape = (idx) => {
+    clesEtapes.current.splice(idx, 1);
+    maj({ etapes: etapesCourantes().filter((_, i) => i !== idx) });
   };
 
   // ─── Allergènes ───────────────────────────────────────────────────────────
@@ -369,7 +459,7 @@ export default function FicheEditeur({
       const actuels = ficheRef.current.allergenesIds || [];
       const ajoutes = trouves.filter(id => !actuels.includes(id));
       if (ajoutes.length) maj({ allergenesIds: [...new Set([...actuels, ...trouves])] });
-      let msg = ajoutes.length ? `${ajoutes.length} allergène(s) ajouté(s) : ${ajoutes.map(libelle).join(', ')}.` : 'Aucun nouvel allergène détecté.';
+      let msg = ajoutes.length ? `Allergènes ajoutés : ${ajoutes.map(libelle).join(', ')}.` : 'Aucun nouvel allergène détecté.';
       if (douteux.length) msg += ` À vérifier : ${douteux.map(libelle).join(', ')}.`;
       notifyLegacy(msg, ajoutes.length ? 'success' : 'info');
     } catch (err) {
@@ -427,8 +517,7 @@ export default function FicheEditeur({
     }
   };
   const ajouterIngredientsSuggeres = (liste) => {
-    const nouvelles = liste.map((ing, k) => ({ id: nouvelId(k), nom: ing.nom, quantite: ing.quantite || 0, unite: ing.unite || 'g', prixUnit: 0, categorie: 'Autres' }));
-    maj({ ingredients: [...(ficheRef.current.ingredients || []), ...nouvelles] });
+    ajouterLignes(liste.map((ing, k) => ({ id: nouvelId(k), nom: ing.nom, quantite: ing.quantite || 0, unite: ing.unite || 'g', prixUnit: 0, categorie: 'Autres' })));
     setSuggestions(prev => (prev ? { ...prev, ingredients: prev.ingredients.filter(i => !liste.includes(i)) } : prev));
   };
   const ajouterEtapesSuggerees = (liste) => {
@@ -473,6 +562,7 @@ export default function FicheEditeur({
     setOccupe(true);
     if (timerRef.current) { clearTimeout(timerRef.current); timerRef.current = null; }
     try {
+      await ecritures.get(fiche.id); // une écriture en route recréerait la fiche
       if (legacySB) await legacySB.db.deleteRecette(fiche.id);
       effacerBrouillon(fiche.id);
       dirtyRef.current = false;
@@ -490,30 +580,28 @@ export default function FicheEditeur({
   };
 
   const archivee = fiche.statut === 'archivée';
-  const etatSauvegarde = saveStatus === 'saving'
-    ? <span style={es.etat}><Loader2 size={12} aria-hidden="true" /> Sauvegarde…</span>
-    : saveStatus === 'saved'
-      ? <span style={{ ...es.etat, color: 'var(--success-text)' }}>Sauvegardé</span>
-      : saveStatus === 'error'
-        ? <span style={{ ...es.etat, color: 'var(--danger-strong)' }} title={saveError}>Enregistrement échoué</span>
-        : null;
-
-  const colonnes = isMobile ? 'minmax(0,1fr) 72px 70px 40px' : 'minmax(0,1fr) 110px 96px 40px';
+  const ligneChoisie = ingredients.find(i => i.id === picker) || null;
+  const ouvrirCatalogue = (ing) => { setRechercheCatalogue(ing.nom || ''); setPicker(ing.id); };
+  // Ce que dit le sous-titre de l'écran : ce qui se passe, sinon où en est la fiche.
+  const etat = iaHaccp ? 'Analyse HACCP en cours…'
+    : iaSuggestions ? 'Recherche de suggestions…'
+      : saveStatus === 'saving' ? 'Enregistrement…'
+        : saveStatus === 'error' ? <span style={{ color: 'var(--danger-text)' }}>{saveError || 'Enregistrement impossible.'}</span>
+          : saveStatus === 'saved' ? 'Enregistré'
+            : archivee ? 'Fiche archivée' : 'Enregistrée au fil de la saisie';
 
   return (
     <>
       <EcranTache
-        titre={fiche.nom || 'Nouvelle fiche'}
-        etat={archivee ? <>fiche archivée</> : <>modifications enregistrées au fil de la saisie</>}
+        titre={nomEnMain ? 'Nouvelle recette' : 'Modifier la recette'}
+        etat={etat}
         onRetour={onFermer}
         actions={(
           <>
-            {etatSauvegarde}
-            {(iaHaccp || iaSuggestions) && <span style={es.etat}><Loader2 size={12} aria-hidden="true" /> {iaHaccp ? 'Analyse HACCP…' : 'Suggestions…'}</span>}
             <BoutonActions
               id="fiche-actions"
               label="Actions"
-              style={es.bouton}
+              style={fst.secondaire}
               titre="Actions sur la fiche"
               sousTitre={fiche.nom}
               sections={[
@@ -525,7 +613,7 @@ export default function FicheEditeur({
                 ] },
                 isConsultant && { titre: 'Aide à la rédaction', items: [
                   !iaHaccp && { titre: 'Analyse HACCP', detail: 'Points de contrôle proposés, à valider par un responsable.', onClick: genererHaccp },
-                  !iaSuggestions && { titre: 'Suggestions', detail: 'Ce qui manque à la fiche pour être complète.', onClick: suggerer },
+                  !iaSuggestions && { titre: 'Suggestions', detail: 'Points à compléter sur la fiche', onClick: suggerer },
                 ] },
                 peutSupprimerRecette(fiche, user) && { items: [
                   { titre: 'Supprimer la recette', danger: true, onClick: () => setSupprimer(true) },
@@ -537,25 +625,37 @@ export default function FicheEditeur({
       />
 
       {brouillon && (
-        <div className="no-print" style={{ ...encadreStyle('alerte'), display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-          <span style={{ fontSize: 'var(--t2)', ...encadreTitreStyle('alerte'), flex: 1, minWidth: 200 }}>
-            Des modifications de cette fiche faites sur cet appareil n'ont pas été enregistrées.
+        <div className="bandeau-alerte no-print" role="alert">
+          <span>Modifications non enregistrées sur cet appareil.</span>
+          <span style={{ display: 'flex', gap: 20 }}>
+            <Btn onClick={() => { effacerBrouillon(fiche.id); setBrouillon(null); }}>Les oublier</Btn>
+            <Btn onClick={() => { maj({ ...brouillon.recipe, id: fiche.id, masquee: fiche.masquee }); setBrouillon(null); }}>Les reprendre</Btn>
           </span>
-          <button type="button" style={es.bouton} onClick={() => { maj({ ...brouillon.recipe, id: fiche.id, masquee: fiche.masquee }); setBrouillon(null); }}>Restaurer</button>
-          <button type="button" style={es.bouton} onClick={() => { effacerBrouillon(fiche.id); setBrouillon(null); }}>Ignorer</button>
         </div>
       )}
       {fiche.masquee === true && (
-        <div className="no-print" style={{ fontSize: 'var(--t1)', lineHeight: 1.4, ...encadreStyle('alerte') }}>
-          Recette cachée : invisible dans Cartes & Recettes, pour tous les rôles. Elle reste utilisée par la mise en place, la commande et les étiquettes.
+        <div className="bandeau-alerte no-print">
+          <span>Recette cachée dans Cartes & Recettes. Elle reste utilisée pour la mise en place, la commande, les étiquettes et les allergènes.</span>
         </div>
       )}
 
-      <div style={es.colonne}>
-        {/* Nom et photo */}
-        <Panneau style={{ ...es.carte, display: 'flex', gap: 14, alignItems: 'center', padding: 14 }}>
+      <div className="fed">
+        <section className="fed-tete">
+          <DebouncedField
+            data-fiche-nom=""
+            as="textarea"
+            rows={rangsPour(fiche.nom, isMobile ? 26 : 60, 1)}
+            className="fed-champ fed-nom"
+            value={fiche.nom || ''}
+            onCommit={v => { const nom = v.replace(/\s+/g, ' '); if (nom !== ficheRef.current.nom) maj({ nom }); }}
+            onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); e.target.blur(); } }}
+            enterKeyHint="done"
+            placeholder="Nom de la recette"
+            aria-label="Nom de la recette"
+          />
           <PhotoUploader
             photoUrl={fiche.photoUrl}
+            size={72}
             onUpload={async (file) => {
               try {
                 const { url } = await legacySB.db.uploadRecettePhoto({ etabId, type: 'recette', id: fiche.id, file });
@@ -564,249 +664,212 @@ export default function FicheEditeur({
             }}
             onRemove={() => maj({ photoUrl: null })}
           />
-          <DebouncedField
-            data-fiche-nom=""
-            type="text"
-            value={fiche.nom || ''}
-            onCommit={v => { if (v !== ficheRef.current.nom) maj({ nom: v }); }}
-            onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); e.target.blur(); } }}
-            enterKeyHint="done"
-            placeholder="Nom de la recette"
-            aria-label="Nom de la recette"
-            style={es.nom}
-          />
-        </Panneau>
+        </section>
 
-        {/* Ingrédients */}
-        <Panneau style={es.carte}>
-          <div style={es.titreCarte}>
-            <span>Ingrédients (<span data-no-translate>{ingredients.length}</span>)</span>
-            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-              <button type="button" style={es.bouton} onClick={() => setColler(true)}>Coller une liste</button>
-              {catalogue.length > 0 && <button type="button" style={es.bouton} onClick={() => { setRechercheCatalogue(''); setPicker('multi'); }}>Depuis le catalogue</button>}
-              <button type="button" style={es.bouton} onClick={ajouterLigne}>Ajouter un ingrédient</button>
+        <div className="fed-corps">
+          <section className="fed-ings">
+            <h2 className="groupe-titre" style={{ paddingBlock: '10px 8px' }}><Compte titre="Ingrédients" n={ingredients.length} /></h2>
+            {ingredients.map((ing, idx) => {
+              const lie = !!ing.produitId;
+              const montrerSugg = ligneFocus === ing.id && (ing.nom || '').length >= 3 && catalogue.length > 0 && !lie;
+              const sugg = montrerSugg
+                ? [...new Set([...(ing.needsReview ? propositionsDe(ing) : []), ...catalogue.filter(p => normalizeSearch(p.nom).includes(normalizeSearch(ing.nom)))])].slice(0, 5)
+                : [];
+              return (
+                <div key={ing.id} className="fed-ing" data-menu={isMobile ? '' : undefined}>
+                  <span className="fed-ing-nom">
+                    <DebouncedField
+                      key={`${ing.id}:${champsNeufs[ing.id] || 0}`}
+                      data-ing-nom={ing.id}
+                      as="textarea"
+                      rows={rangsPour(ing.nom, isMobile ? 18 : 34, 1)}
+                      className="fed-champ"
+                      value={ing.nom || ''}
+                      onCommit={v => validerNom(idx, nomPropre(v))}
+                      onKeyDown={e => entreeNom(e, ing)}
+                      onFocus={() => { saisieNomRef.current = { ...lignesCourantes()[idx] }; setLigneFocus(ing.id); }}
+                      onInput={e => { if (saisieNomRef.current) saisieNomRef.current.brut = e.target.value; }}
+                      onBlur={quitterNom}
+                      enterKeyHint="next"
+                      autoComplete="off"
+                      placeholder="Ingrédient"
+                      aria-label="Nom de l'ingrédient"
+                    />
+                    {!lie && ing.needsReview && <Etat ton="warning">produit à confirmer</Etat>}
+                    {sugg.length > 0 && (
+                      <ListeAncree style={{ background: 'var(--surface)', borderRadius: 'var(--r)', boxShadow: 'var(--sh-lg)', overflow: 'hidden' }}>
+                        {sugg.map(p => (
+                          <div key={p.id} className="fed-suggestion" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, minHeight: 44, padding: '6px 14px', color: 'var(--text)', fontSize: 'var(--t2)', cursor: 'pointer' }} onMouseDown={() => lierProduit(idx, p)}>
+                            <span style={{ minWidth: 0 }}>{p.nom}</span>
+                            {p.uniteRef && <span style={{ color: 'var(--text2)' }}><N>{p.uniteRef}</N></span>}
+                          </div>
+                        ))}
+                      </ListeAncree>
+                    )}
+                  </span>
+                  <DebouncedField
+                    data-ing-qte={ing.id}
+                    type="number" min="0" step="any" inputMode="decimal"
+                    className="fed-champ fed-qte"
+                    value={ing.quantite}
+                    onCommit={v => { if (Number(v) !== Number(ing.quantite)) majLigne(idx, { quantite: Number(v) }); }}
+                    onKeyDown={e => entreeQte(e, idx)}
+                    onWheel={e => e.target.blur()}
+                    enterKeyHint="next"
+                    aria-label="Quantité"
+                  />
+                  <select className="fed-champ fed-unite" value={ing.unite} onChange={e => changerUnite(idx, e.target.value)} aria-label="Unité">
+                    {[...new Set([...UNITES_REC, ing.unite].filter(Boolean))].map(u => <option key={u} value={u}>{u}</option>)}
+                  </select>
+                  {isMobile ? (
+                    <BoutonActions
+                      id={`ingredient-${ing.id}`}
+                      className="picto"
+                      label={<MoreHorizontal size={20} strokeWidth={1.75} aria-hidden="true" />}
+                      ariaLabel="Autres actions"
+                      titre={ing.nom || 'Ingrédient'}
+                      sections={[{ items: [
+                        { titre: lie ? 'Changer de produit' : 'Relier au catalogue', detail: lie ? 'Relié à un produit du catalogue' : 'Prix et allergènes repris du produit', onClick: () => ouvrirCatalogue(ing) },
+                        lie && { titre: 'Délier du catalogue', onClick: () => delier(idx) },
+                        { titre: 'Retirer', danger: true, onClick: () => retirerLigne(idx) },
+                      ].filter(Boolean) }]}
+                    />
+                  ) : (
+                    <>
+                      <button type="button" className="picto" data-catalogue="" data-lie={lie ? '' : undefined} title={lie ? 'Relié au catalogue' : 'Relier au catalogue'} aria-label={lie ? 'Relié au catalogue' : 'Relier au catalogue'} onClick={() => ouvrirCatalogue(ing)}>
+                        {lie ? <Link2 size={18} strokeWidth={1.75} aria-hidden="true" /> : <Unlink2 size={18} strokeWidth={1.75} aria-hidden="true" />}
+                      </button>
+                      <button type="button" className="picto" title="Retirer" aria-label="Retirer l'ingrédient" onClick={() => retirerLigne(idx)}>
+                        <X size={18} strokeWidth={1.75} aria-hidden="true" />
+                      </button>
+                    </>
+                  )}
+                </div>
+              );
+            })}
+            <div className="fed-gestes">
+              <Btn onClick={ajouterLigne} ariaLabel="Ajouter un ingrédient">Ajouter</Btn>
+              <Btn onClick={() => setColler(true)}>Coller une liste</Btn>
+              {catalogue.length > 0 && <Btn onClick={() => { setRechercheCatalogue(''); setPicker('multi'); }}>Depuis le catalogue</Btn>}
             </div>
-          </div>
-          <div style={{ padding: '4px 14px 14px' }}>
-            {ingredients.length === 0 ? (
-              <div style={es.vide}>Aucun ingrédient. Ajoutez-en un, ou collez une liste.</div>
-            ) : (
-              <>
-                <div style={{ ...es.ligneTete, gridTemplateColumns: colonnes }}>
-                  <span>Nom</span><span>Quantité</span><span>Unité</span><span />
-                </div>
-                {ingredients.map((ing, idx) => {
-                  const lie = !!ing.produitId;
-                  const montrerSugg = ligneFocus === ing.id && (ing.nom || '').length >= 3 && catalogue.length > 0 && !lie;
-                  const sugg = montrerSugg
-                    ? catalogue.filter(p => normalizeSearch(p.nom).includes(normalizeSearch(ing.nom))).slice(0, 5)
-                    : [];
-                  return (
-                    <div key={ing.id} className="grid-table-row" style={{ ...es.ligne, gridTemplateColumns: colonnes }}>
-                      <div style={{ position: 'relative', display: 'flex', alignItems: 'stretch', gap: 4, minWidth: 0 }}>
-                        {lie && (
-                          <button type="button" style={{ ...es.pastille, background: 'var(--success-bg)', color: 'var(--success-text)' }} title="Lié au catalogue : toucher pour délier" aria-label={`Délier ${ing.nom || 'la ligne'} du catalogue`} onClick={() => delier(idx)}>
-                            <Link2 size={13} aria-hidden="true" />
-                          </button>
-                        )}
-                        {!lie && ing.needsReview && (
-                          // Signal seul : la loupe de la ligne ouvre le même choix du catalogue.
-                          <span role="img" style={{ ...es.pastille, background: 'var(--warning-bg)', color: 'var(--warning-text)', cursor: 'default' }} title="Correspondance incertaine : choisir le produit" aria-label="Correspondance incertaine : choisir le produit">
-                            <AlertTriangle size={13} aria-hidden="true" />
-                          </span>
-                        )}
-                        <DebouncedField
-                          key={`${ing.id}:${ing.produitId || ''}:${ing.needsReview ? 'r' : ''}`}
-                          data-ing-nom={ing.id}
-                          type="text"
-                          value={ing.nom || ''}
-                          onCommit={v => validerNom(idx, v)}
-                          onKeyDown={e => entreeNom(e, ing)}
-                          onFocus={() => setLigneFocus(ing.id)}
-                          onBlur={() => setLigneFocus(cur => (cur === ing.id ? null : cur))}
-                          enterKeyHint="next"
-                          autoComplete="off"
-                          placeholder="Ingrédient"
-                          aria-label="Nom de l'ingrédient"
-                          style={{ ...es.champ, flex: 1, minWidth: 0 }}
-                        />
-                        <button type="button" style={es.pastille} title="Choisir dans le catalogue" aria-label="Choisir dans le catalogue" onClick={() => { setRechercheCatalogue(ing.nom || ''); setPicker(ing.id); }}>
-                          <Search size={13} aria-hidden="true" />
-                        </button>
-                        {sugg.length > 0 && (
-                          <ListeAncree style={es.suggestions}>
-                            {sugg.map(p => (
-                              <div key={p.id} style={es.suggestion} onMouseDown={() => lierProduit(idx, p)}>
-                                <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.nom}</span>
-                                {p.uniteRef && <span style={{ fontSize: 'var(--t1)', color: 'var(--text2)', marginLeft: 6 }}>{p.uniteRef}</span>}
-                              </div>
-                            ))}
-                          </ListeAncree>
-                        )}
-                      </div>
-                      <DebouncedField
-                        data-ing-qte={ing.id}
-                        type="number" min="0" step="any" inputMode="decimal"
-                        value={ing.quantite}
-                        onCommit={v => { if (Number(v) !== Number(ing.quantite)) majLigne(idx, { quantite: Number(v) }); }}
-                        onKeyDown={e => entreeQte(e, idx)}
-                        onWheel={e => e.target.blur()}
-                        enterKeyHint="next"
-                        aria-label={`Quantité de ${ing.nom || 'l’ingrédient'}`}
-                        style={es.champ}
-                      />
-                      <select value={ing.unite} onChange={e => changerUnite(idx, e.target.value)} style={es.champ} aria-label={`Unité de ${ing.nom || 'l’ingrédient'}`}>
-                        {UNITES_REC.map(u => <option key={u} value={u}>{u}</option>)}
-                      </select>
-                      <button type="button" onClick={() => retirerLigne(idx)} style={es.retirer} aria-label={`Retirer ${ing.nom || 'l’ingrédient'}`}>×</button>
-                    </div>
-                  );
-                })}
-              </>
+          </section>
+
+          <section className="fed-etapes">
+            <h2 className="groupe-titre" style={{ paddingBlock: '10px 8px' }}><Compte titre="Étapes" n={etapes.length} /></h2>
+            {etapes.length > 0 && (
+              <ListeTriable
+                items={etapes.map((texte, rang) => ({ cle: clesEtapes.current[rang], texte, rang }))}
+                cle={(x) => x.cle}
+                desactive={etapes.length < 2}
+                onOrdonner={ordonnerEtapes}
+                rendu={({ texte, rang }) => (
+                  <div className="fed-etape">
+                    <span data-no-translate="">{rang + 1}</span>
+                    <DebouncedField
+                      as="textarea"
+                      className="fed-champ"
+                      rows={rangsPour(texte, isMobile ? 30 : 52, 1)}
+                      value={texte || ''}
+                      onCommit={v => { if (v !== texte) majEtape(rang, v); }}
+                      placeholder="Décrivez l'étape…"
+                      aria-label="Étape"
+                    />
+                    <button type="button" className="picto" title="Retirer" aria-label="Retirer l'étape" onClick={() => retirerEtape(rang)}>
+                      <X size={18} strokeWidth={1.75} aria-hidden="true" />
+                    </button>
+                  </div>
+                )}
+              />
             )}
-          </div>
-        </Panneau>
+            <div className="fed-gestes">
+              <Btn onClick={() => maj({ etapes: [...etapesCourantes(), ''] })} ariaLabel="Ajouter une étape">Ajouter</Btn>
+            </div>
+          </section>
+        </div>
 
-        {/* Étapes */}
-        <Panneau style={es.carte}>
-          <div style={es.titreCarte}>
-            <span>Étapes (<span data-no-translate>{etapes.length}</span>)</span>
-            <button type="button" style={es.bouton} onClick={() => maj({ etapes: [...etapesCourantes(), ''] })}>Ajouter une étape</button>
+        <section className="fed-bande" data-doux="">
+          <div className="fed-bande-tete"><h2 className="groupe-titre">Allergènes</h2>
+            {isConsultant && <Btn onClick={detecterAllergenes} disabled={iaAllergenes}>{iaAllergenes ? 'Analyse…' : 'Les détecter'}</Btn>}
           </div>
-          <div style={{ padding: '4px 14px 14px', display: 'flex', flexDirection: 'column', gap: 8 }}>
-            {etapes.length === 0 && <div style={es.vide}>Aucune étape.</div>}
-            {etapes.map((etape, idx) => (
-              <div key={idx} style={{ display: 'flex', gap: 8, alignItems: 'flex-start' }}>
-                <span style={es.numero} data-no-translate>{idx + 1}</span>
-                <DebouncedField as="textarea" value={etape || ''} onCommit={v => { if (v !== etape) majEtape(idx, v); }} placeholder="Décrire l'étape…" rows={2} aria-label={`Étape ${idx + 1}`} style={{ ...es.champ, flex: 1, minHeight: 56, resize: 'vertical' }} />
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                  <button type="button" onClick={() => deplacerEtape(idx, -1)} disabled={idx === 0} style={es.petit} aria-label="Monter l'étape">▲</button>
-                  <button type="button" onClick={() => deplacerEtape(idx, 1)} disabled={idx === etapes.length - 1} style={es.petit} aria-label="Descendre l'étape">▼</button>
-                </div>
-                <button type="button" onClick={() => maj({ etapes: etapesCourantes().filter((_, i) => i !== idx) })} style={es.retirer} aria-label={`Retirer l'étape ${idx + 1}`}>×</button>
-              </div>
-            ))}
-          </div>
-        </Panneau>
+          <ChoixAllergenes choisis={fiche.allergenesIds} onBasculer={basculerAllergene} />
+          {inconnus.length > 0 && (
+            <>
+              <p className="phrase" data-ton="warning">Mots d&apos;un ancien import, absents de la liste des allergènes.</p>
+              {inconnus.map(v => {
+                const { ids } = normalizeAllergenes([v]);
+                const restant = (fiche.allergenesIds || []).filter(a => a !== v);
+                return (
+                  <Rangee
+                    key={v}
+                    titre={v}
+                    geste={(
+                      <span className="rangee-gestes">
+                        {ids.length > 0 && <Btn onClick={() => maj({ allergenesIds: [...new Set([...restant, ...ids])] })}><span><span>Remplacer par</span> <span>{ids.map(labelAllergene).join(', ')}</span></span></Btn>}
+                        <Btn onClick={() => maj({ allergenesIds: restant })}>Retirer</Btn>
+                      </span>
+                    )}
+                  />
+                );
+              })}
+            </>
+          )}
+        </section>
 
-        {/* Paramètres */}
-        <Panneau style={es.carte}>
-          <div style={es.titreCarte}><span>Paramètres</span></div>
-          <div style={es.grille}>
-            <label style={es.champLibelle}><span style={es.libelle}>Catégorie</span>
-              <select value={fiche.categorie || 'Plats'} onChange={e => maj({ categorie: e.target.value })} style={es.champ}>
+        <section className="fed-bande">
+          <div className="fed-bande-tete"><h2 className="groupe-titre">Service et durées</h2></div>
+          <div className="fed-grille">
+            <label style={fst.section}><span style={fst.label}>Portions</span>
+              <DebouncedField type="number" min="1" inputMode="decimal" value={fiche.portions || 1} onCommit={v => { if (Number(v) !== Number(fiche.portions)) maj({ portions: Number(v) }); }} style={fst.champ} />
+            </label>
+            <label style={fst.section}><span style={fst.label}>Préparation, en minutes</span>
+              <DebouncedField type="number" min="0" inputMode="numeric" value={fiche.tempsPreparation || 0} onCommit={v => { if (Number(v) !== Number(ficheRef.current.tempsPreparation || 0)) maj({ tempsPreparation: Number(v), tempsTotal: Number(v) + (Number(ficheRef.current.tempsCuisson) || 0) }); }} style={fst.champ} />
+            </label>
+            <label style={fst.section}><span style={fst.label}>Cuisson, en minutes</span>
+              <DebouncedField type="number" min="0" inputMode="numeric" value={fiche.tempsCuisson || 0} onCommit={v => { if (Number(v) !== Number(ficheRef.current.tempsCuisson || 0)) maj({ tempsCuisson: Number(v), tempsTotal: (Number(ficheRef.current.tempsPreparation) || 0) + Number(v) }); }} style={fst.champ} />
+            </label>
+            <label style={fst.section}><span style={fst.label}>Rubrique</span>
+              <select value={fiche.categorie || 'Plats'} onChange={e => maj({ categorie: e.target.value })} style={fst.champ}>
                 {[...new Set([...CATEGORIES_REC, fiche.categorie].filter(Boolean))].map(c => <option key={c} value={c}>{c}</option>)}
               </select>
             </label>
-            <label style={es.champLibelle}><span style={es.libelle}>Statut</span>
-              <select value={fiche.statut || 'brouillon'} onChange={e => maj({ statut: e.target.value })} style={es.champ}>
+            <label style={fst.section}><span style={fst.label}>État de la fiche</span>
+              <select value={fiche.statut || 'brouillon'} onChange={e => maj({ statut: e.target.value })} style={fst.champ}>
                 <option value="brouillon">Brouillon</option>
                 <option value="active">Active</option>
                 <option value="archivée">Archivée</option>
-                {fiche.statut && !['brouillon', 'active', 'archivée'].includes(fiche.statut) && <option value={fiche.statut}>{fiche.statut}</option>}
+                {fiche.statut && !['brouillon', 'active', 'archivée'].includes(fiche.statut) && <option value={fiche.statut}>{enMajuscule(fiche.statut)}</option>}
               </select>
             </label>
-            <label style={es.champLibelle}><span style={es.libelle}>Portions</span>
-              <DebouncedField type="number" min="1" inputMode="decimal" value={fiche.portions || 1} onCommit={v => { if (Number(v) !== Number(fiche.portions)) maj({ portions: Number(v) }); }} style={es.champ} />
-            </label>
-            <label style={es.champLibelle}><span style={es.libelle}>Version</span>
-              <DebouncedField type="number" min="1" inputMode="numeric" value={fiche.version || 1} onCommit={v => { if ((Number(v) || 1) !== Number(fiche.version || 1)) maj({ version: Number(v) || 1 }); }} style={es.champ} />
-            </label>
-            <label style={es.champLibelle}><span style={es.libelle}>Préparation (min)</span>
-              <DebouncedField type="number" min="0" inputMode="numeric" value={fiche.tempsPreparation || 0} onCommit={v => { if (Number(v) !== Number(ficheRef.current.tempsPreparation || 0)) maj({ tempsPreparation: Number(v), tempsTotal: Number(v) + (Number(ficheRef.current.tempsCuisson) || 0) }); }} style={es.champ} />
-            </label>
-            <label style={es.champLibelle}><span style={es.libelle}>Cuisson (min)</span>
-              <DebouncedField type="number" min="0" inputMode="numeric" value={fiche.tempsCuisson || 0} onCommit={v => { if (Number(v) !== Number(ficheRef.current.tempsCuisson || 0)) maj({ tempsCuisson: Number(v), tempsTotal: (Number(ficheRef.current.tempsPreparation) || 0) + Number(v) }); }} style={es.champ} />
+            <label style={fst.section}><span style={fst.label}>Version</span>
+              <DebouncedField type="number" min="1" inputMode="numeric" value={fiche.version || 1} onCommit={v => { if ((Number(v) || 1) !== Number(fiche.version || 1)) maj({ version: Number(v) || 1 }); }} style={fst.champ} />
             </label>
           </div>
-          <div style={{ padding: '0 14px 14px', display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-            <span style={es.libelle}>Temps total : <strong style={{ color: 'var(--text)' }} data-no-translate>{(Number(fiche.tempsPreparation) || 0) + (Number(fiche.tempsCuisson) || 0)}</strong> min</span>
-            <label style={{ display: 'inline-flex', alignItems: 'center', gap: 8, cursor: 'pointer', minHeight: 44, marginLeft: 'auto' }}>
-              <input type="checkbox" checked={surCarte} onChange={e => basculerCarte(e.target.checked)} style={{ width: 18, height: 18, accentColor: 'var(--success-text)' }} />
-              <span style={{ fontSize: 'var(--t2)', color: surCarte ? 'var(--success-text)' : 'var(--text2)' }}>{surCarte ? 'Publiée sur la carte active' : 'Publier sur la carte active'}</span>
-            </label>
+          <div className="fed-actif">
+            <LigneInterrupteur checked={surCarte} onChange={() => basculerCarte(!surCarte)} label="Sur la carte active">Sur la carte active</LigneInterrupteur>
           </div>
-        </Panneau>
+        </section>
 
-        {/* Allergènes */}
-        <Panneau style={es.carte}>
-          <div style={es.titreCarte}>
-            <span>Allergènes</span>
-            {isConsultant && (
-              <button type="button" style={{ ...es.bouton, opacity: iaAllergenes ? 0.6 : 1 }} onClick={detecterAllergenes} disabled={iaAllergenes} title="Détecter les allergènes à partir des ingrédients">
-                {iaAllergenes ? 'Analyse…' : 'Détecter'}
-              </button>
-            )}
+        <section className="fed-bande" data-doux="">
+          <div className="fed-bande-tete"><h2 className="groupe-titre">Dressage et conservation</h2></div>
+          <div className="fed-deux">
+            <label style={fst.section}><span style={fst.label}>Dressage</span>
+              <DebouncedField as="textarea" value={fiche.dressage || ''} onCommit={v => { if (v !== (fiche.dressage || '')) maj({ dressage: v }); }} placeholder="Comment dresser l'assiette" rows={3} style={{ ...fst.champ, resize: 'vertical' }} />
+            </label>
+            <label style={fst.section}><span style={fst.label}>Conservation</span>
+              <DebouncedField as="textarea" value={fiche.conservation || ''} onCommit={v => { if (v !== (fiche.conservation || '')) maj({ conservation: v }); }} placeholder="Durée, température, conditionnement" rows={3} style={{ ...fst.champ, resize: 'vertical' }} />
+            </label>
           </div>
-          <div style={{ padding: '4px 14px 14px', display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-            {ALLERGENES_OPTIONS.map(a => {
-              const actif = (fiche.allergenesIds || []).includes(a.id);
-              return (
-                <button
-                  key={a.id}
-                  type="button"
-                  onClick={() => basculerAllergene(a.id)}
-                  aria-pressed={actif}
-                  style={{
-                    padding: '6px 12px', minHeight: 36, borderRadius: 'var(--r-full)', borderWidth: 1, borderStyle: 'solid',
-                    borderColor: actif ? 'var(--warning-strong)' : 'var(--border)',
-                    background: actif ? 'var(--warning-bg)' : 'var(--surface)',
-                    color: actif ? 'var(--warning-text)' : 'var(--text2)',
-                    fontSize: 'var(--t2)', fontWeight: actif ? 700 : 500, cursor: 'pointer', fontFamily: 'var(--font)',
-                  }}
-                >{a.label}</button>
-              );
-            })}
-          </div>
-          {inconnus.length > 0 && (
-            <div style={{ margin: '0 14px 14px', ...encadreStyle('alerte') }}>
-              <div style={{ fontSize: 'var(--t1)', ...encadreTitreStyle('alerte'), marginBottom: 6 }}>
-                Valeurs hors liste (import ancien), à convertir ou à retirer
-              </div>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-                {inconnus.map(v => {
-                  const { ids } = normalizeAllergenes([v]);
-                  const restant = (fiche.allergenesIds || []).filter(a => a !== v);
-                  return (
-                    <span key={v} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '4px 6px 4px 10px', border: '1.5px dashed var(--warning-bd)', borderRadius: 'var(--r-full)', background: 'var(--surface)', fontSize: 'var(--t1)', color: 'var(--warning-text)' }}>
-                      {v}
-                      {ids.length > 0 && (
-                        <button type="button" className="touch-target" onClick={() => maj({ allergenesIds: [...new Set([...restant, ...ids])] })} style={es.lien}>
-                          Remplacer par {ids.map(labelAllergene).join(', ')}
-                        </button>
-                      )}
-                      <button type="button" className="touch-target" onClick={() => maj({ allergenesIds: restant })} aria-label={`Retirer ${v}`} style={{ ...es.lien, color: 'var(--text2)' }}>×</button>
-                    </span>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-        </Panneau>
+        </section>
 
-        {/* Dressage, conservation, notes */}
-        <Panneau style={es.carte}>
-          <div style={es.titreCarte}><span>Dressage et conservation</span></div>
-          <div style={{ padding: '4px 14px 14px', display: 'flex', flexDirection: 'column', gap: 10 }}>
-            <label style={es.champLibelle}><span style={es.libelle}>Dressage</span>
-              <DebouncedField as="textarea" value={fiche.dressage || ''} onCommit={v => { if (v !== (fiche.dressage || '')) maj({ dressage: v }); }} placeholder="Présentation de l'assiette…" rows={2} style={{ ...es.champ, resize: 'vertical' }} />
-            </label>
-            <label style={es.champLibelle}><span style={es.libelle}>Conservation</span>
-              <DebouncedField as="textarea" value={fiche.conservation || ''} onCommit={v => { if (v !== (fiche.conservation || '')) maj({ conservation: v }); }} placeholder="Durée, température, conditionnement…" rows={2} style={{ ...es.champ, resize: 'vertical' }} />
-            </label>
-          </div>
-        </Panneau>
         {(isConsultant || fiche.notesConsultant) && (
-          <Panneau style={es.carte}>
-            <div style={es.titreCarte}><span>Notes du consultant</span></div>
-            <div style={{ padding: '4px 14px 14px' }}>
-              {isConsultant ? (
-                <DebouncedField as="textarea" value={fiche.notesConsultant || ''} onCommit={v => { if (v !== (fiche.notesConsultant || '')) maj({ notesConsultant: v }); }} placeholder="Conseils techniques, points d'attention, tours de main…" rows={4} aria-label="Notes du consultant" style={{ ...es.champ, resize: 'vertical' }} />
-              ) : (
-                <div style={{ fontSize: 'var(--t2)', color: 'var(--text)', lineHeight: 1.6, whiteSpace: 'pre-wrap' }}>{fiche.notesConsultant}</div>
-              )}
-            </div>
-          </Panneau>
+          <section className="fed-bande">
+            <div className="fed-bande-tete"><h2 className="groupe-titre">Notes du consultant</h2></div>
+            {isConsultant ? (
+              <DebouncedField as="textarea" value={fiche.notesConsultant || ''} onCommit={v => { if (v !== (fiche.notesConsultant || '')) maj({ notesConsultant: v }); }} placeholder="Conseils techniques, points d'attention, tours de main" rows={4} aria-label="Notes du consultant" style={{ ...fst.champ, resize: 'vertical' }} />
+            ) : (
+              <p className="phrase" style={{ paddingTop: 0, color: 'var(--text)', whiteSpace: 'pre-wrap' }}>{fiche.notesConsultant}</p>
+            )}
+          </section>
         )}
       </div>
 
@@ -815,8 +878,10 @@ export default function FicheEditeur({
           catalogue={catalogue}
           mode={picker === 'multi' ? 'multi' : 'ligne'}
           rechercheInitiale={rechercheCatalogue}
+          propositions={picker === 'multi' ? [] : ingredients.filter(i => i.id === picker && i.nom).flatMap(propositionsDe)}
           onClose={() => setPicker(null)}
           onAjouter={ajouterProduits}
+          onDelier={ligneChoisie?.produitId ? () => { delier(ingredients.findIndex(i => i.id === picker)); setPicker(null); } : null}
           onChoisir={(p) => {
             const idx = ingredients.findIndex(i => i.id === picker);
             if (idx !== -1) lierProduit(idx, p);
@@ -829,12 +894,11 @@ export default function FicheEditeur({
         <PlatPicker
           key={fiche.id}
           title="Rattacher à un plat"
-          subtitle={`« ${fiche.nom} » peut appartenir à plusieurs plats : cochez-les, puis enregistrez. Décocher retire le lien.`}
+          subtitle={fiche.nom}
           plats={plats}
           cartes={cartes}
           initialSelected={platsDeLaFiche.map(p => p.id)}
-          confirmLabel={(n) => `Enregistrer (${n})`}
-          emptyHint="Aucun plat. « Ajouter un plat » sur une carte en crée un."
+          emptyHint="Aucun plat. Touchez « Ajouter », puis « Ajouter un plat »."
           busy={occupe}
           onConfirm={appliquerPlats}
           onClose={() => setRattacher(false)}
@@ -845,21 +909,23 @@ export default function FicheEditeur({
           id="fiche-supprimer"
           titre="Supprimer cette recette ?"
           sousTitre={fiche.nom}
-          onClose={() => { if (!occupe) setSupprimer(false); }}
+          onClose={() => setSupprimer(false)}
           pied={(
             <>
-              <button type="button" style={fst.secondaire} onClick={() => setSupprimer(false)} disabled={occupe}>Annuler</button>
-              <button type="button" style={{ ...fst.primaire, background: 'var(--danger-strong)' }} onClick={confirmerSuppression} disabled={occupe}>
-                {platsDeLaFiche.length ? 'Supprimer quand même' : 'Supprimer'}
-              </button>
+              <Btn onClick={() => setSupprimer(false)}>Garder la recette</Btn>
+              <Btn variant="danger" onClick={confirmerSuppression} disabled={occupe}>
+                {occupe ? 'Suppression…' : platsDeLaFiche.length ? 'Supprimer quand même' : 'Supprimer'}
+              </Btn>
             </>
           )}
         >
-          <div style={fst.apercu}>La suppression est définitive.</div>
+          <p className="phrase" style={{ paddingTop: 0 }}>Suppression définitive.</p>
           {platsDeLaFiche.length > 0 && (
-            <Encadre ton="alerte">
-              Utilisée dans <span data-no-translate>{platsDeLaFiche.length}</span> plat{platsDeLaFiche.length > 1 ? 's' : ''} : {platsDeLaFiche.slice(0, 8).map(p => p.nom).join(', ')}{platsDeLaFiche.length > 8 ? '…' : ''}. Ces plats perdront ce composant ; leurs autres recettes restent.
-            </Encadre>
+            <p className="phrase" data-ton="danger" role="alert" style={{ paddingTop: 0 }}>
+              <span>{platsDeLaFiche.length > 1 ? 'Ces plats la perdront :' : 'Ce plat la perdra :'}</span>{' '}
+              {platsDeLaFiche.slice(0, 8).map((p, i) => <React.Fragment key={p.id}>{i > 0 && ', '}<span>{p.nom}</span></React.Fragment>)}
+              {platsDeLaFiche.length > 8 && <>, <span>et</span> <N>{platsDeLaFiche.length - 8}</N> <span>autres</span></>}.
+            </p>
           )}
         </Fenetre>
       )}
@@ -869,79 +935,64 @@ export default function FicheEditeur({
           titre="Analyse HACCP"
           sousTitre={fiche.nom}
           onClose={() => setHaccp(null)}
-          largeur={720}
+          largeur={640}
           pied={(
             <>
-              <button type="button" style={fst.secondaire} onClick={() => setHaccp(null)}>Fermer</button>
-              <button type="button" style={fst.primaire} onClick={insererHaccp}>Insérer dans les notes</button>
+              <Btn onClick={() => setHaccp(null)}>Fermer</Btn>
+              <Btn variant="primary" onClick={insererHaccp}>Insérer dans les notes</Btn>
             </>
           )}
         >
-          <Encadre ton="alerte">Généré automatiquement, à valider par un responsable avant utilisation.</Encadre>
-          {(haccp.points || []).length === 0 && <div style={fst.remarque}>Aucun point de maîtrise identifié.</div>}
-          {(haccp.points || []).map((p, i) => (
-            <div key={i} style={{ border: '1px solid var(--border)', borderRadius: 'var(--r)', padding: '10px 12px', background: 'var(--bg)' }}>
-              <div style={{ fontSize: 'var(--t2)', fontWeight: 'var(--g3)', color: 'var(--text)' }}>{p.etape || '-'}{p.type ? `, ${p.type}` : ''}{p.ccp ? ' (CCP)' : ''}</div>
-              <div style={{ fontSize: 'var(--t2)', color: 'var(--text)', marginTop: 4 }}>{p.danger || '-'}</div>
-              {p.mesure && <div style={fst.remarque}>Maîtrise : {p.mesure}</div>}
-              {p.limiteCritique && <div style={fst.remarque}>Limite critique : {p.limiteCritique}</div>}
-              {p.surveillance && <div style={fst.remarque}>Surveillance : {p.surveillance}</div>}
+          <p className="phrase" data-ton="warning" style={{ paddingTop: 0 }}>Écrit par une IA. À relire par un responsable avant usage.</p>
+          {(haccp.points || []).length === 0 && <p className="phrase">Aucun point à surveiller n'a été trouvé.</p>}
+          {(haccp.points || []).length > 0 && (
+            <div className="fenetre-bandes">
+              <div className="bandes">
+                {haccp.points.map((p, i) => (
+                  <Rangee
+                    key={i}
+                    titre={<><span>{p.etape || 'Étape'}</span>{p.ccp && <>, <span>point critique</span></>}</>}
+                    detail={(
+                      <>
+                        {[['Danger', p.danger], ['Maîtrise', p.mesure], ['Limite critique', p.limiteCritique], ['Surveillance', p.surveillance]].filter(([, v]) => v).map(([nom, v]) => (
+                          <span key={nom} style={{ display: 'block' }}><span>{nom}</span> : <span style={{ color: 'var(--text)' }}>{v}</span></span>
+                        ))}
+                      </>
+                    )}
+                  />
+                ))}
+              </div>
             </div>
-          ))}
-          {haccp.conservation && <div style={fst.apercu}>Conservation : {haccp.conservation}</div>}
-          {haccp.remarques && <div style={fst.remarque}>Remarques : {haccp.remarques}</div>}
+          )}
+          {haccp.conservation && <p className="phrase"><span>Conservation</span> : <span style={{ color: 'var(--text)' }}>{haccp.conservation}</span></p>}
+          {haccp.remarques && <p className="phrase">{haccp.remarques}</p>}
         </Fenetre>
       )}
       {suggestions && (
-        <Fenetre id="fiche-suggestions" titre="Suggestions" sousTitre={fiche.nom} onClose={() => setSuggestions(null)} largeur={640} pied={<button type="button" style={fst.secondaire} onClick={() => setSuggestions(null)}>Fermer</button>}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-            <span style={fst.label}>Ingrédients suggérés (<span data-no-translate>{suggestions.ingredients.length}</span>)</span>
-            {suggestions.ingredients.length > 0 && <button type="button" style={es.bouton} onClick={() => ajouterIngredientsSuggeres(suggestions.ingredients)}>Tout ajouter</button>}
+        <Fenetre id="fiche-suggestions" titre="Suggestions" sousTitre={fiche.nom} onClose={() => setSuggestions(null)} largeur={600} pied={<Btn variant="primary" onClick={() => setSuggestions(null)}>Terminé</Btn>}>
+          <div className="fenetre-bandes">
+            <GroupeListe
+              style={{ paddingTop: 0 }}
+              titre={<Compte titre="Ingrédients" n={suggestions.ingredients.length} />}
+              outils={suggestions.ingredients.length > 1 && <Btn onClick={() => ajouterIngredientsSuggeres(suggestions.ingredients)}>Tout ajouter</Btn>}
+            >
+              {suggestions.ingredients.length === 0 && <p>Rien de plus à proposer.</p>}
+              {suggestions.ingredients.map((ing, i) => (
+                <Rangee key={i} titre={ing.nom} detail={ing.quantite ? <><N>{ing.quantite}</N> <span>{ing.unite}</span></> : null} geste={<Btn onClick={() => ajouterIngredientsSuggeres([ing])}>Ajouter</Btn>} />
+              ))}
+            </GroupeListe>
+            <GroupeListe
+              titre={<Compte titre="Étapes" n={suggestions.etapes.length} />}
+              outils={suggestions.etapes.length > 1 && <Btn onClick={() => ajouterEtapesSuggerees(suggestions.etapes)}>Tout ajouter</Btn>}
+            >
+              {suggestions.etapes.length === 0 && <p>Rien de plus à proposer.</p>}
+              {suggestions.etapes.map((e, i) => (
+                <Rangee key={i} titre={<span style={{ fontWeight: 'var(--g1)' }}>{e}</span>} geste={<Btn onClick={() => ajouterEtapesSuggerees([e])}>Ajouter</Btn>} />
+              ))}
+            </GroupeListe>
           </div>
-          {suggestions.ingredients.map((ing, i) => (
-            <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 8, borderBottom: '1px solid var(--border)', padding: '4px 0' }}>
-              <span style={{ flex: 1, fontSize: 'var(--t2)' }}>{ing.nom}</span>
-              <span style={fst.remarque}>{ing.quantite || ''} {ing.unite}</span>
-              <button type="button" style={es.bouton} onClick={() => ajouterIngredientsSuggeres([ing])}>Ajouter</button>
-            </div>
-          ))}
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-            <span style={fst.label}>Étapes suggérées (<span data-no-translate>{suggestions.etapes.length}</span>)</span>
-            {suggestions.etapes.length > 0 && <button type="button" style={es.bouton} onClick={() => ajouterEtapesSuggerees(suggestions.etapes)}>Tout ajouter</button>}
-          </div>
-          {suggestions.etapes.map((e, i) => (
-            <div key={i} style={{ display: 'flex', alignItems: 'flex-start', gap: 8, borderBottom: '1px solid var(--border)', padding: '4px 0' }}>
-              <span style={{ flex: 1, fontSize: 'var(--t2)' }}>{e}</span>
-              <button type="button" style={es.bouton} onClick={() => ajouterEtapesSuggerees([e])}>Ajouter</button>
-            </div>
-          ))}
         </Fenetre>
       )}
     </>
   );
 }
-
-const es = {
-  colonne: { display: 'flex', flexDirection: 'column', gap: 14, marginTop: 14, minWidth: 0 },
-  // Carte de l'éditeur : la primitive Panneau (fond --zone, filet --rule-soft,
-  // rayon), sans son retrait : les rangées portent le leur.
-  carte: { padding: 0, minWidth: 0 },
-  titreCarte: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap', padding: '12px 14px', fontSize: 'var(--t2)', fontWeight: 'var(--g3)', color: 'var(--text)', fontFamily: 'var(--font)' },
-  nom: { flex: 1, minWidth: 0, fontSize: 'var(--t4)', fontWeight: 'var(--g3)', color: 'var(--text)', fontFamily: 'var(--font)', border: 'none', borderBottom: '1px solid var(--border)', background: 'transparent', outline: 'none', padding: '6px 0', minHeight: 44 },
-  ligneTete: { display: 'grid', gap: 8, fontSize: 'var(--t1)', color: 'var(--text2)', padding: '6px 0' },
-  ligne: { display: 'grid', gap: 8, alignItems: 'center', padding: '4px 0' },
-  champ: { width: '100%', minWidth: 0, padding: '9px 10px', borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--border)', borderRadius: 'var(--r)', fontSize: 'var(--t2)', color: 'var(--text)', background: 'var(--bg)', fontFamily: 'var(--font)', boxSizing: 'border-box', minHeight: 44 },
-  champLibelle: { display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0 },
-  libelle: { fontSize: 'var(--t1)', color: 'var(--text2)' },
-  grille: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 12, padding: '4px 14px 14px' },
-  pastille: { display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: 36, minHeight: 44, padding: 0, background: 'var(--bg)', borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--border)', borderRadius: 'var(--r)', color: 'var(--text2)', cursor: 'pointer', flexShrink: 0 },
-  suggestions: { background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 'var(--r)', boxShadow: '0 8px 24px rgba(0,0,0,0.15)', overflow: 'hidden', zIndex: 900 },
-  suggestion: { display: 'flex', alignItems: 'center', padding: '10px 12px', minHeight: 40, fontSize: 'var(--t2)', color: 'var(--text)', cursor: 'pointer', borderBottom: '1px solid var(--border)' },
-  retirer: { width: 40, minHeight: 44, border: 'none', background: 'none', color: 'var(--text2)', fontSize: 'var(--t4)', cursor: 'pointer', flexShrink: 0 },
-  petit: { width: 32, height: 28, minHeight: 0, border: '1px solid var(--border)', borderRadius: 'var(--r)', background: 'var(--surface)', color: 'var(--text2)', fontSize: 'var(--t1)', cursor: 'pointer', flexShrink: 0 },
-  numero: { width: 28, height: 28, flexShrink: 0, borderRadius: '50%', background: 'var(--selection)', color: 'var(--lien)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 'var(--t2)', fontWeight: 'var(--g3)', marginTop: 8 },
-  bouton: { padding: '9px 14px', minHeight: 44, background: 'var(--surface)', borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--border)', color: 'var(--text)', borderRadius: 'var(--r)', fontSize: 'var(--t2)', cursor: 'pointer', fontFamily: 'var(--font)', flexShrink: 0 },
-  lien: { border: 'none', background: 'none', color: 'var(--warning-text)', fontSize: 'var(--t1)', fontWeight: 'var(--g3)', cursor: 'pointer', fontFamily: 'var(--font)', padding: '0 4px' },
-  etat: { display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 'var(--t1)', color: 'var(--text2)' },
-  vide: { padding: '10px 0', fontSize: 'var(--t2)', color: 'var(--text2)', fontStyle: 'italic' },
-};

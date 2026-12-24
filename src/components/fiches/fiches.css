@@ -2,9 +2,9 @@
    Fiches en vitrine (Cartes & Recettes, Fiches salle)
    ────────────────────────────────────────────────────────────────────────────
    Feuille limitée à .fv, chargée avec les composants de src/components/fiches.
-   Elle porte la forme des vignettes et de la fiche ouverte : la règle globale
-   « Plus de carrés » de app.css vise les styles inline sérialisés et aplatirait
-   une vignette posée en style inline ; une classe y échappe sans !important.
+   Elle porte la forme de la fiche ouverte ; les listes sont en colonnes
+   (colonnes.css). La règle globale « Plus de carrés » de app.css vise les
+   styles inline sérialisés ; une classe y échappe sans !important.
    Couleurs : jetons de app.css, plus deux crèmes de marque toujours posées sur
    le voile sombre, donc identiques dans les deux thèmes. Aucune fonction de
    couleur calculée dans une propriété (la capture PDF ne les lit pas).
@@ -24,168 +24,7 @@
   container-name: fv fvfiche;
 }
 
-/* ── Sections et grille ───────────────────────────────────────────────────── */
-/* Les sections se posent sur les colonnes des vignettes, mêmes écarts : une
-   section de n vignettes (n plus petit que la rangée) en occupe n colonnes et
-   la suivante se range à côté. L'ordre de service est gardé (pas de
-   remplissage des trous en arrière). */
-/* Sections côte à côte étirées à la hauteur de leur rangée (une section posée
-   à côté d'une autre n'a jamais qu'une rangée de vignettes) : avec la grille
-   qui s'étire à son tour et les actions calées en bas de vignette, le bouton
-   « Modifier » de « Plats » tombe à la hauteur de ceux d'« Entrées ». */
-.fv-vitrine {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  column-gap: 12px;
-  row-gap: 26px;
-  align-items: stretch;
-  min-width: 0;
-}
-.fv-vitrine > * {
-  grid-column: 1 / -1;
-  min-width: 0;
-}
-.fv-vitrine > .fv-section--n1 { grid-column: span 1; }
-.fv-section--n1 > .fv-grille { grid-template-columns: minmax(0, 1fr); }
-@container fv (min-width: 600px) {
-  .fv-vitrine { grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: 16px; }
-  .fv-vitrine > .fv-section--n2 { grid-column: span 2; }
-  .fv-section--n2 > .fv-grille { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-}
-@container fv (min-width: 860px) {
-  .fv-vitrine { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  .fv-vitrine > .fv-section--n3 { grid-column: span 3; }
-  .fv-section--n3 > .fv-grille { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-}
-@container fv (min-width: 1180px) {
-  .fv-vitrine { grid-template-columns: repeat(5, minmax(0, 1fr)); }
-  .fv-vitrine > .fv-section--n4 { grid-column: span 4; }
-  .fv-section--n4 > .fv-grille { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-}
-.fv-section {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  min-width: 0;
-}
-.fv-section-titre {
-  margin: 0;
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-  font-family: var(--font);
-  font-size: var(--t3);
-  font-weight: var(--g3);
-  line-height: 1.25;
-  color: var(--text);
-}
-.fv-section-nombre {
-  font-family: var(--font-num);
-  font-size: var(--t2);
-  font-weight: var(--g2);
-  color: var(--text3);
-}
-.fv-section-bascule {
-  appearance: none;
-  -webkit-appearance: none;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 44px;
-  margin: 0;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: inherit;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-.fv-section-bascule svg {
-  align-self: center;
-  color: var(--text3);
-}
-.fv-section-bascule:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
-
-/* Téléphone d'abord : 2 colonnes, puis par la largeur réellement disponible.
-   La grille remplit sa section (étirée par .fv-vitrine) ; ses vignettes,
-   étirées dans leur cellule, ont toutes la hauteur de leur rangée. */
-.fv-grille {
-  flex: 1 1 auto;
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 18px 12px;
-}
-@container fv (min-width: 600px) {
-  .fv-grille { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 22px 16px; }
-}
-@container fv (min-width: 860px) {
-  .fv-grille { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-}
-@container fv (min-width: 1180px) {
-  .fv-grille { grid-template-columns: repeat(5, minmax(0, 1fr)); }
-}
-
-/* ── Vignette ─────────────────────────────────────────────────────────────── */
-.fv-vignette {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  min-width: 0;
-}
-.fv-vignette[data-attenuee] {
-  opacity: 0.75;
-}
-.fv-ouvrir {
-  appearance: none;
-  -webkit-appearance: none;
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: 8px;
-  width: 100%;
-  min-width: 0;
-  margin: 0;
-  padding: 0;
-  border: 0;
-  border-radius: var(--r-lg);
-  background: none;
-  color: inherit;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
-}
-.fv-ouvrir--inerte {
-  cursor: default;
-}
-.fv-ouvrir:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 3px;
-}
-
-/* La photo porte la forme : coins, ombre ; aucun cadre autour du texte. */
-.fv-cadre-photo {
-  position: relative;
-  display: block;
-  width: 100%;
-  aspect-ratio: 4 / 3;
-  border-radius: var(--r-lg);
-  overflow: hidden;
-  isolation: isolate;
-  background: var(--grad-brand);
-  box-shadow: var(--sh);
-  transition: transform 300ms ease, box-shadow 300ms ease;
-}
-/* iPad en paysage et ordinateur : la hauteur d'écran est comptée, le cadre
-   s'allonge un peu pour garder deux rangées de vignettes en vue. */
-@container fv (min-width: 860px) {
-  .fv-cadre-photo { aspect-ratio: 16 / 10; }
-}
+/* ── Photo, étiquette, allergènes ─────────────────────────────────────────── */
 .fv-photo {
   position: absolute;
   inset: 0;
@@ -193,6 +32,7 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
+  filter: var(--filtre-photo);
   transition: transform 300ms ease;
 }
 .fv-remplacement {
@@ -226,54 +66,18 @@
   background: var(--grad-scrim);
   pointer-events: none;
 }
-.fv-nom {
-  position: absolute;
-  left: 10px;
-  right: 10px;
-  bottom: 9px;
-  display: -webkit-box;
-  -webkit-line-clamp: 3;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-  font-family: var(--font);
-  font-size: var(--t2);
-  font-weight: var(--g3);
-  line-height: 1.25;
-  letter-spacing: -0.01em;
-  color: var(--fv-creme);
-}
-@container fv (min-width: 600px) {
-  .fv-nom { left: 12px; right: 12px; bottom: 11px; font-size: var(--t3); }
-}
 .fv-pastille {
   position: absolute;
   top: 8px;
   right: 8px;
   padding: 3px 9px;
-  border-radius: 999px;
+  border-radius: var(--r-full);
   background: var(--surface);
   color: var(--text2);
   font-size: var(--t1);
   font-weight: var(--g2);
   line-height: 1.3;
   box-shadow: var(--sh);
-}
-
-.fv-texte {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  min-width: 0;
-  padding: 0 2px;
-}
-.fv-desc {
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-  font-size: var(--t1);
-  line-height: 1.4;
-  color: var(--text2);
 }
 .fv-allergenes {
   display: flex;
@@ -293,138 +97,16 @@
   height: 14px;
   flex-shrink: 0;
 }
-.fv-meta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 2px 12px;
-  font-size: var(--t1);
-  line-height: 1.35;
-  color: var(--text3);
-}
-.fv-meta-item {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-}
-.fv-meta-picto {
-  width: 14px;
-  height: 14px;
-  flex-shrink: 0;
-}
-.fv-mention {
-  font-size: var(--t1);
-  font-style: italic;
-  color: var(--text3);
-}
 
-/* Survol : souris seulement (sur tactile il colle après le tap). */
-@media (hover: hover) and (pointer: fine) {
-  .fv-ouvrir:not(.fv-ouvrir--inerte):hover .fv-cadre-photo {
-    transform: translateY(-2px);
-    box-shadow: var(--sh);
-  }
-  .fv-ouvrir:not(.fv-ouvrir--inerte):hover .fv-photo {
-    transform: scale(1.04);
-  }
-}
-/* Appui : le cadre se resserre, partout. */
-.fv-ouvrir:not(.fv-ouvrir--inerte):active .fv-cadre-photo {
-  transform: scale(0.985);
-}
-
-/* Case de sélection : 44 x 44 au doigt, sur le coin de la photo. */
-.fv-coche {
-  position: absolute;
-  top: 0;
-  left: 0;
-  z-index: 2;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 44px;
-  height: 44px;
-  cursor: pointer;
-}
-.fv-coche input {
-  width: 22px;
-  height: 22px;
-  margin: 0;
-  accent-color: var(--accent);
-  cursor: pointer;
-}
-.fv-vignette[data-coche] .fv-cadre-photo {
-  outline: 3px solid var(--accent);
-  outline-offset: 2px;
-}
-
-/* Fiches d'un plat qui en a plusieurs : une ligne tactile par fiche. */
-.fv-liens {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-.fv-liens-titre {
-  margin: 0 2px;
-  font-size: var(--t1);
-  color: var(--text3);
-}
-.fv-liens-liste {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-.fv-lien {
-  appearance: none;
-  -webkit-appearance: none;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  width: 100%;
-  min-height: 36px;
-  margin: 0;
-  padding: 6px 2px;
-  border: 0;
-  border-bottom: 1px solid var(--rule-soft);
-  background: none;
-  color: var(--lien);
-  font: inherit;
-  font-size: var(--t2);
-  font-weight: var(--g2);
-  text-align: left;
-  cursor: pointer;
-}
-.fv-lien-nom {
-  flex: 1 1 auto;
-  min-width: 0;
-  line-height: 1.3;
-}
-.fv-lien-picto {
-  flex-shrink: 0;
-  color: var(--text3);
-}
-.fv-lien:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 1px;
-}
 /* Au doigt (iPad compris, quelle que soit sa largeur) : cibles de 44 px.
    La règle globale button:not(.mini) d'app.css le fait déjà pour les
    boutons ; posée ici, la cible ne dépend plus de l'ordre des feuilles. */
 @media (pointer: coarse) {
-  .fv-lien,
   .fv-action { min-height: 44px; }
 }
 
 /* Actions secondaires : habit du bouton secondaire de l'app (fond
-   --btn-fond, encre --btn-texte, contour --btn-bord). Calées en bas de la vignette (margin-top auto dans
-   sa colonne flex) : d'une vignette à l'autre d'une rangée, les boutons
-   tombent à la même hauteur, quelle que soit la longueur du texte. */
-.fv-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-top: auto;
-}
+   --btn-fond, encre --btn-texte, contour --btn-bord). */
 .fv-action {
   appearance: none;
   -webkit-appearance: none;
@@ -446,66 +128,8 @@
   cursor: pointer;
 }
 .fv-action:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--accent-encre);
   outline-offset: 2px;
-}
-
-/* Lignes (« Plats à compléter ») : miniature, nom, raison, action. */
-.fv-lignes {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-}
-.fv-ligne {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-width: 0;
-  padding: 8px 0;
-  border-bottom: 1px solid var(--rule-soft);
-}
-.fv-miniature {
-  position: relative;
-  flex-shrink: 0;
-  width: 72px;
-  height: 72px;
-  border-radius: var(--r-sm);
-  overflow: hidden;
-  background: var(--grad-brand);
-}
-.fv-miniature .fv-remplacement-picto,
-.fv-miniature .fv-initiale {
-  transform: none;
-}
-.fv-miniature .fv-remplacement-picto { width: 46%; }
-.fv-miniature .fv-initiale { font-size: 30px; }
-.fv-ligne-texte {
-  flex: 1 1 auto;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-.fv-ligne-nom {
-  font-family: var(--font);
-  font-size: var(--t2);
-  font-weight: var(--g3);
-  line-height: 1.3;
-  color: var(--text);
-}
-.fv-ligne-raison {
-  font-size: var(--t1);
-  color: var(--text3);
-}
-
-.fv-vide-recherche {
-  margin: 0;
-  padding: 28px 12px;
-  text-align: center;
-  font-size: var(--t2);
-  color: var(--text2);
 }
 
 /* ── Fiche ouverte ────────────────────────────────────────────────────────── */
@@ -871,131 +495,15 @@
 
 /* ── Mouvement réduit : ni zoom ni montée ─────────────────────────────────── */
 @media (prefers-reduced-motion: reduce) {
-  .fv-cadre-photo,
   .fv-photo {
     transition: none;
   }
-  .fv-ouvrir:not(.fv-ouvrir--inerte):hover .fv-cadre-photo,
-  .fv-ouvrir:not(.fv-ouvrir--inerte):active .fv-cadre-photo,
-  .fv-ouvrir:not(.fv-ouvrir--inerte):hover .fv-photo {
-    transform: none;
-  }
 }
 
-/* ── Fiches en cartes (02.12.2026) ───────────────────────────────────────────
-   Une vignette est une carte : fond --zone, rayon --r-lg, filet --rule-soft,
-   sans ombre. Une vraie photo épouse ses angles du haut ; sans photo (ou
-   photo cassée), la carte commence par le nom du plat, sans visuel de
-   remplacement ni hauteur réservée. Le nom s'écrit en entier sous la photo.
-   La fiche ouverte range ses sections par l'espacement et un filet entre
-   deux sections, sans carte autour de chacune ; sans photo, elle commence
-   par son titre. Rien ici n'est lu par un export : les fiches en PDF sont
-   dessinées depuis les données. */
-.fv-vignette {
-  gap: 0;
-  padding: 0;
-  border-radius: var(--r-lg);
-  background: var(--zone);
-  box-shadow: inset 0 0 0 1px var(--rule-soft);
-  overflow: hidden;
-}
-.fv-vignette .fv-ouvrir {
-  gap: 0;
-  border-radius: 0;
-}
-.fv-vignette .fv-ouvrir:focus-visible { outline-offset: -3px; }
-.fv-vignette .fv-cadre-photo {
-  border-radius: 0;
-  box-shadow: none;
-  background: var(--piste);
-}
-.fv-cadre-photo:has(> .fv-remplacement) { display: none; }
-.fv-vignette .fv-texte { gap: 6px; padding: 12px 14px; }
-.fv-vignette .fv-liens { padding: 0 14px 4px; }
-.fv-vignette .fv-actions { margin-top: auto; padding: 4px 14px 14px; }
-.fv-nom-ligne {
-  font-size: var(--t2);
-  font-weight: var(--g3);
-  line-height: 1.3;
-  color: var(--text);
-  overflow-wrap: anywhere;
-}
-@container fv (min-width: 600px) {
-  .fv-nom-ligne { font-size: var(--t3); line-height: 1.25; }
-}
-.fv-texte .fv-pastille {
-  position: static;
-  align-self: flex-start;
-  background: var(--piste);
-  box-shadow: none;
-}
-@media (hover: hover) and (pointer: fine) {
-  .fv-vignette .fv-ouvrir:not(.fv-ouvrir--inerte):hover .fv-cadre-photo { transform: none; }
-}
-.fv-vignette .fv-ouvrir:not(.fv-ouvrir--inerte):active .fv-cadre-photo { transform: none; }
-/* Sélection (Fiches salle) : la carte cochée porte l'anneau ; sans photo,
-   le nom laisse la place de la case. */
-.fv-vignette[data-coche] { box-shadow: inset 0 0 0 3px var(--accent); }
-.fv-vignette[data-coche] .fv-cadre-photo { outline: none; }
-.fv-vignette:has(> .fv-coche):not(:has(.fv-photo)) .fv-texte { padding-left: 46px; }
-
-/* ── Une colonne au téléphone (02.12.2026) ─────────────────────────────────
-   Plats de la carte (VitrineCarte), data-colonne posé par GrilleFiches sous
-   520 px de largeur réelle : une vignette par ligne, la photo en miniature à
-   gauche, le nom entier et les allergènes à droite, les actions dessous. Le
-   nom posé sur la photo ne s'affiche plus, la ligne de texte le porte. */
-.fv[data-colonne] .fv-vitrine,
-.fv[data-colonne] .fv-grille { grid-template-columns: minmax(0, 1fr); }
-.fv[data-colonne] .fv-vitrine > * { grid-column: 1 / -1; }
-.fv[data-colonne] .fv-grille { gap: 12px; }
-/* Une vraie photo se range en miniature à gauche, collée au bord de la
-   carte ; sans photo, le texte prend toute la largeur. */
-.fv[data-colonne] .fv-ouvrir:has(> .fv-cadre-photo > .fv-photo) {
-  display: grid;
-  grid-template-columns: 96px minmax(0, 1fr);
-  align-items: stretch;
-}
-.fv[data-colonne] .fv-cadre-photo { width: 96px; height: auto; min-height: 96px; aspect-ratio: auto; }
-.fv[data-colonne] .fv-nom-ligne { font-size: var(--t3); }
-/* Fiches du plat, en colonne : la commande qui déplie la liste, avec le
-   nombre réel de fiches. */
-.fv-liens-bascule {
-  appearance: none;
-  -webkit-appearance: none;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-  min-height: 44px;
-  margin: 0;
-  padding: 0 4px;
-  border: 0;
-  border-radius: var(--r);
-  background: none;
-  color: var(--text2);
-  font: inherit;
-  font-size: var(--t2);
-  font-weight: var(--g2);
-  text-align: left;
-  cursor: pointer;
-}
-.fv-liens-bascule:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-@media (hover: hover) {
-  .fv-liens-bascule:hover { background: var(--selection); color: var(--text); }
-}
-.fv-liens-nombre {
-  min-width: 22px;
-  padding: 0 7px;
-  box-sizing: border-box;
-  border-radius: var(--r-full);
-  background: var(--piste);
-  color: var(--text2);
-  font-size: var(--t1);
-  line-height: 22px;
-  text-align: center;
-}
-.fv-liens-chevron { margin-left: auto; flex-shrink: 0; color: var(--text3); }
-.fv[data-colonne] .fv-liens-liste { padding: 0 4px; }
+/* ── Fiche ouverte sans carte autour de ses sections ─────────────────────────
+   Elles se rangent par l'espacement et un filet entre deux sections ; sans
+   photo, la fiche commence par son titre. Rien ici n'est lu par un export :
+   les fiches en PDF sont dessinées depuis les données. */
 .fv-col > section.fv-bloc + section.fv-bloc {
   padding-top: 22px;
   border-top: 1px solid var(--rule-soft);

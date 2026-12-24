@@ -4,6 +4,8 @@ import { notifyLegacy, readLegacyStorage, writeLegacyStorage } from '../../../le
 import { pdfUtils } from '../../../services/pdf.js';
 import { dbService } from '../../../services/dbService.js';
 import SearchToggle from '../../../components/ui/SearchToggle.jsx';
+import EcranTache from '../../../components/parcours/EcranTache.jsx';
+import { useBackLayer } from '../../../hooks/useBackLayer.js';
 import { useIsMobile } from '../../../hooks/useIsMobile.js';
 import { useCartes } from '../../../hooks/useCartes.js';
 
@@ -13,50 +15,50 @@ import { useCartes } from '../../../hooks/useCartes.js';
 // chiffrent seules, dans Cartes & Recettes, sous le droit d'action
 // « chiffrage » (moduleConfig.droitsAction). Monté par Recettes.jsx sur son
 // écran « Chiffrage », chargé à l'ouverture seulement : la brigade ne reçoit
-// jamais ce code. Liste à gauche, chiffrage de la fiche choisie à droite.
+// jamais ce code. À gauche les plats d'une carte et leur food cost, à droite le
+// plat choisi : son prix, sa marge, puis ses recettes et leurs ingrédients.
+// Une recette s'ouvre aussi seule (« Toutes les recettes », recherche, arrivée
+// depuis une fiche). Au téléphone, la liste d'abord, le chiffrage ensuite.
 // Réservé au consultant, comme avant : cacher ou rendre visible une recette,
 // le transfert vers un autre établissement, la suggestion IA des
 // correspondances. Les recettes cachées restent listées ici pour tous, avec
 // leur badge : un plat se chiffre avec toutes ses préparations.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { cts } from '../../consultant-tools/ConsultantTools.styles.js';
-import { fmtQte } from '../../../utils/echelleRecette.js';
-import { AlertTriangle, ChevronDown, ChevronRight, Link2, Loader2, Pencil } from 'lucide-react';
-import DebouncedField from '../../../components/ui/DebouncedField.jsx';
-import { BoutonActions, Fenetre, st as fst } from '../../../components/ui/Fenetres.jsx';
-import {
-  applyProductToIngredient,
-  buildProduitIndex,
-  describePrixIngredient,
-} from '../../../services/prixResolution.js';
-import { BASE_FOOD_COST, chiffrerFiche, motFoodCost, niveauFoodCost } from '../../../utils/chiffrage.js';
+import { ChevronDown } from 'lucide-react';
+import { BoutonActions, st } from '../../../components/ui/Fenetres.jsx';
+import { applyProductToIngredient, buildProduitIndex, detacherIngredient } from '../../../services/prixResolution.js';
+import { choisirHomonyme } from '../../../services/recipeProductMatching.js';
+import { ajouterAllergenes } from '../../../utils/allergenes.js';
+import { BASE_FOOD_COST, chiffrerFiche, chiffrerPlat } from '../../../utils/chiffrage.js';
 import AmbiguousMatchReview from '../AmbiguousMatchReview.jsx';
 import BulkProductLinker from '../../consultant-tools/components/BulkProductLinker.jsx';
+import { compterNonLiees } from '../../consultant-tools/bulkLinkLogic.js';
 import EtablissementTransferModal from '../../consultant-tools/components/EtablissementTransferModal.jsx';
 import { useSelection } from '../../../hooks/useSelection.js';
-import { Btn } from '../../../components/ui/index.jsx';
+import { Btn, ChoixFiltre, Compte, Precisions } from '../../../components/ui/index.jsx';
 import { SelectionToolbar } from '../../../components/ui/SelectionToolbar.jsx';
 import { exportRowsToXlsx } from '../../../utils/exportXlsx.js';
 import { buildRecettePdfData, slug } from '../../../utils/recettePdfData.js';
 import { makeSearchMatcher, normalizeSearch } from '../../../utils/searchText.js';
 import { messageErreur } from '../../../utils/messageErreur.js';
+import { chf, Chiffres, Ingredients, LigneListe, N } from './PiecesChiffrage.jsx';
+import './chiffrage.css';
 
 // La liaison ingrédient -> produit vit dans prixResolution : elle est partagée
 // avec AmbiguousMatchReview et ne doit surtout pas diverger d'un écran à l'autre.
 
-// Food cost : le seuil vit dans niveauFoodCost (src/utils/chiffrage.js), cet
-// écran ne choisit que ses jetons. Une valeur non finie garde le ton haut,
-// comme avant. Sous le chiffre, le mot du niveau et la base du calcul : la
-// couleur ne porte pas seule le sens.
-const tonFoodCost = (v) => niveauFoodCost(v) || 'danger';
-const FC_LISTE = { succes: 'var(--success-strong)', alerte: 'var(--warning-strong)', danger: 'var(--danger-strong)' };
-const FC_CHIFFRE = { succes: 'var(--success-text)', alerte: 'var(--warning-text)', danger: 'var(--danger-text)' };
+// Ce que montre la liste, en plus des cartes.
+const SANS_CARTE = '__sans_carte__';
+const RECETTES = '__recettes__';
+const SANS_PLAT = '__sans_plat__';
+const ARCHIVEES = '__archivees__';
 
-// ficheInitiale : id de la fiche à ouvrir (arrivée depuis une fiche).
-// onModifierFiche(id) : ouvre l'éditeur de Cartes & Recettes ; absent sans le
-// droit « fiches », le bouton « Modifier la fiche » n'est alors pas rendu.
-const Chiffrage = ({ user, etablissement, ficheInitiale = null, onModifierFiche = null }) => {
+// depart : ce qui s'ouvre à l'arrivée, { type: 'plat' | 'recette', id, vue } ou
+// null (le premier plat de la première carte ; au téléphone, la liste).
+// onModifierFiche(id, depart) : ouvre l'éditeur de Cartes & Recettes, et rend
+// l'endroit où revenir ; absent sans le droit « fiches ».
+const Chiffrage = ({ user, etablissement, depart = null, onModifierFiche = null, onRetour }) => {
   const legacySB = dbService.getBridge();
   const demoData = getDemoData();
   const etabId = etablissement?.id || 'etab-1';
@@ -64,13 +66,24 @@ const Chiffrage = ({ user, etablissement, ficheInitiale = null, onModifierFiche 
   const isMobile = useIsMobile();
   // Catalogue produits : prix des lignes liées, liaison en masse.
   const [catalogue, setCatalogue] = React.useState([]);
+  const [catalogueEtat, setCatalogueEtat] = React.useState('chargement'); // 'pret' | 'erreur'
   React.useEffect(() => {
     if (!legacySB) return;
     let mounted = true;
-    legacySB.db.listProduits(etabId).then(ps => { if (mounted) setCatalogue(Array.isArray(ps) ? ps : []); }).catch(() => {});
-    const unsub = legacySB.realtime.subscribeReload('produits', async () => {
-      try { const ps = await legacySB.db.listProduits(etabId); if (mounted) setCatalogue(Array.isArray(ps) ? ps : []); } catch(e) {}
-    });
+    // Lecture stricte : une panne n'est pas un catalogue vide. La liste déjà lue
+    // reste, et les coûts avec elle.
+    const lire = async () => {
+      try {
+        const ps = await legacySB.db.listProduits(etabId, { strict: true });
+        if (!mounted) return;
+        setCatalogue(Array.isArray(ps) ? ps : []);
+        setCatalogueEtat('pret');
+      } catch (e) {
+        if (mounted) setCatalogueEtat(etat => (etat === 'pret' ? etat : 'erreur'));
+      }
+    };
+    lire();
+    const unsub = legacySB.realtime.subscribeReload('produits', lire);
     return () => { mounted = false; unsub && unsub(); };
   }, [etabId]);
 
@@ -82,13 +95,11 @@ const Chiffrage = ({ user, etablissement, ficheInitiale = null, onModifierFiche 
 
   // ─── Plats (hiérarchie) ───
   const [plats, setPlats] = React.useState([]);
-  const [expandedPlats, setExpandedPlats] = React.useState(new Set());
-  // Dossiers cartes dépliés (vide = toutes repliées par défaut). L'arborescence
-  // tient ainsi sur un écran à l'arrivée : on ouvre la carte qu'on cherche au
-  // lieu de scroller tous les plats de toutes les cartes.
-  const [expandedCartes, setExpandedCartes] = React.useState(new Set());
-  // Prix de vente d'un plat : la fenêtre ouverte depuis son crayon.
-  const [platPrix, setPlatPrix] = React.useState(null);
+  // La vue de la liste (une carte, ou une des vues ci-dessus), ce qui est
+  // ouvert à côté, et les recettes dépliées ou repliées à la main.
+  const [vue, setVue] = React.useState(depart?.vue || (depart?.type === 'recette' ? RECETTES : null));
+  const [choix, setChoix] = React.useState(depart);
+  const [plis, setPlis] = React.useState(() => new Set());
   // Transfert groupé : les recettes cochées vers un autre établissement.
   const [bulkTransferOpen, setBulkTransferOpen] = React.useState(false);
   // Établissements accessibles (cibles de transfert). Même filtre que le
@@ -122,11 +133,12 @@ const Chiffrage = ({ user, etablissement, ficheInitiale = null, onModifierFiche 
   }, [etabId]);
 
   const [recettes, setRecettes] = React.useState(() => legacySB ? [] : readLegacyStorage('sc_recettes', demoData.recettes));
-  const [selectedId, setSelectedId] = React.useState(ficheInitiale);
+  const [lues, setLues] = React.useState(!legacySB);
   const [search, setSearch] = React.useState('');
 
-  // Filtrer par établissement
-  const recettesEtab = recettes.filter(r => (r.etablissementId || 'etab-1') === etabId);
+  // Filtrer par établissement. La même liste d'un rendu à l'autre : la liaison en
+  // masse refait son rapprochement quand elle change.
+  const recettesEtab = React.useMemo(() => recettes.filter(r => (r.etablissementId || 'etab-1') === etabId), [recettes, etabId]);
   // Archivage : statut 'archivée' → section Archivées de la liste.
   const recettesActives = recettesEtab.filter(r => r.statut !== 'archivée');
   const recettesArchivees = recettesEtab.filter(r => r.statut === 'archivée');
@@ -140,10 +152,8 @@ const Chiffrage = ({ user, etablissement, ficheInitiale = null, onModifierFiche 
       try {
         const recs = await legacySB.db.listRecettes(etabId);
         if (mounted) {
-          const safeRecs = Array.isArray(recs) ? recs : [];
-          setRecettes(safeRecs);
-          const firstOpen = safeRecs.find(r => r.statut !== 'archivée') || safeRecs[0];
-          if (firstOpen) setSelectedId(cur => cur || firstOpen.id);
+          setRecettes(Array.isArray(recs) ? recs : []);
+          setLues(true);
         }
       } catch (err) { console.error('[Chiffrage load]', err); }
     })();
@@ -155,15 +165,6 @@ const Chiffrage = ({ user, etablissement, ficheInitiale = null, onModifierFiche 
     });
     return () => { mounted = false; unsub && unsub(); };
   }, [etabId]);
-
-  // Si changement d'établissement rend selectedId invalide. Pas avant la
-  // première lecture : la fiche demandée à l'arrivée (ficheInitiale) n'est
-  // pas encore dans la liste.
-  React.useEffect(() => {
-    if (recettes.length > 0 && selectedId && !recettesEtab.find(r => r.id === selectedId)) {
-      setSelectedId((recettesActives[0] || recettesEtab[0])?.id || null);
-    }
-  }, [etabId, recettes.length]);
 
   // Recalcul des dérivés (foodCost, etc.) - local, pas de persistance auto
   React.useEffect(() => {
@@ -183,23 +184,16 @@ const Chiffrage = ({ user, etablissement, ficheInitiale = null, onModifierFiche 
     // prix change en realtime, les coûts se recalculent sans réenregistrer les recettes.
   }, [recettes, produitIndex]);
 
-  const selected = recettesEtab.find(r => r.id === selectedId);
-
   // Par mots, dans n'importe quel ordre (« confit de sanglier » trouve « Sanglier confit »).
   const matchRecette = makeSearchMatcher(search);
   const filtered = recettesActives.filter(r => matchRecette(r.nom));
   const archiveesFiltrees = recettesArchivees.filter(r => matchRecette(r.nom));
-  // Section « Archivées » de la liste : repliée par défaut.
-  const [showArchivees, setShowArchivees] = React.useState(false);
   // Correspondances catalogue incertaines (héritées d'un import) : compteur
   // affiché sur le bouton « Gérer » de la liste.
   const reviewCount = recettesEtab.reduce((s, r) => s + (r.ingredients || []).filter(i => i.needsReview).length, 0);
-  // Ingrédients sans lien catalogue : tant qu'ils sont majoritaires, un prix tenu
+  // Ingrédients sans produit au catalogue (ou dont le produit a été supprimé) : tant qu'ils sont majoritaires, un prix tenu
   // au catalogue n'atteint presque aucune recette. C'est ce que débloque la liaison en masse.
-  const unlinkedCount = recettesEtab.reduce(
-    (s, r) => s + (r.ingredients || []).filter(i => i && !i.produitId && (i.nom || '').trim()).length,
-    0,
-  );
+  const unlinkedCount = compterNonLiees(recettesEtab, catalogue);
 
   // ═══ Écritures du chiffrage ═══
   const [saveStatus, setSaveStatus] = React.useState('idle'); // 'idle' | 'saving' | 'saved' | 'error'
@@ -241,15 +235,17 @@ const Chiffrage = ({ user, etablissement, ficheInitiale = null, onModifierFiche 
     }
   };
 
-  const enregistrerPrixPlat = async (plat, valeur) => {
-    const prixVente = String(valeur).trim() === '' ? null : Number(valeur);
-    if (!legacySB) { setPlatPrix(null); return; }
+  // affiche : le prix montré dans le champ (celui de la recette, quand le plat
+  // n'a pas le sien). Un champ quitté sans changement n'écrit rien.
+  const enregistrerPrixPlat = (plat, affiche, valeur) => {
+    const prixVente = String(valeur).trim() === '' || !(Number(valeur) > 0) ? null : Number(valeur);
+    if (prixVente === (affiche || null)) return;
+    const poser = (prix) => setPlats(prev => prev.map(p => (p.id === plat.id ? { ...p, prixVente: prix } : p)));
+    poser(prixVente);
+    if (!legacySB) return;
     // upsertPlat ne lit que ses colonnes : nom, cartes et recettes restent.
-    const ok = await ecrire(() => legacySB.db.upsertPlat({ ...plat, prixVente, etablissementId: etabId }));
-    if (ok) {
-      setPlats(prev => prev.map(p => (p.id === plat.id ? { ...p, prixVente } : p)));
-      setPlatPrix(null);
-    }
+    ecrire(() => legacySB.db.upsertPlat({ ...plat, prixVente, etablissementId: etabId }))
+      .then((ok) => { if (!ok) poser(plat.prixVente ?? null); });
   };
 
   // Mode sélection multiple de recettes (export chiffré ; cacher et
@@ -290,10 +286,9 @@ const Chiffrage = ({ user, etablissement, ficheInitiale = null, onModifierFiche 
     return aBasculer.length;
   };
 
-  const cacherSelected = async (flag) => {
-    if (!selected) return;
-    const nom = selected.nom;
-    const n = await masquerRecettes([selected.id], flag);
+  const cacherRecette = async (recette, flag) => {
+    const nom = recette.nom;
+    const n = await masquerRecettes([recette.id], flag);
     if (!n) return;
     notifyLegacy(
       flag
@@ -317,8 +312,8 @@ const Chiffrage = ({ user, etablissement, ficheInitiale = null, onModifierFiche 
     recSel.exit();
     notifyLegacy(
       flag
-        ? `${n} recette(s) cachée(s) dans Cartes & Recettes.`
-        : `${n} recette(s) de nouveau visible(s) dans Cartes & Recettes.`,
+        ? `Recettes cachées dans Cartes & Recettes : ${n}.`
+        : `Recettes de nouveau visibles dans Cartes & Recettes : ${n}.`,
       'success',
     );
   };
@@ -339,7 +334,7 @@ const Chiffrage = ({ user, etablissement, ficheInitiale = null, onModifierFiche 
     ]);
     try {
       await exportRowsToXlsx(`recettes-${new Date().toISOString().slice(0, 10)}.xlsx`, 'Recettes', headers, data, [30, 14, 12, 9, 16, 18, 18, 13, 14, 11]);
-      notifyLegacy(`${rows.length} recette(s) exportée(s) en Excel.`, 'success');
+      notifyLegacy(`Recettes exportées en Excel : ${rows.length}.`, 'success');
     } catch (err) {
       notifyLegacy('Export impossible. ' + messageErreur(err, 'chiffrage'), 'error');
     }
@@ -370,16 +365,14 @@ const Chiffrage = ({ user, etablissement, ficheInitiale = null, onModifierFiche 
     const parNom = new Map();
     (catalogueCible || []).forEach(p => {
       const k = normalizeSearch(p.nom);
-      if (k && !parNom.has(k)) parNom.set(k, p);
+      if (k) parNom.set(k, [...(parNom.get(k) || []), p]);
     });
     return (ings || []).map(ing => {
-      const match = parNom.get(normalizeSearch(ing.nom || ''));
-      if (match) return applyProductToIngredient(ing, match);
-      const copie = { ...ing, prixUnit: 0 };
-      delete copie.produitId;
-      delete copie.needsReview;
-      delete copie.matchSuggestions;
-      return copie;
+      const match = choisirHomonyme(ing.nom, parNom.get(normalizeSearch(ing.nom || '')), ing.unite);
+      // Prix du départ retiré avant de relier : il resterait sur la ligne quand
+      // les unités ne se convertissent pas.
+      if (match) return applyProductToIngredient({ ...ing, prixUnit: 0 }, match);
+      return detacherIngredient(ing);
     });
   };
 
@@ -405,13 +398,16 @@ const Chiffrage = ({ user, etablissement, ficheInitiale = null, onModifierFiche 
     let ok = 0, ko = 0, liensRetires = 0;
     const deplacees = [];
     for (const r of rows) {
+      const ingredients = recopierIngredients(r.ingredients, catalogueCible);
+      const lies = catalogueCible.filter(p => ingredients.some(i => i.produitId === p.id));
       const payload = {
         ...r,
         // Copie : nouvel id, sinon l'upsert écraserait la recette d'origine et
         // la ferait changer d'établissement au lieu de la dupliquer.
         id: deplacement ? r.id : ('rec-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8)),
         etablissementId,
-        ingredients: recopierIngredients(r.ingredients, catalogueCible),
+        ingredients,
+        allergenesIds: ajouterAllergenes(r.allergenesIds, ...lies.map(p => p.allergenes)),
         modifiePar: user.id,
       };
       try {
@@ -471,25 +467,266 @@ const Chiffrage = ({ user, etablissement, ficheInitiale = null, onModifierFiche 
   const [showMatchReview, setShowMatchReview] = React.useState(false);
   const [showBulkLinker, setShowBulkLinker] = React.useState(false);
 
-  // ── Calculs dérivés pour affichage live
-  const chiffrage = selected ? chiffrerFiche(selected, produitIndex) : null;
-  const coutMatiere = chiffrage ? chiffrage.coutMatiere : 0;
-  const coutPortion = chiffrage ? chiffrage.coutPortion : 0;
-  const foodCost = chiffrage ? chiffrage.foodCost : null;
-  const margeBrute = chiffrage ? chiffrage.margeBrute : 0;
+  // ═══ Ce que montre la liste ═══
+  const parId = new Map(recettesEtab.map(r => [r.id, r]));
+  const actives = new Set((cartesActivesLocal || []).map(c => c.id));
+  const platsSansCarte = platsVisibles.filter(p => !(p.carteIds || []).some(id => actives.has(id)));
+  // Une recette est « sans plat » seulement si aucun plat ne la cite, plats des
+  // cartes cachées compris.
+  const citees = new Set((plats || []).flatMap(p => (p.recettes || []).map(pr => pr.recetteId)));
+  const sansPlat = recettesActives.filter(r => !citees.has(r.id));
+  const vues = [
+    ...(cartesActivesLocal || []).map(c => ({ id: c.id, label: `${c.nom}${c.masquee === true ? ' (cachée)' : ''}`, brut: true, plats: platsVisibles.filter(p => (p.carteIds || []).includes(c.id)) })),
+    ...(platsSansCarte.length ? [{ id: SANS_CARTE, label: 'Plats sans carte', plats: platsSansCarte }] : []),
+    { id: RECETTES, label: 'Toutes les recettes', recettes: recettesActives },
+    ...(sansPlat.length ? [{ id: SANS_PLAT, label: 'Recettes sans plat', recettes: sansPlat }] : []),
+    ...(recettesArchivees.length ? [{ id: ARCHIVEES, label: 'Recettes archivées', recettes: recettesArchivees }] : []),
+  ];
+  const vueOuverte = vues.find(v => v.id === vue) || vues.find(v => v.plats?.length) || vues.find(v => v.id === RECETTES);
+  const cherche = matchRecette.active;
+  // En recherche, tout l'établissement répond : les plats par leur nom ou celui
+  // d'une de leurs recettes, puis les recettes.
+  const platsListe = cherche
+    ? platsVisibles.filter(p => matchRecette(p.nom) || (p.recettes || []).some(pr => { const r = parId.get(pr.recetteId); return r && matchRecette(r.nom); }))
+    : (vueOuverte.plats || []);
+  const recettesListe = cherche ? [...filtered, ...archiveesFiltrees] : (vueOuverte.recettes || []);
 
-  // Sous 768 px, la liste passe au-dessus de la fiche au lieu d'à côté.
-  const rootStyle = isMobile
-    ? { ...cts.root, gridTemplateColumns: 'minmax(0, 1fr)', height: 'auto', minHeight: 0, gap: 16, marginTop: 16 }
-    : { ...cts.root, height: 'calc(100vh - 230px)', marginTop: 16 };
-  const leftColStyle = isMobile ? { ...cts.leftCol, maxHeight: '45vh' } : cts.leftCol;
+  const calculs = new Map(platsVisibles.map(p => [p.id, chiffrerPlat(p, parId, produitIndex)]));
+
+  // Ce qui est ouvert à côté : le choix, tant qu'il existe encore ; sinon, sur un
+  // écran large, le premier de la liste.
+  const existe = (c) => (c?.type === 'plat' ? platsVisibles.some(p => p.id === c.id) : c?.type === 'recette' && parId.has(c.id));
+  const premier = platsListe[0] ? { type: 'plat', id: platsListe[0].id } : recettesListe[0] ? { type: 'recette', id: recettesListe[0].id } : null;
+  const ouvert = existe(choix) ? choix : (isMobile ? null : premier);
+  const platOuvert = ouvert?.type === 'plat' ? platsVisibles.find(p => p.id === ouvert.id) : null;
+  const recetteOuverte = ouvert?.type === 'recette' ? parId.get(ouvert.id) : null;
+  const fermer = React.useCallback(() => setChoix(null), []);
+  // Au téléphone, ce qui est ouvert prend l'écran entier.
+  const seulAuTelephone = isMobile && Boolean(ouvert);
+  useBackLayer(seulAuTelephone, fermer, 'chiffrage-ouvert');
+
+  const exporterPdf = (r, options) => pdfUtils?.exportRecettePdf(buildRecettePdfData(r, { isConsultant: true, portions: r.portions }), { etablissement, ...options });
+  const gestes = (r) => (
+    <>
+      {onModifierFiche && <Btn onClick={() => onModifierFiche(r.id, { ...ouvert, vue: vueOuverte.id })}>Modifier la recette</Btn>}
+      <BoutonActions
+        id={`chiffrage-recette-${r.id}`}
+        label={isConsultant ? 'Gérer' : 'Exporter'}
+        style={st.secondaire}
+        titre={r.nom}
+        sections={[{ items: [
+          { titre: 'Télécharger le PDF', detail: 'La fiche technique sur une page, food cost compris.', onClick: () => exporterPdf(r, { filename: `Fiche_${slug(r.nom)}.pdf` }) },
+          { titre: 'Imprimer', detail: 'La même fiche, envoyée à l\'imprimante.', onClick: () => exporterPdf(r, { autoPrint: true }) },
+          isConsultant && (r.masquee === true
+            ? { titre: 'Rendre visible', detail: 'La recette réapparaît dans Cartes & Recettes.', onClick: () => cacherRecette(r, false) }
+            : { titre: 'Cacher', detail: 'Invisible dans Cartes & Recettes, toujours utilisée en production.', onClick: () => cacherRecette(r, true) }),
+        ].filter(Boolean) }]}
+      />
+    </>
+  );
+  const cachee = (r) => r.masquee === true && (
+    <p className="phrase" data-ton="warning">Recette cachée dans Cartes & Recettes. Elle reste utilisée pour la mise en place, la commande, les étiquettes et les allergènes.</p>
+  );
+  const portions = (r) => (Number(r.portions) > 0 ? <><N>{r.portions}</N> <span>{Number(r.portions) > 1 ? 'portions' : 'portion'}</span></> : <span>portions à préciser</span>);
+  const detailRecette = (r) => (
+    <>
+      <span>{r.categorie}</span>{r.categorie && ', '}
+      {portions(r)}
+      {r.masquee === true && <>, <span>cachée</span></>}
+    </>
+  );
+  const sansPrix = (n) => n > 0 && (
+    <p className="phrase" data-ton="warning"><span>Ingrédients sans prix :</span> <N>{n}</N>. <span>Le coût réel est plus élevé.</span></p>
+  );
+
+  // ── Le plat choisi ──
+  const calcul = platOuvert ? calculs.get(platOuvert.id) : null;
+  const recettesDuPlat = calcul ? [...calcul.comptees, ...calcul.citees] : [];
+  const depliee = (r) => plis.has(`${platOuvert?.id}:${r.id}`);
+  // Un plat à une seule recette se lit comme elle : ses ingrédients tout de
+  // suite, ses gestes en haut.
+  const seule = recetteOuverte || (recettesDuPlat.length === 1 ? recettesDuPlat[0] : null);
+  const plier = (r) => setPlis(prev => { const cle = `${platOuvert.id}:${r.id}`; const s = new Set(prev); if (s.has(cle)) s.delete(cle); else s.add(cle); return s; });
+
+  const chiffrage = recetteOuverte ? chiffrerFiche(recetteOuverte, produitIndex) : null;
+
+  const tete = (nom, ligne) => (
+    <div className="chf-tete">
+      {/* Au téléphone, l'en-tête de l'écran porte déjà ce nom. */}
+      {!isMobile && (
+        <div>
+          <h2 className="chf-tete-nom">{nom}</h2>
+          <p className="chf-tete-ligne">{ligne}</p>
+        </div>
+      )}
+      {seule && <div className="chf-gestes">{gestes(seule)}</div>}
+    </div>
+  );
+  const ingredients = (r) => <Ingredients recette={r} produitIndex={produitIndex} onPrix={(ingId, v) => enregistrerPrixLigne(r, ingId, v)} />;
+  const lignePlat = platOuvert && (
+    <>
+      {platOuvert.categorie && <span>{platOuvert.categorie}</span>}
+      {seule && <>{platOuvert.categorie && ', '}{portions(seule)}</>}
+      {seule && seule.nom !== platOuvert.nom && <>, <span>recette :</span> <span>{seule.nom}</span></>}
+    </>
+  );
+
+  const detail = !ouvert ? (
+    <section className="chf-fiche"><p className="phrase">{lues ? 'Choisissez un plat ou une recette.' : 'Chargement…'}</p></section>
+  ) : (
+    <section className="chf-fiche" key={ouvert.id}>
+      {platOuvert ? tete(platOuvert.nom, lignePlat) : tete(recetteOuverte.nom, <>{detailRecette(recetteOuverte)}, <span>{recetteOuverte.statut || 'brouillon'}</span></>)}
+      {recetteOuverte && cachee(recetteOuverte)}
+      {platOuvert ? (
+        <Chiffres
+          cle={`plat-${platOuvert.id}`} prix={calcul.prix} cout={calcul.cout} foodCost={calcul.foodCost}
+          onPrix={v => enregistrerPrixPlat(platOuvert, calcul.prix, v)}
+          note={calcul.sourcePrix === 'fiche' ? 'Prix noté dans la recette' : null}
+        />
+      ) : (
+        <Chiffres
+          cle={`recette-${recetteOuverte.id}`} prix={Number(recetteOuverte.prixVente) || 0} cout={chiffrage.coutPortion} foodCost={chiffrage.foodCost}
+          onPrix={v => enregistrerPrixVente(recetteOuverte, v)}
+        />
+      )}
+      {platOuvert && !seule && sansPrix(calcul.nonChiffrees)}
+      {platOuvert && recettesDuPlat.length === 0 && <p className="phrase">Aucune recette n'est rattachée à ce plat.</p>}
+      {seule && (
+        <div className="groupe">
+          <h3 className="groupe-titre" style={{ paddingBottom: 10 }}><Compte titre="Ingrédients" n={(seule.ingredients || []).length} /></h3>
+          {ingredients(seule)}
+        </div>
+      )}
+      {!seule && recettesDuPlat.length > 0 && (
+        <div className="groupe">
+          <h3 className="groupe-titre" style={{ paddingBottom: 10 }}><Compte titre="Recettes du plat" n={recettesDuPlat.length} /></h3>
+          {recettesDuPlat.map(r => (
+            <div key={r.id}>
+              <button type="button" className="chf-pli" aria-expanded={depliee(r)} onClick={() => plier(r)}>
+                <span className="rangee-corps">
+                  <span className="rangee-titre">{r.nom}</span>
+                  <span className="rangee-detail">{calcul.citees.includes(r) ? <span>déjà comptée dans une autre recette du plat</span> : detailRecette(r)}</span>
+                </span>
+                <span className="rangee-droite"><N>{chf(chiffrerFiche(r, produitIndex).coutPortion)}</N> <span className="rangee-detail" style={{ display: 'inline' }}>la portion</span></span>
+                <ChevronDown size={18} strokeWidth={1.75} aria-hidden="true" />
+              </button>
+              {depliee(r) && <>{ingredients(r)}<div className="chf-pli-pied">{gestes(r)}</div></>}
+            </div>
+          ))}
+        </div>
+      )}
+      <Precisions titre="Calcul du food cost"><p>{BASE_FOOD_COST}</p></Precisions>
+    </section>
+  );
+
+  // ── La liste ──
+  const ouvrirPlat = (p) => setChoix({ type: 'plat', id: p.id });
+  const ouvrirRecette = (r) => setChoix({ type: 'recette', id: r.id });
+  const barre = (
+    <div className="chf-liste-tete no-print">
+      {cherche
+        ? <span className="rangee-detail">Dans toutes les cartes</span>
+        : <ChoixFiltre libelle="Plats ou recettes à montrer" valeur={vueOuverte.id} options={vues} onChange={(id) => { setVue(id); setChoix(null); }} />}
+      <SearchToggle value={search} onChange={setSearch} placeholder="Rechercher un plat ou une recette" />
+    </div>
+  );
+  const liste = (
+    <div className="chf-liste no-print">
+      {barre}
+      {cherche && platsListe.length > 0 && <p className="chf-rubrique">Plats</p>}
+      {platsListe.map(p => {
+        const c = calculs.get(p.id);
+        return (
+          <LigneListe
+            key={p.id} nom={p.nom} foodCost={c.foodCost} choisie={platOuvert?.id === p.id} onClick={() => ouvrirPlat(p)}
+            detail={c.prix != null ? <N>{chf(c.prix)}</N> : c.cout == null ? <span>aucune recette</span> : <span>prix à écrire</span>}
+          />
+        );
+      })}
+      {cherche && recettesListe.length > 0 && <p className="chf-rubrique">Recettes</p>}
+      {recettesListe.map(r => (
+        <LigneListe key={r.id} nom={r.nom} foodCost={r.foodCost} choisie={recetteOuverte?.id === r.id} onClick={() => ouvrirRecette(r)} detail={detailRecette(r)} />
+      ))}
+      {lues && platsListe.length === 0 && recettesListe.length === 0 && (
+        <p className="phrase">{cherche ? 'Aucun plat ni recette ne correspond.' : vueOuverte.plats ? 'Aucun plat sur cette carte.' : 'Aucune recette.'}</p>
+      )}
+    </div>
+  );
+
+  // Cocher plusieurs recettes : la liste seule, sur toute la largeur.
+  const deLaCarte = new Set((vueOuverte.plats || []).flatMap(p => (p.recettes || []).map(pr => pr.recetteId)));
+  const aCocher = cherche ? [...filtered, ...archiveesFiltrees] : (vueOuverte.recettes || recettesActives.filter(r => deLaCarte.has(r.id)));
+  const selection = (
+    <>
+      <SelectionToolbar
+        count={recSel.count}
+        total={aCocher.length}
+        allSelected={recSel.count > 0 && recSel.count === aCocher.length}
+        onToggleAll={() => (recSel.count === aCocher.length ? recSel.clear() : recSel.selectAll(aCocher.map(r => r.id)))}
+        onExport={exporterRecettesSelection}
+        exportLabel="Exporter en Excel"
+        onCancel={recSel.exit}
+        busy={recBulkBusy}
+      >
+        {isConsultant && (
+          <Btn onClick={cacherRecettesSelection} disabled={recSel.count === 0 || recBulkBusy}>
+            {selectionToutesCachees ? 'Rendre visible' : 'Cacher'}
+          </Btn>
+        )}
+        {/* legacySB : le transfert écrit en base, il n'a pas de sens sans elle. */}
+        {legacySB && etablissementsCibles.length > 0 && (
+          <Btn onClick={() => setBulkTransferOpen(true)} disabled={recSel.count === 0 || recBulkBusy}>Transférer</Btn>
+        )}
+      </SelectionToolbar>
+      <div className="chf-liste">
+        {/* La recherche reste là : filtrer, puis tout cocher. */}
+        {barre}
+        {aCocher.length === 0 && <p className="phrase">Aucune recette ici.</p>}
+        {aCocher.map(r => (
+          <LigneListe key={r.id} nom={r.nom} foodCost={r.foodCost} detail={detailRecette(r)} coche={recSel.isSelected(r.id)} onCoche={() => recSel.toggle(r.id)} />
+        ))}
+      </div>
+    </>
+  );
 
   return (
-    <div style={rootStyle}>
+    <div className="chf-page">
+      <EcranTache
+        titre={seulAuTelephone ? (platOuvert || recetteOuverte).nom : 'Chiffrage'}
+        etat={saveStatus === 'saving' ? 'Enregistrement…' : saveStatus === 'saved' ? 'Enregistré'
+          : !seulAuTelephone ? 'Coûts, prix de vente et marges' : platOuvert ? lignePlat : detailRecette(recetteOuverte)}
+        onRetour={seulAuTelephone ? fermer : onRetour}
+        retour={seulAuTelephone ? 'Toute la liste' : 'Retour'}
+        actions={!recSel.active && !seulAuTelephone && (
+          <BoutonActions
+            id="chiffrage-gerer"
+            label="Gérer"
+            style={st.secondaire}
+            titre="Gérer le chiffrage"
+            sections={[{ items: [
+              { titre: 'Sélectionner des recettes', detail: isConsultant ? 'Pour les exporter en Excel, les cacher ou les transférer.' : 'Pour les exporter en Excel.', onClick: () => { setChoix(null); recSel.enter(); } },
+              reviewCount > 0 && { titre: 'Confirmer des produits', detail: 'Les ingrédients rapprochés du catalogue avec un doute.', onClick: () => setShowMatchReview(true) },
+              unlinkedCount > 0 && { titre: 'Relier les ingrédients au catalogue', detail: 'Leur prix suivra celui du catalogue.', onClick: () => setShowBulkLinker(true) },
+            ].filter(Boolean) }]}
+          />
+        )}
+      />
+      {saveStatus === 'error' && <p className="phrase" data-ton="danger" role="alert">{saveError}</p>}
+      {reviewCount > 0 && !recSel.active && !seulAuTelephone && (
+        <div className="bandeau-alerte no-print">
+          <span><span>Produits du catalogue à confirmer :</span> <N>{reviewCount}</N></span>
+          <Btn onClick={() => setShowMatchReview(true)}>Vérifier</Btn>
+        </div>
+      )}
+      {recSel.active ? <div className="pile">{selection}</div>
+        : isMobile ? <div className="pile">{ouvert ? detail : liste}</div>
+          : <div className="chf-corps">{liste}{detail}</div>}
+
       {showBulkLinker && (
         <BulkProductLinker
           recettes={recettesEtab}
           catalogue={catalogue}
+          catalogueEtat={catalogueEtat}
           legacySB={legacySB}
           etabId={etabId}
           onClose={() => setShowBulkLinker(false)}
@@ -497,7 +734,7 @@ const Chiffrage = ({ user, etablissement, ficheInitiale = null, onModifierFiche 
             try {
               const [recs, ps] = await Promise.all([
                 legacySB.db.listRecettes(etabId),
-                legacySB.db.listProduits(etabId),
+                legacySB.db.listProduits(etabId, { strict: true }),
               ]);
               if (Array.isArray(recs)) setRecettes(recs);
               if (Array.isArray(ps)) setCatalogue(ps);
@@ -509,6 +746,7 @@ const Chiffrage = ({ user, etablissement, ficheInitiale = null, onModifierFiche 
         <AmbiguousMatchReview
           recettes={recettesEtab}
           catalogue={catalogue}
+          catalogueEtat={catalogueEtat}
           legacySB={legacySB}
           avecIA={isConsultant}
           onClose={() => setShowMatchReview(false)}
@@ -520,419 +758,6 @@ const Chiffrage = ({ user, etablissement, ficheInitiale = null, onModifierFiche 
           }}
         />
       )}
-      {/* Colonne gauche : liste */}
-      <div style={leftColStyle} className="no-print">
-        {/* En-tête : une rangée (Gérer, chercher), ou la barre de sélection
-            qui la remplace. */}
-        <div style={cts.leftHeader}>
-          {recSel.active ? (
-            <SelectionToolbar
-              layout="stack"
-              count={recSel.count}
-              total={filtered.length}
-              allSelected={recSel.count > 0 && recSel.count === filtered.length}
-              onToggleAll={() => (recSel.count === filtered.length ? recSel.clear() : recSel.selectAll(filtered.map(r => r.id)))}
-              onExport={exporterRecettesSelection}
-              exportLabel="Excel"
-              onCancel={recSel.exit}
-              busy={recBulkBusy}
-              /* La recherche reste accessible : « Tout » sélectionne la liste
-                 filtrée, filtrer puis tout cocher est l'usage courant. */
-              headExtra={<SearchToggle value={search} onChange={setSearch} placeholder="Rechercher…" />}
-            >
-              {isConsultant && (
-                <Btn small variant="ghost" onClick={cacherRecettesSelection} disabled={recSel.count === 0 || recBulkBusy}>
-                  {selectionToutesCachees ? 'Rendre visible' : 'Cacher'}
-                </Btn>
-              )}
-              {/* legacySB : le transfert écrit en base, il n'a pas de sens en
-                  mode démo (bridge absent) où il ne ferait rien. */}
-              {legacySB && etablissementsCibles.length > 0 && (
-                <Btn small variant="ghost" onClick={() => setBulkTransferOpen(true)} disabled={recSel.count === 0 || recBulkBusy}>
-                  Transférer
-                </Btn>
-              )}
-            </SelectionToolbar>
-          ) : (
-            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
-              <BoutonActions
-                id="chiffrage-gerer"
-                label={`Gérer${reviewCount > 0 ? ` (${reviewCount})` : ''}`}
-                style={{ ...cts.ghostBtn, flex: 1 }}
-                titre="Gérer les recettes"
-                sections={[{ items: [
-                  { titre: 'Sélectionner plusieurs recettes', detail: isConsultant ? 'Pour les exporter en Excel chiffré, les cacher ou les transférer.' : 'Pour les exporter en Excel chiffré.', onClick: recSel.enter },
-                  reviewCount > 0 && { titre: `Correspondances à valider (${reviewCount})`, detail: 'Ingrédients rapprochés du catalogue avec un doute.', onClick: () => setShowMatchReview(true) },
-                  unlinkedCount > 0 && { titre: `Lier les ingrédients au catalogue (${unlinkedCount})`, detail: 'Ingrédients encore sans produit du catalogue.', onClick: () => setShowBulkLinker(true) },
-                ] }]}
-              />
-              <SearchToggle value={search} onChange={setSearch} placeholder="Rechercher…" />
-            </div>
-          )}
-        </div>
-        <div style={cts.leftList}>
-          {(() => {
-            // Arborescence : Carte ▸ Plat ▸ Recettes (+ « Non classés » et orphelines)
-            const recettesParPlat = {};
-            (platsVisibles || []).forEach(p => {
-              const ids = (p.recettes || []).map(pr => pr.recetteId);
-              recettesParPlat[p.id] = filtered.filter(r => ids.includes(r.id));
-            });
-            // Une recette est orpheline SEULEMENT si elle n'apparaît dans aucun plat,
-            // plats des cartes cachées compris (elle n'est pas « sans plat »).
-            const allLinkedRecetteIds = new Set();
-            (plats || []).forEach(p => (p.recettes || []).forEach(pr => allLinkedRecetteIds.add(pr.recetteId)));
-            const orphelines = filtered.filter(r => !allLinkedRecetteIds.has(r.id));
-
-            const renderRecetteItem = (r, indent = 0, keyPrefix = '') => (
-              <div
-                key={keyPrefix + r.id + '-' + indent}
-                style={{
-                  ...cts.recetteItem,
-                  ...(selectedId === r.id ? cts.recetteItemActive : {}),
-                  ...(recSel.active && recSel.isSelected(r.id) ? { background: 'var(--bg)' } : {}),
-                  position: 'relative',
-                  paddingLeft: 14 + indent * 18 + (recSel.active ? 24 : 0),
-                }}
-                onClick={() => (recSel.active ? recSel.toggle(r.id) : setSelectedId(r.id))}
-              >
-                {recSel.active && (
-                  <input
-                    type="checkbox"
-                    checked={recSel.isSelected(r.id)}
-                    onChange={() => recSel.toggle(r.id)}
-                    onClick={e => e.stopPropagation()}
-                    style={{ position: 'absolute', left: 6 + indent * 18, top: '50%', transform: 'translateY(-50%)', width: 15, height: 15, cursor: 'pointer' }}
-                  />
-                )}
-                <div style={cts.recItemName}>
-                  {indent > 0 && <span style={{ color: 'var(--text2)', marginRight: 4 }}>↳</span>}
-                  {r.nom}
-                </div>
-                <div style={cts.recItemMeta}>
-                  {r.masquee === true && (
-                    <span style={cts.tagCachee} title="Invisible dans Cartes & Recettes">Cachée</span>
-                  )}
-                  {r.categorie}, {r.portions || '?'} p., v{r.version || 1}
-                  {r.foodCost && (
-                    <span style={{ marginLeft: 6, color: FC_LISTE[tonFoodCost(r.foodCost)], fontWeight: 'var(--g2)' }}>
-                      {' '}FC {r.foodCost.toFixed(1)}%
-                    </span>
-                  )}
-                </div>
-              </div>
-            );
-
-            // Un plat est visible si son nom matche ou s'il a une recette filtrée.
-            const platMatches = (p) => matchRecette(p.nom) || (recettesParPlat[p.id]?.length > 0);
-
-            const renderPlatBlock = (plat, folder) => {
-              const keyPrefix = folder.id + '-';
-              const platRecettes = recettesParPlat[plat.id] || [];
-              const isExpanded = expandedPlats.has(plat.id);
-              return (
-                <div key={keyPrefix + plat.id}>
-                  <div style={{ ...cts.platHeader, paddingLeft: 16, background: isExpanded ? 'var(--bg)' : 'transparent' }}>
-                    <button
-                      style={cts.platToggle}
-                      onClick={() => {
-                        const next = new Set(expandedPlats);
-                        isExpanded ? next.delete(plat.id) : next.add(plat.id);
-                        setExpandedPlats(next);
-                      }}
-                      title={isExpanded ? 'Réduire' : 'Développer'}
-                    >{isExpanded ? <ChevronDown size={12} aria-hidden="true" /> : <ChevronRight size={12} aria-hidden="true" />}</button>
-                    <div style={{ flex: 1, minWidth: 0 }}>
-                      <div style={cts.platName}>{plat.nom}</div>
-                      <div style={cts.platMeta}>
-                        {plat.categorie}
-                        {plat.prixVente != null && `, CHF ${plat.prixVente.toFixed(2)}`}
-                        {', '}{platRecettes.length} recette{platRecettes.length > 1 ? 's' : ''}
-                      </div>
-                    </div>
-                    <button
-                      style={cts.platEditBtn}
-                      onClick={() => setPlatPrix(plat)}
-                      title="Prix de vente du plat"
-                      aria-label="Prix de vente du plat"
-                    ><Pencil size={14} aria-hidden="true" /></button>
-                  </div>
-                  {isExpanded && (platRecettes.length === 0 ? (
-                    <div style={{ padding: '8px 14px 8px 56px', fontSize: 'var(--t1)', color: 'var(--text2)', fontStyle: 'italic' }}>
-                      Aucune recette rattachée
-                    </div>
-                  ) : (
-                    platRecettes.map(r => renderRecetteItem(r, 2, keyPrefix))
-                  ))}
-                </div>
-              );
-            };
-
-            // Dossiers : une carte active par menu + « Non classés » (plats sans
-            // carte active - inclut les plats dont toutes les cartes sont archivées,
-            // pour qu'ils ne disparaissent pas de la liste).
-            const activeCarteIds = new Set(cartesActivesLocal.map(c => c.id));
-            const folders = [
-              ...cartesActivesLocal.map(c => ({
-                id: c.id, nom: c.nom,
-                plats: (platsVisibles || []).filter(p => (p.carteIds || []).includes(c.id) && platMatches(p)),
-              })),
-              { id: '__none__', nom: 'Non classés', plats: (platsVisibles || []).filter(p => !(p.carteIds || []).some(id => activeCarteIds.has(id)) && platMatches(p)) },
-            ];
-
-            return (
-              <>
-                {platsVisibles.length === 0 && (
-                  <div style={{ padding: '12px 14px', fontSize: 'var(--t1)', color: 'var(--text2)', borderBottom: '1px solid var(--border)', fontStyle: 'italic' }}>
-                    Aucun plat.
-                  </div>
-                )}
-
-                {/* ─── Cartes ▸ Plats ▸ Recettes ─── */}
-                {folders.map(folder => {
-                  // En recherche, on masque les dossiers vides ; sinon « Non classés » n'apparaît que s'il a des plats.
-                  if (folder.plats.length === 0 && (matchRecette.active || folder.id === '__none__')) return null;
-                  // En recherche, les dossiers restants s'ouvrent d'office :
-                  // sinon on ne verrait que des en-têtes de cartes.
-                  const collapsed = !matchRecette.active && !expandedCartes.has(folder.id);
-                  return (
-                    <div key={folder.id}>
-                      <div
-                        style={cts.carteHeader}
-                        onClick={() => {
-                          const next = new Set(expandedCartes);
-                          expandedCartes.has(folder.id) ? next.delete(folder.id) : next.add(folder.id);
-                          setExpandedCartes(next);
-                        }}
-                        title={collapsed ? 'Développer' : 'Réduire'}
-                      >
-                        <span style={{ fontSize: 'var(--t1)', color: 'var(--text2)' }}>{!collapsed ? <ChevronDown size={12} aria-hidden="true" /> : <ChevronRight size={12} aria-hidden="true" />}</span>
-                        <span style={cts.carteFolderName}>{folder.nom}</span>
-                        <span style={cts.carteCount}>{folder.plats.length}</span>
-                      </div>
-                      {!collapsed && folder.plats.map(plat => renderPlatBlock(plat, folder))}
-                      {!collapsed && folder.plats.length === 0 && (
-                        <div style={{ padding: '8px 14px 8px 30px', fontSize: 'var(--t1)', color: 'var(--text2)', fontStyle: 'italic' }}>
-                          Aucun plat sur cette carte
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
-
-                {/* ─── Recettes orphelines (non rattachées à un plat) ─── */}
-                {orphelines.length > 0 && (
-                  <>
-                    {platsVisibles.length > 0 && (
-                      <div style={cts.orphelinHeader}>
-                        Recettes sans plat ({orphelines.length})
-                      </div>
-                    )}
-                    {orphelines.map(r => renderRecetteItem(r, 0, 'orph-'))}
-                  </>
-                )}
-
-                {/* ─── Recettes archivées (repliées par défaut) ─── */}
-                {archiveesFiltrees.length > 0 && (
-                  <>
-                    <div
-                      style={{ ...cts.orphelinHeader, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 6 }}
-                      onClick={() => setShowArchivees(v => !v)}
-                      title={showArchivees ? 'Réduire' : 'Développer'}
-                    >
-                      <span style={{ fontSize: 'var(--t1)' }}>{showArchivees ? <ChevronDown size={12} aria-hidden="true" /> : <ChevronRight size={12} aria-hidden="true" />}</span>
-                      <span>Archivées ({archiveesFiltrees.length})</span>
-                    </div>
-                    {showArchivees && archiveesFiltrees.map(r => (
-                      <div key={'arch-' + r.id} style={{ opacity: 0.6 }}>
-                        {renderRecetteItem(r, 0, 'arch-')}
-                      </div>
-                    ))}
-                  </>
-                )}
-
-                {filtered.length === 0 && archiveesFiltrees.length === 0 && (
-                  <div style={{padding: 16, fontSize: 'var(--t1)', color: 'var(--text2)'}}>Aucune recette.</div>
-                )}
-              </>
-            );
-          })()}
-        </div>
-      </div>
-
-      {/* Colonne droite : chiffrage */}
-      {!selected ? (
-        <div style={cts.emptyState}>
-          <div style={{ fontSize: 'var(--t3)', fontWeight: 'var(--g3)', color: 'var(--text)', fontFamily: 'var(--font)' }}>Aucune recette sélectionnée</div>
-          <div style={{ fontSize: 'var(--t2)', color: 'var(--text2)' }}>Choisissez une recette dans la liste.</div>
-        </div>
-      ) : (
-        <div style={cts.rightCol}>
-          <div style={cts.actionBar} className="no-print">
-            {onModifierFiche && (
-              <button type="button" style={cts.newBtn} onClick={() => onModifierFiche(selected.id)}>Modifier la fiche</button>
-            )}
-            <BoutonActions
-              id="recette-exporter"
-              label="Exporter"
-              style={cts.ghostBtn}
-              titre="Exporter la fiche chiffrée"
-              sousTitre={selected.nom}
-              sections={[{ items: [
-                { titre: 'Télécharger le PDF', detail: 'La fiche technique sur une page, food cost compris.', onClick: () => pdfUtils?.exportRecettePdf(buildRecettePdfData(selected, { isConsultant: true, portions: selected.portions }), { etablissement, filename: `Fiche_${slug(selected.nom)}.pdf` }) },
-                { titre: 'Imprimer', detail: 'La même fiche, envoyée à l\'imprimante.', onClick: () => pdfUtils?.exportRecettePdf(buildRecettePdfData(selected, { isConsultant: true, portions: selected.portions }), { etablissement, autoPrint: true }) },
-              ] }]}
-            />
-            {isConsultant && (
-              <BoutonActions
-                id="recette-actions"
-                label="Actions"
-                style={cts.ghostBtn}
-                titre="Actions sur la recette"
-                sousTitre={selected.nom}
-                sections={[{ items: [
-                  selected.masquee === true
-                    ? { titre: 'Rendre visible', detail: 'La recette réapparaît dans Cartes & Recettes.', onClick: () => cacherSelected(false) }
-                    : { titre: 'Cacher', detail: 'Invisible dans Cartes & Recettes pour tous ; elle reste ici et en production.', onClick: () => cacherSelected(true) },
-                ] }]}
-              />
-            )}
-            <div style={{ flex: 1 }} />
-            {saveStatus === 'saving' && <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 'var(--t1)', color: 'var(--text2)' }}><Loader2 size={12} /> Sauvegarde…</span>}
-            {saveStatus === 'saved' && <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 'var(--t1)', color: 'var(--success-text)', fontWeight: 'var(--g2)' }}>Sauvegardé</span>}
-            {saveStatus === 'error' && <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 'var(--t1)', color: 'var(--danger-strong)', fontWeight: 'var(--g2)' }} title={saveError}>Enregistrement échoué</span>}
-          </div>
-
-          {/* Une recette cachée ne se distingue pas ici : le bandeau dit où
-              elle n'apparaît plus, et ce qui continue de l'utiliser. */}
-          {selected.masquee === true && (
-            <div className="no-print" style={cts.bandeauCachee}>
-              Recette cachée : invisible dans Cartes & Recettes, pour tous les rôles. Elle reste utilisée par la mise en place, la commande et les étiquettes, et ses allergènes comptent toujours dans les plats qui la contiennent.
-            </div>
-          )}
-
-          <div style={cts.printZone}>
-            <div style={cts.header}>
-              <div style={{ fontSize: 'var(--t4)', fontWeight: 'var(--g3)', color: 'var(--text)', fontFamily: 'var(--font)' }}>{selected.nom}</div>
-              <div style={{ fontSize: 'var(--t1)', color: 'var(--text2)', marginTop: 4 }}>
-                {selected.categorie}, {selected.portions || '?'} portion{Number(selected.portions) > 1 ? 's' : ''}, v{selected.version || 1}, {selected.statut || 'brouillon'}
-              </div>
-            </div>
-
-            <div style={isMobile ? { ...cts.grid, gridTemplateColumns: 'minmax(0, 1fr)' } : cts.grid}>
-              <div style={cts.card}>
-                <div style={cts.cardTitle}>Prix de vente</div>
-                <div style={cts.paramGrid}>
-                  <div style={cts.field}>
-                    <label style={cts.label}>Prix vente (CHF)</label>
-                    <DebouncedField key={selected.id} type="number" min="0" step="0.10" value={selected.prixVente || 0} onCommit={v => enregistrerPrixVente(selected, v)} style={cts.input} />
-                  </div>
-                </div>
-              </div>
-
-              <div style={cts.card}>
-                <div style={cts.cardTitle}>Analyse économique</div>
-                <div style={cts.kpiGrid}>
-                  <div style={cts.kpiItem}>
-                    <span style={cts.kpiLabel}>Coût matière total</span>
-                    <strong style={{ color: 'var(--text)' }}>CHF {coutMatiere.toFixed(2)}</strong>
-                  </div>
-                  <div style={cts.kpiItem}>
-                    <span style={cts.kpiLabel}>Coût par portion</span>
-                    <strong style={{ color: 'var(--lien)' }}>CHF {coutPortion.toFixed(2)}</strong>
-                  </div>
-                  <div style={cts.kpiItem}>
-                    <span style={cts.kpiLabel}>Food cost %</span>
-                    <strong style={{ color: foodCost == null ? 'var(--text2)' : FC_CHIFFRE[tonFoodCost(foodCost)] }} data-food-cost={foodCost == null ? '' : tonFoodCost(foodCost)}>
-                      {foodCost == null ? '-' : foodCost.toFixed(1) + ' %'}
-                    </strong>
-                    {motFoodCost(foodCost) && (
-                      <span style={{ fontSize: 'var(--t1)', fontFamily: 'var(--font)', fontWeight: 'var(--g2)', color: FC_CHIFFRE[tonFoodCost(foodCost)] }} data-food-cost-mot="">{motFoodCost(foodCost)}</span>
-                    )}
-                  </div>
-                  <div style={cts.kpiItem}>
-                    <span style={cts.kpiLabel}>Marge brute / portion</span>
-                    <strong style={{ color: margeBrute >= 0 ? 'var(--success-text)' : 'var(--danger-text)' }}>CHF {margeBrute.toFixed(2)}</strong>
-                  </div>
-                </div>
-                <p style={{ margin: '0 0 12px', fontSize: 'var(--t1)', lineHeight: 1.45, color: 'var(--text2)' }} data-food-cost-base="">{BASE_FOOD_COST}</p>
-              </div>
-
-              {/* Ingrédients : quantités en lecture (elles se changent dans la
-                  fiche), prix par unité modifiable sur une ligne sans lien. */}
-              <div style={{...cts.card, gridColumn: '1/-1'}}>
-                <div style={cts.cardTitle}>Ingrédients ({(selected.ingredients || []).length})</div>
-                <div style={{padding: 14}} className="grid-table-scroll">
-                  <div style={{ ...cts.ingHead, gridTemplateColumns: COLONNES_CHIFFRAGE }} className="grid-table-row">
-                    <span>Nom</span>
-                    <span>Qté</span>
-                    <span>Unité</span>
-                    <span>Prix / unité</span>
-                    <span>Coût</span>
-                  </div>
-                  {(selected.ingredients || []).length === 0 && (
-                    <div style={{ padding: '12px 0', fontSize: 'var(--t2)', color: 'var(--text2)', fontStyle: 'italic' }}>
-                      Aucun ingrédient. Ils se saisissent dans la fiche : « Modifier la fiche », en haut.
-                    </div>
-                  )}
-                  {(selected.ingredients || []).map((ing) => {
-                    // Prix effectivement retenu pour le coût matière. Sur une ligne
-                    // liée il vient du catalogue : le champ passe en lecture seule,
-                    // sinon on afficherait un prix modifiable que le calcul ignore.
-                    const prixInfo = describePrixIngredient(ing, produitIndex);
-                    const prixDuCatalogue = prixInfo.source === 'catalogue';
-                    return (
-                      <div key={ing.id} className="grid-table-row" style={{ ...cts.ingRow, gridTemplateColumns: COLONNES_CHIFFRAGE }}>
-                        <span style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0, fontSize: 'var(--t2)', color: 'var(--text)' }}>
-                          {ing.produitId && <span style={{ color: 'var(--success-text)', display: 'inline-flex' }} title="Lié au catalogue"><Link2 size={13} aria-hidden="true" /></span>}
-                          {!ing.produitId && ing.needsReview && <span style={{ color: 'var(--warning-text)', display: 'inline-flex' }} title="Correspondance catalogue incertaine"><AlertTriangle size={13} aria-hidden="true" /></span>}
-                          <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{ing.nom || 'Sans nom'}</span>
-                        </span>
-                        <span style={{ fontSize: 'var(--t2)', color: 'var(--text)', textAlign: 'right' }} data-no-translate>{fmtQte(Number(ing.quantite) || 0)}</span>
-                        <span style={{ fontSize: 'var(--t2)', color: 'var(--text2)' }}>{ing.unite}</span>
-                        {prixDuCatalogue ? (
-                          <input
-                            type="text"
-                            readOnly
-                            value={prixInfo.prix.toFixed(3)}
-                            title={`Prix du catalogue (${prixInfo.produit?.nom || ''}). Délier la ligne dans la fiche pour saisir un prix à la main`}
-                            style={{ ...cts.ingInput, color: 'var(--text2)', background: 'var(--surface)', cursor: 'not-allowed' }}
-                          />
-                        ) : (
-                          <DebouncedField
-                            key={selected.id + ':' + ing.id}
-                            type="number" min="0" step="0.001"
-                            value={ing.prixUnit}
-                            onCommit={v => enregistrerPrixLigne(selected, ing.id, v)}
-                            title={prixInfo.source === 'incompatible'
-                              ? `Unités non convertibles (catalogue en ${prixInfo.produit?.uniteRef}, ligne en ${ing.unite}), prix saisi à la main`
-                              : undefined}
-                            style={{
-                              ...cts.ingInput,
-                              ...(prixInfo.source === 'incompatible'
-                                ? { borderColor: 'var(--warning-bd)', background: 'var(--warning-bg)' }
-                                : {}),
-                            }}
-                          />
-                        )}
-                        <span style={{ fontSize: 'var(--t1)', fontWeight: 'var(--g2)', color: 'var(--text)', alignSelf: 'center', textAlign: 'right' }}>
-                          {((Number(ing.quantite) || 0) * prixInfo.prix).toFixed(2)}
-                        </span>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* ─── Prix de vente d'un plat ─── */}
-      {platPrix && (
-        <PrixPlatFenetre plat={platPrix} onClose={() => setPlatPrix(null)} onEnregistrer={(v) => enregistrerPrixPlat(platPrix, v)} />
-      )}
-
       {/* ─── Modale transfert de la sélection vers un autre établissement ─── */}
       {bulkTransferOpen && (
         <EtablissementTransferModal
@@ -948,36 +773,5 @@ const Chiffrage = ({ user, etablissement, ficheInitiale = null, onModifierFiche 
     </div>
   );
 };
-
-// Nom, qté, unité, prix par unité, coût. Le nom garde 140 px : la colonne de
-// droite est étroite sur tablette (la table défile alors en largeur).
-const COLONNES_CHIFFRAGE = 'minmax(140px, 2fr) 70px 60px 100px 80px';
-
-// Prix de vente d'un plat (vide = pas de prix). Entrée enregistre.
-function PrixPlatFenetre({ plat, onClose, onEnregistrer }) {
-  const [valeur, setValeur] = React.useState(plat.prixVente ?? '');
-  const pied = (
-    <>
-      <button type="button" style={fst.secondaire} onClick={onClose}>Annuler</button>
-      <button type="button" style={fst.primaire} onClick={() => onEnregistrer(valeur)}>Enregistrer</button>
-    </>
-  );
-  return (
-    <Fenetre id="chiffrage-prix-plat" titre="Prix de vente du plat" sousTitre={plat.nom} onClose={onClose} largeur={380} pied={pied}>
-      <label style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-        <span style={fst.label}>Prix de vente (CHF)</span>
-        <input
-          autoFocus
-          type="number" min="0" step="0.50" inputMode="decimal"
-          value={valeur}
-          onChange={e => setValeur(e.target.value)}
-          onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); onEnregistrer(valeur); } }}
-          placeholder="0.00"
-          style={fst.champ}
-        />
-      </label>
-    </Fenetre>
-  );
-}
 
 export default Chiffrage;

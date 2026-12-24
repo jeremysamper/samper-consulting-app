@@ -8,24 +8,30 @@ import {
 } from './scanFactureLogic.js';
 import { estPdf } from './pdfFacture.js';
 import { messageErreur } from '../../../utils/messageErreur.js';
-import { encadreStyle, encadreTitreStyle } from '../../../components/ui/index.jsx';
+import { prixAffiche } from '../prixAffiche.js';
+import { Anneau, Btn, Etat } from '../../../components/ui/index.jsx';
+import { Fenetre, st } from '../../../components/ui/Fenetres.jsx';
+import SegmentedTabs from '../../../components/ui/SegmentedTabs.jsx';
+import { jouer } from '../../../utils/mouvement.js';
+
+const N = ({ children }) => <span data-no-translate="">{children}</span>;
 
 // Écran de lecture d'une facture fournisseur par photo.
 //
-// Principe de sûreté : l'IA propose, Jérémy tranche, et RIEN n'est écrit avant
+// Principe de sûreté : l'IA propose, la personne tranche, et RIEN n'est écrit avant
 // le bouton de validation. Un OCR qui écrirait seul dans le catalogue de
 // production serait une bombe : un chiffre mal lu se propage aux recettes.
 //
 // Props : etabId, fournisseurs, catalogue, legacySB, user, onClose, onDone
 
 const PILES = [
-  { id: 'reconnues', label: 'Reconnues',    hint: 'Produit identifié avec certitude. Vérifiez les prix, puis appliquez.' },
-  { id: 'confirmer', label: 'À confirmer',  hint: 'Choisissez le bon produit : votre choix est mémorisé pour les prochaines factures.' },
-  { id: 'nouveaux',  label: 'Nouveaux',     hint: 'Aucun produit au catalogue. Créez la fiche si le produit doit y entrer.' },
+  { id: 'reconnues', label: 'Reconnues',    hint: 'Ces produits sont dans votre catalogue. Vérifiez les prix, puis mettez-les à jour.' },
+  { id: 'confirmer', label: 'À confirmer',  hint: 'Choisissez le bon produit. Votre choix est retenu pour les prochaines factures.' },
+  { id: 'nouveaux',  label: 'Nouveaux',     hint: 'Ces produits ne sont pas dans votre catalogue. Créez leur fiche s\'ils doivent y entrer.' },
   { id: 'ignorees',  label: 'Ignorées',     hint: 'Frais de port, consigne, TVA : rien à mettre à jour.' },
 ];
 
-const fmt = (n, d = 4) => (Number.isFinite(Number(n)) ? Number(n).toFixed(d) : '-');
+const francs = (n) => (Number.isFinite(Number(n)) ? `CHF\u00a0${Number(n).toFixed(2)}` : '');
 
 export default function ScanFacture({ etabId, fournisseurs, catalogue, legacySB, user, onClose, onDone }) {
   const [etape, setEtape] = React.useState('capture'); // capture | analyse | revue
@@ -41,6 +47,12 @@ export default function ScanFacture({ etabId, fournisseurs, catalogue, legacySB,
   const fileRef = React.useRef(null);
   const cameraRef = React.useRef(null);
   const abortRef = React.useRef(false);
+  const [aChanger, setAChanger] = React.useState(null); // ligne reconnue dont on change le produit
+  const choixFournisseur = React.useRef(null);
+  // Fermée pendant l'écriture, la fenêtre laisse les prix finir : la fin se dit
+  // par un message, sans refermer un scan ouvert entre-temps.
+  const ouvert = React.useRef(true);
+  React.useEffect(() => { ouvert.current = true; return () => { ouvert.current = false; }; }, []);
 
   const catalogueComplet = React.useMemo(() => [...(catalogue || []), ...extra], [catalogue, extra]);
   const produitIndex = React.useMemo(() => buildProduitIndex(catalogueComplet), [catalogueComplet]);
@@ -103,6 +115,7 @@ export default function ScanFacture({ etabId, fournisseurs, catalogue, legacySB,
       setEntete(res);
       setLignes(rapprochees);
       const premiere = PILES.find(p => rapprochees.some(l => pileDe(l) === p.id));
+      setAChanger(null);
       setPile(premiere ? premiere.id : 'reconnues');
       setEtape('revue');
       if (!rapprochees.length) setErreur("Aucune ligne de produit lisible sur ces photos.");
@@ -167,7 +180,12 @@ export default function ScanFacture({ etabId, fournisseurs, catalogue, legacySB,
   // ── Validation : c'est ici, et seulement ici, qu'on écrit ──
   const valider = async () => {
     if (!legacySB) return;
-    if (!fournisseurId) { notifyLegacy('Choisissez le fournisseur de cette facture.', 'warning'); return; }
+    if (!fournisseurId) {
+      notifyLegacy('Choisissez le fournisseur de cette facture.', 'warning');
+      jouer(choixFournisseur.current, 'secousse');
+      choixFournisseur.current?.focus();
+      return;
+    }
     const aAppliquer = lignes.filter(l => l.applique && estApplicable(l));
     if (!aAppliquer.length) { notifyLegacy('Aucune ligne à appliquer.', 'info'); return; }
 
@@ -250,11 +268,11 @@ export default function ScanFacture({ etabId, fournisseurs, catalogue, legacySB,
 
     setProgress(null);
     if (echecs) notifyLegacy(`${done - echecs} prix mis à jour, ${echecs} en échec.`, 'warning');
-    else if (interrompu) notifyLegacy(`Interrompu : ${done} prix mis à jour sur ${total}.`, 'info');
-    else notifyLegacy(`${done} prix mis à jour, ${plan.aliasACreer.length} libellé(s) mémorisé(s).`, 'success');
+    else if (interrompu) notifyLegacy(`Arrêté : ${done} prix mis à jour sur ${total}.`, 'info');
+    else notifyLegacy(`${done} prix mis à jour.`, 'success');
 
     if (onDone) await onDone();
-    if (!interrompu && !echecs) onClose();
+    if (!interrompu && !echecs && ouvert.current) onClose();
   };
 
   const parPile = React.useMemo(() => {
@@ -284,252 +302,181 @@ export default function ScanFacture({ etabId, fournisseurs, catalogue, legacySB,
   }, [lignes, produitIndex]);
 
   // ─────────── Rendu ───────────
-  const overlay = { position: 'fixed', inset: 0, zIndex: 9000, background: 'rgba(20,16,12,0.55)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 };
-  const panel = { background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 'var(--r)', width: 'min(960px, 96vw)', maxHeight: '92vh', display: 'flex', flexDirection: 'column', boxShadow: '0 24px 60px rgba(0,0,0,0.35)' };
-  const inp = { padding: '7px 10px', borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--champ-bord)', borderRadius: 'var(--r)', background: 'var(--surface)', color: 'var(--text)', fontSize: 'var(--t1)', fontFamily: 'var(--font)' };
+  const ajouter = (e) => { ajouterPhotos([...e.target.files]); e.target.value = ''; };
+  const choisirFichier = () => fileRef.current?.click();
+  const choisirFournisseur = (vide) => (
+    <select ref={choixFournisseur} style={st.champ} value={fournisseurId} onChange={e => setFournisseurId(e.target.value)} aria-label="Fournisseur">
+      <option value="">{vide}</option>
+      {(fournisseurs || []).map(x => <option data-no-translate="" key={x.id} value={x.id}>{x.nom}</option>)}
+    </select>
+  );
+  const enTete = etape === 'revue' && entete
+    ? [entete.fournisseur, entete.numeroFacture, entete.dateFacture && entete.dateFacture.split('-').reverse().join('.'), entete.totalHT != null && `${francs(entete.totalHT)} HT`].filter(Boolean).join(', ')
+    : '';
+
+  const pied = {
+    capture: (
+      <>
+        <Btn style={{ marginRight: 'auto' }} onClick={() => cameraRef.current?.click()}>Photographier</Btn>
+        {fichiers.length > 0 && fichiers.length < 5 && <Btn onClick={choisirFichier}>Ajouter un fichier</Btn>}
+        {fichiers.length === 0
+          ? <Btn variant="primary" onClick={choisirFichier}>Choisir un fichier</Btn>
+          : <Btn variant="primary" onClick={analyser}>Lire la facture</Btn>}
+      </>
+    ),
+    analyse: null,
+    revue: progress ? (
+      <>
+        <span className="imp-avance" role="status" style={{ marginRight: 'auto', paddingBlock: 0 }}>
+          <Anneau part={progress.total ? progress.done / progress.total : 0} taille={36} />
+          <span><N>{progress.done}</N> <span>sur</span> <N>{progress.total}</N> <span>prix mis à jour</span></span>
+        </span>
+        <Btn onClick={() => { abortRef.current = true; }}>Arrêter</Btn>
+      </>
+    ) : (
+      <>
+        {doublons.noms.length > 0 && (
+          <p className="phrase" data-ton="danger" role="alert" style={{ flex: '1 1 260px' }}>
+            <span>Plusieurs lignes cochées visent le même produit :</span> <N>{doublons.noms.join(', ')}</N>. <span>Gardez-en une seule.</span>
+          </p>
+        )}
+        <Btn onClick={onClose}>Annuler</Btn>
+        <Btn variant="primary" disabled={!nbApplique || doublons.noms.length > 0} onClick={valider}>
+          {nbApplique ? <span>Mettre à jour <N>{nbApplique}</N> prix</span> : 'Mettre à jour les prix'}
+        </Btn>
+      </>
+    ),
+  }[etape];
 
   return (
-    <div className="modal-full-overlay" style={overlay} onClick={e => { if (e.target === e.currentTarget && !progress) onClose(); }}>
-      <div className="modal-full" style={panel}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, padding: '14px 18px', borderBottom: '1px solid var(--border)' }}>
-          <div style={{ minWidth: 0 }}>
-            <div style={{ fontSize: 'var(--t2)', fontWeight: 'var(--g3)', fontFamily: 'var(--font)', color: 'var(--text)' }}>
-              Scanner une facture
-            </div>
-            <div style={{ fontSize: 'var(--t1)', color: 'var(--text2)', marginTop: 2 }}>
-              {etape === 'capture' && 'Photographiez la facture, page par page.'}
-              {etape === 'analyse' && 'Lecture en cours…'}
-              {etape === 'revue' && entete && (
-                <>
-                  <span data-no-translate>{entete.fournisseur || 'Fournisseur non lu'}</span>
-                  {entete.numeroFacture ? `, ${entete.numeroFacture}` : ''}
-                  {entete.dateFacture ? `, ${entete.dateFacture.split('-').reverse().join('.')}` : ''}
-                  {entete.totalHT != null ? `, total HT ${fmt(entete.totalHT, 2)}` : ''}
-                  {', '}
-                  {entete.source === 'texte'
-                    ? 'texte du PDF'
-                    : `${entete.pages} page(s) en image`}
-                </>
-              )}
-            </div>
-          </div>
-          <button onClick={onClose} disabled={!!progress} title="Fermer"
-            className="ui-fermer" aria-label="Fermer" style={{ background: 'none', border: 'none', fontSize: 'var(--t4)', cursor: progress ? 'not-allowed' : 'pointer', color: 'var(--text2)', flexShrink: 0 }}>×</button>
-        </div>
+    <Fenetre
+      id="catalogue-scan"
+      titre={{ capture: 'Scanner une facture', analyse: 'Lecture de la facture', revue: 'Facture lue' }[etape]}
+      sousTitre={enTete ? <N>{enTete}</N> : null}
+      onClose={onClose}
+      largeur={etape === 'revue' ? 960 : 520}
+      pied={pied}
+    >
+      {erreur && <p className="phrase" data-ton="danger" role="alert">{erreur}</p>}
 
-        {erreur && (
-          <div style={{ margin: '10px 18px 0', ...encadreStyle('erreur'), ...encadreTitreStyle('erreur'), fontSize: 'var(--t1)' }}>
-            {erreur}
-          </div>
-        )}
+      {etape === 'capture' && (
+        <>
+          <p className="phrase">Un PDF, ou jusqu'à cinq photos de la même facture, page par page.</p>
+          <label style={st.section}>
+            <span style={st.label}>Fournisseur</span>
+            {choisirFournisseur('Le lire sur la facture')}
+          </label>
+          <input ref={fileRef} type="file" accept="image/*,application/pdf" multiple hidden onChange={ajouter} />
+          <input ref={cameraRef} type="file" accept="image/*" capture="environment" hidden onChange={ajouter} />
+          {apercus.length > 0 && (
+            <div className="scan-pieces">
+              {apercus.map((a, i) => (
+                <div key={a.nom + i} className="scan-piece">
+                  {a.pdf ? <span className="scan-pdf" data-no-translate="">{a.nom}</span> : <img src={a.url} alt={a.nom} />}
+                  <Btn small onClick={() => retirerPhoto(i)}>Retirer</Btn>
+                </div>
+              ))}
+            </div>
+          )}
+        </>
+      )}
 
-        {/* ── Capture ── */}
-        {etape === 'capture' && (
-          <div style={{ padding: 18, overflowY: 'auto' }}>
-            <div style={{ marginBottom: 12 }}>
-              <label style={{ display: 'block', fontSize: 'var(--t1)', fontWeight: 'var(--g3)', color: 'var(--text2)', marginBottom: 4 }}>Fournisseur</label>
-              <select style={{ ...inp, width: '100%', maxWidth: 320 }} value={fournisseurId} onChange={e => setFournisseurId(e.target.value)}>
-                <option value="">Le deviner depuis la facture</option>
-                {(fournisseurs || []).map(f => <option key={f.id} value={f.id}>{f.nom}</option>)}
-              </select>
-              <div style={{ fontSize: 'var(--t1)', color: 'var(--text3)', marginTop: 4 }}>
-                Le fournisseur porte les prix et les libellés mémorisés. Il sera confirmé avant d'écrire.
+      {etape === 'analyse' && (
+        <p className="phrase" role="status">La facture est en cours de lecture. Rien n'est encore écrit au catalogue.</p>
+      )}
+
+      {etape === 'revue' && (
+        <>
+          {/* Le recoupement le moins cher, et le seul qui voit une ligne entière
+              oubliée par la lecture. */}
+          {entete?.ecartTotal != null && Math.abs(entete.ecartTotal) > 0.05 && (
+            <div className="fenetre-bandes">
+              <div className="bandeau-alerte">
+                <span>
+                  <span>Les lignes lues font</span> <N>{francs(entete.sommeLignes)}</N>, <span>la facture annonce</span> <N>{francs(entete.totalHT)}</N>. <span>Une ligne est sans doute mal lue ou oubliée.</span>
+                </span>
               </div>
             </div>
-
-            {/* La caméra n'est proposée que sur mobile : sur un poste fixe elle
-                ouvre une webcam inutilisable pour un document. Le PDF est le cas
-                le plus courant, les fournisseurs envoient leurs factures ainsi. */}
-            <input
-              ref={fileRef} type="file" accept="image/*,application/pdf" multiple
-              style={{ display: 'none' }}
-              onChange={e => { ajouterPhotos([...e.target.files]); e.target.value = ''; }}
+          )}
+          <div className="scan-choix">
+            <SegmentedTabs
+              titre="Lignes de la facture" active={pile} onChange={setPile}
+              tabs={PILES.filter(p => parPile[p.id].length > 0 || p.id === pile).map(p => ({ id: p.id, label: <>{p.label} <N>{parPile[p.id].length}</N></> }))}
             />
-            <input
-              ref={cameraRef} type="file" accept="image/*" capture="environment"
-              style={{ display: 'none' }}
-              onChange={e => { ajouterPhotos([...e.target.files]); e.target.value = ''; }}
-            />
-            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-              <button
-                onClick={() => fileRef.current?.click()}
-                style={{ ...inp, cursor: 'pointer', background: 'var(--accent)', color: 'var(--on-accent)', borderColor: 'var(--accent)', fontWeight: 'var(--g3)', padding: '10px 16px', minHeight: 44 }}
-              >Choisir un PDF ou une image</button>
-              <button
-                onClick={() => cameraRef.current?.click()}
-                style={{ ...inp, cursor: 'pointer', background: 'var(--surface)', padding: '10px 16px', minHeight: 44 }}
-              >Photographier</button>
-              <span style={{ fontSize: 'var(--t1)', color: 'var(--text3)' }}>
-                {fichiers.length}/5. Un PDF multi-pages compte pour un seul fichier.
-              </span>
-            </div>
-
-            {apercus.length > 0 && (
-              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 14 }}>
-                {apercus.map((a, i) => (
-                  <div key={a.nom + i} style={{ position: 'relative' }}>
-                    {a.pdf ? (
-                      <div style={{ width: 110, height: 140, borderRadius: 'var(--r)', border: '1px solid var(--border)', background: 'var(--bg)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 6, padding: 8 }}>
-                        <span data-no-translate style={{ fontSize: 'var(--t1)', color: 'var(--text2)', textAlign: 'center', wordBreak: 'break-word', lineHeight: 1.2 }}>{a.nom}</span>
-                      </div>
-                    ) : (
-                      <img src={a.url} alt={a.nom} style={{ width: 110, height: 140, objectFit: 'cover', borderRadius: 'var(--r)', border: '1px solid var(--border)' }} />
-                    )}
-                    <button
-                      onClick={() => retirerPhoto(i)} title="Retirer ce document" aria-label="Retirer ce document"
-                      style={{ position: 'absolute', top: -6, right: -6, width: 26, height: 26, borderRadius: 13, border: '1px solid var(--border)', background: 'var(--surface)', color: 'var(--text2)', cursor: 'pointer', fontSize: 'var(--t1)' }}
-                    >×</button>
-                  </div>
-                ))}
-              </div>
-            )}
+            <label style={{ flex: '0 1 240px', marginLeft: 'auto' }}>{choisirFournisseur('Fournisseur à choisir')}</label>
           </div>
-        )}
-
-        {etape === 'analyse' && (
-          <div style={{ padding: 40, textAlign: 'center', color: 'var(--text2)', fontSize: 'var(--t2)' }}>
-            Lecture en cours : {fichiers.length} page(s)…
-            <div style={{ fontSize: 'var(--t1)', color: 'var(--text3)', marginTop: 8 }}>Rien n'est encore écrit au catalogue.</div>
-          </div>
-        )}
-
-        {/* ── Revue ── */}
-        {etape === 'revue' && (
-          <>
-            <div style={{ display: 'flex', gap: 4, padding: '8px 18px 0', borderBottom: '1px solid var(--border)', overflowX: 'auto' }}>
-              {PILES.map(p => {
-                const n = (parPile[p.id] || []).length;
-                const actif = pile === p.id;
-                return (
-                  <button key={p.id} onClick={() => setPile(p.id)}
-                    style={{ padding: '7px 12px', fontSize: 'var(--t1)', fontWeight: actif ? 700 : 500, whiteSpace: 'nowrap', background: 'transparent', border: 'none', cursor: 'pointer', fontFamily: 'var(--font)', color: actif ? 'var(--text)' : 'var(--text2)', borderBottom: `2px solid ${actif ? 'var(--onglet)' : 'transparent'}` }}
-                  >{p.label} ({n})</button>
-                );
-              })}
-            </div>
-
-            {/* Recoupement le moins cher qui existe, et le seul qui détecte une
-                ligne entière oubliée par la lecture. */}
-            {entete?.ecartTotal != null && Math.abs(entete.ecartTotal) > 0.05 && (
-              <div style={{ margin: '8px 18px 0', ...encadreStyle('alerte'), fontSize: 'var(--t1)' }}>
-                La somme des lignes lues fait {fmt(entete.sommeLignes, 2)}, le document annonce
-                {' '}{fmt(entete.totalHT, 2)}, soit un écart de {fmt(Math.abs(entete.ecartTotal), 2)}.
-                Une ligne est probablement mal lue ou manquante.
-              </div>
-            )}
-
-            <div style={{ padding: '8px 18px', borderBottom: '1px solid var(--border)', display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
-              <span style={{ fontSize: 'var(--t1)', color: 'var(--text3)', flex: '1 1 200px', minWidth: 0 }}>{PILES.find(p => p.id === pile)?.hint}</span>
-              <select style={inp} value={fournisseurId} onChange={e => setFournisseurId(e.target.value)}>
-                <option value="">Fournisseur à choisir</option>
-                {(fournisseurs || []).map(f => <option key={f.id} value={f.id}>{f.nom}</option>)}
-              </select>
-            </div>
-
-            <datalist id="scan-facture-produits">
-              {nomsCatalogue.map(n => <option key={n} value={n} />)}
-            </datalist>
-
-            <div style={{ padding: 12, overflowY: 'auto', flex: 1 }}>
-              {(parPile[pile] || []).length === 0 && (
-                <div style={{ textAlign: 'center', padding: '30px 0', color: 'var(--text2)', fontSize: 'var(--t2)' }}>Rien dans cette pile.</div>
-              )}
-              {(parPile[pile] || []).map(l => {
+          <p className="phrase">{PILES.find(p => p.id === pile)?.hint}</p>
+          <datalist id="scan-facture-produits">
+            {nomsCatalogue.map(n => <option key={n} value={n} />)}
+          </datalist>
+          <div className="fenetre-bandes">
+            <div className="bandes">
+              {parPile[pile].length === 0 && <p>Aucune ligne ici.</p>}
+              {parPile[pile].map(l => {
                 const impact = calculerImpact(l, l.produit);
                 const applicable = estApplicable(l);
+                const suggestions = l.suggestions || [];
+                const horsListe = l.produit && !suggestions.some(s => s.product?.id === l.produit.id);
+                const chercher = aChanger === l.id || (!l.produit && suggestions.length === 0);
                 return (
-                  <div key={l.id} style={{
-                    border: '1px solid transparent',
-                    background: l.applique ? 'var(--success-bg)' : 'var(--bg)',
-                    borderRadius: 'var(--r)', padding: '9px 12px', marginBottom: 7,
-                  }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-                      {l.statut !== 'ignoree' && (
-                        <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: 44, height: 44, margin: -12, cursor: applicable ? 'pointer' : 'not-allowed', flexShrink: 0 }}>
-                          <input type="checkbox" checked={!!l.applique} disabled={!applicable}
-                            onChange={e => majLigne(l.id, { applique: e.target.checked })}
-                            style={{ width: 18, height: 18, cursor: applicable ? 'pointer' : 'not-allowed' }} />
-                        </label>
+                  <div key={l.id} className="scan-ligne">
+                    {l.statut !== 'ignoree' && (
+                      <input
+                        type="checkbox" className="cat-case" checked={!!l.applique} disabled={!applicable} aria-label={l.libelle}
+                        onChange={e => majLigne(l.id, { applique: e.target.checked })}
+                      />
+                    )}
+                    <div className="scan-corps">
+                      {/* Libellé brut de la facture : une donnée, pas l'interface. */}
+                      <strong className="rangee-titre" data-no-translate="">{l.libelle}</strong>
+                      <span className="rangee-detail">
+                        {l.referenceFourn && <><span>réf.</span> <N>{l.referenceFourn}</N>, </>}
+                        <N>{[l.quantite != null && `${l.quantite} × ${l.conditionnement || ''}`.trim().replace(/ ×$/, ''), l.quantiteTotale != null && `${l.quantiteTotale} ${l.uniteTotale}`].filter(Boolean).join(', ')}</N>
+                        {l.montantLigne != null ? <>{(l.quantite != null || l.quantiteTotale != null) && ', '}<N>{francs(l.montantLigne)}</N></> : <>, <span>montant non lu</span></>}
+                      </span>
+                      {impact?.alerte && <Etat ton="warning">Le prix change beaucoup. Vérifiez-le sur la facture.</Etat>}
+                      {impact?.verrouille && <Etat>Prix verrouillé : il ne changera pas.</Etat>}
+                      {impact?.uniteDivergente && (
+                        <Etat ton="warning">
+                          <span>La facture compte en</span> <N>{impact.uniteDivergente.document}</N>, <span>le produit en</span> <N>{impact.uniteDivergente.produit}</N>. <span>Corrigez l'unité du produit, ou choisissez-en un autre.</span>
+                        </Etat>
                       )}
-                      <div style={{ flex: '1 1 200px', minWidth: 0 }}>
-                        {/* Libellé brut de facture : donnée, pas interface. */}
-                        <div data-no-translate style={{ fontSize: 'var(--t2)', fontWeight: 'var(--g3)', color: 'var(--text)', wordBreak: 'break-word' }}>{l.libelle}</div>
-                        <div style={{ fontSize: 'var(--t1)', color: 'var(--text2)', marginTop: 1 }}>
-                          {l.referenceFourn ? `réf. ${l.referenceFourn}, ` : ''}
-                          {l.quantite != null ? `${l.quantite} × ` : ''}
-                          {l.conditionnement || 'conditionnement non lu'}
-                          {l.quantiteTotale != null ? `, ${l.quantiteTotale} ${l.uniteTotale}` : ''}
-                          {l.montantLigne != null
-                            ? `, total ${fmt(l.montantLigne, 2)}`
-                            : ', montant non lu'}
-                        </div>
-                      </div>
-                      {impact && (
-                        <div style={{ fontSize: 'var(--t1)', color: 'var(--text2)', textAlign: 'right', flexShrink: 0 }}>
-                          <div>
-                            {fmt(impact.actuel)} puis <strong style={{ color: 'var(--text)' }}>{fmt(impact.nouveau)}</strong>
-                            <span style={{ color: 'var(--text3)' }}> /{l.produit.uniteRef}</span>
-                          </div>
-                          {impact.ecartPct != null && (
-                            <span style={{ fontWeight: 'var(--g3)', color: impact.alerte ? 'var(--danger-text)' : 'var(--text3)' }}>
-                              {impact.ecartPct > 0 ? '+' : ''}{impact.ecartPct.toFixed(1)} %
+                      {l.applique && l.produit && doublons.ids.has(l.produit.id) && <Etat ton="danger">Une autre ligne cochée vise ce produit.</Etat>}
+                      {(l.issues || []).filter(x => x !== 'ligne non produit').map(x => <Etat key={x} ton="warning">{x}</Etat>)}
+                      {l.statut !== 'ignoree' && (
+                        <div className="scan-choix">
+                          {horsListe && (
+                            <span>
+                              <span>Produit :</span> <strong data-no-translate="">{l.produit.nom}</strong>
+                              {l.statut === 'alias' && <span className="rangee-detail">{', '}<span>déjà reconnu</span></span>}
                             </span>
                           )}
+                          {suggestions.length > 0 && <span className="rangee-detail">{suggestions.length > 1 ? 'Produits proches' : 'Produit proche'}</span>}
+                          {suggestions.length > 0 && (
+                            <span className="mots">
+                              {suggestions.map(s => (
+                                <button key={s.product?.id} type="button" aria-pressed={l.produit?.id === s.product?.id} onClick={() => choisirProduit(l.id, s.product)} data-no-translate="">{s.product?.nom}</button>
+                              ))}
+                            </span>
+                          )}
+                          {chercher
+                            ? <input
+                                list="scan-facture-produits" defaultValue="" style={st.champ} placeholder="Chercher un produit" aria-label="Chercher un produit"
+                                onChange={e => { const p = produitParNom.get(e.target.value); if (p) { choisirProduit(l.id, p); setAChanger(null); } }}
+                              />
+                            : <span className="scan-geste"><Btn onClick={() => setAChanger(l.id)}>{l.produit ? 'Changer de produit' : 'Chercher un autre'}</Btn></span>}
+                          {l.statut === 'aucun' && !l.produit && <Btn variant="success" onClick={() => creerProduit(l)}>Créer au catalogue</Btn>}
                         </div>
                       )}
                     </div>
-
-                    {impact?.alerte && (
-                      <div style={{ marginTop: 7, ...encadreStyle('alerte'), fontSize: 'var(--t1)' }}>
-                        Écart de plus de {SEUIL_ECART_PCT} % avec le prix actuel. Vraie variation, ou chiffre mal lu ? Vérifiez sur la facture avant d'appliquer.
-                      </div>
-                    )}
-                    {impact?.verrouille && (
-                      <div style={{ marginTop: 7, fontSize: 'var(--t1)', color: 'var(--text3)' }}>
-                        Produit verrouillé : son prix ne sera pas modifié.
-                      </div>
-                    )}
-                    {impact?.uniteDivergente && (
-                      <div style={{ marginTop: 7, ...encadreStyle('alerte'), fontSize: 'var(--t1)' }}>
-                        Le document compte en {impact.uniteDivergente.document}, le produit
-                        en {impact.uniteDivergente.produit}. Comparer les deux donnerait un prix
-                        faux : corrigez l'unité de référence du produit, ou choisissez-en un autre.
-                      </div>
-                    )}
-                    {l.applique && l.produit && doublons.ids.has(l.produit.id) && (
-                      <div style={{ marginTop: 7, ...encadreStyle('erreur'), fontSize: 'var(--t1)' }}>
-                        Une autre ligne cochée vise déjà « {l.produit.nom} ». Un fournisseur n'a qu'un prix
-                        par produit : décochez celle qui ne doit pas faire foi.
-                      </div>
-                    )}
-                    {(l.issues || []).length > 0 && (
-                      <div style={{ marginTop: 6, display: 'flex', gap: 5, flexWrap: 'wrap' }}>
-                        {l.issues.map(x => (
-                          <span key={x} style={{ fontSize: 'var(--t1)', fontWeight: 'var(--g3)', padding: '1px 6px', borderRadius: 'var(--r)', background: 'var(--warning-bg)', color: 'var(--warning-text)' }}>{x}</span>
-                        ))}
-                      </div>
-                    )}
-
-                    {l.statut !== 'ignoree' && (
-                      <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginTop: 8, flexWrap: 'wrap' }}>
-                        {l.produit && (
-                          <span style={{ fontSize: 'var(--t1)', color: 'var(--text2)' }}>
-                            Produit : <strong style={{ color: 'var(--text)' }}>{l.produit.nom}</strong>
-                            {l.statut === 'alias' && <span style={{ color: 'var(--success-text)', marginLeft: 6 }}>libellé déjà connu</span>}
+                    {impact && (
+                      <div className="scan-prix">
+                        <strong data-no-translate="">{prixAffiche(impact.nouveau, l.produit.uniteRef)}</strong>
+                        {impact.actuel > 0 && (
+                          <span className="rangee-detail">
+                            <span>avant :</span> <N>{prixAffiche(impact.actuel, l.produit.uniteRef)}</N>
+                            {impact.ecartPct != null && <N>{` (${impact.ecartPct > 0 ? '+' : ''}${impact.ecartPct.toFixed(1)} %)`}</N>}
                           </span>
-                        )}
-                        {(l.suggestions || []).map(s => (
-                          <button key={s.product?.id} onClick={() => choisirProduit(l.id, s.product)}
-                            style={{ padding: '5px 10px', borderRadius: 'var(--r)', fontSize: 'var(--t1)', cursor: 'pointer', fontFamily: 'var(--font)', background: 'var(--btn-fond)', borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--btn-bord)', color: 'var(--text)' }}>
-                            {s.product?.nom} <span style={{ color: 'var(--text3)' }}>{s.confidence}%</span>
-                          </button>
-                        ))}
-                        <input list="scan-facture-produits" defaultValue="" placeholder="Choisir un produit…"
-                          onChange={e => { const p = produitParNom.get(e.target.value); if (p) choisirProduit(l.id, p); }}
-                          style={{ ...inp, background: 'var(--surface)', flex: '1 1 160px', minWidth: 0 }} />
-                        {l.statut === 'aucun' && (
-                          <button onClick={() => creerProduit(l)}
-                            style={{ ...inp, cursor: 'pointer', background: 'var(--surface)', whiteSpace: 'nowrap' }}>Créer au catalogue</button>
                         )}
                       </div>
                     )}
@@ -537,54 +484,9 @@ export default function ScanFacture({ etabId, fournisseurs, catalogue, legacySB,
                 );
               })}
             </div>
-
-            <div style={{ padding: '10px 18px', borderTop: '1px solid var(--border)', display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
-              <div style={{ fontSize: 'var(--t1)', color: 'var(--text2)', flex: '1 1 200px', minWidth: 0 }}>
-                {doublons.noms.length > 0 ? (
-                  <span style={{ color: 'var(--danger-text)', fontWeight: 'var(--g2)' }}>
-                    Plusieurs lignes visent {doublons.noms.map(n => `« ${n} »`).join(', ')}. Décochez les doublons.
-                  </span>
-                ) : nbApplique === 0 ? 'Aucune ligne sélectionnée.' : (
-                  <><strong style={{ color: 'var(--text)' }}>{nbApplique}</strong> prix à mettre à jour sur {lignes.length} ligne(s) lues</>
-                )}
-              </div>
-              <button onClick={onClose} disabled={!!progress} style={{ ...inp, cursor: 'pointer', background: 'var(--surface)', minHeight: 44 }}>Annuler</button>
-              <button onClick={valider} disabled={!nbApplique || !!progress || doublons.noms.length > 0}
-                style={{ ...inp, cursor: nbApplique && !doublons.noms.length ? 'pointer' : 'not-allowed', background: 'var(--accent)', color: 'var(--on-accent)', borderColor: 'var(--accent)', fontWeight: 'var(--g3)', opacity: nbApplique && !doublons.noms.length ? 1 : 0.5, minHeight: 44 }}>
-                Appliquer {nbApplique || ''}
-              </button>
-            </div>
-          </>
-        )}
-
-        {etape === 'capture' && (
-          <div style={{ padding: '10px 18px', borderTop: '1px solid var(--border)', display: 'flex', gap: 10, justifyContent: 'flex-end' }}>
-            <button onClick={onClose} style={{ ...inp, cursor: 'pointer', background: 'var(--surface)', minHeight: 44 }}>Annuler</button>
-            <button onClick={analyser} disabled={!fichiers.length}
-              style={{ ...inp, cursor: fichiers.length ? 'pointer' : 'not-allowed', background: 'var(--accent)', color: 'var(--on-accent)', borderColor: 'var(--accent)', fontWeight: 'var(--g3)', opacity: fichiers.length ? 1 : 0.5, minHeight: 44 }}>
-              Analyser {fichiers.length || ''}
-            </button>
           </div>
-        )}
-      </div>
-
-      {progress && (
-        <div style={{ position: 'fixed', inset: 0, zIndex: 9100, background: 'rgba(20,16,12,0.6)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
-          <div style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 'var(--r)', boxShadow: 'var(--sh-xs)', width: 'min(420px,94vw)', padding: 20 }}>
-            <div style={{ fontSize: 'var(--t2)', fontWeight: 'var(--g3)', fontFamily: 'var(--font)', color: 'var(--text)', marginBottom: 4 }}>Mise à jour des prix</div>
-            <div style={{ fontSize: 'var(--t2)', color: 'var(--text2)' }}>
-              {progress.done}/{progress.total} produit(s){progress.echecs ? `, ${progress.echecs} échec(s)` : ''}
-            </div>
-            <div style={{ height: 6, background: 'var(--bg)', borderRadius: 3, overflow: 'hidden', border: '1px solid var(--border)', margin: '12px 0' }}>
-              <div style={{ width: `${progress.total ? Math.round((progress.done / progress.total) * 100) : 0}%`, height: '100%', background: 'var(--accent)', transition: 'width .15s linear' }} />
-            </div>
-            <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-              <button onClick={() => { abortRef.current = true; }}
-                style={{ ...inp, cursor: 'pointer', background: 'var(--danger-bg-soft)', color: 'var(--danger-text)', border: '1px solid transparent' }}>Interrompre</button>
-            </div>
-          </div>
-        </div>
+        </>
       )}
-    </div>
+    </Fenetre>
   );
 }

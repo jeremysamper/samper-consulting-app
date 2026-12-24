@@ -91,7 +91,7 @@ export default function BandeauAnnuler({ bandeau, nomDe, pendantGlisser = false,
 
 const s = {
   bandeau: {
-    position: 'fixed', left: 16, bottom: 'calc(16px + env(safe-area-inset-bottom))', zIndex: 900,
+    position: 'fixed', left: 16, bottom: 'calc(16px + env(safe-area-inset-bottom) + var(--bas-coque, 0px))', zIndex: 900,
     width: 'min(480px, calc(100vw - 32px))', boxSizing: 'border-box',
     display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap',
     padding: '8px 8px 8px 14px', background: 'var(--surface)', border: '1px solid var(--border)',

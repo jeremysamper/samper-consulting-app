@@ -28,7 +28,7 @@ import { ageCommande, lieuCommande, MOTIFS_REFUS } from './bandeau.js';
 
 const chf = (n) => (Math.round(Number(n || 0) * 100) / 100).toFixed(2);
 
-export default function BandeauCommandesQr({ commandes, maintenant, onTraitee }) {
+export default function BandeauCommandesQr({ commandes, maintenant, avantAccepter = null, onTraitee }) {
   const [ouvert, setOuvert] = React.useState(false);
   const [occupe, setOccupe] = React.useState(null);
   const [refus, setRefus] = React.useState(null); // { ids: [], prenom }
@@ -38,6 +38,10 @@ export default function BandeauCommandesQr({ commandes, maintenant, onTraitee })
     if (occupe) return;
     setOccupe(c.id);
     try {
+      // La caisse ouvre d'abord le ticket de la réservation attendue ; elle
+      // rend un message si elle n'a pas pu.
+      const refusOuverture = await avantAccepter?.(c);
+      if (refusOuverture) { notify(refusOuverture, 'error'); return; }
       const { data, error } = await accepterCommande(c.id);
       if (error) { notify(error, 'error'); return; }
       if (data?.expiree) notify("Commande expirée : plus de 3 heures d'attente", 'warning');
@@ -65,14 +69,12 @@ export default function BandeauCommandesQr({ commandes, maintenant, onTraitee })
     }
   }
 
-  // Flottant en bas à droite (27.11.2026) : replié, une pilule (le nombre et
-  // l'âge de la plus ancienne, « Voir ») ; déplié, un panneau au même endroit
-  // qui défile. Le plan garde toute la largeur et le haut de l'écran. Pas de
-  // portail : le module caché (autre page) cache aussi le bandeau.
+  // Un bandeau de la page (22.12.2026) : le nombre, l'âge de la plus ancienne
+  // et « Voir », qui déplie la liste sur place. Rien ne flotte sur le plan.
   return (
-    <section data-cadre="" data-commandes-qr="" className="mvt-naissance no-print" style={ouvert ? s.panneau : s.pilule} aria-labelledby="commandes-qr-titre">
+    <section data-commandes-qr="" className="caisse-qr mvt-naissance no-print" aria-labelledby="commandes-qr-titre">
       <div style={s.tete}>
-        <span style={s.picto} aria-hidden="true"><QrCode size={18} /></span>
+        <QrCode size={22} strokeWidth={1.6} aria-hidden="true" style={{ flexShrink: 0 }} />
         <span style={s.textes}>
           <h2 id="commandes-qr-titre" style={s.titre}>Commande QR à valider</h2>
           {!ouvert && <AgePlusAncienne commandes={commandes} maintenant={maintenant} />}
@@ -188,11 +190,11 @@ function FenetreRefus({ nombre, prenom, enCours, onFermer, onRefuser }) {
     >
       <div style={stF.section}>
         <div style={stF.sectionTitre}>Motif</div>
-        <div style={s.motifs} role="group" aria-label="Motif">
+        <div className="mots" role="group" aria-label="Motif">
           {MOTIFS_REFUS.map((m) => (
-            <Btn key={m} variant={choisi === m ? 'tabActive' : 'ghost'} onClick={() => setChoisi(m)} style={s.motif}>{m}</Btn>
+            <button key={m} type="button" aria-pressed={choisi === m} onClick={() => setChoisi(m)}>{m}</button>
           ))}
-          <Btn variant={choisi === 'autre' ? 'tabActive' : 'ghost'} onClick={() => setChoisi('autre')} style={s.motif}>Autre motif</Btn>
+          <button type="button" aria-pressed={choisi === 'autre'} onClick={() => setChoisi('autre')}>Autre motif</button>
         </div>
       </div>
       {choisi === 'autre' && (
@@ -212,44 +214,17 @@ function FenetreRefus({ nombre, prenom, enCours, onFermer, onRefuser }) {
   );
 }
 
-// Ce qui flotte prend l'ombre --sh-lg (direction Galet). En bas à droite, au
-// pied de l'encoche du téléphone ; sous les fenêtres (1000) et la barre de la
-// démo (900).
-const flottant = {
-  position: 'fixed', zIndex: 60,
-  right: 'calc(env(safe-area-inset-right, 0px) + 16px)',
-  // --demo-bas : hauteur du bandeau de la démo au téléphone (0 dans l'app).
-  bottom: 'calc(env(safe-area-inset-bottom, 0px) + 16px + var(--demo-bas, 0px))',
-  boxSizing: 'border-box', maxWidth: 'calc(100vw - 32px)',
-  display: 'flex', flexDirection: 'column', gap: 8,
-  background: 'var(--zone)', boxShadow: 'var(--sh-lg)',
-  borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--rule-soft)',
-};
-
 const s = {
-  // Replié : une carte d'une rangée (le titre et l'âge en deux lignes, donc
-  // le rayon d'une carte flottante, pas celui d'une pilule).
-  pilule: { ...flottant, padding: '6px 6px 6px 8px', borderRadius: 'var(--r-xl)' },
-  // Déplié : un panneau qui défile, à la place de la pilule.
-  panneau: {
-    ...flottant, width: 420, padding: '12px 16px', borderRadius: 'var(--r-lg)',
-    maxHeight: 'calc(100dvh - 140px)', overflowY: 'auto', overscrollBehavior: 'contain',
-  },
   tete: { display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 },
-  picto: {
-    width: 36, height: 36, borderRadius: 'var(--r-full)', background: 'var(--piste)', color: 'var(--text)',
-    display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0,
-  },
   textes: { display: 'flex', flexDirection: 'column', gap: 1, minWidth: 0, flex: '1 1 auto' },
   titre: {
     margin: 0, fontSize: 'var(--t2)', fontWeight: 'var(--g3)', color: 'var(--text)', fontFamily: 'var(--font)',
-    whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
+    lineHeight: 1.3,
   },
-  age: { fontSize: 'var(--t1)', color: 'var(--text2)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' },
-  piedPanneau: { display: 'flex', justifyContent: 'flex-end', paddingTop: 12, borderTopWidth: 1, borderTopStyle: 'solid', borderTopColor: 'var(--rule-soft)' },
+  age: { fontSize: 'var(--t1)', color: 'var(--text2)' },
+  piedPanneau: { display: 'flex', justifyContent: 'flex-end', paddingTop: 12 },
   compte: {
-    minWidth: 28, height: 28, padding: '0 8px', borderRadius: 'var(--r-full)', background: 'var(--piste)', color: 'var(--text)',
-    display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontFamily: 'var(--font-num)', fontSize: 'var(--t2)',
+    flexShrink: 0, color: 'var(--text)', fontFamily: 'var(--font-num)', fontSize: 'var(--t4)',
   },
   toutRefuser: { minHeight: 44 },
   bascule: {
@@ -259,7 +234,6 @@ const s = {
   liste: { display: 'flex', flexDirection: 'column' },
   ligne: {
     display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 6, padding: '12px 0',
-    borderTopWidth: 1, borderTopStyle: 'solid', borderTopColor: 'var(--rule-soft)',
   },
   qui: { display: 'flex', alignItems: 'baseline', gap: 10, flexWrap: 'wrap' },
   prenom: { fontSize: 'var(--t3)', fontWeight: 'var(--g2)', color: 'var(--text)', overflowWrap: 'anywhere' },
@@ -271,8 +245,6 @@ const s = {
   actions: { display: 'flex', gap: 8, marginLeft: 'auto', flexWrap: 'wrap' },
   btn: { minHeight: 44, flexShrink: 0 },
   num: { fontFamily: 'var(--font-num)', fontVariantNumeric: 'tabular-nums' },
-  motifs: { display: 'flex', flexWrap: 'wrap', gap: 8 },
-  motif: { minHeight: 44 },
   champ: {
     width: '100%', minHeight: 44, padding: '0 12px', borderRadius: 'var(--r)', boxSizing: 'border-box',
     borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--champ-bord)', background: 'var(--surface)',

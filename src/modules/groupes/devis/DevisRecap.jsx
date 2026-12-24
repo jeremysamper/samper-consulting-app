@@ -21,7 +21,7 @@ import { ETATS_OPTION } from './variantes.js';
 const s = {
   titre: { fontSize: 'var(--t3)', fontWeight: 'var(--g3)', color: 'var(--text)' },
   total: { display: 'flex', flexDirection: 'column', gap: 2 },
-  libelleTotal: { fontSize: 'var(--t2)', color: 'var(--text3)' },
+  libelleTotal: { fontSize: 'var(--t2)', color: 'var(--text2)' },
   chiffreTotal: { fontFamily: 'var(--font-num)', fontWeight: 'var(--g-chiffre)', fontSize: 'var(--t6)', color: 'var(--text)', lineHeight: 1.1, fontVariantNumeric: 'tabular-nums' },
   ligne: { ...sf.ligneTotal, fontSize: 'var(--t1)' },
   filet: { borderTopWidth: 1, borderTopStyle: 'solid', borderTopColor: 'var(--rule-soft)', margin: '2px 0' },
@@ -72,7 +72,7 @@ export default function DevisRecap({
 
       {statutTaux === 'erreur' && (
         <div style={{ ...sf.encart('danger'), display: 'flex', flexDirection: 'column', gap: 8 }}>
-          <span>Les taux de TVA ne sont pas lus : le devis n&apos;est pas calculé et ne peut pas être enregistré.</span>
+          <span>Taux de TVA non lus. Calcul et enregistrement impossibles.</span>
           <span><button type="button" style={s.boutonSecondaire} onClick={onRelireTaux}>Réessayer</button></span>
         </div>
       )}
@@ -86,9 +86,9 @@ export default function DevisRecap({
           <div style={s.total}>
             <span style={s.libelleTotal}>Total TTC, en CHF</span>
             <span style={s.chiffreTotal} data-no-translate>{chf(calcul.total)}</span>
-            {plusieurs && <span style={s.libelleTotal}>Variante affichée : {nomAffichee || 'sans nom'}</span>}
+            {plusieurs && <span style={s.libelleTotal}>Variante affichée&nbsp;: {nomAffichee || 'sans nom'}</span>}
           </div>
-          {ht && <p style={{ ...sf.remarque, margin: 0 }} data-recap-ht="">Prix hors taxes : les montants des lignes sont HT, la TVA s&apos;ajoute taux par taux.</p>}
+          {ht && <p style={{ ...sf.remarque, margin: 0 }} data-recap-ht="">Prix hors TVA. La TVA est ajoutée taux par taux.</p>}
 
           {plusieurs && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }} data-recap-variantes="">
@@ -100,8 +100,8 @@ export default function DevisRecap({
               ))}
               <p style={{ ...sf.remarque, margin: 0 }}>
                 {accepte
-                  ? <>Variante retenue : {nomComptee || 'sans nom'}. Son total est celui du devis.</>
-                  : <>Jusqu&apos;à l&apos;acceptation, le total enregistré est celui de la première variante.</>}
+                  ? <>Variante retenue&nbsp;: {nomComptee || 'sans nom'}. Son total est celui du devis.</>
+                  : <>Avant l&apos;acceptation, le total est celui de la première variante.</>}
               </p>
             </div>
           )}
@@ -119,7 +119,7 @@ export default function DevisRecap({
                 <div key={g.taux} style={s.ligne}>
                   <span style={{ minWidth: 0 }}>
                     {ht
-                      ? <>TVA <span data-no-translate>{libelleTaux(g.taux)}</span> sur <span data-no-translate>{chf(g.ht)}</span> HT</>
+                      ? <>TVA <span data-no-translate>{libelleTaux(g.taux)}</span> sur <span data-no-translate>{chf(g.ht)}</span> hors TVA</>
                       : <>dont TVA <span data-no-translate>{libelleTaux(g.taux)}</span> sur <span data-no-translate>{chf(g.base)}</span></>}
                   </span>
                   <span style={sf.chiffre} data-no-translate>{chf(g.tva)}</span>
@@ -180,8 +180,8 @@ export default function DevisRecap({
             <div className="dv-alerte" style={{ ...sf.encart('alerte'), display: 'flex', flexDirection: 'column', gap: 8 }} data-alerte="tva">
               <span>
                 {nbSansTaux > 1
-                  ? <><span data-no-translate>{nbSansTaux}</span> lignes sans taux de TVA : l&apos;enregistrement, le PDF et l&apos;envoi attendent leur taux.</>
-                  : <>Une ligne sans taux de TVA : l&apos;enregistrement, le PDF et l&apos;envoi attendent son taux.</>}
+                  ? <><span data-no-translate>{nbSansTaux}</span> lignes sans taux de TVA. Complétez-les pour enregistrer et envoyer.</>
+                  : <>Une ligne sans taux de TVA. Complétez-la pour enregistrer et envoyer.</>}
               </span>
               {!lectureSeule && codes.length > 0 && (
                 <span style={s.rangee}>
@@ -201,8 +201,8 @@ export default function DevisRecap({
             <div style={{ ...sf.encart('info'), display: 'flex', flexDirection: 'column', gap: 8 }}>
               <span>
                 {calcul.ecartsTaux.length > 1
-                  ? <><span data-no-translate>{calcul.ecartsTaux.length}</span> lignes portent un taux qui n&apos;est pas celui en vigueur à la date de l&apos;événement.</>
-                  : <>Une ligne porte un taux qui n&apos;est pas celui en vigueur à la date de l&apos;événement.</>}
+                  ? <><span data-no-translate>{calcul.ecartsTaux.length}</span> lignes avec un taux de TVA différent de celui en vigueur à la date de l&apos;événement.</>
+                  : <>Une ligne avec un taux de TVA différent de celui en vigueur à la date de l&apos;événement.</>}
               </span>
               <span><button type="button" style={s.boutonSecondaire} onClick={onMajTaux}>Mettre à jour les taux</button></span>
             </div>

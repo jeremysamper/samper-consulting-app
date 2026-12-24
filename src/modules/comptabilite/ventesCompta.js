@@ -23,7 +23,8 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { round2 } from '../inventaire/tvaAchats.js';
-import { listeJours, ajouterJours } from './periodesCompta.js';
+import { zurichLundi } from '../../utils/zurichTime.js';
+import { listeJours, ajouterJours, nbJours } from './periodesCompta.js';
 
 // Taux proposés à la saisie du chiffre du jour, dans l'ordre de l'écran.
 export const TAUX_VENTES = [
@@ -203,6 +204,34 @@ export function resumeVentes({ parJour, joursOuverts, debut, finEffective, aujou
 // est actif et qu'aucune saisie ni caisse n'existe dans les jours lus.
 export function notesCouvrentJours(parJour, hebergement) {
   return !!hebergement && !(parJour || []).some(j => j.source);
+}
+
+// Hors TVA d'un jour, à partir de ses montants par taux.
+const htDuJour = (j) => Object.entries(j.parTaux || {}).reduce((s, [k, ttc]) => s + ttc / (1 + Number(k) / 100), 0);
+
+// Les barres de l'accueil : le chiffre d'affaires hors TVA d'une période,
+// découpé pour tenir en trois à sept barres. Par semaine jusqu'à 45 jours (un
+// mois), par mois jusqu'à 135 (un trimestre), par trimestre au-delà (une
+// année). La première tranche commence avec la période, une tranche à venir
+// n'est pas rendue, une tranche sans aucun jour connu vaut null.
+//   rend [{ debut, fin, genre: 'semaine' | 'mois' | 'trimestre', ht }]
+export function tranchesVentes(parJour, periode, aujourdhui) {
+  if (!periode) return [];
+  const n = nbJours(periode.debut, periode.fin);
+  const genre = n <= 45 ? 'semaine' : n <= 135 ? 'mois' : 'trimestre';
+  const pas = genre === 'trimestre' ? 3 : 1;
+  const suivante = (d) => (genre === 'semaine'
+    ? ajouterJours(zurichLundi(d), 7)
+    : new Date(Date.UTC(Number(d.slice(0, 4)), Number(d.slice(5, 7)) - 1 + pas, 1)).toISOString().slice(0, 10));
+  const connus = (parJour || []).filter(j => j.source || j.avecNotes);
+  const tranches = [];
+  for (let debut = periode.debut; debut <= periode.fin && debut <= aujourdhui; debut = suivante(debut)) {
+    const dernier = ajouterJours(suivante(debut), -1);
+    const fin = dernier > periode.fin ? periode.fin : dernier;
+    const jours = connus.filter(j => j.jour >= debut && j.jour <= fin);
+    tranches.push({ debut, fin, genre, ht: jours.length ? round2(jours.reduce((s, j) => s + htDuJour(j), 0)) : null });
+  }
+  return tranches;
 }
 
 // Les n derniers jours jusqu'à aujourd'hui, le plus récent d'abord

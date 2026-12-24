@@ -122,7 +122,7 @@ export function actionsPointage({
   };
 
   const resetPointage = async (shift) => {
-    if (!confirmLegacy('Réinitialiser le pointage ?')) return;
+    if (!confirmLegacy("Effacer ce pointage ? Les heures d'arrivée et de départ sont retirées.")) return;
     if (legacySB) {
       try {
         const row = await legacySB.db.updateShift(shift.id, { pointageDebut: null, pointageFin: null });

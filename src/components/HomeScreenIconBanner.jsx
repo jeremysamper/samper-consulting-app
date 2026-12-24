@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { ICON_VERSION } from './brand/markGeometry.js';
 import { readText, UI_STORAGE_KEYS, writeText } from '../utils/storage.js';
+import BandeCoque from './BandeCoque.jsx';
+import { Btn } from './ui/index.jsx';
 
 /**
  * HomeScreenIconBanner
@@ -31,17 +33,9 @@ export default function HomeScreenIconBanner() {
   };
 
   return (
-    <div role="status" style={s.band}>
-      <span style={s.text}>
-        Nouveau nom, nouveau logo : <span data-no-translate="">Jouanet</span>. Sur l&apos;écran d&apos;accueil, la vignette reste l&apos;ancienne :
-        iOS la fige au moment de l&apos;ajout. Pour l&apos;actualiser, appui long sur
-        l&apos;icône pour la supprimer, puis rouvrir l&apos;app dans Safari et
-        « Partager » puis « Sur l&apos;écran d&apos;accueil ».
-      </span>
-      <button type="button" onClick={acknowledge} style={s.button}>
-        J&apos;ai compris
-      </button>
-    </div>
+    <BandeCoque gestes={<Btn onClick={acknowledge}>Fermer</Btn>}>
+      Nouveau nom, nouveau logo : <span data-no-translate="">Jouanet</span>. <span>Pour la nouvelle icône : supprimez l&apos;ancienne, ouvrez l&apos;app dans Safari, touchez « Partager », puis « Sur l&apos;écran d&apos;accueil ».</span>
+    </BandeCoque>
   );
 }
 
@@ -60,37 +54,3 @@ function isStandalone() {
   if (window.navigator?.standalone === true) return true;
   return window.matchMedia?.('(display-mode: standalone)')?.matches === true;
 }
-
-const s = {
-  band: {
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 12,
-    padding: '8px 16px',
-    background: 'var(--info-bg-soft, var(--info-bg))',
-    borderBottom: '1.5px solid var(--info-bd, var(--info-text))',
-    flexShrink: 0,
-  },
-  text: {
-    fontSize: 12,
-    fontWeight: 500,
-    color: 'var(--info-text)',
-    fontFamily: 'var(--font)',
-    lineHeight: 1.4,
-    textAlign: 'center',
-  },
-  button: {
-    padding: '4px 12px',
-    borderRadius: 6,
-    border: '1px solid transparent',
-    background: 'var(--info-bg-soft)',
-    color: 'var(--info-text)',
-    fontSize: 12,
-    fontWeight: 700,
-    cursor: 'pointer',
-    fontFamily: 'var(--font)',
-    flexShrink: 0,
-    whiteSpace: 'nowrap',
-  },
-};

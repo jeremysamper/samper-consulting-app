@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { CATALOGUE, FAMILLES, PAR_ID, POSTES, TAILLES } from './catalogue.js';
 import {
-  ajouter, changerTaille, deplacer, deplacerA, estVisible, listeDuPoste, memeListe, modulesDuMenu, normaliser,
+  ajouter, changerTaille, deplacer, deplacerA, enBandes, estVisible, listeDuPoste, memeListe, modulesDuMenu, normaliser,
   normaliserListe, origine, raccourcisAffiches, retirer, taillesDeGroupe,
 } from './dispositionLogique.js';
 
@@ -47,45 +47,76 @@ test('origine : seulement des widgets permis, aucune carte de mise en avant de t
     });
     assert.equal(new Set(ids(l)).size, l.length, 'pas de doublon');
     const avant = l.filter((x) => PAR_ID.get(x.id).avant).map((x) => x.id);
-    assert.ok(avant.filter((id) => id === 'equipe').length <= 1 && avant.length <= 3);
-    if (p === 'telephone') assert.ok(avant.length <= 1, 'une seule carte de mise en avant au téléphone');
-    assert.ok(!ids(l).some((id) => ['raccourcis', 'haccp-releves', 'groupes', 'absences', 'messages', 'pertes-semaines'].includes(id)), 'les widgets neufs attendent dans la galerie');
+    assert.ok(avant.length <= 3, 'une bande sombre et deux cartes pastel au plus');
+    if (p === 'telephone') assert.deepEqual(avant, ['a-faire'], 'la bande sombre seule au téléphone');
+    assert.ok(!ids(l).some((id) => ['raccourcis', 'haccp-releves', 'absences', 'messages', 'pertes-semaines'].includes(id)), 'les widgets neufs attendent dans la galerie');
   }));
 });
 
-test('origine : même ordre de lecture que le tableau de bord d\'avant, chaque chiffre une fois', () => {
-  // Les repères de l'équipe et des couverts du jour, « Qui travaille » et le
-  // chiffre des couverts de la semaine redisaient une carte posée : ils
-  // attendent dans la galerie.
+test('origine : la rangée du haut, puis à faire, le récapitulatif et les horaires, chaque chiffre une fois', () => {
+  // Les repères du jour, « Qui travaille » et le chiffre des couverts de la
+  // semaine redisaient une carte posée : ils attendent dans la galerie.
   assert.deepEqual(ids(origine('ordinateur', CONSULTANT)), [
-    'repere-groupes', 'a-faire', 'equipe', 'semaine', 'reservations',
-    'mot-consultant', 'a-venir', 'chiffre-heures', 'chiffre-pertes', 'chiffre-stock', 'regularite',
+    'semaine', 'groupes', 'reservations', 'a-faire', 'a-venir', 'mes-horaires', 'equipe',
+    'mot-consultant', 'chiffre-heures', 'chiffre-pertes', 'chiffre-stock', 'regularite',
   ]);
   assert.deepEqual(ids(origine('ordinateur', CUISINIER)), [
-    'repere-groupes', 'pointage', 'equipe', 'a-faire', 'semaine', 'reservations', 'a-venir',
+    'semaine', 'groupes', 'reservations', 'pointage', 'a-faire', 'mes-horaires', 'a-venir', 'equipe',
   ]);
-  // Sans la carte de l'équipe : « Qui travaille » et le repère de l'équipe reviennent.
-  const sansCarteEquipe = { ...CONSULTANT, carteEquipe: false };
-  assert.ok(['repere-equipe', 'qui-travaille'].every((id) => ids(origine('ordinateur', sansCarteEquipe)).includes(id)));
-  // Téléphone : la carte de l'équipe seule, sans le repère qui la répète.
-  assert.deepEqual(ids(origine('telephone', CUISINIER)), ['repere-couverts', 'repere-groupes', 'pointage', 'a-faire', 'equipe', 'a-venir']);
-  // Sans planning : la carte de la semaine prend la place, les trois repères restent.
-  const sansPlanning = { ...CUISINIER, montrerPointage: false, carteEquipe: false, equipeAPart: false, reperes: ['couverts', 'groupes'] };
-  assert.deepEqual(ids(origine('telephone', sansPlanning)), ['repere-couverts', 'repere-groupes', 'a-faire', 'semaine', 'a-venir']);
+  // Sans la carte de l'équipe : « Qui travaille » prend sa place.
+  const sansCarteEquipe = ids(origine('ordinateur', { ...CONSULTANT, carteEquipe: false }));
+  assert.ok(sansCarteEquipe.includes('qui-travaille') && !sansCarteEquipe.includes('equipe'));
+  // Téléphone : l'équipe nom par nom, avec le téléphone de chacun.
+  assert.deepEqual(ids(origine('telephone', CUISINIER)), ['repere-couverts', 'groupes', 'pointage', 'a-faire', 'mes-horaires', 'a-venir', 'qui-travaille']);
+  // Sans planning : la carte de la semaine prend la place de l'équipe.
+  const sansPlanning = { ...CUISINIER, avecPlanning: false, montrerPointage: false, carteEquipe: false, equipeAPart: false, reperes: ['couverts', 'groupes'] };
+  assert.deepEqual(ids(origine('telephone', sansPlanning)), ['repere-couverts', 'groupes', 'a-faire', 'a-venir', 'semaine']);
+  // Une lecture en échec garde le repère, qui le dit.
+  const enEchec = ids(origine('ordinateur', { ...CONSULTANT, cartesCouverts: false, avecGroupesListe: false }));
+  assert.deepEqual(enEchec.slice(0, 2), ['repere-couverts', 'repere-groupes']);
 });
 
 test('origine : les groupes de petits widgets remplissent leurs rangées', () => {
-  assert.deepEqual(taillesDeGroupe(3, 'ordinateur'), ['petit', 'petit', 'moyen']);
-  assert.deepEqual(taillesDeGroupe(2, 'ordinateur'), ['moyen', 'moyen']);
+  assert.deepEqual(taillesDeGroupe(3, 'ordinateur'), ['petit', 'petit', 'petit']);
+  assert.deepEqual(taillesDeGroupe(2, 'ordinateur'), ['petit', 'petit']);
   assert.deepEqual(taillesDeGroupe(4, 'tablette'), ['petit', 'petit', 'petit', 'petit']);
   assert.deepEqual(taillesDeGroupe(3, 'telephone'), ['petit', 'petit', 'moyen']);
   assert.deepEqual(taillesDeGroupe(2, 'telephone'), ['petit', 'petit']);
   assert.deepEqual(taillesDeGroupe(0, 'telephone'), []);
-  // Sans carte de mise en avant : à faire sur toute la largeur.
+  // À faire, le récapitulatif et les horaires : chacun un bandeau.
   const tailles = Object.fromEntries(origine('ordinateur', CONSULTANT).map((x) => [x.id, x.taille]));
-  assert.deepEqual([tailles['a-faire'], tailles.equipe, tailles.semaine, tailles.reservations], ['grand', 'moyen', 'petit', 'petit']);
-  const seul = { ...CONSULTANT, carteEquipe: false, cartesCouverts: false };
-  assert.equal(origine('ordinateur', seul).find((x) => x.id === 'a-faire').taille, 'pleine');
+  assert.deepEqual([tailles['a-faire'], tailles['a-venir'], tailles['mes-horaires'], tailles.semaine, tailles.reservations], ['pleine', 'pleine', 'pleine', 'petit', 'petit']);
+});
+
+test('bandeaux : la liste garde son ordre, une pleine largeur est seule, quatre parts au plus de front', () => {
+  [CONSULTANT, CUISINIER].forEach((ctx) => POSTES.forEach((p) => {
+    const l = origine(p, ctx);
+    assert.deepEqual(enBandes(l).flatMap((b) => ids(b.items)), ids(l), p);
+  }));
+  const formes = (l) => enBandes(l).map((b) => b.items.length);
+  const w = (id, taille) => ({ id, taille });
+  assert.deepEqual(formes([w('semaine', 'petit'), w('groupes', 'petit'), w('a-faire', 'pleine'), w('messages', 'petit')]), [2, 1, 1]);
+  assert.deepEqual(formes([w('semaine', 'moyen'), w('groupes', 'grand'), w('messages', 'petit')]), [2, 1]);
+  assert.deepEqual(enBandes(null), []);
+});
+
+test('bandeaux : une seule bande sombre, deux grandes cases voisines de fonds différents, une rangée de petits chiffres d\'un seul fond', () => {
+  const contextes = [CONSULTANT, CUISINIER, { ...CUISINIER, avecPoints: true }, { ...CONSULTANT, avecBriefing: true, couvertsDuJour: 12, avecHotel: true }];
+  contextes.forEach((ctx) => POSTES.forEach((p) => {
+    const bandes = enBandes(origine(p, ctx));
+    assert.deepEqual(bandes.flatMap((b) => b.items).filter((x) => x.ton === 'nuit').map((x) => x.id), ['a-faire'], p);
+    bandes.forEach((b, i) => {
+      const petits = b.items.length > 1 && b.items.every((x) => x.taille === 'petit' && !PAR_ID.get(x.id)?.avant);
+      b.items.forEach((x, j) => { if (j) assert[petits ? 'equal' : 'notEqual'](x.ton, b.items[j - 1].ton, `${x.id} (${p})`); });
+      const avant = bandes[i - 1];
+      if (avant?.pleine && b.pleine && b.items[0].ton === 'blanc') assert.notEqual(avant.items[0].ton, 'blanc', b.items[0].id);
+    });
+  }));
+});
+
+test('mes horaires : pour qui a le planning, un bandeau sur les trois postes', () => {
+  assert.equal(estVisible('mes-horaires', { ...CUISINIER, avecPlanning: false }), false);
+  POSTES.forEach((p) => assert.equal(origine(p, CUISINIER).find((x) => x.id === 'mes-horaires').taille, 'pleine', p));
 });
 
 test('mes points : seulement pour qui participe, posé avec les repères du jour', () => {
@@ -93,18 +124,19 @@ test('mes points : seulement pour qui participe, posé avec les repères du jour
   assert.ok(!ids(origine('ordinateur', CONSULTANT)).includes('mes-points'));
   const participant = { ...CUISINIER, avecPoints: true };
   assert.equal(estVisible('mes-points', participant), true);
-  // Ordinateur : les repères qui restent remplissent leur rangée, rien d'autre ne bouge.
+  // Ordinateur : au bout de la rangée du haut, rien d'autre ne bouge.
   const ordi = origine('ordinateur', participant);
-  assert.deepEqual(ids(ordi).slice(0, 2), ['repere-groupes', 'mes-points']);
-  assert.deepEqual(ordi.slice(0, 2).map((x) => x.taille), ['moyen', 'moyen']);
-  assert.deepEqual(ids(ordi).slice(2), ids(origine('ordinateur', CUISINIER)).slice(1));
+  assert.deepEqual(ids(ordi).slice(0, 4), ['semaine', 'groupes', 'reservations', 'mes-points']);
+  assert.deepEqual(ordi.slice(0, 4).map((x) => x.taille), ['petit', 'petit', 'petit', 'petit']);
+  assert.deepEqual(ids(ordi).slice(4), ids(origine('ordinateur', CUISINIER)).slice(3));
   // Téléphone : la rangée de deux colonnes reste pleine.
   const tel = origine('telephone', participant);
-  assert.deepEqual(ids(tel).slice(0, 3), ['repere-couverts', 'repere-groupes', 'mes-points']);
+  assert.deepEqual(ids(tel).slice(0, 3), ['repere-couverts', 'groupes', 'mes-points']);
   assert.deepEqual(tel.slice(0, 3).map((x) => x.taille), ['petit', 'petit', 'moyen']);
-  // Seul repère : une rangée à lui (moyen), jamais un trou.
-  const seul = origine('ordinateur', { ...participant, reperes: [] });
-  assert.deepEqual(seul[0], { id: 'mes-points', taille: 'moyen' });
+  // Seul en haut : un bandeau à lui.
+  const seul = origine('ordinateur', { ...participant, reperes: [], cartesCouverts: false, avecGroupesListe: false });
+  assert.deepEqual(seul[0], { id: 'mes-points', taille: 'petit' });
+  assert.equal(enBandes(seul)[0].items.length, 1);
 });
 
 test('hausses de prix : la direction sous la garde de Factures & achats, posé à l\'origine seulement avec une hausse à voir', () => {
@@ -180,7 +212,7 @@ test('garde fermée : un chiffre de gestion gardé ne se rend pas pour un cuisin
 test('lecture prudente : inconnu, doublon, taille non permise, valeur illisible', () => {
   assert.deepEqual(normaliserListe([
     { id: 'inconnu', taille: 'petit' }, { id: 'a-faire', taille: 'petit' }, { id: 'a-faire', taille: 'grand' }, null, 'equipe', { id: 'equipe', taille: 'grand' },
-  ], 'ordinateur'), [{ id: 'a-faire', taille: 'grand' }, { id: 'equipe', taille: 'grand' }]);
+  ], 'ordinateur'), [{ id: 'a-faire', taille: 'pleine' }, { id: 'equipe', taille: 'grand' }]);
   assert.equal(normaliser('pas une disposition'), null);
   assert.equal(normaliser(42), null);
   assert.equal(normaliser(null), null);

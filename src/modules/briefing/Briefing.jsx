@@ -1,5 +1,7 @@
 import React from 'react';
-import { Btn, Panneau } from '../../components/ui/index.jsx';
+import { Printer, Volume2 } from 'lucide-react';
+import { Btn } from '../../components/ui/index.jsx';
+import GestesTete from '../../components/ui/GestesTete.jsx';
 import SegmentedTabs from '../../components/ui/SegmentedTabs.jsx';
 import { isModuleActiveForEtab } from '../moduleConfig.js';
 import { inscrireGeste } from '../../services/tempsGagne.js';
@@ -61,41 +63,40 @@ export default function Briefing({ user, etablissement }) {
 
   return (
     <div style={s.page} data-briefing="">
-      <header style={s.tete}>
-        <div style={{ minWidth: 0 }}>
-          <h2 style={s.titre}>Briefing du service</h2>
-          <p style={s.intro}>Ce qu'il faut savoir avant d'ouvrir, en deux minutes.</p>
-        </div>
-        <div style={s.actions} className="no-print">
-          {voix && <Btn variant="primary" onClick={ecouter} disabled={etat.statut !== 'pret'}>{enLecture ? 'Arrêter la lecture' : 'Écouter'}</Btn>}
-          <Btn onClick={() => window.print()} disabled={etat.statut !== 'pret'}>Imprimer</Btn>
-        </div>
-      </header>
-
-      <div className="no-print">
+      {/* La barre du haut porte déjà ce titre : il ne sert que sur le papier. */}
+      <h2 className="papier-seul" style={s.titre}>Briefing du service</h2>
+      <div style={s.tete} className="no-print">
         <SegmentedTabs tabs={SERVICES_BRIEFING} active={service} onChange={setService} />
+        <div style={s.actions}>
+          <GestesTete id="briefing-gestes" titre="Briefing du service" gestes={[{ titre: 'Imprimer', Icone: Printer, picto: true, onClick: () => window.print(), disabled: etat.statut !== 'pret' }]} />
+          {voix && <Btn variant="primary" onClick={ecouter} disabled={etat.statut !== 'pret'}><Volume2 size={18} strokeWidth={1.75} aria-hidden="true" /><span>{enLecture ? 'Arrêter' : 'Écouter'}</span></Btn>}
+        </div>
       </div>
 
       {etat.statut === 'chargement' && <p style={s.info} aria-live="polite">Préparation du briefing…</p>}
-      {etat.statut === 'erreur' && <p style={s.info} role="alert">Le briefing n'a pas pu être préparé. Réessayez dans un instant.</p>}
-      {etat.statut === 'pret' && etat.sections.map((sec) => (
-        <Panneau key={sec.id} style={s.carte}>
-          <h3 style={s.carteTitre}>{sec.titre}</h3>
-          {sec.lignes.map((l, i) => <p key={i} style={s.ligne}>{l}</p>)}
-        </Panneau>
-      ))}
+      {etat.statut === 'erreur' && <p style={s.info} role="alert">Briefing indisponible. Réessayez dans un instant.</p>}
+      {etat.statut === 'pret' && (
+        <div className="bandeaux">
+          {etat.sections.map((sec) => (
+            <section key={sec.id} className="bandeau">
+              <h3 style={s.carteTitre}>{sec.titre}</h3>
+              {sec.morceaux.map((ligne, i) => (
+                <p key={i} style={s.ligne}>{ligne.map((m, k) => <span key={k} data-no-translate={m.fige ? '' : undefined}>{m.texte}</span>)}</p>
+              ))}
+            </section>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
 
 const s = {
-  page: { display: 'flex', flexDirection: 'column', gap: 16, maxWidth: 880, margin: '0 auto', width: '100%', minWidth: 0 },
-  tete: { display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap' },
+  page: { display: 'flex', flexDirection: 'column', gap: 16, minWidth: 0 },
+  tete: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap' },
   titre: { margin: 0, fontFamily: 'var(--font)', fontWeight: 'var(--g2)', fontSize: 'var(--t6)', lineHeight: 1.2, color: 'var(--text)' },
-  intro: { margin: '6px 0 0', fontSize: 'var(--t2)', lineHeight: 1.5, color: 'var(--text2)' },
-  actions: { display: 'flex', gap: 8, flexWrap: 'wrap' },
+  actions: { display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginLeft: 'auto' },
   info: { margin: 0, fontSize: 'var(--t2)', color: 'var(--text2)' },
-  carte: { display: 'flex', flexDirection: 'column', gap: 8 },
   carteTitre: { margin: 0, fontFamily: 'var(--font)', fontWeight: 'var(--g3)', fontSize: 'var(--t3)', color: 'var(--text)' },
-  ligne: { margin: 0, fontSize: 'var(--t3)', lineHeight: 1.5, color: 'var(--text)' },
+  ligne: { margin: '8px 0 0', maxWidth: '72ch', fontSize: 'var(--t3)', lineHeight: 1.5, color: 'var(--text)' },
 };

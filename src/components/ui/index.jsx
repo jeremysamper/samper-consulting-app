@@ -7,50 +7,59 @@ export { SegmentedTabs, PiluleDeroulante };
 export { Anneau, Arc, Barres } from './Graphiques.jsx';
 export { default as ChoixFiltre } from './ChoixFiltre.jsx';
 export { default as Coche } from './Coche.jsx';
+export { default as NavPeriode } from './NavPeriode.jsx';
 
-// Primitives de la direction Galet (.claude/rules/direction-galet.md). Elles
-// disent elles-mêmes leur fond, leur contour, leur rayon et leur graisse, par
-// les jetons de src/styles/app.css : un écran qui passe par elles naît dans la
+// Primitives de la direction en bandeaux (.claude/rules/direction-galet.md).
+// Elles disent elles-mêmes leur fond, leur retrait et leur graisse, par les
+// jetons de src/styles/app.css : un écran qui passe par elles naît dans la
 // direction, sans attendre qu'une règle globale le rattrape.
 
-// Carte (Panneau) : la limite visible d'un groupe (une section parmi
-// plusieurs, une colonne parmi plusieurs). Fond --zone, rayon --r-lg, ombre
-// douce --sh, filet --rule-soft d'un pixel : c'est lui qui porte la carte en
-// thème sombre, où l'ombre ne se voit pas. data-cadre la soustrait à la règle
-// « Plus de carrés » d'app.css, qui aplatit les blocs encadrés posés en style
-// inline. Exportée aussi sous le nom Panneau.
-export function Card({ children, style = {}, onClick }) {
+// Panneau (Card) : un groupe de l'écran. C'est un bandeau : son fond va d'un
+// bord à l'autre de la page, sans contour, sans ombre et sans angle arrondi, et
+// son contenu reste aligné sur la marge. Le fond est peint par app.css
+// (« Bandeaux »), qui choisit aussi son ton. Dans un export PDF, les mêmes
+// jetons rendent la carte d'avant, au pixel. data-cadre la soustrait à la règle
+// « Plus de carrés » d'app.css.
+//   as : la balise (`section` pour un groupe qui porte son titre)
+export function Card({ children, style = {}, onClick, as: Balise = 'div', className = '', ...props }) {
   return (
-    <div
+    <Balise
       onClick={onClick}
       data-cadre=""
       /* Les états hover/active vivent dans app.css (.ui-card--clickable) :
          impossible de les écrire en style inline. */
-      className={onClick ? 'ui-card ui-card--clickable' : 'ui-card'}
+      className={`${onClick ? 'ui-card ui-card--clickable' : 'ui-card'}${className ? ` ${className}` : ''}`}
       style={{
-        background: 'var(--zone)',
-        borderWidth: 1,
+        background: 'var(--pan-fond)',
+        borderWidth: 'var(--pan-trait)',
         borderStyle: 'solid',
-        borderColor: 'var(--rule-soft)',
-        borderRadius: 'var(--r-lg)',
-        boxShadow: 'var(--sh)',
-        padding: '16px 18px',
+        borderColor: 'var(--pan-bord)',
+        borderRadius: 'var(--pan-rayon)',
+        boxShadow: 'var(--pan-ombre)',
+        padding: 'var(--pan-retrait)',
         cursor: onClick ? 'pointer' : 'default',
         ...style
       }}
+      {...props}
     >
       {children}
-    </div>
+    </Balise>
   );
 }
 
 export const Panneau = Card;
 
+// Le choix en cours d'une rangée écrite à la main (un motif, une formule, une
+// langue) : un mot à l'encre pleine et un trait court dessous, jamais un aplat.
+// À étaler sur le bouton choisi ; app.css (« --choisi ») écrit le reste.
+export const choisiStyle = { '--choisi': 1 };
+
 // Ligne de liste : le style partagé des éléments d'une liste (une fiche, un
-// produit, une personne). Un filet doux en bas, pas de cadre. Hauteur : 48 px
+// produit, une personne). Ni filet ni cadre : l'espace et l'alignement
+// séparent (un export PDF garde son filet, --trait-liste). Hauteur : 48 px
 // (--ligne-aeree) là où les gestes de l'écran tiennent aux trois postes,
 // 44 px (--ligne) sinon, avec `serree`. `derniere` retire le filet de la
-// dernière ligne d'un panneau.
+// dernière ligne d'un export.
 export function ligneStyle({ serree = false, derniere = false } = {}) {
   return {
     display: 'flex',
@@ -60,22 +69,27 @@ export function ligneStyle({ serree = false, derniere = false } = {}) {
     minWidth: 0,
     borderBottomWidth: derniere ? 0 : 1,
     borderBottomStyle: 'solid',
-    borderBottomColor: 'var(--rule-soft)',
+    borderBottomColor: 'var(--trait-liste)',
     color: 'var(--text)',
     fontSize: 'var(--t2)',
   };
 }
 
+// choisi (vrai ou faux) : le bouton est un choix parmi d'autres, un mot que
+// son trait souligne quand il est retenu. Il remplace variant.
 export function Btn({
   children,
   variant = 'ghost',
+  choisi,
   small = false,
   onClick,
   disabled = false,
   style = {},
   type = 'button',
   title,
-  ariaLabel
+  ariaLabel,
+  className = '',
+  ...props
 }) {
   /* Contour toujours écrit en borderWidth, borderStyle et borderColor, jamais
      par le raccourci border : un appelant peut changer la seule couleur sans
@@ -84,22 +98,25 @@ export function Btn({
     /* Action principale : l'aplat sombre (pétrole en clair, aqua en sombre),
        sans dégradé ni ombre, en graisse --g3. */
     primary: { background: 'var(--accent)', color: 'var(--on-accent)', borderColor: 'var(--accent)', fontWeight: 'var(--g3)' },
-    /* Secondaire : fond, texte et contour par les jetons --btn-*. */
-    ghost: { background: 'var(--btn-fond)', color: 'var(--btn-texte)', borderColor: 'var(--btn-bord)' },
-    /* Danger et succès : fond doux, sans contour (bordure transparente pour
-       garder la hauteur des autres variantes). */
-    danger: { background: 'var(--danger-bg-soft)', color: 'var(--danger-text)', borderColor: 'transparent' },
-    success: { background: 'var(--success-bg-soft)', color: 'var(--success-text)', borderColor: 'transparent' },
-    /* Onglet : une pilule en texte, en aplat sombre quand il est choisi. */
+    /* Tout le reste s'écrit à même la page, sans fond ni contour : un seul
+       bouton plein par écran (22.12.2026, à la demande de Jérémy). La bordure
+       transparente garde la hauteur. */
+    ghost: { background: 'transparent', color: 'var(--lien)', borderColor: 'transparent', fontWeight: 'var(--g3)' },
+    danger: { background: 'transparent', color: 'var(--danger-text)', borderColor: 'transparent', fontWeight: 'var(--g3)' },
+    success: { background: 'transparent', color: 'var(--success-text)', borderColor: 'transparent', fontWeight: 'var(--g3)' },
+    /* Onglet : un mot, souligné quand il est choisi. */
     tab: { background: 'transparent', color: 'var(--text2)', borderColor: 'transparent' },
-    tabActive: { background: 'var(--accent)', color: 'var(--on-accent)', borderColor: 'var(--accent)' }
+    tabActive: { background: 'transparent', color: 'var(--text)', borderColor: 'transparent', fontWeight: 'var(--g3)' }
   };
+
+  const forme = choisi == null ? variant : (choisi ? 'tabActive' : 'tab');
 
   return (
     <button
       type={type}
       title={title}
       aria-label={ariaLabel}
+      aria-pressed={choisi == null ? undefined : Boolean(choisi)}
       disabled={disabled}
       onClick={disabled ? undefined : onClick}
       /* La hauteur est posée en inline juste dessous, donc aucune feuille de
@@ -108,7 +125,7 @@ export function Btn({
          qui remonte les 32/38px à 44px sur tablette et téléphone. Les états
          que le style inline ne sait pas dire (survol, focus, éteint) vivent
          aussi dans app.css, accrochés à ces classes. */
-      className={`ui-btn ui-btn--${variants[variant] ? variant : 'ghost'}`}
+      className={`ui-btn ui-btn--${variants[forme] ? forme : 'ghost'}${className ? ` ${className}` : ''}`}
       style={{
         display: 'inline-flex',
         alignItems: 'center',
@@ -118,17 +135,17 @@ export function Btn({
         padding: small ? '5px 10px' : '8px 14px',
         borderWidth: 1,
         borderStyle: 'solid',
-        /* Tous les boutons sont des pilules ; les hauteurs ne changent pas. */
         borderRadius: 'var(--r-full)',
         cursor: disabled ? 'not-allowed' : 'pointer',
         fontFamily: 'var(--font)',
-        fontSize: small ? 12 : 13,
+        fontSize: small ? 'var(--t1)' : 'var(--t2)',
         fontWeight: 'var(--g2)',
         opacity: disabled ? 0.6 : 1,
         whiteSpace: 'nowrap',
-        ...(variants[variant] || variants.ghost),
+        ...(variants[forme] || variants.ghost),
         ...style
       }}
+      {...props}
     >
       {children}
     </button>
@@ -171,21 +188,19 @@ export function TabBar({ tabs, active, onChange, style = {}, deroulant, titre })
   return <SegmentedTabs tabs={tabs} active={active} onChange={onChange} style={style} deroulant={deroulant} titre={titre} />;
 }
 
-// Encadré de statut : posé sur la page, sans fond ni coins arrondis. Un filet
-// gauche de 2 px dans la couleur du ton porte l'état, avec le titre éventuel
-// (graisse 500) ; le texte reste en --text. La couleur n'est jamais retirée :
-// elle passe du fond au filet et au titre.
+// Encadré de statut : un aplat très clair dans la couleur du ton, sans filet ni
+// contour, et le titre éventuel dans son encre ; le texte reste en --text.
 //   ton : 'info' | 'succes' | 'alerte' | 'erreur'
 const TONS_ENCADRE = { info: 'info', succes: 'success', alerte: 'warning', erreur: 'danger' };
 
 export function encadreStyle(ton = 'info') {
   const t = TONS_ENCADRE[ton] || 'info';
-  return { borderLeft: `2px solid var(--${t}-bd)`, paddingLeft: 12, color: 'var(--text)' };
+  return { background: `var(--${t}-bg-soft)`, padding: '12px 14px', borderRadius: 'var(--r)', color: 'var(--text)' };
 }
 
 export function encadreTitreStyle(ton = 'info') {
   const t = TONS_ENCADRE[ton] || 'info';
-  return { color: `var(--${t}-text)`, fontWeight: 500 };
+  return { color: `var(--${t}-text)`, fontWeight: 'var(--g3)' };
 }
 
 export function Encadre({ ton = 'info', titre, children, style = {}, role, className }) {
@@ -211,12 +226,12 @@ export function SectionHeader({ title, sub, action, style = {} }) {
   );
 }
 
-// Cercle d'un picto : fond --piste, encre --icone. 36 px par défaut (carte de
-// chiffre), 44 px pour une tuile.
+// Picto d'un chiffre ou d'une tuile : au trait, à même la page. Le tableau de
+// bord et les exports lui gardent son fond (--picto-fond, app.css).
 export function pictoCercleStyle(taille = 36) {
   return {
     display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0,
-    width: taille, height: taille, borderRadius: '50%', background: 'var(--piste)', color: 'var(--icone)',
+    width: taille, height: taille, borderRadius: 'var(--r-full)', background: 'var(--picto-fond)', color: 'var(--icone)',
   };
 }
 
@@ -251,9 +266,9 @@ export function KpiCard({ label, value, sub, delta, color, chart, Icone, glow = 
   );
 }
 
-// Carte de repère : une petite carte blanche qui dit un chiffre et sa phrase
-// (« 110 couverts aujourd'hui »), le picto dans un cercle au-dessus, un détail
-// en petit dessous. Avec onClick, c'est un bouton qui mène au module. Sans
+// Repère : un chiffre et sa phrase (« 110 couverts aujourd'hui »), le picto
+// au-dessus, un détail en petit dessous. Sans case : une rangée de repères est
+// un seul bandeau (app.css, « Bandeaux »). Avec onClick, c'est un bouton qui mène au module. Sans
 // chiffre à dire (rien à compter, lecture en échec), `texte` prend sa place :
 // jamais un gros zéro. Pas d'aria-label : il remplacerait, pour un lecteur
 // d'écran, le texte visible par la seule destination.
@@ -262,7 +277,8 @@ export function KpiCard({ label, value, sub, delta, color, chart, Icone, glow = 
 //            (data-no-translate)
 //   libelle, detail, texte : des nœuds
 // Le retrait vient de la classe ui-repere (app.css), pas du style en ligne :
-// un écran peut ainsi le régler par largeur de conteneur.
+// un écran peut ainsi le régler par largeur de conteneur. L'écart entre le
+// chiffre et sa phrase se règle de même, par --rep-pas.
 export function CarteRepere({ Icone, valeur, libelle, detail, texte, onClick, className = '', style = {}, ...props }) {
   const contenu = (
     <>
@@ -289,8 +305,8 @@ export function CarteRepere({ Icone, valeur, libelle, detail, texte, onClick, cl
 
 const repere = {
   carte: {
-    display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 4, minWidth: 0, boxSizing: 'border-box',
-    borderRadius: 'var(--r-lg)', background: 'var(--zone)', boxShadow: 'inset 0 0 0 1px var(--rule-soft), var(--sh)',
+    display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 'var(--rep-pas, 4px)', minWidth: 0, boxSizing: 'border-box',
+    borderRadius: 'var(--r)', background: 'var(--rep-fond)', boxShadow: 'var(--rep-ombre)',
   },
   bouton: { cursor: 'pointer', textAlign: 'left', fontFamily: 'var(--font)', color: 'var(--text)', width: '100%' },
   valeur: { fontFamily: 'var(--font-num)', fontSize: 'var(--t6)', lineHeight: 1, color: 'var(--text)', fontVariantNumeric: 'tabular-nums', marginTop: 6 },
@@ -298,6 +314,62 @@ const repere = {
   detail: { fontSize: 'var(--t1)', lineHeight: 1.4, color: 'var(--text3)', overflowWrap: 'anywhere' },
   texte: { fontSize: 'var(--t2)', fontWeight: 'var(--g2)', lineHeight: 1.35, color: 'var(--text2)', overflowWrap: 'anywhere', marginTop: 4 },
 };
+
+// Le nom d'une liste et son compte, à côté, dans l'encre du second rang.
+export const Compte = ({ titre, n }) => <><span>{titre}</span> <span data-no-translate="" style={{ color: 'var(--text2)', fontWeight: 'var(--g1)' }}>{n}</span></>;
+
+// Une liste et son titre : le titre et ses outils (filtres, recherche, action)
+// à même la page, puis une bande de toute la largeur par ligne, un ton sur
+// deux. Les enfants sont les lignes.
+export function GroupeListe({ titre, outils = null, children, className = '', ...props }) {
+  return (
+    <section className={`groupe${className ? ` ${className}` : ''}`} {...props}>
+      {(titre || outils) && (
+        <div className="groupe-tete">
+          {titre && <h2 className="groupe-titre">{titre}</h2>}
+          {outils}
+        </div>
+      )}
+      <div className="bandes">{children}</div>
+    </section>
+  );
+}
+
+// Une ligne d'une liste à bandes : ce qu'elle nomme, son détail dessous, ce qui
+// se compte à droite, puis son geste. Avec onClick, la ligne entière s'ouvre.
+//   brut  : le nom est une donnée (une personne, un fournisseur), jamais traduit
+//   avant : ce qui se lit avant le nom (une heure, un picto)
+export function Rangee({ titre, detail = null, droite = null, geste = null, avant = null, onClick = null, brut = false, className = '', ...props }) {
+  const contenu = (
+    <>
+      {avant}
+      <span className="rangee-corps">
+        <span className="rangee-titre" data-no-translate={brut ? '' : undefined}>{titre}</span>
+        {detail && <span className="rangee-detail">{detail}</span>}
+      </span>
+      {droite != null && <span className="rangee-droite">{droite}</span>}
+    </>
+  );
+  const classe = `rangee${className ? ` ${className}` : ''}`;
+  if (onClick && !geste) return <button type="button" className={classe} onClick={onClick} {...props}>{contenu}</button>;
+  return (
+    <div className={classe} {...props}>
+      {onClick ? <button type="button" className="rangee-bouton" onClick={onClick}>{contenu}</button> : contenu}
+      {geste}
+    </div>
+  );
+}
+
+// D'où vient un chiffre, comment il se calcule : une ligne à toucher au pied de
+// l'écran, fermée à l'arrivée. Une alerte n'y va jamais, elle se lit d'emblée.
+export function Precisions({ titre = "Source des chiffres", children, ...props }) {
+  return (
+    <details className="precisions no-print" {...props}>
+      <summary>{titre}</summary>
+      <div>{children}</div>
+    </details>
+  );
+}
 
 // Carte de mise en avant : un résumé ou des chiffres, jamais un état (un état
 // garde ses jetons de statut). Trois tons : nuit (sombre), soleil (jaune
@@ -333,6 +405,14 @@ export function carteAvantStyles(ton = 'nuit') {
   };
 }
 
+// Un état se dit par un point de couleur et un mot (.etat, app.css).
+export function Etat({ ton = 'neutre', children, ...props }) {
+  return <span className="etat" data-ton={ton} {...props}><span>{children}</span></span>;
+}
+
+// Les bandeaux de couleur d'un module (BandeCouleurs, CarteCouleur,
+// BandeauGestes) sont dans
+// Couleurs.jsx, avec leurs lignes et leur légende.
 export function CarteAvant({ ton = 'nuit', titre, action, children, style = {}, ...props }) {
   const st = carteAvantStyles(ton);
   return (
@@ -348,15 +428,12 @@ export function CarteAvant({ ton = 'nuit', titre, action, children, style = {}, 
   );
 }
 
-// Bouton rond à flèche, en haut à droite d'une carte : il mène au module,
-// pour le rôle qui peut l'ouvrir (sans onClick, rien n'est rendu). Cercle de
-// 44 px, la cible au doigt. Sur la carte nuit (ton="nuit"), il prend le fond
-// de ses tuiles ; ailleurs, l'aplat sombre. Son anneau de focus est dans
-// app.css (.ui-fleche).
+// Flèche au bout de la ligne d'un titre : elle mène au module, pour le rôle
+// qui peut l'ouvrir (sans onClick, rien n'est rendu). Le picto seul, à l'encre
+// du panneau, dans une cible de 44 px (app.css, .ui-fleche).
 //   libelle : dit la destination (aria-label et infobulle)
-export function BoutonFleche({ onClick, libelle, ton, Icone = ArrowUpRight }) {
+export function BoutonFleche({ onClick, libelle, Icone = ArrowUpRight }) {
   if (!onClick) return null;
-  const nuit = ton === 'nuit';
   return (
     <button
       type="button"
@@ -366,9 +443,7 @@ export function BoutonFleche({ onClick, libelle, ton, Icone = ArrowUpRight }) {
       title={libelle}
       style={{
         display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: 44, height: 44, flexShrink: 0,
-        padding: 0, border: 'none', borderRadius: '50%', cursor: 'pointer',
-        background: nuit ? 'var(--carte-nuit-tuile)' : 'var(--accent)',
-        color: nuit ? 'var(--carte-nuit-texte)' : 'var(--on-accent)',
+        padding: 0, border: 'none', borderRadius: 'var(--r)', cursor: 'pointer', background: 'transparent', color: 'inherit',
       }}
     >
       <Icone size={20} strokeWidth={1.8} aria-hidden="true" />

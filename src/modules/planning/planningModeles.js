@@ -12,20 +12,15 @@
 
 import { dureeHeures, dureeMinutes } from './dureeHoraire.js';
 
-// Libellé et couleur de chaque type d'horaire, partout dans le module. Les
-// cases restent sur un fond neutre : le type se lit au filet gauche de 2 px
-// (`filet`), dans des teintes *-text qui gardent un contraste d'au moins 3:1
-// sur --surface2 dans les deux thèmes.
+// Libellé et couleur de chaque type d'horaire, partout dans le module. Un
+// horaire s'écrit à même la case, sans fond : son type se lit au point posé
+// devant ses heures (`teinte`), et à son nom.
 export const TYPES_HORAIRE = {
-  midi: { label: 'Midi', filet: 'var(--warning-text)' },
-  soir: { label: 'Soir', filet: 'var(--info-text)' },
-  longue: { label: 'Longue', filet: 'var(--success-text)' },
-  simple: { label: 'Continue', filet: 'var(--text3)' },
+  midi: { label: 'Midi', teinte: 'var(--svc-midi)' },
+  soir: { label: 'Soir', teinte: 'var(--svc-soir)' },
+  longue: { label: 'Longue', teinte: 'var(--success-text)' },
+  simple: { label: 'Continue', teinte: 'var(--text3)' },
 };
-
-// Filet gauche du type, en ombre portée interne : il ne touche ni à la bordure
-// (sélection) ni à la taille de la case.
-export const filetType = (t) => `inset 2px 0 0 ${t.filet}`;
 
 export const typeHoraire = (typeShift) => TYPES_HORAIRE[typeShift] || TYPES_HORAIRE.simple;
 

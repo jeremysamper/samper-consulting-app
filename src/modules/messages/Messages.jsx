@@ -9,13 +9,13 @@
 // personne). Liste à gauche, fil ou fiche à droite ; au téléphone, la liste
 // seule, et le fil ou la fiche en calque refermé par le geste retour.
 //
-// La page tient dans la hauteur de l'écran : la liste et le fil défilent
-// chacun dans leur zone, la zone de saisie ne quitte pas l'écran.
+// La page tient dans la hauteur de l'écran, en deux volets de toute la hauteur
+// et sans cadre : la liste et le fil défilent chacun dans leur zone, la zone
+// de saisie ne quitte pas l'écran. La ligne ouverte prend le gris du fil.
 // ═══════════════════════════════════════════════════════════════
 
 import React from 'react';
-import { MessageSquare } from 'lucide-react';
-import { SectionHeader, SegmentedTabs } from '../../components/ui/index.jsx';
+import { SegmentedTabs } from '../../components/ui/index.jsx';
 import SearchToggle from '../../components/ui/SearchToggle.jsx';
 import { roles as roleConfig } from '../moduleConfig.js';
 import { notifyLegacy, confirmLegacy } from '../../legacy/legacyApi.js';
@@ -225,7 +225,7 @@ const Messages = ({ user, etablissement, isActive = true }) => {
 
   // Hauteur du cadre : le reste de la zone de contenu sous lui, mesuré contre
   // le conteneur qui défile (jamais innerHeight, faux sur iPad).
-  const hauteur = useHauteurRestante(cadreRef, isActive && !loading);
+  const hauteur = useHauteurRestante(cadreRef, isActive && !loading, 0);
 
   React.useEffect(() => {
     if (!legacySB) { setLoading(false); return undefined; }
@@ -343,7 +343,7 @@ const Messages = ({ user, etablissement, isActive = true }) => {
   };
 
   if (loading) {
-    return <div style={{ padding: 40, textAlign: 'center', color: 'var(--text2)' }}>Chargement…</div>;
+    return <p className="phrase">Chargement…</p>;
   }
 
   const videListe = <div style={sm.vide}>{search ? 'Aucun compte trouvé.' : 'Aucun contact disponible.'}</div>;
@@ -365,7 +365,7 @@ const Messages = ({ user, etablissement, isActive = true }) => {
   const nomCourt = (id) => profileById.get(id)?.prenom || profileById.get(id)?.nom || '';
   const lignesEquipe = !search && equipe.fils.length > 0 ? (
     <>
-      <div style={ms.rubrique}>Équipe</div>
+      <h2 className="msg-rubrique">Équipe</h2>
       {equipe.fils.map((f) => (
         <LigneFil
           key={f.canal}
@@ -380,7 +380,6 @@ const Messages = ({ user, etablissement, isActive = true }) => {
       ))}
       {equipe.soir.length > 0 && participe('tous', user.role) && (
         <LigneFil
-          icone="soir"
           libelle="Écrire à l'équipe du soir"
           apercu={equipe.soir.map(nomCourt).filter(Boolean).join(', ')}
           apercuDonnee
@@ -388,7 +387,7 @@ const Messages = ({ user, etablissement, isActive = true }) => {
           onClick={() => ouvrirFil('tous', { soir: true })}
         />
       )}
-      <div style={ms.rubrique}>Personnes</div>
+      <h2 className="msg-rubrique">Personnes</h2>
     </>
   ) : null;
 
@@ -400,10 +399,10 @@ const Messages = ({ user, etablissement, isActive = true }) => {
   // recherche prend la ligne entière ; refermée, elle s'efface et les vues
   // reviennent.
   const listPanel = (
-    <div style={{ ...ms.colonne, gap: 8, ...(isMobile ? null : ms.colonneListeBureau) }}>
-      <div ref={titreRef} style={ms.titreListe}>
+    <div className="msg-volet msg-volet--liste">
+      <div ref={titreRef} className="msg-tete">
         {!rechercheOuverte && (
-          <SegmentedTabs tabs={VUES} active={vue} onChange={setVue} style={ms.vues(cible)} />
+          <SegmentedTabs tabs={VUES} active={vue} onChange={setVue} />
         )}
         <SearchToggle value={search} onChange={setSearch} placeholder="Rechercher une personne…" style={{ minWidth: cible, minHeight: cible }} />
       </div>
@@ -412,7 +411,7 @@ const Messages = ({ user, etablissement, isActive = true }) => {
   );
 
   const threadPanel = (
-    <div style={ms.colonne}>
+    <div className="msg-volet">
       <FilConversation
         userId={user.id}
         selected={selected}
@@ -425,8 +424,7 @@ const Messages = ({ user, etablissement, isActive = true }) => {
         sending={sending}
         onRemove={remove}
         onRetour={isMobile ? closeThread : undefined}
-        rows={isMobile ? 2 : 3}
-        aide={!isMobile}
+        rows={2}
         cible={cible}
         enregistreur={enregistreur}
         onVocal={() => vocal(selectedId)}
@@ -435,7 +433,7 @@ const Messages = ({ user, etablissement, isActive = true }) => {
   );
 
   const filEquipePanel = filCanal && (
-    <div style={ms.colonne}>
+    <div className="msg-volet">
       <FilEquipe
         libelle={libelleFil(filCanal)}
         detail={DETAIL_FIL[filCanal] || null}
@@ -452,13 +450,12 @@ const Messages = ({ user, etablissement, isActive = true }) => {
         onRetirerMentions={() => setFilSoir(false)}
         onRetour={isMobile ? closeFilEquipe : undefined}
         cible={cible}
-        aide={!isMobile}
       />
     </div>
   );
 
   const fichePanel = fiche && (
-    <div style={ms.colonne}>
+    <div className="msg-volet">
       <FicheContact
         profile={fiche}
         tel={telephones[fiche.id]}
@@ -472,11 +469,9 @@ const Messages = ({ user, etablissement, isActive = true }) => {
   );
 
   const videDroite = (
-    <div style={ms.droiteVide}>
-      <MessageSquare size={34} strokeWidth={1.5} aria-hidden="true" style={{ opacity: 0.35, color: 'var(--text2)' }} />
-      <div style={{ fontSize: 'var(--t2)', fontWeight: 'var(--g3)', color: 'var(--text)', marginTop: 8 }}>
-        {vue === 'discussions' && equipe.fils.length ? 'Choisissez un fil ou une personne' : 'Choisissez une personne'}
-      </div>
+    <div className="msg-volet">
+      <div style={sm.filTete}><h2 className="groupe-titre">{vue === 'discussions' && equipe.fils.length ? 'Choisissez un fil ou une personne' : 'Choisissez une personne'}</h2></div>
+      <p className="phrase" style={{ paddingBlock: 0, marginInline: 'var(--msg-bord)' }}>Une conversation à deux n'est visible que par ses deux participants.</p>
     </div>
   );
 
@@ -490,48 +485,14 @@ const Messages = ({ user, etablissement, isActive = true }) => {
   }
 
   return (
-    <div style={ms.root}>
-      {/* Téléphone : la phrase d'explication cède sa place au fil et à la fiche. */}
-      {!(isMobile && (filOuvert || ficheOuverte || filEquipeOuvert)) && (
-        <SectionHeader
-          sub={equipe.fils.length
-            ? "Écrivez à votre équipe dans son fil, ou à une personne. Une conversation à deux n'est visible que par ses deux participants."
-            : "Écrivez à vos collègues et à votre consultant. Chaque conversation n'est visible que par ses deux participants."}
-        />
-      )}
-      <div ref={cadreRef} style={{ ...(isMobile ? ms.cadreTelephone : ms.cadreBureau), height: hauteur ?? undefined }}>
+    <div className="msg-page">
+      <div
+        ref={cadreRef} className={isMobile ? 'msg-cadre' : 'msg-cadre msg-cadre--deux'}
+        style={{ height: hauteur == null ? undefined : `calc(${hauteur}px + var(--bas-page, 0px))` }}
+      >
         {contenu}
       </div>
     </div>
   );
 };
-
-// Direction Galet (lot 6) : la liste, le fil et la fiche sont des cartes
-// blanches (fond --zone, filet --rule-soft, rayon --r-lg, ombre --sh), posées
-// côte à côte sur la page à l'ordinateur, une à la fois au téléphone.
-const carte = { background: 'var(--zone)', borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--rule-soft)', borderRadius: 'var(--r-lg)', boxShadow: 'var(--sh)' };
-
-const ms = {
-  root: { display: 'flex', flexDirection: 'column', gap: 14 },
-
-  // Cadre à hauteur de l'écran. Au-delà du téléphone : la liste (250 à
-  // 330 px), puis le fil ou la fiche, bornés à 760 px de large.
-  cadreTelephone: { display: 'flex', flexDirection: 'column', minHeight: 0, minWidth: 0 },
-  cadreBureau: { display: 'grid', gridTemplateColumns: 'minmax(250px, 330px) minmax(0, 760px)', gridTemplateRows: 'minmax(0, 1fr)', gap: 24, minHeight: 0 },
-  colonne: { ...carte, display: 'flex', flexDirection: 'column', gap: 0, flex: 1, minWidth: 0, minHeight: 0, overflow: 'hidden' },
-  // La liste, à l'ordinateur : un retrait dans sa carte.
-  colonneListeBureau: { padding: 6 },
-  titreListe: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, padding: '8px 8px 4px', flexShrink: 0, minWidth: 0 },
-  // Onglets de vue à la hauteur d'une cible (40 px à l'ordinateur, où la
-  // feuille ne les relève pas), 8 px entre eux : la barre ne garde ni sa
-  // marge intérieure ni son contour transparent, et ses onglets s'étirent.
-  // Deux onglets tiennent dans la colonne la plus étroite (187 px sur 301) :
-  // la barre ne défile pas en largeur.
-  vues: (cible) => ({ padding: 0, borderWidth: 0, gap: 8, alignItems: 'stretch', minHeight: cible, overflowX: 'visible' }),
-  // Titre d'un groupe de la liste (Équipe, Personnes).
-  rubrique: { padding: '10px 8px 4px', fontSize: 'var(--t1)', fontWeight: 'var(--g3)', color: 'var(--text3)', flexShrink: 0 },
-  // Vide : une carte à la hauteur de son contenu, pas étirée sur la rangée.
-  droiteVide: { ...carte, alignSelf: 'start', display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center', padding: '44px 20px', minWidth: 0 },
-};
-
 export default Messages;

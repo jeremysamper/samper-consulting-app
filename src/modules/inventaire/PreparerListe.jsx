@@ -1,10 +1,11 @@
 import React from 'react';
-import { Panneau, ligneStyle } from '../../components/ui/index.jsx';
+import { Btn } from '../../components/ui/index.jsx';
 import SearchToggle from '../../components/ui/SearchToggle.jsx';
 import { makeSearchMatcher } from '../../utils/searchText.js';
 import { zonesOf, zonesDesLignes, zoneSuggeree, SANS_ZONE } from './zones.js';
 import CasesZones from './CasesZones.jsx';
 import ModifierProduit from './ModifierProduit.jsx';
+import './inventaire.css';
 
 // Lot B, B1 : « Préparer la liste » (L-2), avant le comptage. Ce qui faisait
 // du comptage un travail de gestion vit ici : « Modifier le produit » (le
@@ -13,6 +14,8 @@ import ModifierProduit from './ModifierProduit.jsx';
 // « Ajouter des produits » et « Commencer le comptage » sont dans l'en-tête de
 // l'écran. Ouverte à qui compte (L-1) : le retrait et le prix restent à qui
 // gère, dans « Modifier le produit ».
+
+const N = ({ children }) => <span data-no-translate="">{children}</span>;
 
 export default function PreparerListe({
   lignes, canGerer = false, onModifier, onAnnulerSaisie, onSupprimer, onChangerZones, onRangerSansZone,
@@ -36,7 +39,7 @@ export default function PreparerListe({
   const ligneEditee = edition ? parId.get(edition.ligneId) : null;
 
   return (
-    <div style={st.root}>
+    <div className="inv-ecran">
       {ligneEditee && (
         <ModifierProduit
           key={ligneEditee.id}
@@ -52,97 +55,76 @@ export default function PreparerListe({
       )}
 
       {recettesManquantes.length > 0 && onVoirRecettes && (
-        <div style={st.astuce}>
-          <span style={{ flex: '1 1 220px', minWidth: 0 }}>
-            <span>{recettesManquantes.length}</span> {recettesManquantes.length > 1 ? 'recettes des cartes ne sont pas dans la liste.' : 'recette des cartes n\'est pas dans la liste.'}
-          </span>
-          <button type="button" style={st.secondaire} onClick={onVoirRecettes}>Voir et ajouter</button>
+        <div className="pile-tete">
+          <p className="phrase" style={{ flex: '1 1 180px' }}>
+            <N>{recettesManquantes.length}</N> <span>{recettesManquantes.length > 1 ? 'recettes des cartes ne sont pas dans la liste.' : 'recette des cartes n\'est pas dans la liste.'}</span>
+          </p>
+          <Btn onClick={onVoirRecettes}>Voir et ajouter</Btn>
         </div>
       )}
 
       {lignes.length > 0 && (
-        <div style={st.barre}>
-          <span style={st.consigne}>
-            Cochez la zone de chaque produit. Deux cases cochées : le produit se compte dans chacune des deux zones.
-          </span>
+        <div className="pile-tete" style={{ paddingBottom: 12 }}>
+          <p className="phrase" style={{ flex: '1 1 220px', paddingTop: 0 }}>
+            Touchez les zones de chaque produit. Un produit peut être compté dans deux zones.
+          </p>
           {nbRangeables > 0 && onRangerSansZone && (
-            <button type="button" style={st.secondaire} onClick={onRangerSansZone}>
-              Ranger d'après leur nom <span>{nbRangeables}</span> produits sans zone
-            </button>
+            <Btn onClick={onRangerSansZone}>
+              <span><span>Ranger d'après leur nom</span> <N>{nbRangeables}</N> <span>produits sans zone</span></span>
+            </Btn>
           )}
-          <SearchToggle value={recherche} onChange={setRecherche} placeholder="Chercher un produit…" />
+          <SearchToggle value={recherche} onChange={setRecherche} placeholder="Chercher un produit" />
         </div>
       )}
 
-      {lignes.length === 0 && (
-        <div style={st.vide}>
-          Aucun produit dans cet inventaire. Ajoutez-les avec « Ajouter des produits ».
-        </div>
-      )}
-      {lignes.length > 0 && groupes.length === 0 && <div style={st.vide}>Aucun produit ne correspond.</div>}
+      {lignes.length === 0 && <p className="phrase">Aucun produit dans cet inventaire. Ajoutez-les avec « Ajouter des produits ».</p>}
+      {lignes.length > 0 && groupes.length === 0 && <p className="phrase">Aucun produit ne correspond.</p>}
 
       {/* Mots des noms composés (aria-labelledby) : traduits une fois, jamais
           assemblés avec le nom d'un produit. */}
       <span id="preparer-libelle-zones" hidden>Zones</span>
-      {groupes.map(({ zone, lignes: ls }, gi) => (
-        <Panneau key={zone} style={st.zone}>
-          <div style={st.zoneTitre}>
-            {zone === SANS_ZONE ? SANS_ZONE : <span data-no-translate>{zone}</span>}
-            <span style={st.compte}><span>{ls.length}</span> {ls.length > 1 ? 'produits' : 'produit'}</span>
-          </div>
-          <div style={st.lignes}>
-            {ls.map((l, i) => {
-              const idNom = `preparer-nom-${gi}-${l.id}`;
-              const idModifier = `preparer-modifier-${gi}-${l.id}`;
-              return (
-              <div key={l.id} style={{ ...ligneStyle({ derniere: i === ls.length - 1 }), ...st.ligne }}>
-                <div style={st.tete}>
-                  <div style={{ minWidth: 0, flex: '1 1 auto' }}>
-                    <div id={idNom} data-no-translate style={st.nom}>{l.produit}</div>
-                    <div style={st.detail}>
-                      <span data-no-translate>{l.unite}</span>
-                      {l.categorie ? <>, <span data-no-translate>{l.categorie}</span></> : null}
+      <div className="bandeaux">
+        {groupes.map(({ zone, lignes: ls }, gi) => (
+          <section key={zone} className="bandeau">
+            <h3 className="groupe-titre cpt-titre">
+              {zone === SANS_ZONE ? <span>{SANS_ZONE}</span> : <span data-no-translate>{zone}</span>}
+              <span className="rangee-detail" data-no-translate="">{ls.length}</span>
+            </h3>
+            <div className="cpt-grille">
+              {ls.map((l) => {
+                const idNom = `preparer-nom-${gi}-${l.id}`;
+                const idModifier = `preparer-modifier-${gi}-${l.id}`;
+                return (
+                  <div key={l.id} className="cpt-produit">
+                    <div className="cpt-ligne">
+                      <div className="cpt-gauche">
+                        <div id={idNom} data-no-translate className="cpt-nom">{l.produit}</div>
+                        <div className="rangee-detail">
+                          <span data-no-translate>{l.unite}</span>
+                          {l.categorie ? <>, <span data-no-translate>{l.categorie}</span></> : null}
+                        </div>
+                      </div>
+                      {onModifier && (
+                        <Btn
+                          onClick={() => setEdition({ ligneId: l.id, zone: zone === SANS_ZONE ? '' : zone })}
+                          id={idModifier}
+                          aria-labelledby={`${idModifier} ${idNom}`}
+                          style={{ marginLeft: 'auto', marginRight: -8 }}
+                        >
+                          Modifier
+                        </Btn>
+                      )}
                     </div>
+                    {onChangerZones && (
+                      <CasesZones zones={zonesOf(l)} nom={l.produit} libelleIds={`preparer-libelle-zones ${idNom}`} onChange={(zs) => onChangerZones(l.id, zs)} />
+                    )}
                   </div>
-                  {onModifier && (
-                    <button
-                      type="button"
-                      style={st.modifier}
-                      onClick={() => setEdition({ ligneId: l.id, zone: zone === SANS_ZONE ? '' : zone })}
-                      id={idModifier}
-                      aria-labelledby={`${idModifier} ${idNom}`}
-                    >
-                      Modifier
-                    </button>
-                  )}
-                </div>
-                {onChangerZones && (
-                  <CasesZones zones={zonesOf(l)} nom={l.produit} libelleIds={`preparer-libelle-zones ${idNom}`} onChange={(zs) => onChangerZones(l.id, zs)} />
-                )}
-              </div>
-              );
-            })}
-          </div>
-        </Panneau>
-      ))}
+                );
+              })}
+            </div>
+          </section>
+        ))}
+      </div>
     </div>
   );
 }
-
-const st = {
-  root: { display: 'flex', flexDirection: 'column', gap: 16, minWidth: 0 },
-  astuce: { display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', fontSize: 'var(--t2)', color: 'var(--text)', lineHeight: 1.45 },
-  barre: { display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', minWidth: 0 },
-  consigne: { flex: '1 1 260px', minWidth: 0, fontSize: 'var(--t1)', color: 'var(--text2)', lineHeight: 1.45 },
-  secondaire: { padding: '8px 16px', borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--btn-bord)', borderRadius: 'var(--r-full)', background: 'var(--btn-fond)', color: 'var(--btn-texte)', fontSize: 'var(--t2)', fontWeight: 'var(--g2)', cursor: 'pointer', fontFamily: 'var(--font)', minHeight: 44, whiteSpace: 'nowrap' },
-  vide: { padding: '30px 0', textAlign: 'center', color: 'var(--text2)', fontSize: 'var(--t2)', lineHeight: 1.5 },
-  zone: { display: 'flex', flexDirection: 'column', gap: 4, padding: '12px clamp(8px, 2vw, 16px)', minWidth: 0 },
-  zoneTitre: { display: 'flex', alignItems: 'baseline', gap: 8, fontSize: 'var(--t3)', fontWeight: 'var(--g3)', color: 'var(--text)' },
-  compte: { fontSize: 'var(--t2)', fontWeight: 'var(--g1)', color: 'var(--text3)' },
-  lignes: { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 340px), 1fr))', columnGap: 24, rowGap: 0 },
-  ligne: { flexDirection: 'column', alignItems: 'stretch', gap: 6, padding: '8px 0', boxSizing: 'border-box' },
-  tete: { display: 'flex', alignItems: 'flex-start', gap: 8, minWidth: 0 },
-  nom: { fontSize: 'var(--t2)', fontWeight: 'var(--g2)', color: 'var(--text)', wordBreak: 'break-word', lineHeight: 1.3 },
-  detail: { fontSize: 'var(--t1)', color: 'var(--text2)', marginTop: 2 },
-  modifier: { flexShrink: 0, background: 'none', border: 'none', padding: '0 4px', minHeight: 44, marginTop: -10, marginBottom: -10, color: 'var(--lien)', fontSize: 'var(--t2)', fontWeight: 'var(--g2)', cursor: 'pointer', fontFamily: 'var(--font)' },
-};

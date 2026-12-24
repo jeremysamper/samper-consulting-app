@@ -131,14 +131,12 @@ function CarteCoutPersonnel({ etablissement, debut, fin, shifts, aujourdhui, nom
 
   if (coutEtat !== 'ready' || !part) {
     return (
-      <div className="no-print" data-cout-personnel="">
-        <Panneau style={st.carte}>
+        <Panneau className="no-print" style={st.carte} data-cout-personnel="">
           {titre}
           <p style={{ ...st.note, color: coutEtat === 'error' ? 'var(--danger-text)' : 'var(--text2)' }} data-cout-etat={coutEtat}>
             {coutEtat === 'error' ? 'Salaires non lus pour l\'instant. Nouvel essai en cours.' : 'Calcul du coût du personnel…'}
           </p>
         </Panneau>
-      </div>
     );
   }
 
@@ -149,8 +147,7 @@ function CarteCoutPersonnel({ etablissement, debut, fin, shifts, aujourdhui, nom
   const valeurCa = t.ht != null ? <Chf v={t.ht} entier /> : <span style={st.manque}>{t.raison === 'chargement' ? 'en calcul' : 'non lu'}</span>;
 
   return (
-    <div className="no-print" data-cout-personnel="">
-      <Panneau style={st.carte}>
+      <Panneau className="no-print" style={st.carte} data-cout-personnel="">
         {titre}
         <div style={st.chiffres}>
           <Chiffre valeur={<span data-cout-total=""><Chf v={t.cout} entier /></span>} libelle={cout.chargesPct != null ? 'coût prévu, charges comprises' : 'coût brut, sans charges'} />
@@ -189,13 +186,13 @@ function CarteCoutPersonnel({ etablissement, debut, fin, shifts, aujourdhui, nom
           <p style={st.note}>
             {cout.chargesPct != null
               ? <><span>Charges sociales comprises, au taux de la Comptabilité :</span> <span data-no-translate>{String(cout.chargesPct).replace('.', ',')} %</span>.</>
-              : 'Coût brut, sans charges : les réglages de la Comptabilité ne sont pas lus.'}
+              : 'Coût brut, sans charges : réglages de la Comptabilité non lus.'}
           </p>
           <p style={st.note}>
-            {part.bases.realise > 0 && part.bases.moyenne > 0 && 'CA hors TVA : réalisé pour les jours passés, moyenne des 4 dernières semaines pour aujourd\'hui et les jours à venir.'}
+            {part.bases.realise > 0 && part.bases.moyenne > 0 && 'CA hors TVA : réel pour les jours passés, moyenne des 4 dernières semaines pour les autres.'}
             {part.bases.realise > 0 && part.bases.moyenne === 0 && 'CA hors TVA réalisé.'}
             {part.bases.realise === 0 && part.bases.moyenne > 0 && 'CA hors TVA : moyenne des mêmes jours sur les 4 dernières semaines.'}
-            {part.bases.realise === 0 && part.bases.moyenne === 0 && t.raison === 'ca_non_lu' && 'Chiffre d\'affaires non lu pour l\'instant : la part n\'est pas calculée. Nouvel essai en cours.'}
+            {part.bases.realise === 0 && part.bases.moyenne === 0 && t.raison === 'ca_non_lu' && 'Chiffre d\'affaires non lu. Nouvel essai en cours.'}
             {part.bases.realise === 0 && part.bases.moyenne === 0 && t.raison === 'chargement' && 'Lecture du chiffre d\'affaires en cours.'}
           </p>
           {part.joursSansCa.length > 0 && (
@@ -223,7 +220,6 @@ function CarteCoutPersonnel({ etablissement, debut, fin, shifts, aujourdhui, nom
           {nonActualise && <p style={st.note}>Chiffres pas actualisés. Nouvel essai en cours.</p>}
         </div>
       </Panneau>
-    </div>
   );
 }
 
@@ -253,7 +249,7 @@ export default function CarteCoutPersonnelGardee(props) {
 }
 
 const st = {
-  carte: { padding: 16, marginTop: 24, display: 'flex', flexDirection: 'column', gap: 12, minWidth: 0, maxWidth: '100%' },
+  carte: { display: 'flex', flexDirection: 'column', gap: 12, minWidth: 0, maxWidth: '100%' },
   entete: { display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', flexWrap: 'wrap', gap: '4px 16px' },
   titre: { margin: 0, fontSize: 'var(--t3)', fontWeight: 'var(--g3)', color: 'var(--text)' },
   semaine: { fontSize: 'var(--t1)', color: 'var(--text2)' },
@@ -261,8 +257,8 @@ const st = {
   chiffre: { display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 },
   chiffreValeur: { fontFamily: 'var(--font-num)', fontWeight: 'var(--g-chiffre)', fontSize: 'var(--t5)', color: 'var(--text)', lineHeight: 1.2 },
   chiffreLibelle: { fontSize: 'var(--t1)', color: 'var(--text3)' },
-  jours: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(92px, 1fr))', gap: 8 },
-  jour: { background: 'var(--piste)', borderRadius: 'var(--r)', padding: '8px 10px', display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 },
+  jours: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(84px, 1fr))', gap: '10px 16px' },
+  jour: { padding: '4px 0', display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 },
   jourNom: { fontSize: 'var(--t1)', color: 'var(--text2)', whiteSpace: 'nowrap' },
   jourCout: { fontSize: 'var(--t2)', color: 'var(--text)', fontWeight: 'var(--g2)' },
   jourPart: { fontSize: 'var(--t1)', color: 'var(--text)', fontFamily: 'var(--font-num)' },

@@ -1,10 +1,12 @@
 import React from 'react';
-import { Btn, Panneau } from '../components/ui/index.jsx';
-import { Fenetre, Options, st as fst } from '../components/ui/Fenetres.jsx';
+import { Btn, Etat } from '../components/ui/index.jsx';
+import { BoutonActions, Fenetre, Options, st as fst } from '../components/ui/Fenetres.jsx';
 import Interrupteur from '../modules/roles/Interrupteur.jsx';
+import { Ligne } from '../modules/compte/sections/reglagesUi.jsx';
 import { notify } from '../components/toast/index.js';
 import { zurichDateHeure } from '../utils/zurichTime.js';
 import { adressePermanente, matriceQr, svgQr } from './dessinQr.js';
+import './ecranQr.css';
 import {
   adresseMenuMaison, carteDuLien, cartesInteractives, domaineDe, etatLien, lireDestination, messageRefus, motValide, peutCreerQr,
   peutModifierQr, morceauxHistorique, typeCible, urlCarteInteractive, versMot,
@@ -28,31 +30,12 @@ const FenetreIdentite = React.lazy(() => import('./FenetreIdentite.jsx'));
 // ─────────────────────────────────────────────────────────────────────────────
 
 const sq = {
-  page: { display: 'flex', flexDirection: 'column', gap: 16, minWidth: 0 },
-  entete: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' },
+  page: { minWidth: 0 },
   texte: { fontSize: 'var(--t2)', color: 'var(--text2)', lineHeight: 1.5, margin: 0 },
-  note: { fontSize: 'var(--t1)', color: 'var(--text3)', lineHeight: 1.5, margin: 0 },
-  carte: { padding: '18px 20px', display: 'flex', flexDirection: 'column', gap: 14, minWidth: 0 },
-  haut: { display: 'flex', gap: 16, alignItems: 'flex-start', minWidth: 0, flexWrap: 'wrap' },
-  vignette: { width: 96, height: 96, flexShrink: 0, borderRadius: 'var(--r-sm)', boxSizing: 'border-box', borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--rule-soft)' },
-  infos: { flex: '1 1 220px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 6 },
-  nom: { fontSize: 'var(--t3)', fontWeight: 'var(--g3)', color: 'var(--text)', margin: 0, overflowWrap: 'anywhere' },
-  champ: { display: 'flex', flexDirection: 'column', gap: 1, minWidth: 0 },
-  etiquette: { fontSize: 'var(--t1)', color: 'var(--text3)' },
   valeur: { fontSize: 'var(--t2)', color: 'var(--text)', overflowWrap: 'anywhere' },
   domaine: { fontWeight: 'var(--g3)' },
-  statut: { display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 'var(--t2)', color: 'var(--text)' },
-  point: (actif) => ({ width: 8, height: 8, borderRadius: '50%', background: actif ? 'var(--success-strong)' : 'var(--text3)', flexShrink: 0 }),
-  // Pastille d'alerte dite en texte coloré, comme toute étiquette de statut (« Pastilles en texte » d'app.css).
-  pastilleMaintenance: { display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 'var(--t2)', fontWeight: 'var(--g2)', color: 'var(--warning-text)' },
-  pointMaintenance: { width: 8, height: 8, borderRadius: '50%', background: 'var(--warning-strong)', flexShrink: 0 },
-  bascule: { display: 'inline-flex', alignItems: 'center', gap: 2, minHeight: 44, paddingLeft: 14, borderRadius: 'var(--r-full)', background: 'var(--piste)', fontSize: 'var(--t2)', color: 'var(--text)', cursor: 'pointer' },
-  actions: { display: 'flex', gap: 8, flexWrap: 'wrap' },
-  bouton: { minHeight: 44 },
-  historique: { display: 'flex', flexDirection: 'column', minWidth: 0 },
-  ligneHisto: { display: 'flex', flexDirection: 'column', gap: 2, padding: '10px 0', borderBottom: '1px solid var(--rule-soft)' },
-  domaineAvant: { fontSize: 'var(--t2)', color: 'var(--text)', padding: '10px 12px', borderRadius: 'var(--r)', background: 'var(--piste)', overflowWrap: 'anywhere' },
-  erreur: { fontSize: 'var(--t1)', color: 'var(--danger-text)', lineHeight: 1.5 },
+  domaineAvant: { fontSize: 'var(--t2)', color: 'var(--text)', padding: '10px 12px', borderRadius: 'var(--r)', background: 'var(--zone-demi)', overflowWrap: 'anywhere' },
+  erreur: { fontSize: 'var(--t2)', color: 'var(--danger-text)', lineHeight: 1.5 },
 };
 
 const quand = (iso) => {
@@ -66,7 +49,7 @@ function Vignette({ espace, code }) {
     const svg = svgQr(matriceQr(adressePermanente(espace, code)), { marge: 2 });
     return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
   }, [espace, code]);
-  return <img src={src} alt={`QR code ${code}`} style={sq.vignette} />;
+  return <img src={src} alt={`QR code ${code}`} className="qr-vignette" />;
 }
 
 // Fenêtre d'écriture : la fermeture n'est jamais bloquée pendant
@@ -123,17 +106,15 @@ function FenetreDestination({ lien, etabId, cartes, onFait, onClose }) {
     <Fenetre id="qr-destination" titre="Modifier la destination" sousTitre={lien.nom} onClose={fermer}
       pied={(
         <>
-          <button type="button" style={fst.secondaire} onClick={fermer}>{enCours ? 'Fermer' : 'Annuler'}</button>
-          <button type="submit" form="qr-destination-form" style={{ ...fst.primaire, opacity: enCours || lue.erreur ? 0.65 : 1 }} disabled={enCours || Boolean(lue.erreur)}>
-            {enCours ? 'Enregistrement…' : 'Enregistrer'}
-          </button>
+          <Btn onClick={fermer}>{enCours ? 'Fermer' : 'Annuler'}</Btn>
+          <Btn type="submit" form="qr-destination-form" variant="primary" disabled={enCours || Boolean(lue.erreur)}>{enCours ? 'Enregistrement…' : 'Enregistrer'}</Btn>
         </>
       )}>
       <form id="qr-destination-form" onSubmit={enregistrer} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
         <Options nom="Destination" valeur={type} onChange={(v) => { setType(v); setErreur(''); }} options={[
-          { v: 'url', label: 'Une adresse web', detail: 'Le site du restaurant, une page de réservation ou toute autre adresse.' },
-          { v: 'carte_interactive', label: 'Une carte interactive', detail: 'La vraie carte de la maison, en images : chaque plat ouvre sa fiche. Le téléphone choisit la langue.' },
-          { v: 'carte_digitale', label: 'La carte digitale (la version en ligne)', detail: 'La carte publiée dans Cartes & Recettes, à jour de ses épuisés et de ses suggestions.' },
+          { v: 'url', label: 'Adresse web', detail: 'Le site du restaurant, une page de réservation ou toute autre adresse.' },
+          { v: 'carte_interactive', label: 'Carte interactive', detail: 'La vraie carte de la maison, en images : chaque plat ouvre sa fiche. Le téléphone choisit la langue.' },
+          { v: 'carte_digitale', label: 'Carte digitale (version en ligne)', detail: 'La carte publiée dans Cartes & Recettes, à jour de ses épuisés et de ses suggestions.' },
         ]} />
         {versInteractive ? (
           cartes === null ? (
@@ -209,15 +190,15 @@ function FenetreEspace({ etabId, etablissement, espace, onFait, onClose }) {
     <Fenetre id="qr-espace" titre={creation ? "Créer l'espace de l'établissement" : "Site de l'établissement"} onClose={fermer}
       pied={(
         <>
-          <button type="button" style={fst.secondaire} onClick={fermer}>{enCours ? 'Fermer' : 'Annuler'}</button>
-          <button type="submit" form="qr-espace-form" style={{ ...fst.primaire, opacity: enCours ? 0.65 : 1 }} disabled={enCours}>{enCours ? 'Enregistrement…' : 'Enregistrer'}</button>
+          <Btn onClick={fermer}>{enCours ? 'Fermer' : 'Annuler'}</Btn>
+          <Btn type="submit" form="qr-espace-form" variant="primary" disabled={enCours}>{enCours ? 'Enregistrement…' : 'Enregistrer'}</Btn>
         </>
       )}>
       <form id="qr-espace-form" onSubmit={enregistrer} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
         {creation && (
           <label style={fst.section}>
             <span style={fst.label}>Mot de l'établissement dans les adresses</span>
-            <input value={mot} onChange={(e) => { setMot(e.target.value.toLowerCase()); setErreur(''); }} style={fst.champ} autoComplete="off" spellCheck={false} />
+            <input type="text" value={mot} onChange={(e) => { setMot(e.target.value.toLowerCase()); setErreur(''); }} style={fst.champ} autoComplete="off" spellCheck={false} />
             <span style={fst.remarque}>Les QR mèneront à <span data-no-translate="">{adressePermanente(mot || '…', 'carte')}</span>. Ce mot ne pourra plus changer.</span>
           </label>
         )}
@@ -265,18 +246,18 @@ function FenetreNouveauLien({ etabId, liens, onFait, onClose }) {
     <Fenetre id="qr-nouveau" titre="Créer un lien" onClose={fermer}
       pied={(
         <>
-          <button type="button" style={fst.secondaire} onClick={fermer}>{enCours ? 'Fermer' : 'Annuler'}</button>
-          <button type="submit" form="qr-nouveau-form" style={{ ...fst.primaire, opacity: enCours ? 0.65 : 1 }} disabled={enCours}>{enCours ? 'Enregistrement…' : 'Créer'}</button>
+          <Btn onClick={fermer}>{enCours ? 'Fermer' : 'Annuler'}</Btn>
+          <Btn type="submit" form="qr-nouveau-form" variant="primary" disabled={enCours}>{enCours ? 'Enregistrement…' : 'Créer le lien'}</Btn>
         </>
       )}>
       <form id="qr-nouveau-form" onSubmit={enregistrer} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
         <label style={fst.section}>
           <span style={fst.label}>Nom</span>
-          <input value={nom} maxLength={80} onChange={(e) => { setNom(e.target.value); setErreur(''); }} style={fst.champ} />
+          <input type="text" value={nom} maxLength={80} onChange={(e) => { setNom(e.target.value); setErreur(''); }} style={fst.champ} />
         </label>
         <label style={fst.section}>
           <span style={fst.label}>Code dans l'adresse</span>
-          <input value={codeFinal} onChange={(e) => { setCode(e.target.value.toLowerCase()); setCodeTouche(true); setErreur(''); }} style={fst.champ} autoComplete="off" spellCheck={false} />
+          <input type="text" value={codeFinal} onChange={(e) => { setCode(e.target.value.toLowerCase()); setCodeTouche(true); setErreur(''); }} style={fst.champ} autoComplete="off" spellCheck={false} />
           <span style={fst.remarque}>Ce code ne pourra plus changer.</span>
         </label>
         <label style={fst.section}>
@@ -304,20 +285,20 @@ function Historique({ etabId, lien, noms }) {
     })();
     return () => { vivant = false; };
   }, [etabId, lien.id, lien.updated_at, noms]);
-  if (etat.statut === 'lecture') return <p style={sq.note}>Lecture en cours</p>;
-  if (etat.statut === 'erreur') return <p style={sq.note}>L'historique n'a pas pu être lu.</p>;
-  if (!etat.lignes.length) return <p style={sq.note}>Aucun changement enregistré.</p>;
+  if (etat.statut === 'lecture') return <p className="phrase">Lecture en cours</p>;
+  if (etat.statut === 'erreur') return <p className="phrase" data-ton="danger">L'historique n'a pas pu être lu.</p>;
+  if (!etat.lignes.length) return <p className="phrase">Aucun changement enregistré.</p>;
   const auteur = (id) => (id ? noms.get(id) || etat.autres.get(id) || "Un membre de l'équipe" : 'Mise en place');
   return (
-    <div style={sq.historique}>
+    <div className="qr-historique">
       {etat.lignes.map((l) => (
-        <div key={l.id} style={sq.ligneHisto} data-qr-historique="">
+        <div key={l.id} data-qr-historique="">
           <span style={sq.valeur}>{morceauxHistorique(l).map((change, i) => (
             <React.Fragment key={i}>{i > 0 && ' ; '}{change.map((m, j) => (
               <React.Fragment key={j}>{j > 0 && ' '}{m.d !== undefined ? <span data-no-translate="">{m.d}</span> : <span>{m.t}</span>}</React.Fragment>
             ))}</React.Fragment>
           ))}</span>
-          <span style={sq.etiquette}><span data-no-translate="">{quand(l.created_at)}</span>, <span data-no-translate="">{auteur(l.par)}</span></span>
+          <span style={sq.texte}><span data-no-translate="">{quand(l.created_at)}</span>, <span data-no-translate="">{auteur(l.par)}</span></span>
         </div>
       ))}
     </div>
@@ -352,58 +333,63 @@ function CarteLien({ espace, lien, etabId, cartes, peutModifier, noms, onDestina
   }
   const auteur = lien.updated_by ? noms.get(lien.updated_by) || "Un membre de l'équipe" : 'Mise en place';
   return (
-    <Panneau style={sq.carte}>
-      <div style={sq.haut} data-qr-lien={lien.code}>
-        <Vignette espace={espace.espace} code={lien.code} />
-        <div style={sq.infos}>
-          <h3 style={sq.nom}><span data-no-translate="">{lien.nom}</span></h3>
-          {etat === 'maintenance'
-            ? <span style={sq.pastilleMaintenance} data-qr-etat="maintenance"><span aria-hidden="true" style={sq.pointMaintenance} />En maintenance</span>
-            : <span style={sq.statut} data-qr-etat={etat}><span aria-hidden="true" style={sq.point(etat === 'actif')} />{etat === 'actif' ? 'Actif' : 'Désactivé'}</span>}
-          <div style={sq.champ}>
-            <span style={sq.etiquette}>Adresse imprimée</span>
-            <span style={sq.valeur} data-no-translate="">{adresse}</span>
-          </div>
-          <div style={sq.champ}>
-            <span style={sq.etiquette}>Destination</span>
+    <article className="qr-lien" data-qr-lien={lien.code}>
+      <Vignette espace={espace.espace} code={lien.code} />
+      <div className="qr-infos">
+        <h3 className="groupe-titre"><span data-no-translate="">{lien.nom}</span></h3>
+        <div data-qr-etat={etat}>
+          <Etat ton={etat === 'maintenance' ? 'warning' : etat === 'actif' ? 'success' : 'neutre'}>
+            {etat === 'maintenance' ? 'En maintenance' : etat === 'actif' ? 'Actif' : 'Désactivé'}
+          </Etat>
+        </div>
+        <dl>
+          <dt>Mène à</dt>
+          <dd>
             {typeCible(lien) === 'carte_digitale' ? (
               <>
-                <span style={sq.valeur}><span style={sq.domaine}>La carte digitale</span></span>
-                <span style={{ ...sq.note, overflowWrap: 'anywhere' }} data-no-translate="">{adresseMenuMaison(espace.espace)}</span>
+                <span style={sq.domaine}>Carte digitale</span>
+                <span className="qr-adresse" data-no-translate="">{adresseMenuMaison(espace.espace)}</span>
               </>
             ) : carteLiee ? (
               <>
-                <span style={sq.valeur}><span style={sq.domaine}>Carte interactive :</span> <span data-no-translate="">{carteLiee.nom}</span></span>
-                {!carteLiee.enLigne && <span style={sq.note}>Pas encore en ligne : le QR l'ouvrira dès sa publication.</span>}
-                <span style={{ ...sq.note, overflowWrap: 'anywhere' }} data-no-translate="">{lien.cible_url}</span>
+                <span><span style={sq.domaine}>Carte interactive :</span> <span data-no-translate="">{carteLiee.nom}</span></span>
+                {!carteLiee.enLigne && <span className="qr-adresse">Pas encore en ligne : le QR l'ouvrira dès sa publication.</span>}
+                <span className="qr-adresse" data-no-translate="">{lien.cible_url}</span>
               </>
             ) : (
               <>
-                <span style={sq.valeur}><span style={sq.domaine} data-no-translate="">{domaineDe(lien.cible_url)}</span></span>
-                <span style={{ ...sq.note, overflowWrap: 'anywhere' }} data-no-translate="">{lien.cible_url}</span>
+                <span style={sq.domaine} data-no-translate="">{domaineDe(lien.cible_url)}</span>
+                <span className="qr-adresse" data-no-translate="">{lien.cible_url}</span>
               </>
             )}
-          </div>
-          <span style={sq.etiquette}>Modifié le <span data-no-translate="">{quand(lien.updated_at)}</span> par <span data-no-translate="">{auteur}</span></span>
+          </dd>
+          <dt>Adresse imprimée</dt>
+          <dd><span data-no-translate="">{adresse}</span></dd>
+          <dt>Modifié</dt>
+          <dd><span><span>le</span> <span data-no-translate="">{quand(lien.updated_at)}</span> <span>par</span> <span data-no-translate="">{auteur}</span></span></dd>
+        </dl>
+        <div className="qr-gestes">
+          {peutModifier && <Btn onClick={() => onDestination(lien)}>Modifier la destination</Btn>}
+          <Btn onClick={() => window.open(`${adresse}?essai`, '_blank', 'noopener')}>Tester</Btn>
+          <BoutonActions
+            id={`qr-plus-${lien.id}`} label="Plus" titre="Plus" style={fst.secondaire}
+            sousTitre={<span data-no-translate="">{lien.nom}</span>}
+            sections={[{ items: [
+              { titre: 'Télécharger', detail: 'Le QR à imprimer, au format de votre support.', onClick: () => onTelecharger(lien) },
+              { titre: 'Copier le lien', detail: "L'adresse imprimée, à coller où vous voulez.", onClick: copier },
+              { titre: histoOuvert ? "Masquer l'historique" : "Voir l'historique", detail: 'Chaque changement de destination, avec sa date et son auteur.', onClick: () => setHistoOuvert((v) => !v) },
+            ] }]}
+          />
+          {peutModifier && (
+            <label className="qr-maintenance" data-qr-maintenance="">
+              <span>En maintenance</span>
+              <Interrupteur checked={lien.maintenance === true} disabled={enCours} onChange={basculerMaintenance} label="En maintenance" />
+            </label>
+          )}
         </div>
+        {histoOuvert && <Historique etabId={etabId} lien={lien} noms={noms} />}
       </div>
-      <div style={sq.actions}>
-        {peutModifier && <Btn onClick={() => onDestination(lien)} style={sq.bouton}>Modifier la destination</Btn>}
-        {peutModifier && (
-          <label style={sq.bascule} data-qr-maintenance="">
-            <span>En maintenance</span>
-            <Interrupteur checked={lien.maintenance === true} disabled={enCours} onChange={basculerMaintenance} label="En maintenance" />
-          </label>
-        )}
-        <Btn onClick={copier} style={sq.bouton}>Copier le lien</Btn>
-        <Btn onClick={() => onTelecharger(lien)} style={sq.bouton}>Télécharger</Btn>
-        <Btn onClick={() => window.open(`${adresse}?essai`, '_blank', 'noopener')} style={sq.bouton}>Tester</Btn>
-        <Btn variant="tab" onClick={() => setHistoOuvert((v) => !v)} style={sq.bouton} ariaLabel={histoOuvert ? "Masquer l'historique" : "Afficher l'historique"}>
-          {histoOuvert ? "Masquer l'historique" : 'Historique'}
-        </Btn>
-      </div>
-      {histoOuvert && <Historique etabId={etabId} lien={lien} noms={noms} />}
-    </Panneau>
+    </article>
   );
 }
 
@@ -435,53 +421,55 @@ export default function EcranQr({ user, etablissement }) {
   };
   const fermer = React.useCallback(() => setFenetre(null), []);
 
-  if (!etabId) return <p style={sq.texte}>Choisissez un établissement.</p>;
-  if (etat.statut === 'lecture') return <p style={sq.texte}>Lecture en cours</p>;
+  if (!etabId) return <p className="phrase">Choisissez un établissement.</p>;
+  if (etat.statut === 'lecture') return <p className="phrase">Lecture en cours</p>;
   if (etat.statut === 'erreur') {
     return (
-      <Panneau style={sq.carte}>
-        <p style={sq.texte}>Les QR codes n'ont pas pu être lus. Vérifiez la connexion puis réessayez.</p>
-        <div><Btn onClick={lire} style={sq.bouton}>Réessayer</Btn></div>
-      </Panneau>
+      <div className="pile-tete">
+        <p className="phrase" data-ton="danger">Les QR codes n'ont pas pu être lus. Vérifiez la connexion puis réessayez.</p>
+        <Btn onClick={lire}>Réessayer</Btn>
+      </div>
     );
   }
 
   const { espace, liens } = etat;
   return (
     <div style={sq.page} data-ecran-qr="">
-      <div style={sq.entete}>
-        <p style={sq.texte}>
+      <div className="pile-tete">
+        <p className="phrase" style={{ flex: '1 1 320px' }}>
           Chaque QR imprimé mène à une adresse qui ne change jamais. Vous choisissez ici où elle conduit, sans réimprimer.
         </p>
-        {peutCreer && espace && <Btn variant="primary" onClick={() => setFenetre({ type: 'nouveau' })} style={sq.bouton}>Créer un lien</Btn>}
+        {peutCreer && espace && <Btn variant="primary" onClick={() => setFenetre({ type: 'nouveau' })}>Créer un lien</Btn>}
+        {peutCreer && !espace && <Btn variant="primary" onClick={() => setFenetre({ type: 'espace' })}>Créer l'espace de l'établissement</Btn>}
       </div>
 
       {!espace ? (
-        <Panneau style={sq.carte}>
-          <p style={sq.texte}>Aucun QR permanent pour cet établissement.</p>
-          {peutCreer
-            ? <div><Btn variant="primary" onClick={() => setFenetre({ type: 'espace' })} style={sq.bouton}>Créer l'espace de l'établissement</Btn></div>
-            : <p style={sq.note}>Le consultant les met en place.</p>}
-        </Panneau>
+        <p className="phrase">
+          <span>Aucun QR permanent pour cet établissement.</span>{!peutCreer && <> <span>Le consultant les met en place.</span></>}
+        </p>
       ) : (
         <>
-          {liens.length === 0 && (
-            <Panneau style={sq.carte}><p style={sq.texte}>Aucun lien pour le moment.</p></Panneau>
-          )}
-          {liens.map((l) => (
-            <CarteLien key={l.id} espace={espace} lien={l} etabId={etabId} cartes={cartes} peutModifier={peutModifier} noms={noms}
-              onDestination={(lien) => setFenetre({ type: 'destination', lien })}
-              onTelecharger={(lien) => setFenetre({ type: 'atelier', lien })} onMaj={majLien} />
-          ))}
-          <p style={sq.note}>
-            Site de l'établissement : <span data-no-translate="">{espace.site_officiel ? domaineDe(espace.site_officiel) : 'aucun'}</span>
-          </p>
-          {peutModifier && (
-            <div style={sq.actions}>
-              <Btn onClick={() => setFenetre({ type: 'espace' })} style={sq.bouton}>Modifier le site de l'établissement</Btn>
-              <Btn onClick={() => setFenetre({ type: 'identite' })} style={sq.bouton}>Apparence de la carte digitale</Btn>
-            </div>
-          )}
+          <div className="bandes">
+            {liens.length === 0 && <p>Aucun lien pour le moment.</p>}
+            {liens.map((l) => (
+              <CarteLien key={l.id} espace={espace} lien={l} etabId={etabId} cartes={cartes} peutModifier={peutModifier} noms={noms}
+                onDestination={(lien) => setFenetre({ type: 'destination', lien })}
+                onTelecharger={(lien) => setFenetre({ type: 'atelier', lien })} onMaj={majLien} />
+            ))}
+          </div>
+          <div style={{ paddingTop: 10 }}>
+            <Ligne titre="Site de l'établissement" aide="Proposé sur la page qui s'affiche quand un lien est désactivé.">
+              <span className="qr-ligne-droite">
+                <span data-no-translate={espace.site_officiel ? '' : undefined}>{espace.site_officiel ? domaineDe(espace.site_officiel) : 'Aucun'}</span>
+                {peutModifier && <Btn onClick={() => setFenetre({ type: 'espace' })}>Modifier</Btn>}
+              </span>
+            </Ligne>
+            {peutModifier && (
+              <Ligne titre="Apparence de la carte digitale" aide="Les polices et les trois couleurs que voit le client.">
+                <Btn onClick={() => setFenetre({ type: 'identite' })}>Modifier</Btn>
+              </Ligne>
+            )}
+          </div>
         </>
       )}
 

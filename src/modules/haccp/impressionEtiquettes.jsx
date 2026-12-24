@@ -5,6 +5,7 @@ import { agentDisponible, attendreImpression, envoyerLot } from '../../services/
 import {
   estAppareilAndroid, lancerImpressionPage, preparerImpressionPage, regrouperIdentiques,
 } from '../../services/impressionPage.js';
+import { Btn } from '../../components/ui/index.jsx';
 import { hs } from './HACCP.styles.js';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -202,6 +203,19 @@ export async function imprimerLot({
 
 const bandeauBase = { display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', padding: '10px 14px', background: 'var(--success-bg-soft)', borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--success-bd)', borderRadius: 'var(--r)', fontSize: 'var(--t1)', color: 'var(--text2)' };
 
+// Où en est le lot, en une phrase qui vaut pour une étiquette comme pour vingt.
+function etatDuLot(lot) {
+  if (lot.viaAgent) {
+    if (lot.etat === 'imprime') return "l'impression est terminée.";
+    if (lot.etat === 'attente') return "l'imprimante ne répond pas. L'impression partira dès son retour.";
+    if (lot.etat === 'erreur') return "l'imprimante a refusé le lot.";
+    return "le lot est chez l'imprimante, impression en cours.";
+  }
+  if (lot.viaPage) return "le lot est prêt pour l'imprimante.";
+  if (lot.viaPartage) return lot.ouvert ? "le lot est parti à l'impression." : "le lot est prêt, la feuille d'impression a été refermée.";
+  return lot.ouvert ? 'le lot est prêt dans le PDF. Touchez Partager, puis Imprimer.' : "le lot est prêt, le PDF ne s'est pas ouvert tout seul.";
+}
+
 // ── Dernier lot ──
 // Le lien vers le PDF ne s'affiche que si l'ouverture automatique n'a pas eu
 // lieu : filet de sécurité, pas étape de la marche normale.
@@ -217,40 +231,28 @@ export const DernierLot = ({ lot }) => {
           : null),
     }}>
       <span style={{ flex: 1, minWidth: 0 }}>
-        {lot.nb} étiquette{lot.nb > 1 ? 's' : ''}
-        {lot.viaPage && <> prête{lot.nb > 1 ? 's' : ''} pour l'imprimante.</>}
-        {!lot.viaAgent && !lot.viaPage && lot.viaPartage && (lot.ouvert
-          ? <> parti{lot.nb > 1 ? 'es' : 'e'} à l'impression.</>
-          : <> prête{lot.nb > 1 ? 's' : ''}, mais la feuille d'impression a été refermée :</>)}
-        {!lot.viaAgent && !lot.viaPage && !lot.viaPartage && (lot.ouvert
-          ? <> prête{lot.nb > 1 ? 's' : ''} dans le PDF : Partager › Imprimer.</>
-          : <> prête{lot.nb > 1 ? 's' : ''}, mais le PDF ne s'est pas ouvert tout seul :</>)}
-        {lot.viaAgent && lot.etat === 'envoye' && ' envoyée(s) à l\'imprimante, impression en cours…'}
-        {lot.viaAgent && lot.etat === 'imprime' && ' imprimée(s).'}
-        {lot.viaAgent && lot.etat === 'attente' && ' en attente : l\'imprimante n\'a pas encore répondu. Le lot partira dès son retour.'}
-        {lot.viaAgent && lot.etat === 'erreur' && ` refusée(s) par l'imprimante : ${lot.erreur || 'erreur inconnue'}.`}
+        <span>{`${lot.nb} ${lot.nb > 1 ? 'étiquettes' : 'étiquette'}`}</span>{' : '}<span>{etatDuLot(lot)}</span>
+        {lot.viaAgent && lot.etat === 'erreur' && <>{' '}<span>{lot.erreur || 'Erreur inconnue.'}</span></>}
       </span>
       {/* Chemin de secours uniquement : ouverture bloquée par le navigateur,
           ou lot refusé/en attente côté agent. Sinon, aucun lien affiché. */}
       {/* Dialogue refermé sans imprimer, étiquette mal sortie : on relance le
           même lot, sans le refaire. */}
       {lot.viaPage && (
-        <button
-          type="button"
-          style={{ ...hs.exportBtn, flexShrink: 0 }}
+        <Btn
           onClick={() => {
             if (!lancerImpressionPage(lot.jeton)) {
               notifyLegacy('Ce lot a été remplacé par un autre. Relancez l\'impression.', 'warning');
             }
           }}
-        >Imprimer à nouveau</button>
+        >Imprimer à nouveau</Btn>
       )}
       {((!lot.viaAgent && !lot.viaPage && !lot.ouvert) || lot.etat === 'erreur' || lot.etat === 'attente') && (
         <a
           href={lot.url}
           target="_blank"
           rel="noreferrer"
-          style={{ ...hs.exportBtn, flexShrink: 0, textDecoration: 'none', display: 'inline-block' }}
+          style={hs.lien}
         >Ouvrir le PDF</a>
       )}
     </div>

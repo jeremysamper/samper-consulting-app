@@ -136,8 +136,8 @@ export default function FenetreExportCompta({
   };
 
   const options = [
-    { v: 'periode', label: 'La période affichée', detail: libellePeriode(periode) },
-    { v: 'mois_prec', label: 'Le mois précédent', detail: libellePeriode(moisPrec) },
+    { v: 'periode', label: 'Période affichée', detail: libellePeriode(periode) },
+    { v: 'mois_prec', label: 'Mois précédent', detail: libellePeriode(moisPrec) },
     tvaPeriode && {
       v: 'tva',
       label: tvaPeriode.enCours ? `Le ${type} de TVA en cours` : `Le ${type} de TVA à déclarer`,
@@ -198,8 +198,8 @@ export default function FenetreExportCompta({
       </div>
       <p style={fs.remarque}>
         {direction
-          ? 'Le coût du personnel n\'y figure qu\'en total : aucun salaire par personne ne sort de l\'app.'
-          : 'Le coût du personnel est réservé à la direction : il ne figure pas dans l\'export.'}
+          ? 'Coût du personnel en total seulement, sans salaire par personne.'
+          : 'Coût du personnel non inclus, réservé à la direction.'}
       </p>
     </Fenetre>
   );

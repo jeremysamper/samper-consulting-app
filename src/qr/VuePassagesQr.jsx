@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { QrCode, ScanLine } from 'lucide-react';
-import { Barres, Btn, CarteRepere, Panneau, ligneStyle } from '../components/ui/index.jsx';
+import { BandeCouleurs, CarteCouleur } from '../components/ui/Couleurs.jsx';
+import { Btn, ChoixFiltre, GroupeListe, Precisions, Rangee } from '../components/ui/index.jsx';
 import SegmentedTabs from '../components/ui/SegmentedTabs.jsx';
 import { zurichToday } from '../utils/zurichTime.js';
 import { PERIODES_CARTE, bornesCarte, pourCent, tranchesCarte } from '../modules/statistiques/carteInteractive.js';
@@ -13,21 +13,15 @@ import { lirePassagesQr, lireQrMaison } from './liensQrService.js';
 // QR. Compteurs anonymes de qr_passages, écrits par qr_resoudre seulement ;
 // les essais (?essai), les robots d'aperçu et les aperçus ne comptent pas.
 // Mêmes droits que le module : qui ouvre les Statistiques voit cette vue.
+// Le volume en jaune, la part de chaque QR en bleu ; au-delà de quatre QR, la
+// liste complète suit en bandes.
 // ─────────────────────────────────────────────────────────────────────────────
 
-const sv = {
-  page: { display: 'flex', flexDirection: 'column', gap: 16, minWidth: 0 },
-  reperes: (colonnes) => ({ display: 'grid', gridTemplateColumns: `repeat(${colonnes}, minmax(0, 1fr))`, gap: 16, minWidth: 0 }),
-  carte: { padding: '20px 22px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 14 },
-  titre: { fontSize: 'var(--t3)', fontWeight: 'var(--g3)', color: 'var(--text)', margin: 0 },
-  texte: { fontSize: 'var(--t2)', color: 'var(--text2)', lineHeight: 1.5, margin: 0 },
-  note: { fontSize: 'var(--t1)', color: 'var(--text3)', lineHeight: 1.5, margin: 0 },
-  nom: { flex: '1 1 auto', minWidth: 0, fontSize: 'var(--t2)', overflowWrap: 'anywhere' },
-  chiffre: { fontFamily: 'var(--font-num)', fontWeight: 'var(--g-chiffre)', fontSize: 'var(--t2)', color: 'var(--text)', fontVariantNumeric: 'tabular-nums', flexShrink: 0 },
-  part: { fontSize: 'var(--t1)', color: 'var(--text3)', flexShrink: 0, minWidth: 44, textAlign: 'right' },
-};
+const QR_DANS_L_ARC = 4;
+const COULEURS = ['var(--serie-1)', 'var(--serie-2)', 'var(--serie-4)', 'var(--serie-3)'];
 
-export default function VuePassagesQr({ etablissement, etroit = false }) {
+//   avant : le choix de l'analyse, posé au début de la barre au téléphone
+export default function VuePassagesQr({ etablissement, avant = null }) {
   const etabId = etablissement?.id || null;
   const [periode, setPeriode] = useState('30');
   const [etat, setEtat] = useState({ statut: 'lecture' });
@@ -42,22 +36,25 @@ export default function VuePassagesQr({ etablissement, etroit = false }) {
     setEtat({ statut: 'pret', resume: resumePassages(passages.lignes, qr.liens, bornes, tranchesCarte(bornes)) });
   }, [etabId, bornes]);
   useEffect(() => { lire(); }, [lire]);
-
-  const choixPeriode = (
-    <SegmentedTabs tabs={PERIODES_CARTE.map((p) => ({ id: p.id, label: p.label }))} active={periode} onChange={setPeriode} />
+  const barre = (
+    <div className="pile-tete stat-barre">
+      {avant}
+      {avant
+        ? <ChoixFiltre libelle="Période" valeur={periode} options={PERIODES_CARTE} onChange={setPeriode} />
+        : <SegmentedTabs tabs={PERIODES_CARTE} active={periode} onChange={setPeriode} />}
+    </div>
   );
 
-  if (etat.statut === 'lecture') {
-    return <div style={sv.page} data-stat-qr="lecture">{choixPeriode}<p style={sv.texte}>Lecture en cours</p></div>;
-  }
-  if (etat.statut === 'erreur') {
+  if (etat.statut !== 'pret') {
     return (
-      <div style={sv.page} data-stat-qr="erreur">
-        {choixPeriode}
-        <Panneau style={sv.carte}>
-          <p style={sv.texte}>Les passages par les QR codes n'ont pas pu être lus. Vérifiez la connexion puis réessayez.</p>
-          <div><Btn onClick={lire}>Réessayer</Btn></div>
-        </Panneau>
+      <div data-stat-qr={etat.statut}>
+        {barre}
+        {etat.statut === 'lecture' ? <p className="phrase">Lecture en cours</p> : (
+          <div className="bandeau-alerte" role="alert">
+            <span>Les passages par les QR codes n'ont pas pu être lus. Vérifiez la connexion puis réessayez.</span>
+            <Btn onClick={lire}>Réessayer</Btn>
+          </div>
+        )}
       </div>
     );
   }
@@ -65,43 +62,50 @@ export default function VuePassagesQr({ etablissement, etroit = false }) {
   const { resume } = etat;
   const valeurs = resume.tranches.map((t) => t.passages);
   const max = Math.max(0, ...valeurs);
+  const enArc = resume.liens.length <= QR_DANS_L_ARC;
   const premier = resume.liens[0];
+  const reste = premier ? resume.total - premier.passages : 0;
   return (
-    <div style={sv.page} data-stat-qr={resume.total ? 'pret' : 'vide'}>
-      {choixPeriode}
-      <div style={sv.reperes(etroit ? 1 : 2)}>
-        <CarteRepere Icone={ScanLine} valeur={resume.total} libelle="Passages par les QR codes" detail={PHRASE_PASSAGES} />
-        {!etroit && premier && resume.total > 0 && (
-          <CarteRepere Icone={QrCode} valeur={pourCent(premier.part)} libelle={<>Part du QR <span data-no-translate="">{premier.nom}</span></>} />
-        )}
-      </div>
-
+    <div data-stat-qr={resume.total ? 'pret' : 'vide'}>
+      {barre}
       {resume.total === 0 ? (
-        <Panneau style={sv.carte}>
-          <p style={sv.texte}>Aucun passage par les QR codes sur cette période.</p>
-        </Panneau>
+        <section className="bandeau"><p className="phrase">Aucun passage par les QR codes sur cette période.</p></section>
       ) : (
-        <>
-          <Panneau style={sv.carte}>
-            <h3 style={sv.titre}>Passages</h3>
-            <Barres valeurs={valeurs} libelles={resume.tranches.map((t) => t.libelle)} fort={max > 0 ? valeurs.indexOf(max) : -1} encre="var(--text2)" encreForte="var(--accent)" />
-            <p style={sv.texte}>Passages sur la période : <span data-no-translate="">{resume.total}</span></p>
-          </Panneau>
-          <Panneau style={sv.carte}>
-            <h3 style={sv.titre}>Par QR code</h3>
-            <div>
-              {resume.liens.map((l, i) => (
-                <div key={l.id} style={ligneStyle({ serree: true, derniere: i === resume.liens.length - 1 })}>
-                  <span style={sv.nom} data-no-translate="">{l.nom}</span>
-                  <span style={sv.chiffre} data-no-translate="">{l.passages}</span>
-                  <span style={sv.part} data-no-translate="">{pourCent(l.part)}</span>
-                </div>
-              ))}
-            </div>
-          </Panneau>
-        </>
+        <BandeCouleurs>
+          <CarteCouleur
+            ton="soleil" titre="Passages par les QR codes" valeur={resume.total} unite={resume.total > 1 ? 'passages' : 'passage'}
+            barres={{ valeurs, libelles: resume.tranches.map((t) => t.libelle), fort: max > 0 ? valeurs.indexOf(max) : -1 }}
+          />
+          {premier && (
+            <CarteCouleur
+              ton="ciel" titre="Par QR code" valeur={pourCent(premier.part)} unite={<><span>par le QR</span> <span data-no-translate="">{premier.nom}</span></>}
+              arc={{
+                total: resume.total,
+                parts: enArc
+                  ? resume.liens.map((l, i) => ({ id: l.id, valeur: l.passages, mot: <span data-no-translate="">{l.nom}</span>, couleur: COULEURS[i] }))
+                  : [
+                    { id: premier.id, valeur: premier.passages, mot: <span data-no-translate="">{premier.nom}</span>, couleur: COULEURS[0] },
+                    { id: 'reste', valeur: reste, mot: 'par les autres', couleur: 'var(--arc-libre)' },
+                  ],
+              }}
+            />
+          )}
+        </BandeCouleurs>
       )}
-      <p style={sv.note}>Les essais depuis les réglages et les aperçus de lien des messageries ne comptent pas.</p>
+      {resume.total > 0 && !enArc && (
+        <GroupeListe titre="Tous les QR codes">
+          {resume.liens.map((l) => (
+            <Rangee
+              key={l.id} brut titre={l.nom}
+              droite={<><span className="stat-valeur" data-no-translate="">{l.passages}</span><span className="rangee-detail" data-no-translate="">{pourCent(l.part)}</span></>}
+            />
+          ))}
+        </GroupeListe>
+      )}
+      <Precisions>
+        <p>{PHRASE_PASSAGES}</p>
+        <p>Les essais depuis les réglages et les aperçus de lien des messageries ne comptent pas.</p>
+      </Precisions>
     </div>
   );
 }

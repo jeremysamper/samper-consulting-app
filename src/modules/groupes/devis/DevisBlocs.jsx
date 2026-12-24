@@ -61,8 +61,7 @@ const s = {
   lienPicto: { position: 'absolute', left: 6, top: '50%', marginTop: -7, color: 'var(--text2)', pointerEvents: 'none' },
   montant: { ...sf.chiffre, fontSize: 'var(--t2)', color: 'var(--text)', textAlign: 'right' },
   cercle: {
-    width: 40, height: 40, borderRadius: '50%', borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--btn-bord)',
-    background: 'var(--btn-fond)', color: 'var(--btn-texte)', cursor: 'pointer', display: 'inline-flex',
+    width: 40, height: 40, borderWidth: 0, background: 'transparent', color: 'var(--text2)', cursor: 'pointer', display: 'inline-flex',
     alignItems: 'center', justifyContent: 'center', padding: 0, transition: 'scale var(--mvt-1) var(--courbe-ressort)',
   },
   poignee: {
@@ -75,9 +74,9 @@ const s = {
   croix: { ...sf.suppr, width: 32, height: 32, fontSize: 'var(--t2)' },
   titreBloc: {
     ...champ, minHeight: 40, fontSize: 'var(--t3)', fontWeight: 'var(--g3)', borderColor: 'transparent',
-    background: 'transparent', padding: '4px 6px', width: '100%', minWidth: 0,
+    background: 'transparent', padding: '4px 6px', marginLeft: -7, width: '100%', minWidth: 0,
   },
-  famille: { ...sf.pastille, background: 'var(--piste)', color: 'var(--text2)' },
+  famille: { flexShrink: 0, whiteSpace: 'nowrap', fontSize: 'var(--t2)', color: 'var(--text2)' },
   totalBloc: { ...sf.chiffre, fontSize: 'var(--t2)', fontWeight: 'var(--g2)', color: 'var(--text)' },
   gererBloc: { ...st.secondaire, minHeight: 40, padding: '6px 14px', fontSize: 'var(--t1)' },
   // Intitulés de colonnes alignés sur le texte des champs (marge de 8 px).
@@ -93,8 +92,8 @@ const s = {
   marque: { display: 'block', fontSize: 'var(--t1)', color: 'var(--text2)', overflowWrap: 'anywhere' },
   ajuster: { display: 'flex', alignItems: 'center', gap: 8, fontSize: 'var(--t1)', color: 'var(--text2)' },
   // Option et bloc partagé (lot 5).
-  marqueOption: { ...sf.pastille, background: 'var(--info-bg)', color: 'var(--info-text)' },
-  marquePartage: { ...sf.pastille, background: 'var(--piste)', color: 'var(--text2)' },
+  marqueOption: { flexShrink: 0, whiteSpace: 'nowrap', fontWeight: 'var(--g3)', color: 'var(--info-text)' },
+  marquePartage: { flexShrink: 0, whiteSpace: 'nowrap', fontSize: 'var(--t2)', color: 'var(--text2)' },
   horsTotal: { color: 'var(--text3)' },
 };
 
@@ -120,8 +119,8 @@ function MentionPrixEn({ de }) {
   return (
     <span style={s.sous} data-prix-en={de}>
       {de === 'ht'
-        ? 'Prix HT repris tel quel : il passe en TTC au choix du taux de TVA.'
-        : 'Prix TTC repris tel quel : il passe en HT au choix du taux de TVA.'}
+        ? 'Prix hors TVA. Choisissez le taux pour le convertir.'
+        : 'Prix TVA comprise. Choisissez le taux pour le convertir.'}
     </span>
   );
 }
@@ -408,8 +407,8 @@ export default function DevisBlocs({
               { items: [
                 { titre: 'Dupliquer', onClick: () => onDupliquerLigne(l.id) },
                 l.option
-                  ? { titre: 'Ne plus être une option', detail: 'La ligne compte de nouveau dans le total', onClick: () => onGeste((c) => V.retirerOption(c, l.id)) }
-                  : { titre: 'Passer en option', detail: 'Proposée au client, hors du total tant qu’elle n’est pas retenue', onClick: () => onGeste((c) => V.passerEnOption(c, l.id)) },
+                  ? { titre: 'Retirer des options', detail: 'Comptée de nouveau dans le total', onClick: () => onGeste((c) => V.retirerOption(c, l.id)) }
+                  : { titre: 'Passer en option', detail: 'Proposée au client, hors du total', onClick: () => onGeste((c) => V.passerEnOption(c, l.id)) },
                 !premier ? { titre: 'Monter', onClick: () => onGeste((c) => G.deplacerLigne(c, l.id, -1)) } : null,
                 !dernier ? { titre: 'Descendre', onClick: () => onGeste((c) => G.deplacerLigne(c, l.id, 1)) } : null,
                 l.remise
@@ -686,20 +685,20 @@ export default function DevisBlocs({
     const option = { items: [
       !V.blocEnOption(b) ? {
         titre: 'Passer en option',
-        detail: menu ? 'Le menu est proposé au client, hors du total tant qu’il n’est pas retenu'
-          : forfait ? 'Le forfait est proposé au client, hors du total tant qu’il n’est pas retenu'
-            : 'Chaque ligne du bloc devient une option, hors du total tant qu’elle n’est pas retenue',
+        detail: menu ? 'Proposé au client, hors du total'
+          : forfait ? 'Proposé au client, hors du total'
+            : 'Chaque ligne proposée au client, hors du total',
         onClick: () => onGeste((c) => V.passerBlocEnOption(c, b.id)),
       } : null,
       V.blocAUneOption(b) ? {
-        titre: 'Ne plus être une option',
+        titre: 'Retirer des options',
         detail: menu ? 'Le menu compte de nouveau dans le total' : forfait ? 'Le forfait compte de nouveau dans le total' : 'Ses lignes comptent de nouveau dans le total',
         onClick: () => onGeste((c) => V.retirerOptionsDuBloc(c, b.id)),
       } : null,
     ] };
     if (nbVariantes(b.id) < 2 || !onDupliquerPourVariante || !onRetirerDeVariante) return [option];
     return [option, { titre: 'Variantes', items: [
-      { titre: 'Dupliquer pour cette variante', detail: 'Une copie propre à la variante affichée ; les autres gardent ce bloc', onClick: () => onDupliquerPourVariante(b.id) },
+      { titre: 'Dupliquer pour cette variante', detail: 'Copie pour la variante affichée seulement', onClick: () => onDupliquerPourVariante(b.id) },
       { titre: 'Retirer de cette variante', detail: 'Le bloc reste dans les autres variantes', onClick: () => onRetirerDeVariante(b.id) },
     ] }];
   };
@@ -715,7 +714,8 @@ export default function DevisBlocs({
       })) };
     }
     return { titre: 'Catégorie', items: choix.map((cat) => ({
-      titre: cat.nom, detail: cat.actif ? libelleFamille(cat.famille) : 'Désactivée', actif: cat.id === b.categorieId,
+      // La famille ne se redit pas quand le nom de la catégorie la porte déjà.
+      titre: cat.nom, detail: cat.actif ? (cat.nom.startsWith(libelleFamille(cat.famille)) ? null : libelleFamille(cat.famille)) : 'Désactivée', actif: cat.id === b.categorieId,
       onClick: () => onGeste((c) => G.changerFamille(c, b.id, cat.id)),
     })) };
   };
@@ -972,7 +972,7 @@ export default function DevisBlocs({
           <section key={b.id} className={`dv-bloc${nes?.has(b.id) ? ' mvt-naissance' : ''}`} data-bloc={b.id}>
             <div className="dv-bloc-tete">
               {lectureSeule ? (
-                <span data-zone="titre" style={{ ...s.titreBloc, padding: '4px 0' }}>{b.titre || 'Bloc sans titre'}</span>
+                <span data-zone="titre" style={{ ...s.titreBloc, padding: '4px 0', marginLeft: 0 }}>{b.titre || 'Bloc sans titre'}</span>
               ) : (
                 <input
                   data-zone="titre" style={s.titreBloc} value={b.titre || ''} placeholder="Titre du bloc" aria-label="Titre du bloc"

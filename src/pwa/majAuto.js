@@ -19,6 +19,7 @@ import { getPendingSaisieCount } from '../services/offline/inventaireSync.js';
 import { getPendingReleveCount } from '../services/offline/haccpReleveSync.js';
 import { getPendingGesteCount } from '../services/offline/etagesSync.js';
 import { getPendingEncaissementCount } from '../services/offline/caisseSync.js';
+import { getPendingDemandeCount } from '../services/offline/demandesGroupesSync.js';
 import { dbService } from '../services/dbService.js';
 import { readText, writeText } from '../utils/storage.js';
 import { zurichNowMinutes, zurichToday } from '../utils/zurichTime.js';
@@ -44,7 +45,7 @@ let memoire = false; // l'appareil garde ce qu'on y note
 /** Ce qui attend encore le réseau sur cet appareil. */
 export function envoisEnAttente() {
   return getPendingPunchCount() + getPendingSaisieCount() + getPendingReleveCount()
-    + getPendingGesteCount() + getPendingEncaissementCount();
+    + getPendingGesteCount() + getPendingEncaissementCount() + getPendingDemandeCount();
 }
 
 const etatDeLOnglet = () => ({

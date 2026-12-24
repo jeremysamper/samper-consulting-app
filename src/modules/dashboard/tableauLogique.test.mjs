@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  aFaire, chiffresGestion, equipeParService, etatDuService, jourIso, minutesEcoulees, pertesParSemaine, relevesDuJour,
+  aFaire, chiffresGestion, equipeParService, etatDuService, jourIso, mesHoraires, minutesEcoulees, nomDuJour, pertesParSemaine, relevesDuJour,
   relevesParCreneau, reperesDuJour, serviceDuShift,
 } from './tableauLogique.js';
 
@@ -23,6 +23,20 @@ const COUVERTS = { midi: 42, soir: 68, brunch: 0, total: 110 };
 const COUVERTS_DEMAIN = { midi: 35, soir: 54, brunch: 0, total: 89 };
 const etat = (heure, extra = {}) => etatDuService({
   couverts: COUVERTS, couvertsDemain: COUVERTS_DEMAIN, parametres: PARAMETRES, aujourdhui: JOUR, maintenant: h(heure), ...extra,
+});
+
+test('mesHoraires : sept jours, ses services seuls et dans l\'ordre, son absence', () => {
+  const shifts = [sh('b', 'u1', '17:30', '22:00'), sh('a', 'u1', '09:00', '14:30'), sh('c', 'u2', '09:00', '14:30'), sh('d', 'u1', '10:00', '15:00', 'simple', { date: '2026-11-07' })];
+  const absences = [{ id: 'x', userId: 'u1', motif: 'conge', dateDebut: DEMAIN, dateFin: DEMAIN }];
+  const jours = mesHoraires({ shifts, absences, userId: 'u1', aujourdhui: JOUR });
+  assert.equal(jours.length, 7);
+  assert.deepEqual(jours.map((j) => j.date)[0], JOUR);
+  assert.deepEqual(jours[0].shifts.map((x) => x.id), ['a', 'b'], 'dans l\'ordre de la journée, sans ceux des autres');
+  assert.equal(jours[1].absence.motif, 'conge');
+  assert.ok(jours.slice(1).every((j) => !j.shifts.length), 'rien au delà des sept jours');
+  assert.equal(nomDuJour(JOUR), 'Vendredi');
+  // Lecture vide : sept jours sans rien, jamais une erreur.
+  assert.equal(mesHoraires({ shifts: null, absences: null, userId: 'u1', aujourdhui: JOUR }).length, 7);
 });
 
 test('minutesEcoulees : horloge en retard, service passé minuit', () => {
@@ -262,4 +276,28 @@ test('carte de l\'équipe : le service en cours, sinon le prochain, sinon le der
   // Groupes : le menu et les couverts, le client étant nommé à côté.
   assert.equal(phraseGroupe({ typeGroupe: 'groupe', menuNumero: 1, nbPax: 18, heure: '19:00' }), 'menu 1, 18 couverts à 19 h');
   assert.equal(phraseGroupe({ typeGroupe: 'mariage', menuNumero: 2, nbPax: 1 }), 'Mariage, menu 2, 1 couvert');
+});
+
+test('aFaire : le client à rappeler, le rendez-vous, la date gardée, la demande commencée', () => {
+  const demandes = [
+    { id: 'd1', statut: 'a_rappeler', date: JOUR, heure: '14:30', nom: 'Mme Theytaz', typeGroupe: 'anniversaire', nb: 30 },
+    { id: 'd2', statut: 'a_rappeler', rdv: true, date: JOUR, heure: '10:00', nom: 'Mme Favre', typeGroupe: 'mariage', nb: 80 },
+    { id: 'd3', statut: 'option', date: '2026-10-29', nom: 'Fiduciaire du Rhône', typeGroupe: 'seminaire', nb: 18 },
+    { id: 'd4', statut: 'en_cours', nom: '', typeGroupe: 'anniversaire', nb: null },
+    { id: 'd5', statut: 'option', date: DEMAIN, nom: 'Pas encore', typeGroupe: 'groupe', nb: 12 },
+  ];
+  const items = aFaire({ aujourdhui: JOUR, maintenant: h('09:00'), demandes, avecGroupes: true, direction: false, nomDe: (x) => x });
+  const par = Object.fromEntries(items.map((i) => [i.id, i]));
+  // Demain n'attend pas aujourd'hui.
+  assert.deepEqual(Object.keys(par).sort(), ['demande-d1', 'demande-d2', 'demande-d3', 'demande-d4']);
+  assert.equal(par['demande-d1'].titre, 'Client à rappeler :');
+  assert.equal(par['demande-d1'].nom, 'Mme Theytaz');
+  assert.equal(par['demande-d1'].detail, 'Anniversaire, 30 personnes, à 14 h 30');
+  assert.equal(par['demande-d2'].titre, 'Rendez-vous :');
+  assert.deepEqual([par['demande-d3'].titre, par['demande-d3'].ton], ['Date gardée à confirmer :', 'danger']);
+  assert.match(par['demande-d3'].detail, /délai passé$/);
+  // Sans nom, la demande se nomme par son type.
+  assert.deepEqual([par['demande-d4'].titre, par['demande-d4'].nom, par['demande-d4'].ton], ['Demande à terminer :', 'Anniversaire', 'info']);
+  // Sans accès aux groupes, rien.
+  assert.deepEqual(aFaire({ aujourdhui: JOUR, maintenant: h('09:00'), demandes, avecGroupes: false, direction: false, nomDe: (x) => x }), []);
 });

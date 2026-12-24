@@ -1,72 +1,52 @@
 import { useMemo, useState } from 'react';
-import { BoutonActions, st } from '../../../components/ui/Fenetres.jsx';
+import { Btn, ChoixFiltre, Compte, Etat, GroupeListe, Precisions, Rangee } from '../../../components/ui/index.jsx';
+import ChampRecherche from '../../../components/ui/ChampRecherche.jsx';
+import { Fenetre } from '../../../components/ui/Fenetres.jsx';
 import { notify } from '../../../components/toast/index.js';
 import { makeSearchMatcher } from '../../../utils/searchText.js';
 import { zurichToday } from '../../../utils/zurichTime.js';
+import ListeTriable from '../../caisse/ListeTriable.jsx';
 import { chf } from '../facturation/calculs.js';
-import { Champ, Pastille, sf } from '../facturation/ui.jsx';
+import { Champ, sf } from '../facturation/ui.jsx';
 import { TYPES_GROUPE, metaType } from '../typesGroupe.js';
 import { FAMILLES, LIENS_QUANTITE, UNITES, libelleFamille } from './referentiel.js';
 import { codesALaDate, libelleCode } from './gestes.js';
 import { tauxEnVigueur } from './tauxTva.js';
 import { useCatalogueDevis } from './useCatalogueDevis.js';
 import { useTauxTva } from './useTauxTva.js';
-import './catalogueReglages.css';
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Catalogue des devis dans les réglages (lot 4b, D7), sous l'identité de
-// facturation de la section « Groupes : devis et factures ».
+// Catalogue des devis dans les réglages (lot 4b, D7) : une partie à la fois,
+// choisie par la section « Groupes : devis et factures ».
 //   Catégories : nom, famille, TVA par défaut (à choisir dans tva_taux), ordre,
-//   actif. Catalogue : liste par catégorie, recherche par mots, actives ou
-//   inactives, créer, modifier sur place, dupliquer. Modèles de devis :
+//   actif. Prestations : liste par catégorie, recherche par mots, filtres,
+//   créer, modifier, dupliquer, ordonner au glisser. Modèles de devis :
 //   renommer, type de groupe, désactiver.
+// Une ligne se touche pour s'ouvrir dans sa fenêtre, où sont tous ses gestes.
 // Rien ne se supprime : tout se désactive (une catégorie qui sert est
 // protégée par la base). Un catalogue vide propose le catalogue de départ,
 // sans prix ni taux. La section n'est montrée qu'avec le droit
 // factures_groupes, celui que la RLS des trois tables demande.
 // ─────────────────────────────────────────────────────────────────────────────
 
-const s = {
-  gerer: { ...st.secondaire, minHeight: 40, padding: '6px 14px', fontSize: 'var(--t1)', flex: '0 0 auto' },
-  nouveau: { ...st.secondaire, minHeight: 40, padding: '6px 14px', fontSize: 'var(--t1)', flex: '0 0 auto' },
-  petitPrimaire: { ...st.primaire, minHeight: 40, padding: '6px 16px', fontSize: 'var(--t2)' },
-  petitSecondaire: { ...st.secondaire, minHeight: 40, padding: '6px 16px', fontSize: 'var(--t2)' },
-  filtre: { ...sf.petit, width: 'auto', flex: '0 0 auto' },
-};
-
-const FILTRES = [
-  { id: 'actives', label: 'Actives' },
-  { id: 'inactives', label: 'Inactives' },
-  { id: 'toutes', label: 'Toutes' },
-];
 const GENRES = [
   { id: 'prestation', label: 'Prestation' },
   { id: 'taxe', label: 'Taxe, sans TVA' },
   { id: 'debours', label: 'Débours, sans TVA' },
 ];
-const libelleUnite = (id) => UNITES.find((u) => u.id === id)?.label || '';
-const nomLien = (id) => LIENS_QUANTITE.find((l) => l.id === id)?.nom || '';
+const PAR_UNITE = {
+  personne: 'par personne', piece: 'par pièce', heure: 'par heure', nuit: 'par nuit',
+  chambre: 'par chambre', bouteille: 'par bouteille', forfait: 'au forfait', jour: 'par jour',
+};
+const nomLien = (id) => (LIENS_QUANTITE.find((l) => l.id === id)?.nom || '').toLowerCase();
+const sansPrix = (p) => p.prixIndicatif === null || p.prixIndicatif === undefined;
 
-function Ligne({ titre, detail, inactif, gerer, id }) {
-  return (
-    <div className="cdv-ligne" data-cdv-ligne={id}>
-      <span className="cdv-ligne-texte">
-        <span className="cdv-ligne-titre">{titre}</span>
-        {detail && <span className="cdv-ligne-detail">{detail}</span>}
-      </span>
-      {inactif && <Pastille>Désactivée</Pastille>}
-      {gerer}
-    </div>
-  );
-}
-
-function Boutons({ onAnnuler, onEnregistrer, enCours }) {
-  return (
-    <div className="cdv-form-boutons">
-      <button type="button" style={s.petitSecondaire} onClick={onAnnuler} disabled={enCours}>Annuler</button>
-      <button type="button" style={s.petitPrimaire} onClick={onEnregistrer} disabled={enCours}>Enregistrer</button>
-    </div>
-  );
+// L'ordre posé à l'écran, remis dans la liste complète : une ligne cachée par
+// un filtre garde sa place.
+function ordreComplet(complet, visibles) {
+  const vus = new Set(visibles.map(String));
+  const file = [...visibles];
+  return complet.map((id) => (vus.has(String(id)) ? file.shift() : id));
 }
 
 // Liste des taux à proposer : ceux du jour, plus le code déjà posé s'il n'est
@@ -82,16 +62,26 @@ function OptionsTva({ codes, actuel, taux, aujourdhui }) {
   );
 }
 
-export default function CatalogueReglages({ etablissement }) {
+const Suite = ({ inactif, children }) => (
+  <>
+    {inactif && <Etat>Désactivée</Etat>}
+    {children}
+  </>
+);
+
+export default function CatalogueReglages({ etablissement, partie = 'prestations' }) {
   const etabId = etablissement?.id || null;
   const cat = useCatalogueDevis(etabId);
   const { taux, statut: statutTaux } = useTauxTva();
   const aujourdhui = zurichToday();
   const codes = useMemo(() => (statutTaux === 'pret' ? codesALaDate(taux, aujourdhui) : []), [statutTaux, taux, aujourdhui]);
-  const [edition, setEdition] = useState(null); // { type, id (null = neuf), v }
+  const [edition, setEdition] = useState(null); // { type, id (null = neuf), nom, initial, v }
   const [enCours, setEnCours] = useState(false);
   const [recherche, setRecherche] = useState('');
   const [filtre, setFiltre] = useState('actives');
+  const [categorie, setCategorie] = useState('toutes');
+  // Un ordre refusé : la liste se remonte telle qu'elle est en base.
+  const [refus, setRefus] = useState(0);
 
   const categories = cat.categories;
   const parId = useMemo(() => new Map(categories.map((c) => [c.id, c])), [categories]);
@@ -102,20 +92,23 @@ export default function CatalogueReglages({ etablissement }) {
   };
 
   if (!etabId) return null;
-  if (cat.statut === 'chargement') return <p style={sf.remarque}>Chargement du catalogue…</p>;
+  if (cat.statut === 'chargement') return <p className="phrase">Chargement du catalogue…</p>;
   if (cat.statut === 'erreur') {
     return (
-      <div style={sf.encart('danger')}>
-        <span>{cat.erreur || "Le catalogue n'a pas pu être lu."}</span>{' '}
-        <button type="button" style={s.petitSecondaire} onClick={cat.relire}>Réessayer</button>
+      <div className="pile-tete">
+        <p className="phrase" data-ton="danger" role="alert">{cat.erreur || "Le catalogue n'a pas pu être lu."}</p>
+        <Btn onClick={cat.relire}>Réessayer</Btn>
       </div>
     );
   }
 
-  const ouvrir = (type, objet, defauts = {}) => setEdition({ type, id: objet?.id || null, v: { ...defauts, ...(objet || {}) } });
+  const ouvrir = (type, objet, defauts = {}) => {
+    const v = { ...defauts, ...(objet || {}) };
+    setEdition({ type, id: objet?.id || null, nom: objet?.nom || '', initial: JSON.stringify(v), v });
+  };
   const fermer = () => setEdition(null);
   const regler = (k, val) => setEdition((e) => ({ ...e, v: { ...e.v, [k]: val } }));
-  const enEdition = (type, id) => edition && edition.type === type && edition.id === id;
+  const modifie = Boolean(edition) && JSON.stringify(edition.v) !== edition.initial;
 
   async function executer(promesse, succes) {
     setEnCours(true);
@@ -128,49 +121,21 @@ export default function CatalogueReglages({ etablissement }) {
       setEnCours(false);
     }
   }
+  const ordonner = async (promesse) => { if (!(await executer(promesse))) setRefus((n) => n + 1); };
+  const puisFermer = async (promesse, succes) => { if (await executer(promesse, succes)) fermer(); };
 
   // ── Catégories ──
-  const enregistrerCategorie = async () => {
+  const enregistrerCategorie = () => {
     const { v, id } = edition;
     if (!String(v.nom || '').trim()) { notify('Le nom de la catégorie est obligatoire.', 'warning'); return; }
     const champs = { nom: v.nom, famille: v.famille, tvaCodeDefaut: v.tvaCodeDefaut || null };
-    const r = await executer(id
+    puisFermer(id
       ? cat.modifierCategorie(id, champs)
       : cat.creerCategorie({ ...champs, ordre: categories.reduce((m, c) => Math.max(m, c.ordre || 0), 0) + 1 }), 'Catégorie enregistrée.');
-    if (r) fermer();
   };
-  const deplacerCategorie = (c, sens) => {
-    const ids = categories.map((x) => x.id);
-    const i = ids.indexOf(c.id);
-    const j = i + sens;
-    if (i < 0 || j < 0 || j >= ids.length) return;
-    [ids[i], ids[j]] = [ids[j], ids[i]];
-    executer(cat.reordonnerCategories(ids));
-  };
-  const formCategorie = () => (
-    <div className="cdv-form" data-cdv-form="categorie">
-      <div className="fac-grille-2">
-        <Champ label="Nom">
-          <input style={sf.champ} value={edition.v.nom || ''} autoFocus onChange={(e) => regler('nom', e.target.value)} />
-        </Champ>
-        <Champ label="Famille">
-          <select style={sf.champ} value={edition.v.famille || 'autre'} onChange={(e) => regler('famille', e.target.value)}>
-            {FAMILLES.map((f) => <option key={f.id} value={f.id}>{f.label}</option>)}
-          </select>
-        </Champ>
-        <Champ label="TVA par défaut des lignes" style={{ gridColumn: '1 / -1' }}>
-          <select style={sf.champ} value={edition.v.tvaCodeDefaut || ''} onChange={(e) => regler('tvaCodeDefaut', e.target.value || null)}>
-            <option value="">À choisir au devis</option>
-            <OptionsTva codes={codes} actuel={edition.v.tvaCodeDefaut} taux={taux} aujourdhui={aujourdhui} />
-          </select>
-        </Champ>
-      </div>
-      <Boutons onAnnuler={fermer} onEnregistrer={enregistrerCategorie} enCours={enCours} />
-    </div>
-  );
 
   // ── Prestations ──
-  const enregistrerPrestation = async () => {
+  const enregistrerPrestation = () => {
     const { v, id } = edition;
     if (!String(v.nom || '').trim()) { notify('Le nom de la prestation est obligatoire.', 'warning'); return; }
     if (!UNITES.some((u) => u.id === v.unite)) { notify("Choisissez l'unité de la prestation.", 'warning'); return; }
@@ -183,120 +148,33 @@ export default function CatalogueReglages({ etablissement }) {
       const memes = cat.prestations.filter((p) => (p.categorieId || null) === champs.categorieId);
       champs.ordre = memes.reduce((m, p) => Math.max(m, p.ordre || 0), 0) + 1;
     }
-    const r = await executer(id ? cat.modifierPrestation(id, champs) : cat.creerPrestation(champs), 'Prestation enregistrée.');
-    if (r) fermer();
+    puisFermer(id ? cat.modifierPrestation(id, champs) : cat.creerPrestation(champs), 'Prestation enregistrée.');
   };
+  const ouvrirPrestation = (p) => ouvrir('prestation', { ...p, prixIndicatif: p.prixIndicatif ?? '' });
   const dupliquer = async (p) => {
     const r = await executer(cat.dupliquerPrestation(p), 'Prestation dupliquée : renommez la copie.');
-    if (r?.data) ouvrir('prestation', { ...r.data, prixIndicatif: r.data.prixIndicatif ?? '' });
+    if (r?.data) ouvrirPrestation(r.data);
   };
-  // Échange avec la voisine visible, dans l'ordre complet de la catégorie :
-  // une recherche ou un filtre ne laisse pas deux prestations au même rang.
-  const deplacerPrestation = (p, liste, sens) => {
-    const voisine = liste[liste.findIndex((x) => x.id === p.id) + sens];
-    if (!voisine) return;
-    const ids = cat.prestations.filter((x) => (x.categorieId || null) === (p.categorieId || null)).map((x) => x.id);
-    const i = ids.indexOf(p.id);
-    const j = ids.indexOf(voisine.id);
-    if (i < 0 || j < 0) return;
-    [ids[i], ids[j]] = [ids[j], ids[i]];
-    executer(cat.reordonnerPrestations(ids));
-  };
-  const formPrestation = () => {
-    const v = edition.v;
-    const genre = v.genre || 'prestation';
-    const categorie = parId.get(v.categorieId) || null;
-    return (
-      <div className="cdv-form" data-cdv-form="prestation">
-        <div className="fac-grille-2">
-          <Champ label="Nom">
-            <input style={sf.champ} value={v.nom || ''} autoFocus data-champ="nomPrestation" onChange={(e) => regler('nom', e.target.value)} />
-          </Champ>
-          <Champ label="Catégorie">
-            <select style={sf.champ} value={v.categorieId || ''} onChange={(e) => regler('categorieId', e.target.value || null)}>
-              <option value="">Sans catégorie</option>
-              {categories.filter((c) => c.actif || c.id === v.categorieId).map((c) => <option key={c.id} value={c.id}>{c.nom}</option>)}
-            </select>
-          </Champ>
-          <Champ label="Description, reprise en détail sur la ligne" style={{ gridColumn: '1 / -1' }}>
-            <input style={sf.champ} value={v.description || ''} onChange={(e) => regler('description', e.target.value)} />
-          </Champ>
-          <Champ label="Prix indicatif TTC">
-            <input
-              style={sf.nombre} inputMode="decimal" value={v.prixIndicatif ?? ''} placeholder="À saisir au devis"
-              data-champ="prixPrestation" onChange={(e) => regler('prixIndicatif', e.target.value)}
-            />
-          </Champ>
-          <Champ label="Unité">
-            <select style={sf.champ} value={v.unite || ''} data-champ="unitePrestation" onChange={(e) => regler('unite', e.target.value || null)}>
-              <option value="">Choisir</option>
-              {UNITES.map((u) => <option key={u.id} value={u.id}>{u.label}</option>)}
-            </select>
-          </Champ>
-          <Champ label="Quantité liée à">
-            <select style={sf.champ} value={v.quantiteLien || ''} onChange={(e) => regler('quantiteLien', e.target.value || null)}>
-              <option value="">Aucun lien</option>
-              {LIENS_QUANTITE.map((l) => <option key={l.id} value={l.id}>{l.label}</option>)}
-            </select>
-          </Champ>
-          <Champ label="Genre">
-            <select style={sf.champ} value={genre} onChange={(e) => regler('genre', e.target.value)}>
-              {GENRES.map((g) => <option key={g.id} value={g.id}>{g.label}</option>)}
-            </select>
-          </Champ>
-          <Champ label="TVA" style={{ gridColumn: '1 / -1' }}>
-            {genre === 'prestation' ? (
-              <select style={sf.champ} value={v.tvaCode || ''} data-champ="tvaPrestation" onChange={(e) => regler('tvaCode', e.target.value || null)}>
-                <option value="">{categorie?.tvaCodeDefaut ? 'Celle de la catégorie' : 'À choisir au devis'}</option>
-                <OptionsTva codes={codes} actuel={v.tvaCode} taux={taux} aujourdhui={aujourdhui} />
-              </select>
-            ) : (
-              <input style={sf.champFige} value="Sans TVA" disabled />
-            )}
-          </Champ>
-        </div>
-        <Boutons onAnnuler={fermer} onEnregistrer={enregistrerPrestation} enCours={enCours} />
-      </div>
-    );
-  };
+  // La TVA se tait quand elle est celle de la catégorie, écrite dans sa tête.
   const detailPrestation = (p) => {
     const morceaux = [];
-    morceaux.push(p.prixIndicatif === null
-      ? <span key="p">Prix à saisir</span>
-      : <span key="p" data-no-translate>{`CHF ${chf(p.prixIndicatif)}`}</span>);
-    if (p.unite) morceaux.push(<span key="u">{libelleUnite(p.unite)}</span>);
-    if (p.quantiteLien) morceaux.push(<span key="l">{nomLien(p.quantiteLien)}</span>);
     if (p.genre === 'taxe') morceaux.push(<span key="g">Taxe, sans TVA</span>);
     else if (p.genre === 'debours') morceaux.push(<span key="g">Débours, sans TVA</span>);
-    else if (p.tvaCode) morceaux.push(<span key="t">{libelleTva(p.tvaCode)}</span>);
-    else if (parId.get(p.categorieId)?.tvaCodeDefaut) morceaux.push(<span key="t">TVA de la catégorie</span>);
-    else morceaux.push(<span key="t">TVA à choisir au devis</span>);
+    if (p.unite) morceaux.push(<span key="u">{PAR_UNITE[p.unite] || ''}</span>);
+    if (p.quantiteLien) morceaux.push(<span key="l">{nomLien(p.quantiteLien)}</span>);
+    if ((p.genre || 'prestation') === 'prestation') {
+      if (p.tvaCode) morceaux.push(<span key="t">{libelleTva(p.tvaCode)}</span>);
+      else if (!parId.get(p.categorieId)?.tvaCodeDefaut) morceaux.push(<span key="t">TVA à choisir au devis</span>);
+    }
     return morceaux.flatMap((m, i) => (i ? [<span key={`v${i}`}>, </span>, m] : [m]));
   };
 
   // ── Modèles ──
-  const enregistrerModele = async () => {
+  const enregistrerModele = () => {
     const { v, id } = edition;
     if (!String(v.nom || '').trim()) { notify('Le nom du modèle est obligatoire.', 'warning'); return; }
-    const r = await executer(cat.modifierModele(id, { nom: v.nom, typeGroupe: v.typeGroupe || null }), 'Modèle enregistré.');
-    if (r) fermer();
+    puisFermer(cat.modifierModele(id, { nom: v.nom, typeGroupe: v.typeGroupe || null }), 'Modèle enregistré.');
   };
-  const formModele = () => (
-    <div className="cdv-form" data-cdv-form="modele">
-      <div className="fac-grille-2">
-        <Champ label="Nom du modèle">
-          <input style={sf.champ} value={edition.v.nom || ''} autoFocus onChange={(e) => regler('nom', e.target.value)} />
-        </Champ>
-        <Champ label="Proposé aux devis de type">
-          <select style={sf.champ} value={edition.v.typeGroupe || ''} onChange={(e) => regler('typeGroupe', e.target.value || null)}>
-            <option value="">Tous les types</option>
-            {TYPES_GROUPE.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
-          </select>
-        </Champ>
-      </div>
-      <Boutons onAnnuler={fermer} onEnregistrer={enregistrerModele} enCours={enCours} />
-    </div>
-  );
 
   // ── Catalogue de départ ──
   const creerDepart = async () => {
@@ -304,149 +182,245 @@ export default function CatalogueReglages({ etablissement }) {
     if (r) setFiltre('actives');
   };
 
-  // Liste du catalogue : filtre, recherche, regroupée par catégorie.
-  const match = makeSearchMatcher(recherche);
-  const visibles = cat.prestations.filter((p) => (filtre === 'toutes' || (filtre === 'actives' ? p.actif : !p.actif))
-    && match(p.nom, p.description, parId.get(p.categorieId)?.nom));
-  const groupes = [
-    ...categories.map((c) => ({ id: c.id, titre: c.nom, inactif: !c.actif, lignes: visibles.filter((p) => p.categorieId === c.id) })),
-    { id: 'sans', titre: 'Sans catégorie', inactif: false, lignes: visibles.filter((p) => !p.categorieId || !parId.has(p.categorieId)) },
-  ].filter((g) => g.lignes.length);
-  const catalogueVide = cat.prestations.length === 0;
+  const fenetre = edition && (
+    <FenetreEdition
+      key={`${edition.type}-${edition.id || 'neuf'}`}
+      edition={edition} modifie={modifie} enCours={enCours} regler={regler} fermer={fermer}
+      categories={categories} tva={{ codes, taux, aujourdhui }}
+      onEnregistrer={{ categorie: enregistrerCategorie, prestation: enregistrerPrestation, modele: enregistrerModele }[edition.type]}
+      onDupliquer={edition.type === 'prestation' ? () => dupliquer(cat.prestations.find((p) => p.id === edition.id)) : null}
+      onActiver={(oui) => {
+        const { id } = edition;
+        if (edition.type === 'categorie') puisFermer(cat.activerCategorie(id, oui), oui ? 'Catégorie réactivée.' : 'Catégorie désactivée.');
+        else if (edition.type === 'prestation') puisFermer(cat.activerPrestation(id, oui), oui ? 'Prestation réactivée.' : 'Prestation désactivée.');
+        else puisFermer(cat.activerModele(id, oui), oui ? 'Modèle réactivé.' : 'Modèle désactivé.');
+      }}
+    />
+  );
 
-  return (
-    <div className="cdv" data-catalogue-devis="">
-      {/* Catégories */}
-      <section className="cdv-partie" data-cdv-partie="categories">
-        <div className="cdv-tete">
-          <span style={sf.titreBloc}>Catégories des devis</span>
-          <button type="button" style={s.nouveau} disabled={enCours} onClick={() => ouvrir('categorie', null, { famille: 'autre', tvaCodeDefaut: null })}>Nouvelle catégorie</button>
+  if (partie === 'categories') {
+    return (
+      <section className="groupe" data-catalogue-devis="" data-cdv-partie="categories">
+        <div className="groupe-tete">
+          <h2 className="groupe-titre"><Compte titre="Catégories" n={categories.length} /></h2>
+          <Btn ariaLabel="Ajouter une catégorie" disabled={enCours} onClick={() => ouvrir('categorie', null, { famille: 'autre', tvaCodeDefaut: null })}>Ajouter</Btn>
         </div>
-        <p style={{ ...sf.remarque, margin: 0 }}>La catégorie d&apos;un bloc range ses lignes et leur donne un taux de TVA par défaut. Sans taux par défaut, la TVA se choisit au devis.</p>
-        <div className="cdv-liste">
-          {enEdition('categorie', null) && formCategorie()}
-          {categories.map((c, i) => (enEdition('categorie', c.id) ? <div key={c.id}>{formCategorie()}</div> : (
-            <Ligne
-              key={c.id} id={c.id} titre={c.nom} inactif={!c.actif}
-              detail={<><span>{libelleFamille(c.famille)}</span>, <span>{c.tvaCodeDefaut ? libelleTva(c.tvaCodeDefaut) : 'TVA à choisir au devis'}</span></>}
-              gerer={(
-                <BoutonActions
-                  id={`cdv-cat-${c.id}`} label="Gérer" style={s.gerer} titre={c.nom} disabled={enCours}
-                  sections={[{ items: [
-                    { titre: 'Modifier', detail: 'Nom, famille, TVA par défaut', onClick: () => ouvrir('categorie', c) },
-                    i > 0 ? { titre: 'Monter', onClick: () => deplacerCategorie(c, -1) } : null,
-                    i < categories.length - 1 ? { titre: 'Descendre', onClick: () => deplacerCategorie(c, 1) } : null,
-                    c.actif
-                      ? { titre: 'Désactiver', detail: 'Elle ne se propose plus aux devis ; les devis existants ne changent pas', onClick: () => executer(cat.activerCategorie(c.id, false), 'Catégorie désactivée.') }
-                      : { titre: 'Réactiver', onClick: () => executer(cat.activerCategorie(c.id, true), 'Catégorie réactivée.') },
-                  ] }]}
-                />
-              )}
-            />
-          )))}
-          {!categories.length && !enEdition('categorie', null) && <p style={{ ...sf.remarque, margin: 0 }}>Aucune catégorie : les blocs des devis gardent les familles.</p>}
-        </div>
-      </section>
-
-      {/* Catalogue */}
-      <section className="cdv-partie" data-cdv-partie="catalogue">
-        <div className="cdv-tete">
-          <span style={sf.titreBloc}>Catalogue des prestations</span>
-          <button
-            type="button" style={s.nouveau} disabled={enCours}
-            onClick={() => ouvrir('prestation', null, { genre: 'prestation', unite: 'forfait', categorieId: categories.find((c) => c.actif)?.id || null, prixIndicatif: '' })}
-          >Nouvelle prestation</button>
-        </div>
-        {catalogueVide && !enEdition('prestation', null) ? (
-          <div className="cdv-depart" data-cdv-depart="">
-            <p style={{ margin: 0, fontSize: 'var(--t2)', color: 'var(--text)' }}>Le catalogue est vide.</p>
-            <p style={{ ...sf.remarque, margin: 0 }}>
-              Le catalogue de départ crée cinq catégories et une cinquantaine de prestations courantes des mariages et des groupes, avec leur unité. Sans prix et sans taux : vous les complétez.
-            </p>
-            <div>
-              <button type="button" style={s.petitPrimaire} onClick={creerDepart} disabled={enCours}>Créer le catalogue de départ</button>
-            </div>
-          </div>
-        ) : (
-          <>
-            <div className="cdv-barre">
-              <input
-                style={{ ...sf.champ, flex: '1 1 160px', minWidth: 0 }} type="search" value={recherche}
-                placeholder="Chercher une prestation" aria-label="Chercher une prestation"
-                onChange={(e) => setRecherche(e.target.value)}
+        {categories.length ? (
+          <ListeTriable
+            key={refus} items={categories} cle={(c) => c.id} desactive={categories.length < 2}
+            onOrdonner={(ids) => ordonner(cat.reordonnerCategories(ids))}
+            rendu={(c) => (
+              <Rangee
+                titre={c.nom} onClick={() => ouvrir('categorie', c)}
+                detail={<><span>{libelleFamille(c.famille)}</span>, <span>{c.tvaCodeDefaut ? libelleTva(c.tvaCodeDefaut) : 'TVA à choisir au devis'}</span></>}
+                droite={<Suite inactif={!c.actif}><span className="regl-action">Modifier</span></Suite>}
               />
-              <select style={s.filtre} value={filtre} aria-label="Prestations affichées" onChange={(e) => setFiltre(e.target.value)}>
-                {FILTRES.map((f) => <option key={f.id} value={f.id}>{f.label}</option>)}
-              </select>
-            </div>
-            <div className="cdv-liste">
-              {enEdition('prestation', null) && formPrestation()}
-              {groupes.map((g) => (
-                <div key={g.id} className="cdv-groupe" data-cdv-groupe={g.id}>
-                  <div className="cdv-groupe-titre">
-                    <span>{g.titre}</span>
-                    {g.inactif && <Pastille>Désactivée</Pastille>}
-                  </div>
-                  {g.lignes.map((p, i) => (enEdition('prestation', p.id) ? <div key={p.id}>{formPrestation()}</div> : (
-                    <Ligne
-                      key={p.id} id={p.id} titre={p.nom} inactif={!p.actif} detail={detailPrestation(p)}
-                      gerer={(
-                        <BoutonActions
-                          id={`cdv-pre-${p.id}`} label="Gérer" style={s.gerer} titre={p.nom} disabled={enCours}
-                          sections={[{ items: [
-                            { titre: 'Modifier', detail: 'Nom, prix, unité, lien, TVA', onClick: () => ouvrir('prestation', { ...p, prixIndicatif: p.prixIndicatif ?? '' }) },
-                            { titre: 'Dupliquer', onClick: () => dupliquer(p) },
-                            i > 0 ? { titre: 'Monter', onClick: () => deplacerPrestation(p, g.lignes, -1) } : null,
-                            i < g.lignes.length - 1 ? { titre: 'Descendre', onClick: () => deplacerPrestation(p, g.lignes, 1) } : null,
-                            p.actif
-                              ? { titre: 'Désactiver', detail: 'Elle ne se propose plus aux devis ; les devis existants ne changent pas', onClick: () => executer(cat.activerPrestation(p.id, false), 'Prestation désactivée.') }
-                              : { titre: 'Réactiver', onClick: () => executer(cat.activerPrestation(p.id, true), 'Prestation réactivée.') },
-                          ] }]}
-                        />
-                      )}
-                    />
-                  )))}
-                </div>
-              ))}
-              {!groupes.length && !enEdition('prestation', null) && <p style={{ ...sf.remarque, margin: 0 }}>Aucune prestation ne correspond.</p>}
-            </div>
-          </>
-        )}
-        {catalogueVide && enEdition('prestation', null) && <div className="cdv-liste">{formPrestation()}</div>}
+            )}
+          />
+        ) : <p className="phrase">Aucune catégorie : les blocs des devis gardent les familles.</p>}
+        <Precisions titre="Catégories et TVA">
+          <p>Chaque catégorie donne son taux de TVA à ses lignes. Sans taux, la TVA se choisit dans le devis.</p>
+        </Precisions>
+        {fenetre}
       </section>
+    );
+  }
 
-      {/* Modèles */}
-      <section className="cdv-partie" data-cdv-partie="modeles">
-        <div className="cdv-tete">
-          <span style={sf.titreBloc}>Modèles de devis</span>
-        </div>
-        {!cat.modeles.length ? (
-          <p style={{ ...sf.remarque, margin: 0 }}>Aucun modèle. Un devis se garde comme modèle par « Enregistrer comme modèle », dans son menu Plus.</p>
-        ) : (
-          <div className="cdv-liste">
+  if (partie === 'modeles') {
+    return (
+      <div data-catalogue-devis="" data-cdv-partie="modeles">
+        {cat.modeles.length ? (
+          <GroupeListe titre={<Compte titre="Modèles de devis" n={cat.modeles.length} />}>
             {cat.modeles.map((m) => {
               const n = Array.isArray(m.contenu?.blocs) ? m.contenu.blocs.length : 0;
-              return enEdition('modele', m.id) ? <div key={m.id}>{formModele()}</div> : (
-                <Ligne
-                  key={m.id} id={m.id} titre={m.nom} inactif={!m.actif}
-                  detail={<><span>{m.typeGroupe ? metaType(m.typeGroupe).label : 'Tous les types'}</span>, <span data-no-translate>{n}</span> <span>{n > 1 ? 'blocs' : 'bloc'}</span></>}
-                  gerer={(
-                    <BoutonActions
-                      id={`cdv-mod-${m.id}`} label="Gérer" style={s.gerer} titre={m.nom} disabled={enCours}
-                      sections={[{ items: [
-                        { titre: 'Renommer', detail: 'Nom et type de groupe', onClick: () => ouvrir('modele', m) },
-                        m.actif
-                          ? { titre: 'Désactiver', detail: 'Il ne se propose plus aux devis', onClick: () => executer(cat.activerModele(m.id, false), 'Modèle désactivé.') }
-                          : { titre: 'Réactiver', onClick: () => executer(cat.activerModele(m.id, true), 'Modèle réactivé.') },
-                      ] }]}
-                    />
-                  )}
+              return (
+                <Rangee
+                  key={m.id} titre={m.nom} onClick={() => ouvrir('modele', m)}
+                  detail={<><span>{m.typeGroupe ? metaType(m.typeGroupe).label : 'Tous les types'}</span>, <span data-no-translate="">{n}</span> <span>{n > 1 ? 'blocs' : 'bloc'}</span></>}
+                  droite={<Suite inactif={!m.actif}><span className="regl-action">Modifier</span></Suite>}
                 />
               );
             })}
+          </GroupeListe>
+        ) : <p className="phrase">Aucun modèle pour l&apos;instant.</p>}
+        <p className="phrase">Pour en créer un : dans un devis, « Plus », puis « Enregistrer comme modèle ».</p>
+        {fenetre}
+      </div>
+    );
+  }
+
+  const neuve = () => ouvrir('prestation', null, {
+    genre: 'prestation', unite: 'forfait', prixIndicatif: '',
+    categorieId: parId.has(categorie) ? categorie : (categories.find((c) => c.actif)?.id || null),
+  });
+  if (!cat.prestations.length) {
+    return (
+      <div data-catalogue-devis="" data-cdv-partie="catalogue" data-cdv-depart="">
+        <p className="phrase">
+          <span>Le catalogue est vide.</span>{' '}
+          <span>Le catalogue de départ contient cinq catégories et une cinquantaine de prestations. Il reste à compléter les prix et les taux.</span>
+        </p>
+        <div className="regl-gestes">
+          <Btn variant="primary" onClick={creerDepart} disabled={enCours}>Créer le catalogue de départ</Btn>
+          <Btn onClick={neuve} disabled={enCours}>Partir d&apos;une prestation</Btn>
+        </div>
+        {fenetre}
+      </div>
+    );
+  }
+
+  const aChiffrer = cat.prestations.filter((p) => p.actif && sansPrix(p)).length;
+  const filtres = [
+    { id: 'actives', label: 'Actives' },
+    ...(aChiffrer || filtre === 'sans_prix' ? [{ id: 'sans_prix', label: 'Prix à saisir' }] : []),
+    { id: 'inactives', label: 'Désactivées' },
+    { id: 'toutes', label: 'Toutes' },
+  ];
+  const garde = { actives: (p) => p.actif, inactives: (p) => !p.actif, sans_prix: (p) => p.actif && sansPrix(p), toutes: () => true }[filtre];
+  const match = makeSearchMatcher(recherche);
+  const visibles = cat.prestations.filter((p) => garde(p) && match(p.nom, p.description, parId.get(p.categorieId)?.nom));
+  const groupes = [
+    ...categories.map((c) => ({ id: c.id, titre: c.nom, inactif: !c.actif, tva: libelleTva(c.tvaCodeDefaut), lignes: visibles.filter((p) => p.categorieId === c.id) })),
+    { id: 'sans', titre: 'Sans catégorie', inactif: false, lignes: visibles.filter((p) => !p.categorieId || !parId.has(p.categorieId)) },
+  ].filter((g) => g.lignes.length && (categorie === 'toutes' || g.id === categorie));
+  const triable = !recherche.trim() && filtre !== 'sans_prix';
+
+  return (
+    <div data-catalogue-devis="" data-cdv-partie="catalogue">
+      <div className="pile-tete" style={{ paddingTop: 14 }}>
+        <ChampRecherche value={recherche} onChange={setRecherche} placeholder="Chercher une prestation" style={{ flex: '1 1 200px' }} />
+        <ChoixFiltre
+          court libelle="Catégorie" valeur={categorie} defaut="toutes" onChange={setCategorie}
+          options={[{ id: 'toutes', label: 'Toutes les catégories' }, ...categories.map((c) => ({ id: c.id, label: c.nom }))]}
+        />
+        <ChoixFiltre libelle="Prestations affichées" valeur={filtre} defaut="actives" onChange={setFiltre} options={filtres} />
+        <Btn variant="primary" ariaLabel="Ajouter une prestation" disabled={enCours} onClick={neuve}>Ajouter</Btn>
+      </div>
+      {filtre === 'actives' && aChiffrer > 0 && (
+        <p className="phrase">
+          <span data-no-translate="">{aChiffrer}</span>{' '}
+          <span>{aChiffrer > 1 ? "prestations sans prix. Le prix se saisit dans le devis." : "prestation sans prix. Le prix se saisit dans le devis."}</span>
+        </p>
+      )}
+      {groupes.map((g) => (
+        <section key={g.id} className="groupe" data-cdv-groupe={g.id}>
+          <div className="groupe-tete">
+            <h2 className="groupe-titre"><Compte titre={g.titre} n={g.lignes.length} /></h2>
+            {g.inactif ? <Etat>Désactivée</Etat> : g.tva && <span className="rangee-detail">{g.tva}</span>}
+          </div>
+          <ListeTriable
+            key={refus} items={g.lignes} cle={(p) => p.id} desactive={!triable || g.lignes.length < 2}
+            onOrdonner={(ids) => {
+              const complet = cat.prestations.filter((x) => (parId.has(x.categorieId) ? x.categorieId : 'sans') === g.id).map((x) => x.id);
+              ordonner(cat.reordonnerPrestations(ordreComplet(complet, ids)));
+            }}
+            rendu={(p) => (
+              <Rangee
+                titre={p.nom} detail={detailPrestation(p)} onClick={() => ouvrirPrestation(p)}
+                droite={(
+                  <Suite inactif={!p.actif}>
+                    {sansPrix(p)
+                      ? <span style={{ color: 'var(--text2)' }}>Prix à saisir</span>
+                      : <span data-no-translate="" style={sf.chiffre}>{`CHF ${chf(p.prixIndicatif)}`}</span>}
+                  </Suite>
+                )}
+              />
+            )}
+          />
+        </section>
+      ))}
+      {!groupes.length && <p className="phrase">Aucune prestation ne correspond.</p>}
+      {fenetre}
+    </div>
+  );
+}
+
+const NOUVEAU = { categorie: 'Nouvelle catégorie', prestation: 'Nouvelle prestation' };
+const EFFET = {
+  categorie: 'Désactivée, elle n\'est plus proposée. Les devis existants ne changent pas.',
+  prestation: 'Désactivée, elle n\'est plus proposée. Les devis existants ne changent pas.',
+  modele: 'Désactivé, il n\'est plus proposé.',
+};
+
+function FenetreEdition({ edition, modifie, enCours, regler, fermer, categories, tva, onEnregistrer, onDupliquer, onActiver }) {
+  const { type, id, v } = edition;
+  const categorie = categories.find((c) => c.id === v.categorieId) || null;
+  const genre = v.genre || 'prestation';
+  const large = { gridColumn: '1 / -1' };
+  const nom = (label) => (
+    <Champ label={label} style={large}>
+      <input
+        style={sf.champ} value={v.nom || ''} autoFocus={!id} data-champ="nom"
+        onChange={(e) => regler('nom', e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') onEnregistrer(); }}
+      />
+    </Champ>
+  );
+  const liste = (label, cle, vide, options, props = {}) => (
+    <Champ label={label} style={props.style}>
+      <select style={sf.champ} value={v[cle] || ''} data-champ={cle} onChange={(e) => regler(cle, e.target.value || null)}>
+        {vide && <option value="">{vide}</option>}
+        {options}
+      </select>
+    </Champ>
+  );
+  const choix = (o) => <option key={o.id} value={o.id}>{o.label}</option>;
+  return (
+    <Fenetre
+      id={`catalogue-devis-${type}`} titre={edition.nom || NOUVEAU[type]} onClose={fermer} largeur={640}
+      pied={(
+        <>
+          <Btn onClick={fermer} disabled={enCours}>Annuler</Btn>
+          <Btn variant="primary" onClick={onEnregistrer} disabled={enCours || (Boolean(id) && !modifie)}>Enregistrer</Btn>
+        </>
+      )}
+    >
+      <div className="fac-fenetre">
+        <div className="fac-grille-2">
+          {type === 'categorie' && (
+            <>
+              {nom('Nom')}
+              {liste('Famille', 'famille', null, FAMILLES.map(choix))}
+              {liste('TVA par défaut des lignes', 'tvaCodeDefaut', 'À choisir au devis', <OptionsTva {...tva} actuel={v.tvaCodeDefaut} />)}
+            </>
+          )}
+          {type === 'modele' && (
+            <>
+              {nom('Nom du modèle')}
+              {liste('Proposé aux devis de type', 'typeGroupe', 'Tous les types', TYPES_GROUPE.map(choix), { style: large })}
+            </>
+          )}
+          {type === 'prestation' && (
+            <>
+              {nom('Nom')}
+              <Champ label="Description, reprise en détail sur la ligne" style={large}>
+                <input style={sf.champ} value={v.description || ''} onChange={(e) => regler('description', e.target.value)} />
+              </Champ>
+              <Champ label="Prix indicatif TTC">
+                <input
+                  style={sf.nombre} inputMode="decimal" value={v.prixIndicatif ?? ''} placeholder="À saisir au devis"
+                  data-champ="prixPrestation" onChange={(e) => regler('prixIndicatif', e.target.value)}
+                />
+              </Champ>
+              {liste('Unité', 'unite', 'Choisir', UNITES.map(choix))}
+              {liste('Catégorie', 'categorieId', 'Sans catégorie', categories.filter((c) => c.actif || c.id === v.categorieId).map((c) => <option key={c.id} value={c.id}>{c.nom}</option>))}
+              {liste('Quantité liée à', 'quantiteLien', 'Aucun lien', LIENS_QUANTITE.map(choix))}
+              {liste('Genre', 'genre', null, GENRES.map(choix))}
+              {genre === 'prestation'
+                ? liste('TVA', 'tvaCode', categorie?.tvaCodeDefaut ? 'Celle de la catégorie' : 'À choisir au devis', <OptionsTva {...tva} actuel={v.tvaCode} />)
+                : <Champ label="TVA"><input style={sf.champFige} value="Sans TVA" disabled /></Champ>}
+            </>
+          )}
+        </div>
+        {id && (
+          <div>
+            <div className="regl-gestes">
+              {onDupliquer && <Btn onClick={onDupliquer} disabled={enCours || modifie}>Dupliquer</Btn>}
+              <Btn onClick={() => onActiver(!v.actif)} disabled={enCours || modifie}>{v.actif ? 'Désactiver' : 'Réactiver'}</Btn>
+            </div>
+            <p style={{ ...sf.remarque, margin: 0 }}>{modifie ? 'Enregistrez ou annulez d\'abord vos changements.' : EFFET[type]}</p>
           </div>
         )}
-      </section>
-    </div>
+      </div>
+    </Fenetre>
   );
 }

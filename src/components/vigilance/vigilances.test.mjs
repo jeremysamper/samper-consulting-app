@@ -1,12 +1,30 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  attendLectureCuisine, lecturePar, pourLaCuisineEtLaSalle, vigilancesParChambre, personnesDuSejour, pictosDeCase, pourLeService, servicesParDefaut, titreCourt,
+  allergiesSansAlerte, attendLectureCuisine, lecturePar, mapVigilance, pourLaCuisineEtLaSalle, vigilancesParChambre, personnesDuSejour, pictosDeCase, pourLeService, servicesParDefaut, titreCourt,
   trierVigilances, valeursVigilance, vigilanceActive, vigilancesDeLaChambre, vigilancesDuSejour,
 } from './vigilances.js';
 
 const J = '2026-12-04';
 const v = (x) => ({ id: x.id, niveau: 'information', nature: 'information', statut: 'active', services: [], libelle: x.id, createdAt: '2026-12-01T10:00:00Z', ...x });
+
+test('une allergie nommée par une alerte critique ne se répète pas, le reste se lit', () => {
+  const critique = (libelle, plus = {}) => v({ id: libelle, niveau: 'critique', nature: 'allergie_alimentaire', libelle, ...plus });
+  assert.equal(allergiesSansAlerte('Gluten', [critique('Gluten, maladie cœliaque')]), '');
+  assert.equal(allergiesSansAlerte('gluten ; Noix', [critique('Gluten')]), 'Noix');
+  assert.equal(allergiesSansAlerte('Noix', [critique('Noix de coco')]), 'Noix');
+  assert.equal(allergiesSansAlerte('Gluten', [critique('Gluten', { niveau: 'information' })]), 'Gluten');
+  assert.equal(allergiesSansAlerte('Gluten', [critique('Gluten', { nature: 'allergie_entretien' })]), 'Gluten');
+  // La fiche est celle de l'hôte : l'alerte d'un enfant ou d'un accompagnant ne la remplace jamais.
+  const lue = (cible_type, personne) => mapVigilance({ id: '1', niveau: 'critique', nature: 'allergie_alimentaire', cible_type, personne, libelle: 'Arachides' });
+  assert.equal(allergiesSansAlerte('Arachides', [lue('hote', 'Thomas Weber')], 'Thomas Weber'), '');
+  assert.equal(allergiesSansAlerte('Arachides', [lue('sejour', null)], 'Thomas Weber'), '');
+  assert.equal(allergiesSansAlerte('Arachides', [lue('occupant', 'Zoé Weber (10 ans)')], 'Thomas Weber'), 'Arachides');
+  assert.equal(allergiesSansAlerte('Arachides', [lue('occupant', null)], 'Thomas Weber'), 'Arachides');
+  assert.equal(allergiesSansAlerte('Arachides', [lue('sejour', 'Zoé Weber')], 'Thomas Weber'), 'Arachides');
+  assert.equal(allergiesSansAlerte('Gluten', []), 'Gluten');
+  assert.equal(allergiesSansAlerte(null, []), '');
+});
 
 test('active : statut et dates du jour', () => {
   assert.equal(vigilanceActive(v({ id: 'a' }), J), true);

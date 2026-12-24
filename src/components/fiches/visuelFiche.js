@@ -8,7 +8,7 @@
 import {
   Salad, UtensilsCrossed, Fish, Beef, CookingPot, Milk, CakeSlice, Wine, BookOpen,
   Soup, ChefHat, Croissant, Wheat, Egg, Shrimp, Nut, Bean, LeafyGreen, Droplet,
-  Sprout, Shell, Flower2,
+  Sprout, Shell, Flower2, createLucideIcon,
 } from 'lucide-react';
 import { normalizeSearch } from '../../utils/searchText.js';
 
@@ -48,6 +48,13 @@ export function iconeCategorie(categorie) {
   return trouve ? trouve[1] : null;
 }
 
+// Lucide n'a pas de cacahuète, et le gland est déjà celui des fruits à coque :
+// deux allergènes différents ne portent jamais le même picto.
+const Arachide = createLucideIcon('Arachide', [
+  ['path', { d: 'M12.8 3.7c3.6-1.7 8.1.5 8.2 4.6.1 3-2 4.4-3.9 5.3-1.6.8-2.2 1.8-2.9 3.4-1 2.4-2.8 4.2-5.8 4-3.8-.2-6-3.8-5-7.2.8-2.6 3-3.4 4.6-4.2 1.6-.8 2-2 2.6-3.4.5-1.2 1.2-2 2.2-2.5Z', key: 'coque' }],
+  ['path', { d: 'M15.6 7.4h.01M17.6 9.6h.01M7.4 14.6h.01M9.4 16.8h.01M12 11.8h.01', key: 'grain' }],
+]);
+
 export const ICONES_ALLERGENES = {
   gluten: Wheat,
   lactose: Milk,
@@ -56,7 +63,7 @@ export const ICONES_ALLERGENES = {
   crustaces: Shrimp,
   fruits_coque: Nut,
   sulfites: Wine,
-  arachides: Nut,
+  arachides: Arachide,
   soja: Bean,
   celeri: LeafyGreen,
   moutarde: Droplet,

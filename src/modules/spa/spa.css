@@ -1,283 +1,268 @@
-/* ════════════════════════════════════════════════════════════════════════════
-   Module Spa - ambiance « onsen contemporain » (Mizukii : mizu = l'eau)
-   ────────────────────────────────────────────────────────────────────────────
-   Feuille propre au module, chargée avec son chunk et limitée à .spa : elle
-   ne porte que ce que les styles inline ne savent pas faire (jetons clair /
-   sombre, survol, focus clavier, animations, mouvement réduit). Tout le reste
-   reste en objets de style dans les composants.
+/* ─────────────────────────────────────────────────────────────────────────────
+   Module Spa : mise en page. Depuis le 23.12.2026 il suit la direction de
+   l'app (demande de Jérémy) : couleurs par les jetons d'app.css, bandeaux,
+   listes à bandes et grilles par ses classes communes (.pile, .bandeau,
+   .bandes, .grille, .couleurs, .mots, .periode). Cette feuille ne règle que ce
+   qui est propre au Spa : la semaine, le planning par praticien, la ligne d'un
+   rendez-vous, les fenêtres à en-tête et pied fixes.
+   La page où le client réserve un soin a sa propre feuille
+   (src/reservation/soin.css), avec les teintes du spa.
+   .spa-page est le conteneur de requêtes : aucune fenêtre fixe dedans.
+   ───────────────────────────────────────────────────────────────────────────── */
+.spa-page { container-type: inline-size; container-name: spa; min-width: 0; }
 
-   Palette : papier washi, eau (primaire), matcha, sakura pour ce qui demande
-   de l'attention (santé, absence), laiton pour les bons cadeaux. Contrastes
-   texte ≥ 4.5:1 sur --spa-surface dans les deux thèmes (ink3 réservé aux
-   méta-informations secondaires).
-   ════════════════════════════════════════════════════════════════════════════ */
-
-.spa {
-  /* Polices : celles de toute l'app (--font, --font-serif, --font-num de
-     app.css), sans redéfinition ici. */
-  --spa-bg: #f4f1eb;
-  --spa-surface: #fffdf9;
-  --spa-surface2: #f8f5ef;
-  --spa-sunken: #efeae1;
-  --spa-line: #e3dcd0;
-  --spa-line2: #d5ccbd;
-  /* Filet doux des listes aplaties (app.css, « Plus de carrés ») : celui du Spa. */
-  --rule-soft: var(--spa-line);
-  --spa-ink: #25302c;
-  --spa-ink2: #535f5a;
-  --spa-ink3: #6b7671;
-
-  --spa-mizu: #2f6f77;
-  --spa-mizu-strong: #245a61;
-  --spa-mizu-soft: #e2eded;
-  --spa-on-mizu: #ffffff;
-  --spa-matcha: #58784f;
-  --spa-matcha-soft: #e7eee1;
-  --spa-sakura: #a9545b;
-  --spa-sakura-soft: #f7e6e5;
-  --spa-kin: #8f6f38;
-  --spa-kin-soft: #f3ebdc;
-  --spa-kin-line: #dcc9a6;
-
-  --spa-hero: radial-gradient(120% 140% at 100% 0%, #dcebea 0%, rgba(220, 235, 234, 0) 55%),
-              linear-gradient(135deg, #f7f4ee 0%, #efe8dc 100%);
-  /* Lumière du bandeau d'accueil (voir .spa-lumiere) : couleur pleine et
-     sa version transparente, pour que Safari ne grise pas le fondu. */
-  --spa-lumiere-1: rgba(47, 111, 119, 0.24);
-  --spa-lumiere-1-fin: rgba(47, 111, 119, 0);
-  --spa-lumiere-2: rgba(88, 120, 79, 0.16);
-  --spa-lumiere-2-fin: rgba(88, 120, 79, 0);
-  --spa-gift: linear-gradient(135deg, #fbf6ec 0%, #f1e6d2 100%);
-  --spa-shadow: 0 1px 2px rgba(37, 48, 44, 0.04), 0 6px 20px rgba(37, 48, 44, 0.06);
-  --spa-shadow-lift: 0 2px 6px rgba(37, 48, 44, 0.06), 0 16px 40px rgba(37, 48, 44, 0.12);
-  --spa-focus: 0 0 0 3px rgba(47, 111, 119, 0.35);
-  --spa-scrim: rgba(28, 36, 34, 0.42);
-
-  --spa-r-lg: 22px;
-  --spa-r: 16px;
-  --spa-r-sm: 12px;
-
-  background: var(--spa-bg);
-  color: var(--spa-ink);
-  font-family: var(--font);
+/* Barre du haut : les onglets, puis les deux gestes. Au téléphone, « Nouveau
+   client » se réduit à son picto pour laisser le bouton plein en vue. */
+.spa-gestes { display: flex; align-items: center; gap: 4px; min-width: 0; margin-left: auto; }
+.spa-tete > :first-child { flex: 0 1 auto; min-width: 0; }
+@container spa (max-width: 559.98px) {
+  .spa-gestes .spa-mot-large { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .spa-tete { flex-wrap: nowrap; }
 }
 
-html[data-theme="dark"] .spa {
-  --spa-bg: #111615;
-  --spa-surface: #182020;
-  --spa-surface2: #1c2524;
-  --spa-sunken: #141b1a;
-  --spa-line: #2a3533;
-  --spa-line2: #35423f;
-  --rule-soft: var(--spa-line);
-  --spa-ink: #e6ece9;
-  --spa-ink2: #adbab5;
-  --spa-ink3: #8d9a95;
+/* Une mention, un encart, un état vide. */
+.spa-mention { display: inline-flex; align-items: flex-start; gap: 7px; min-width: 0; color: var(--text2); font-size: var(--t2); line-height: 1.35; overflow-wrap: anywhere; }
+.spa-mention > svg { flex: none; margin-top: 1px; }
+.spa-mention[data-ton="bien"] > svg { color: var(--success-text); }
+.spa-mention[data-ton="alerte"] > svg { color: var(--warning-text); }
+.spa-mention[data-ton="danger"] { color: var(--danger-text); }
+.spa-mentions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 20px; min-width: 0; }
+.spa-encart { display: flex; align-items: flex-start; gap: 10px; min-width: 0; padding: 12px 14px; border-radius: var(--r); background: var(--zone-demi); color: var(--text); font-size: var(--t2); line-height: 1.5; overflow-wrap: anywhere; }
+.spa-encart > svg { flex: none; margin-top: 2px; color: var(--text2); }
+.spa-encart > div { min-width: 0; }
+.spa-encart[data-ton="danger"] { background: var(--danger-bg-soft); }
+.spa-encart[data-ton="danger"] > svg { color: var(--danger-text); }
+.spa-encart[data-ton="alerte"] { background: var(--warning-bg-soft); }
+.spa-encart[data-ton="alerte"] > svg { color: var(--warning-text); }
+.spa-encart[data-ton="bien"] { background: var(--success-bg-soft); }
+.spa-encart[data-ton="bien"] > svg { color: var(--success-text); }
+.spa-vide { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 18px 0; }
+.spa-vide > p { max-width: 60ch; margin: 0; color: var(--text2); font-size: var(--t2); line-height: 1.5; }
+.spa-section-tete { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 16px; min-width: 0; padding-bottom: 6px; }
 
-  --spa-mizu: #7cbcc2;
-  --spa-mizu-strong: #9ad0d5;
-  --spa-mizu-soft: #1b3235;
-  --spa-on-mizu: #0d1716;
-  --spa-matcha: #9dc093;
-  --spa-matcha-soft: #1f2d1d;
-  --spa-sakura: #e39aa0;
-  --spa-sakura-soft: #3a2326;
-  --spa-kin: #d7b577;
-  --spa-kin-soft: #30281a;
-  --spa-kin-line: #5c4a2a;
+.spa-note { max-width: 60ch; margin: 0; padding-block: 4px; color: var(--text2); font-size: var(--t2); line-height: 1.5; }
+.spa-contact { display: inline-flex; align-items: center; gap: 8px; min-width: 0; min-height: 40px; color: var(--lien); font-size: var(--t2); font-weight: var(--g3); text-decoration: none; overflow-wrap: anywhere; }
+.spa-contact > svg { flex: none; }
+@media (hover: hover) { .spa-contact:hover { text-decoration: underline; text-underline-offset: 3px; } }
 
-  --spa-hero: radial-gradient(120% 140% at 100% 0%, rgba(124, 188, 194, 0.18) 0%, rgba(124, 188, 194, 0) 55%),
-              linear-gradient(135deg, #182221 0%, #151b1a 60%, #1f1c16 100%);
-  --spa-lumiere-1: rgba(124, 188, 194, 0.22);
-  --spa-lumiere-1-fin: rgba(124, 188, 194, 0);
-  --spa-lumiere-2: rgba(157, 192, 147, 0.13);
-  --spa-lumiere-2-fin: rgba(157, 192, 147, 0);
-  --spa-gift: linear-gradient(135deg, #2a2418 0%, #1e1b14 100%);
-  --spa-shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 8px 24px rgba(0, 0, 0, 0.25);
-  --spa-shadow-lift: 0 2px 8px rgba(0, 0, 0, 0.35), 0 18px 44px rgba(0, 0, 0, 0.45);
-  --spa-focus: 0 0 0 3px rgba(124, 188, 194, 0.45);
-  --spa-scrim: rgba(4, 8, 8, 0.6);
+/* Au-dessus d'une liste : ses filtres, puis le champ de recherche. */
+.spa-barre { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 24px; min-width: 0; padding-bottom: 16px; }
+.spa-barre > :first-child { flex: 1 1 0; min-width: 0; }
+.spa-barre > .spa-recherche { flex: 0 1 320px; min-width: 0; }
+@container spa (max-width: 559.98px) {
+  .spa-barre { flex-wrap: nowrap; gap: 12px; }
+  .spa-barre > :first-child { flex: 0 1 auto; max-width: 46%; }
+  .spa-barre > .spa-recherche { flex: 1 1 0; }
 }
 
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) .spa {
-    --spa-bg: #111615;
-    --spa-surface: #182020;
-    --spa-surface2: #1c2524;
-    --spa-sunken: #141b1a;
-    --spa-line: #2a3533;
-    --spa-line2: #35423f;
-    --rule-soft: var(--spa-line);
-    --spa-ink: #e6ece9;
-    --spa-ink2: #adbab5;
-    --spa-ink3: #8d9a95;
-    --spa-mizu: #7cbcc2;
-    --spa-mizu-strong: #9ad0d5;
-    --spa-mizu-soft: #1b3235;
-    --spa-on-mizu: #0d1716;
-    --spa-matcha: #9dc093;
-    --spa-matcha-soft: #1f2d1d;
-    --spa-sakura: #e39aa0;
-    --spa-sakura-soft: #3a2326;
-    --spa-kin: #d7b577;
-    --spa-kin-soft: #30281a;
-    --spa-kin-line: #5c4a2a;
-    --spa-hero: radial-gradient(120% 140% at 100% 0%, rgba(124, 188, 194, 0.18) 0%, rgba(124, 188, 194, 0) 55%),
-                linear-gradient(135deg, #182221 0%, #151b1a 60%, #1f1c16 100%);
-    --spa-lumiere-1: rgba(124, 188, 194, 0.22);
-    --spa-lumiere-1-fin: rgba(124, 188, 194, 0);
-    --spa-lumiere-2: rgba(157, 192, 147, 0.13);
-    --spa-lumiere-2-fin: rgba(157, 192, 147, 0);
-    --spa-gift: linear-gradient(135deg, #2a2418 0%, #1e1b14 100%);
-    --spa-shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 8px 24px rgba(0, 0, 0, 0.25);
-    --spa-shadow-lift: 0 2px 8px rgba(0, 0, 0, 0.35), 0 18px 44px rgba(0, 0, 0, 0.45);
-    --spa-focus: 0 0 0 3px rgba(124, 188, 194, 0.45);
-    --spa-scrim: rgba(4, 8, 8, 0.6);
-  }
+/* Une adresse ou un téléphone relié à l'app : son état, son nom, ses gestes. */
+.spa-liaisons { display: flex; flex-direction: column; gap: 28px; min-width: 0; }
+.spa-liaison { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 8px 28px; min-width: 0; }
+.spa-liaison-texte { display: flex; flex: 1 1 340px; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; }
+.spa-liaison-texte > b { color: var(--text); font-size: var(--t3); font-weight: var(--g3); line-height: 1.35; overflow-wrap: anywhere; }
+.spa-liaison-texte > form { width: 100%; }
+.spa-liaison-gestes { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; min-width: 0; }
+.spa-etapes { margin: 6px 0 0; padding-left: 20px; color: var(--text); font-size: var(--t2); line-height: 1.7; }
+
+/* Ce qui manque encore avant d'ouvrir la réservation. */
+.spa-reste { display: flex; flex-wrap: wrap; gap: 4px 24px; margin: 6px 0 0; padding: 0; list-style: none; }
+.spa-reste > li { display: inline-flex; align-items: center; gap: 7px; min-height: 28px; color: var(--text2); font-size: var(--t2); }
+.spa-reste > li > svg { flex: none; opacity: 0.25; }
+.spa-reste > [data-fait] { color: var(--text); }
+.spa-reste > [data-fait] > svg { opacity: 1; color: var(--success-text); }
+
+/* Sous la liste des prochains soins, dans le bandeau blanc : les anniversaires
+   et les bons, chacun ouvre sa liste. */
+.spa-reperes { display: flex; flex-wrap: wrap; gap: 0 22px; margin-top: auto; }
+.spa-reperes > button { min-height: 36px; padding: 0; border: 0; border-radius: 0; background: transparent; color: var(--lien); font: inherit; font-size: var(--t2); font-weight: var(--g3); text-align: left; cursor: pointer; }
+@media (hover: hover) { .spa-reperes > button:hover { text-decoration: underline; text-underline-offset: 3px; } }
+.spa-reperes > button:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+
+/* Une ligne touchable : le repère (l'heure), le texte, puis l'état. */
+.spa-ligne { display: grid; grid-template-columns: 58px minmax(0, 1fr); gap: 2px 14px; align-items: center; width: 100%; min-width: 0; min-height: 60px; padding-block: 9px; box-sizing: border-box; border: 0; border-radius: 0; background: transparent; color: var(--text); font-family: var(--font); font-size: var(--t2); line-height: 1.35; text-align: left; }
+button.spa-ligne { cursor: pointer; }
+.spa-ligne--sans-repere { grid-template-columns: minmax(0, 1fr); }
+.spa-ligne-heure { display: flex; flex-direction: column; gap: 1px; font-family: var(--font-num); font-variant-numeric: tabular-nums; }
+.spa-ligne-heure > :first-child { font-size: var(--t4); line-height: 1.15; }
+.spa-ligne-heure > :nth-child(2) { color: var(--text2); font-size: var(--t2); }
+.spa-ligne-corps { display: flex; flex-direction: column; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+.spa-ligne-nom { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: calc(var(--t2) + 1px); font-weight: var(--g3); }
+.spa-ligne-nom > svg { flex: none; color: var(--danger-text); }
+.spa-ligne-detail { color: var(--text2); }
+.spa-ligne-fin { grid-column: 2; min-width: 0; }
+.spa-ligne--sans-repere > .spa-ligne-fin { grid-column: 1; }
+.spa-ligne[data-clos] .spa-ligne-nom { color: var(--text2); text-decoration: line-through; text-decoration-thickness: 1px; }
+@media (hover: hover) { button.spa-ligne:hover .spa-ligne-nom > :first-child { text-decoration: underline; text-underline-offset: 3px; } }
+button.spa-ligne:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
+@container spa (min-width: 560px) {
+  .spa-ligne { grid-template-columns: 78px minmax(0, 1fr) auto; column-gap: 20px; }
+  .spa-ligne--sans-repere { grid-template-columns: minmax(0, 1fr) auto; }
+  .spa-ligne-fin, .spa-ligne--sans-repere > .spa-ligne-fin { grid-column: auto; }
+}
+/* La fenêtre du spa n'est pas dans le conteneur : même rangement par la
+   largeur de l'écran. */
+@media (min-width: 640px) {
+  .spa-fenetre .spa-ligne { grid-template-columns: 78px minmax(0, 1fr) auto; column-gap: 20px; }
+  .spa-fenetre .spa-ligne--sans-repere { grid-template-columns: minmax(0, 1fr) auto; }
+  .spa-fenetre .spa-ligne-fin { grid-column: auto !important; }
 }
 
-/* ── Champs ─────────────────────────────────────────────────────────────── */
-.spa input::placeholder,
-.spa textarea::placeholder {
-  color: var(--spa-ink3);
-  opacity: 1;
+/* Un client : le nom et son contact, ses séances, son anniversaire. */
+.spa-client { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 16px; }
+.spa-client > .spa-client-suite { grid-column: 1; color: var(--text2); }
+.spa-client > .spa-client-signes { grid-row: 1; grid-column: 2; display: inline-flex; align-items: center; gap: 8px; color: var(--text2); }
+.spa-client-signes > [data-sante] { color: var(--danger-text); }
+.spa-client[data-archive] { color: var(--text2); }
+@container spa (min-width: 760px) {
+  .spa-client { grid-template-columns: minmax(0, 5fr) minmax(0, 4fr) minmax(0, 3fr) 48px; gap: 20px; }
+  .spa-client > .spa-client-suite { grid-column: auto; }
+  .spa-client > .spa-client-signes { grid-row: auto; grid-column: 4; justify-content: flex-end; }
 }
 
-.spa input:focus,
-.spa textarea:focus,
-.spa select:focus {
-  outline: none;
-  border-color: var(--spa-mizu) !important;
-  box-shadow: var(--spa-focus);
+/* ── Agenda ────────────────────────────────────────────────────────────── */
+.spa-agenda { display: flex; flex-direction: column; min-width: 0; padding-top: 16px; }
+.spa-agenda .periode { padding-bottom: 12px; }
+.spa-agenda-resume { color: var(--text2); font-size: var(--t2); }
+.spa-agenda-vue { margin-left: auto; }
+
+/* La semaine : sept jours sur un seul fond, le jour ouvert souligné. Second
+   ton : la première bande de la journée, blanche, la touche. */
+.spa-semaine { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); min-width: 0; margin-inline: calc(-1 * var(--debord, 0px)); }
+.spa-semaine > button { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; min-width: 0; min-height: 74px; margin: 0; padding: 10px 14px; border: 0; border-radius: 0; background: var(--ton-doux); color: var(--text2); font-family: var(--font); font-size: var(--t2); line-height: 1.25; text-align: left; cursor: pointer; }
+.spa-semaine > button:first-child { padding-left: max(14px, var(--debord, 14px)); }
+.spa-semaine > button:last-child { padding-right: max(14px, var(--debord, 14px)); }
+.spa-jour { display: inline-flex; align-items: baseline; gap: 6px; padding-bottom: 4px; }
+.spa-jour > b { color: var(--text); font-family: var(--font-num); font-size: var(--t4); font-weight: var(--g-chiffre); font-variant-numeric: tabular-nums; }
+.spa-semaine > [data-aujourdhui] .spa-jour > span { color: var(--text); font-weight: var(--g3); }
+.spa-semaine > [aria-pressed="true"] .spa-jour { box-shadow: inset 0 -3px 0 var(--accent-encre); color: var(--text); font-weight: var(--g3); }
+@media (hover: hover) { .spa-semaine > button:hover .spa-jour > span { color: var(--text); } }
+.spa-semaine > button:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
+@container spa (max-width: 559.98px) {
+  .spa-semaine > button, .spa-semaine > :is(button:first-child, button:last-child) { align-items: center; min-height: 66px; padding: 8px 2px; }
+  .spa-jour { flex-direction: column; align-items: center; gap: 1px; }
+  .spa-jour-soins > span { display: none; }
 }
 
-/* ── Focus clavier : jamais d'élément interactif sans anneau visible ────── */
-.spa button:focus-visible,
-.spa a:focus-visible,
-.spa [role="tab"]:focus-visible,
-.spa label:focus-within {
-  outline: none;
-  box-shadow: var(--spa-focus);
+/* Le planning : une colonne par praticien, une heure par bandeau, un ton sur
+   deux. Seule cette zone défile à l'horizontale. */
+.spa-planning { min-width: 0; margin-inline: calc(-1 * var(--debord, 0px)); padding-top: 18px; overflow-x: auto; overflow-y: hidden; }
+.spa-planning-grille { display: grid; grid-template-columns: calc(56px + var(--debord, 0px)) repeat(var(--colonnes, 1), minmax(200px, 1fr)); }
+.spa-praticien { min-width: 0; padding: 0 14px 10px; }
+.spa-praticien > b { display: block; overflow: hidden; font-size: calc(var(--t2) + 1px); font-weight: var(--g3); text-overflow: ellipsis; white-space: nowrap; }
+.spa-praticien > span { display: block; color: var(--text2); font-size: var(--t2); }
+.spa-colonne { position: relative; min-width: 0; }
+.spa-heure { position: absolute; right: 12px; color: var(--text2); font-family: var(--font-num); font-size: var(--t2); font-variant-numeric: tabular-nums; line-height: 1; }
+.spa-heure--maintenant { z-index: 3; padding-block: 2px; background: var(--bg); color: var(--danger-text); font-weight: var(--g3); }
+.spa-case-heure { position: absolute; right: 0; left: 0; background: var(--zone); }
+.spa-case-heure[data-doux] { background: var(--ton-doux); }
+.spa-maintenant { position: absolute; right: 0; left: 0; z-index: 3; height: 2px; background: var(--danger-strong); pointer-events: none; }
+/* Un créneau libre : rien d'écrit, le survol et le focus disent son heure. */
+.spa-creneau { position: absolute; right: 0; left: 0; display: flex; align-items: center; min-height: 0 !important; margin: 0; padding: 0 14px; border: 0; border-radius: 0; background: transparent; color: var(--lien); font-family: var(--font); font-size: var(--t2); font-weight: var(--g3); cursor: pointer; }
+.spa-creneau > span { display: inline-flex; align-items: center; gap: 6px; opacity: 0; }
+.spa-creneau:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
+.spa-creneau:focus-visible > span { opacity: 1; }
+@media (hover: hover) {
+  .spa-creneau:hover { background: var(--piste); }
+  .spa-creneau:hover > span { opacity: 1; }
+}
+.spa-rdv { position: absolute; right: 6px; left: 6px; z-index: 2; display: flex; flex-direction: column; align-items: stretch; gap: 1px; min-height: 0 !important; margin: 0; padding: 6px 10px; overflow: hidden; box-sizing: border-box; border: 0; border-radius: var(--r); background: var(--fond, var(--info-bg)); color: var(--text); font-family: var(--font); font-size: var(--t2); line-height: 1.3; text-align: left; cursor: pointer; }
+.spa-rdv > span { min-width: 0; }
+.spa-rdv[data-court] { flex-direction: row; align-items: center; gap: 10px; padding-block: 0; }
+.spa-rdv[data-court] > .spa-rdv-heure { flex: none; }
+.spa-rdv-heure { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; color: var(--text2); font-variant-numeric: tabular-nums; }
+.spa-rdv-nom { display: flex; align-items: center; gap: 6px; font-size: calc(var(--t2) + 1px); font-weight: var(--g3); }
+.spa-rdv-nom > svg { flex: none; color: var(--danger-text); }
+.spa-rdv-nom > span, .spa-rdv-detail, .spa-rdv-heure > * { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.spa-rdv-heure > :first-child { flex: none; }
+.spa-rdv-detail { color: var(--text2); }
+.spa-rdv:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 1px; }
+@media (hover: hover) { .spa-rdv:hover .spa-rdv-nom > span { text-decoration: underline; text-underline-offset: 3px; } }
+
+/* ── Bons cadeaux et carte des soins ───────────────────────────────────── */
+.spa-apercu { min-width: 0; padding: 16px; border-radius: var(--r); background: var(--zone-demi); }
+.spa-bon { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.spa-bon-tete { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 16px; }
+.spa-bon-valeur { font-size: var(--t4); font-weight: var(--g2); line-height: 1.3; overflow-wrap: anywhere; }
+.spa-bon-code { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: var(--t3); letter-spacing: 0.06em; }
+.spa-bon-pied { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; margin-top: auto; min-width: 0; color: var(--text2); font-size: var(--t2); }
+.spa-bon[data-clos] :is(.spa-bon-valeur, .spa-bon-code) { color: var(--text2); }
+.spa-soin { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 16px; align-items: center; min-width: 0; padding-block: 10px; }
+.spa-soin-texte { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; padding: 0; border: 0; border-radius: 0; background: transparent; color: var(--text); font-family: var(--font); font-size: var(--t2); line-height: 1.4; text-align: left; }
+button.spa-soin-texte { cursor: pointer; }
+.spa-soin-texte > b { font-size: calc(var(--t2) + 1px); font-weight: var(--g3); overflow-wrap: anywhere; }
+.spa-soin-texte > span { color: var(--text2); }
+@media (hover: hover) { button.spa-soin-texte:hover > b { text-decoration: underline; text-underline-offset: 3px; } }
+button.spa-soin-texte:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 3px; }
+.spa-soin-duree { color: var(--text2); font-size: var(--t2); white-space: nowrap; }
+.spa-soin-prix { font-family: var(--font-num); font-size: var(--t3); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.spa-soin-duree { grid-row: 2; grid-column: 1; }
+.spa-soin-prix { grid-row: 1; grid-column: 2; text-align: right; }
+.spa-soin-geste { grid-row: 2; grid-column: 2; text-align: right; }
+@container spa (min-width: 760px) {
+  .spa-soin { grid-template-columns: minmax(0, 1fr) 150px 110px 96px; gap: 20px; }
+  .spa-soin > * { grid-row: auto !important; grid-column: auto !important; }
 }
 
-/* ── Cartes cliquables : l'ombre se lève au survol, sans décaler la mise en
-      page (pas de transform sur les boutons : réservé à la feuille globale) ── */
-.spa .spa-carte-action {
-  transition: box-shadow 220ms ease, border-color 220ms ease, background-color 220ms ease;
+/* ── Fenêtres : en-tête et pied fixes, le corps défile ─────────────────── */
+.spa-fenetre { display: flex; flex-direction: column; max-height: 92vh; overflow: hidden; box-sizing: border-box; border-radius: var(--r-xl); background: var(--surface); color: var(--text); box-shadow: var(--sh-lg); }
+.spa-fenetre-voile--volet { justify-content: flex-end !important; align-items: stretch !important; padding: 0 !important; }
+.spa-fenetre--volet { max-height: none; height: 100%; border-radius: 0; animation: spa-volet var(--mvt-3) var(--courbe) backwards; }
+@keyframes spa-volet { from { opacity: 0; transform: translateX(var(--mvt-trajet, 16px)); } }
+.spa-fenetre-tete { display: flex; flex: none; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 18px 12px 12px 22px; }
+.spa-fenetre-tete > .picto { margin-top: -7px; }
+.spa-fenetre-titre { margin: 0; font-size: var(--t4); font-weight: var(--g3); line-height: 1.25; overflow-wrap: anywhere; }
+.spa-fenetre-sous { margin: 2px 0 0; color: var(--text2); font-size: var(--t2); line-height: 1.4; }
+.spa-fenetre-corps { display: flex; flex: 1 1 auto; flex-direction: column; gap: 20px; min-height: 0; padding: 6px 22px 22px; overflow-y: auto; }
+.spa-fenetre-pied { display: flex; flex: none; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px 10px; padding: 12px 22px; background: var(--zone-demi); }
+.spa-fenetre-corps section { min-width: 0; }
+@media (max-width: 767.98px) {
+  .spa-fenetre.modal-full { padding-bottom: env(safe-area-inset-bottom) !important; overflow: hidden !important; }
+  .spa-fenetre.modal-sheet { padding-bottom: env(safe-area-inset-bottom) !important; }
+  .spa-fenetre-tete { padding: 14px 8px 10px 18px; }
+  .spa-fenetre-corps { padding-inline: 18px; }
+  .spa-fenetre-pied { padding: 10px 18px; }
+  .spa-fenetre-pied > .spa-recap { flex-basis: 100%; }
 }
 
-@media (hover: hover) and (pointer: fine) {
-  .spa .spa-carte-action:hover {
-    box-shadow: var(--spa-shadow-lift);
-    border-color: var(--spa-line2) !important;
-  }
-  .spa .spa-creneau-libre:hover {
-    background: var(--spa-mizu-soft) !important;
-  }
-  .spa .spa-creneau-libre:hover .spa-creneau-plus {
-    opacity: 1;
-  }
-}
+/* Trois chiffres d'une fiche : séances, dernière visite, soin favori. */
+.spa-chiffres { display: flex; flex-wrap: wrap; gap: 12px 36px; }
+.spa-chiffres > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.spa-chiffres b { font-size: var(--t4); font-weight: var(--g2); line-height: 1.2; overflow-wrap: anywhere; }
+.spa-chiffres span { color: var(--text2); font-size: var(--t2); }
 
-.spa .spa-creneau-plus {
-  opacity: 0;
-  transition: opacity 200ms ease;
-}
+/* Où en est le soin : prévu, confirmé, terminé. */
+.spa-parcours { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 26px; margin: 0; padding: 0; list-style: none; }
+.spa-parcours > li { display: inline-flex; align-items: center; gap: 7px; min-height: 32px; color: var(--text2); font-size: var(--t2); }
+.spa-parcours > [data-fait] { color: var(--text); font-weight: var(--g3); }
+.spa-parcours > [data-fait] > svg { color: var(--success-text); }
 
-/* ── Défilement horizontal discret (onglets, planning, filtres) ─────────── */
-.spa .spa-defile {
-  overflow-x: auto;
-  scrollbar-width: none;
-  -webkit-overflow-scrolling: touch;
-}
-.spa .spa-defile::-webkit-scrollbar { display: none; }
+/* Une séance : la date, puis son compte rendu quand on l'ouvre. */
+.spa-seance { margin: 0; }
+.spa-seance > .spa-ligne > svg { flex: none; color: var(--text2); transition: transform var(--mvt-1) var(--courbe); }
+.spa-seance > [aria-expanded="true"] > svg { transform: rotate(90deg); }
+.spa-seance-details { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 12px 24px; padding: 2px 0 14px; }
+.spa-seance-details > div { min-width: 0; font-size: var(--t2); line-height: 1.5; overflow-wrap: anywhere; }
+.spa-seance-details b { display: block; color: var(--text2); font-weight: var(--g2); }
 
-/* ── Entrées douces ─────────────────────────────────────────────────────── */
-@keyframes spa-apparition {
-  from { opacity: 0; transform: translateY(6px); }
-  to   { opacity: 1; transform: translateY(0); }
-}
-@keyframes spa-voile {
-  from { opacity: 0; }
-  to   { opacity: 1; }
-}
-@keyframes spa-tiroir {
-  from { opacity: 0; transform: translateX(24px); }
-  to   { opacity: 1; transform: translateX(0); }
-}
-/* Bandeau d'accueil : deux lueurs douces (eau, matcha) qui dérivent
-   lentement sous le texte. Seul transform est animé : calculé par la carte
-   graphique, fluide sur iPhone, iPad, Android et ordinateur, sans repeindre
-   la page. La couche déborde largement du bandeau (inset négatif) pour que
-   son bord ne soit jamais visible pendant le déplacement. */
-@keyframes spa-lumiere {
-  0%   { transform: translate3d(-5%, -3%, 0) rotate(0deg) scale(1); }
-  50%  { transform: translate3d(3%, 4%, 0) rotate(6deg) scale(1.06); }
-  100% { transform: translate3d(6%, -2%, 0) rotate(-4deg) scale(1); }
-}
+/* Choix d'un soin, d'un jour, d'une heure : des touches jointives. */
+.spa-fenetre .touches > button { font-size: var(--t2) !important; }
+.spa-choix-soin { display: flex; flex-direction: column; align-items: flex-start; justify-content: space-between; gap: 6px; text-align: left; }
+.spa-choix-soin > span + span { display: flex; justify-content: space-between; gap: 10px; width: 100%; color: var(--text2); font-weight: var(--g1); }
+.spa-choix-jour { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.spa-choix-jour > b { font-family: var(--font-num); font-size: var(--t4); font-weight: var(--g-chiffre); }
+.spa-choix-jour > span { font-weight: var(--g2); }
+.spa-jours { --n: 7; }
+@media (max-width: 559.98px) { .spa-jours > .spa-choix-jour { padding-inline: 2px !important; } .spa-jours > .spa-choix-jour > span { font-size: 12px; } }
+.spa-rang { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 22px; min-width: 0; margin-top: 12px; }
+.spa-rang-nom { color: var(--text2); font-size: var(--t2); }
+.spa-heures > button { min-height: 44px !important; padding: 6px 4px !important; font-variant-numeric: tabular-nums; }
+.spa-heures > [data-pris] { --case-fond: var(--piste); color: var(--text2) !important; text-decoration: line-through; }
+.spa-recap { flex: 1 1 220px; min-width: 0; margin-right: auto; color: var(--text2); font-size: var(--t2); line-height: 1.4; }
+.spa-recap > b { display: block; color: var(--text); font-weight: var(--g3); }
 
-.spa .spa-apparition { animation: spa-apparition 260ms ease both; }
-.spa .spa-voile { animation: spa-voile 200ms ease both; }
-.spa .spa-tiroir { animation: spa-tiroir 280ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
-.spa .spa-lumiere {
-  position: absolute;
-  inset: -45%;
-  pointer-events: none;
-  background:
-    radial-gradient(28% 34% at 34% 42%, var(--spa-lumiere-1) 0%, var(--spa-lumiere-1-fin) 100%),
-    radial-gradient(24% 30% at 64% 58%, var(--spa-lumiere-2) 0%, var(--spa-lumiere-2-fin) 100%);
-  transform-origin: 50% 50%;
-  animation: spa-lumiere 22s ease-in-out infinite alternate;
-  will-change: transform;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .spa .spa-apparition,
-  .spa .spa-voile,
-  .spa .spa-tiroir,
-  .spa .spa-lumiere {
-    animation: none;
-  }
-  .spa .spa-carte-action { transition: none; }
-}
-
-/* ── Planning : lignes d'heures ─────────────────────────────────────────── */
-.spa .spa-grille-heures {
-  background-image: repeating-linear-gradient(
-    to bottom,
-    var(--spa-line) 0,
-    var(--spa-line) 1px,
-    transparent 1px,
-    transparent var(--spa-pas-heure, 66px)
-  );
-}
-
-/* Fiche client : les trois chiffres (séances, dernière visite, soin favori).
-   Sur téléphone, trois colonnes laissent ~80 px par case : « 19 septembre »
-   ou un nom de soin ne tiennent pas. Deux colonnes, le soin favori en
-   pleine largeur dessous. */
-.spa-chiffres { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-@media (max-width: 560px) {
-  .spa-chiffres { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .spa-chiffres > :last-child { grid-column: 1 / -1; }
-}
-
-/* Icône d'un bouton ou d'un lien : jamais écrasée quand la place manque
-   (elle se réduisait à un point à côté de « Nouveau client » sur téléphone). */
-.spa button > svg,
-.spa a > svg { flex-shrink: 0; }
-
-/* Lot 6b (plan 15/20) : au doigt, chaque commande du spa offre une cible de
-   44 px (onglets, flèches des jours, Planning et Liste, liens). La souris
-   garde les tailles du système du spa. Les créneaux de l'agenda grandissent
-   par le pas de l'agenda (AgendaSpa.jsx, 1,5 px par minute au doigt). */
-@media (pointer: coarse) {
-  .spa button,
-  .spa [role="tab"],
-  .spa a[href] {
-    min-height: 44px !important;
-  }
-  .spa .spa-fleche-jour {
-    min-width: 44px !important;
-  }
-}
+/* ── E-mails : ce qu'on écrit à gauche, ce que le client reçoit à droite ── */
+.spa-deux { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 24px 40px; align-items: start; min-width: 0; }
+.spa-colonne-champs { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.spa-jauge { height: 8px; max-width: 420px; margin-top: 10px; overflow: hidden; border-radius: 4px; background: var(--piste); }
+.spa-jauge > span { display: block; height: 100%; background: var(--serie-1); }
+.spa-gestes-fin { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px 10px; }

@@ -12,11 +12,13 @@ export const UNITES_REC = ['g', 'kg', 'ml', 'L', 'pcs', 'cs', 'cc', 'pincée'];
 // Retourne null si incompatibles (ex: g <-> ml, ou g <-> pcs)
 export const convertFactor = (from, to) => {
   if (!from || !to || from === to) return 1;
-  // Familles : poids (g/kg), volume (ml/L), unitaire (pcs/cs/cc/pincée)
+  // Familles : poids (g/kg), volume (ml/L), pièce (trois écritures), et le reste (cs/cc/pincée)
   const weights = { g: 1, kg: 1000 };
   const volumes = { ml: 1, L: 1000, cl: 10 };
+  const pieces = { pcs: 1, pce: 1, 'pièce': 1 };
   if (weights[from] && weights[to]) return weights[from] / weights[to];
   if (volumes[from] && volumes[to]) return volumes[from] / volumes[to];
+  if (pieces[from] && pieces[to]) return 1;
   return null; // incompatibles, on ne convertit pas
 };
 

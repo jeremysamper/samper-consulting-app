@@ -1,7 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+import { Plus } from 'lucide-react';
 import { Btn } from '../../components/ui/index.jsx';
 import EcranTache from '../../components/parcours/EcranTache.jsx';
 import { ECRAN_ACCUEIL, useEcranModule } from '../../components/parcours/useEcranModule.js';
+import { usePageActive } from '../../components/parcours/pageActive.js';
 import RechercheFiches from '../recettes/RechercheFiches.jsx';
 import ReservationForm from './ReservationForm.jsx';
 import ReservationDetailModal from './ReservationDetailModal.jsx';
@@ -13,10 +15,12 @@ import DemandesEnLigne from './DemandesEnLigne.jsx';
 import { peutGererReservations } from './gardeEnLigne.js';
 import ClientsResa from './ClientsResa.jsx';
 import { useReservationsJour } from './useReservationsJour.js';
+import { useReservations } from '../../hooks/useReservations.js';
+import { notify } from '../../components/toast/index.js';
+import { useDemandeEcran } from '../../services/demandeEcran.js';
 import { removeStorageKeys } from '../../utils/storage.js';
 import { zurichToday } from '../../utils/zurichTime.js';
 // Le champ de recherche reprend celui de Cartes & Recettes (.rc-recherche).
-import '../recettes/recettes.css';
 import './reservations.css';
 import BoutonRegler from '../../components/ui/BoutonRegler.jsx';
 
@@ -37,20 +41,13 @@ const CLE_MODE_SERVICE = 'sc_resa_mode_service';
 // Réglages de la réservation en ligne : la direction (gardeEnLigne.js). Ils
 // vivent dans la page des réglages, section 'reservation_en_ligne'.
 
-// Écrans ouverts depuis la barre. Le planning est l'écran d'arrivée : il n'a
-// pas d'en-tête de tâche.
-const TITRES_ECRAN = {
-  plan: 'Organiser mes réservations',
-  clients: 'Les clients',
-};
-
 // ─────────────────────────────────────────────────────────────────────────────
 // Depuis le 17.11.2026 (décision de Jérémy), le module s'ouvre sur le planning
 // des réservations, avec la barre de Cartes & Recettes en tête : le champ de
-// recherche, puis « Je réserve une table » (action principale, droit gérer),
-// « Organiser mes réservations » et « Les clients ». Plus d'accueil à tuiles
+// recherche, puis « Nouvelle réservation » (action principale, droit gérer),
+// « Plan du jour » et « Clients ». Plus d'accueil à tuiles
 // ni de repères du jour. Une recherche montre ses résultats à la place du
-// planning ; la vider rend le planning. Organiser et Les clients restent des
+// planning ; la vider rend le planning. Plan du jour et Clients restent des
 // écrans de tâche : Retour, Échap et le geste retour ramènent au planning.
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -96,22 +93,22 @@ export default function Previsions({ user, etablissement }) {
   const aujourdhui = zurichToday();
 
   // Échap sur un écran de tâche ramène au planning (useEcranModule), sauf
-  // quand une fenêtre du module est ouverte par-dessus : formulaire, fiche,
-  // fiche de table, gestion des salles. Elles ne sont pas des Fenetre : on les
-  // reconnaît à leur couche de retour (useBackLayer, en tête de l'historique)
-  // ou à leur voile fixe posé dans <main>. Échap n'y fait alors rien. Phase de
+  // quand le module a quelque chose d'ouvert par-dessus : une fenêtre s'en
+  // charge elle-même, le formulaire plein écran du téléphone se reconnaît à sa
+  // couche de retour (useBackLayer, en tête de l'historique). Phase de
   // capture : passe avant useEcranModule, qui laisse la main à un Échap déjà
   // traité.
+  const pageActive = usePageActive();
   useEffect(() => {
-    if (surPlanning) return undefined;
+    if (!pageActive || surPlanning) return undefined;
     const echap = (e) => {
       if (e.key !== 'Escape' || e.defaultPrevented) return;
       const calque = window.history.state?.layer;
-      if ((calque && calque !== 'reservations-ecran') || document.querySelector('main [style*="position: fixed"]')) e.preventDefault();
+      if (calque && calque !== 'reservations-ecran') e.preventDefault();
     };
     document.addEventListener('keydown', echap, true);
     return () => document.removeEventListener('keydown', echap, true);
-  }, [surPlanning]);
+  }, [surPlanning, pageActive]);
 
   // Fait relire les vues (semaine ou jour, via refreshKey) et rien d'autre : le
   // formulaire se ferme lui-même s'il est encore ouvert. Le fermer ici cassait
@@ -128,45 +125,50 @@ export default function Previsions({ user, etablissement }) {
     setSelectedDate(date);
   }
 
-  const etatEcran = {
-    clients: <>le fichier, rempli par les réservations</>,
-  };
+  // Réservation demandée par une autre page (accueil de l'espace Salle) : son
+  // jour s'ouvre dans le planning, sa fiche par-dessus, relue en entier.
+  const { findById } = useReservations(etablissement?.id);
+  const servirDemande = useCallback(async (d) => {
+    if (!d?.resaId) return;
+    const { data, error } = await findById(d.resaId);
+    if (error) { notify(error, 'error'); return; }
+    setRecherche('');
+    setSelectedDate(data.date_service);
+    setResaTrouvee(data);
+  }, [findById]);
+  useDemandeEcran('previsions', servirDemande);
+
   const enRecherche = recherche.trim() !== '';
 
   return (
     <section style={{ position: 'relative', minHeight: '100%' }}>
       {/* Bannière si pas d'établissement */}
       {!etabId && (
-        <div style={{
-          marginTop: 12, padding: '10px 0 10px 12px',   borderLeft: '2px solid var(--warning-bd)',
-          color: 'var(--warning-text)', fontSize: 'var(--t2)', fontFamily: 'var(--font)',
-        }}>
-          Aucun établissement sélectionné. Sélectionnez un établissement avant de saisir des réservations.
-        </div>
+        <p className="phrase" data-ton="warning" role="alert">
+          Choisissez un établissement avant de saisir des réservations.
+        </p>
       )}
 
-      {/* ── La barre : le champ d'abord, puis l'action principale et les
-             écrans du module. Le conteneur ne porte que la barre : les vues
+      {/* ── La barre : le champ d'abord, puis les écrans du module et l'action
+             principale au bout (à côté du champ au téléphone). Le conteneur ne porte que la barre : les vues
              et leurs fenêtres fixes restent hors de lui. ── */}
       {etabId && surPlanning && (
         <div className="resa-page no-print">
           <div className="resa-tete">
             <RechercheFiches value={recherche} onChange={setRecherche} placeholder="Nom ou téléphone" />
             <div className="module-actions resa-actions">
-              {canEdit && <Btn variant="primary" onClick={() => setShowForm(true)}>Je réserve une table</Btn>}
-              <Btn onClick={() => setEcran('plan')} title="Le jour d'aujourd'hui sur le plan de salle">Organiser mes réservations</Btn>
-              <Btn onClick={() => setEcran('clients')}>Les clients</Btn>
+              <Btn onClick={() => setEcran('plan')} title="Le jour d'aujourd'hui sur le plan de salle">Plan du jour</Btn>
+              <Btn onClick={() => setEcran('clients')}>Clients</Btn>
               {/* Réservation en ligne, plan de salle : Réglages > Réservations
                   (plan 15, lot 2), pour la direction. */}
               <BoutonRegler section="reservation_en_ligne" user={user} etablissement={etablissement} />
+              {canEdit && <Btn variant="primary" className="resa-principal" onClick={() => setShowForm(true)}><Plus size={18} strokeWidth={1.75} aria-hidden="true" /><span>Nouvelle réservation</span></Btn>}
             </div>
           </div>
         </div>
       )}
 
-      {etabId && !surPlanning && (
-        <EcranTache titre={TITRES_ECRAN[ecran]} etat={etatEcran[ecran] || null} onRetour={retourAccueil} />
-      )}
+      {etabId && ecran === 'clients' && <EcranTache titre="Clients" onRetour={retourAccueil} />}
 
       {/* ── Le planning : la semaine, puis le jour ; les demandes venues du
              site en tête, pour qui peut les traiter. Une recherche montre ses
@@ -205,20 +207,22 @@ export default function Previsions({ user, etablissement }) {
             <PrevisionCouverts etablissement={etablissement} refreshKey={refreshKey} />
           )}
           {!enRecherche && selectedDate && (
-            <VueJour
-              etablissementId={etabId}
-              date={selectedDate}
-              onBack={() => setSelectedDate(null)}
-              onResaUpdated={() => setRefreshKey((k) => k + 1)}
-              refreshKey={refreshKey}
-              canEdit={canEdit}
-              boutonNouvelle={false}
-            />
+            <div className="resa-un-jour">
+              <VueJour
+                etablissementId={etabId}
+                date={selectedDate}
+                onBack={() => setSelectedDate(null)}
+                retour="Retour à la semaine"
+                onResaUpdated={() => setRefreshKey((k) => k + 1)}
+                refreshKey={refreshKey}
+                canEdit={canEdit}
+              />
+            </div>
           )}
         </>
       )}
 
-      {/* ── Organiser mes réservations : le jour d'aujourd'hui, ouvert sur
+      {/* ── Plan du jour : le jour d'aujourd'hui, ouvert sur
              le plan, pour poser chaque réservation sur sa table. ── */}
       {etabId && ecran === 'plan' && (
         <VueJour
@@ -226,6 +230,7 @@ export default function Previsions({ user, etablissement }) {
           date={aujourdhui}
           vueInitiale="plan"
           compact
+          onBack={retourAccueil}
           onResaUpdated={() => setRefreshKey((k) => k + 1)}
           refreshKey={refreshKey}
           canEdit={canEdit}
@@ -247,7 +252,7 @@ export default function Previsions({ user, etablissement }) {
             Sélectionnez un établissement
           </div>
           <div style={{ fontSize: 'var(--t2)', color: 'var(--text2)', maxWidth: 300, lineHeight: 1.6 }}>
-            La vue semaine s'affichera une fois un établissement sélectionné.
+            Choisissez un établissement pour voir la semaine.
           </div>
         </div>
       )}

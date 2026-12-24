@@ -1,79 +1,18 @@
 /* ─────────────────────────────────────────────────────────────────────────────
-   Module Notes de frais : mise en page (direction Galet). Les couleurs passent
-   par les jetons d'app.css ; cette feuille règle la grille par la largeur
-   réellement disponible (requête de conteneur). .ndf-page est le conteneur
-   (il ne porte pas la fenêtre de la note, posée dans <body>) ; la grille vit
-   sur .ndf-grille. Téléphone et tablette : les deux sections l'une sous
-   l'autre, « À traiter » d'abord ; dès 900 px de contenu, côte à côte.
+   Module Notes de frais. Bandeaux, listes et lignes viennent d'app.css ; il ne
+   reste ici que la tête du bandeau « À traiter » et la photo du ticket.
    ───────────────────────────────────────────────────────────────────────────── */
 .ndf-page { container-type: inline-size; container-name: ndf; min-width: 0; }
-.ndf-grille { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 
-/* Une seule barre, même au téléphone : la phrase se replie, le bouton reste à sa droite. */
-.ndf-entete { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.ndf-intro { margin: 0; flex: 1 1 0; min-width: 0; font-size: var(--t2); line-height: 1.45; color: var(--text2); }
-.ndf-entete > :last-child { flex: none; }
+/* Le titre et le total à gauche, « Nouvelle note » à droite ; au téléphone, le
+   bouton prend toute la largeur sous le total. */
+.ndf-tete { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 14px 20px; min-width: 0; padding-bottom: 10px; }
+.ndf-tete > :first-child { display: grid; gap: 8px; min-width: 0; }
+.ndf-tete > .ui-btn { margin-right: 0 !important; }
+@container ndf (max-width: 559.98px) { .ndf-tete > .ui-btn { flex: 1 1 100%; } }
 
-.ndf-sections { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); align-items: start; min-width: 0; }
-
-.ndf-tete {
-  display: flex; align-items: flex-end; justify-content: space-between; gap: 12px;
-  padding: 16px 18px 14px; border-bottom: 1px solid var(--rule-soft);
-}
-.ndf-tete-texte { display: flex; align-items: center; gap: 8px; min-width: 0; }
-.ndf-titre { margin: 0; font-size: var(--t3); font-weight: var(--g3); color: var(--text); font-family: var(--font); }
-/* Nombre de notes de la section : une pastille à côté du titre. */
-.ndf-nombre {
-  display: inline-flex; align-items: center; justify-content: center; min-width: 24px; height: 24px; padding: 0 8px;
-  border-radius: var(--r-full); background: var(--piste); color: var(--text2);
-  font-size: var(--t1); font-variant-numeric: tabular-nums; box-sizing: border-box;
-}
-.ndf-total { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; text-align: right; }
-.ndf-total-libelle { font-size: var(--t1); color: var(--text3); }
-.ndf-total-chiffre {
-  font-family: var(--font-num); font-weight: var(--g-chiffre); font-size: var(--t5); line-height: 1;
-  color: var(--text); font-variant-numeric: tabular-nums; white-space: nowrap;
-}
-
-.ndf-liste { display: flex; flex-direction: column; min-width: 0; }
-.ndf-liste > :last-child { border-bottom-width: 0 !important; }
-
-/* Ligne en bouton : transparente, sans rayon, pleine largeur. */
-.ndf-ligne {
-  display: flex; align-items: center; gap: 12px; flex: 1 1 auto; min-width: 0; min-height: var(--ligne-aeree);
-  padding: 8px 14px 8px 18px; background: transparent; border: 0; border-radius: 0;
-  color: var(--text); font-family: var(--font); text-align: left; cursor: pointer;
-}
-.ndf-ligne:hover { background: var(--selection); }
-.ndf-ligne:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-.ndf-ligne-texte { display: flex; flex-direction: column; gap: 2px; flex: 1 1 auto; min-width: 0; }
-.ndf-ligne-titre { font-size: var(--t2); font-weight: var(--g2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ndf-ligne-detail { font-size: var(--t1); color: var(--text3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ndf-ligne-montant {
-  flex: 0 0 auto; font-family: var(--font-num); font-size: var(--t3); color: var(--text);
-  font-variant-numeric: tabular-nums; white-space: nowrap;
-}
-
-.ndf-vignette {
-  flex: 0 0 auto; width: 44px; height: 44px; border-radius: var(--r-sm); overflow: hidden;
-  background: var(--piste); color: var(--text3); display: inline-flex; align-items: center; justify-content: center;
-}
-.ndf-vignette img { width: 100%; height: 100%; object-fit: cover; display: block; }
-
-.ndf-vide {
-  display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
-  padding: 18px; font-size: var(--t2); color: var(--text2);
-}
-.ndf-suite {
-  display: block; width: 100%; padding: 14px 18px; background: transparent; border: 0; border-radius: 0;
-  color: var(--lien); font-family: var(--font); font-size: var(--t2); text-align: left; cursor: pointer;
-}
-.ndf-suite:hover { background: var(--selection); }
-
-@container ndf (min-width: 560px) {
-  .ndf-grille { gap: 24px; }
-  .ndf-total-chiffre { font-size: var(--t6); }
-}
-@container ndf (min-width: 900px) {
-  .ndf-sections { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
-}
+/* La photo du ticket, devant la ligne ; une note sans photo garde la place,
+   sans case, pour que les noms restent alignés. */
+.ndf-photo { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; overflow: hidden; border-radius: var(--r-sm); color: var(--text2); }
+.ndf-photo > img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.ndf-montant { font-family: var(--font-num); font-size: var(--t3); }

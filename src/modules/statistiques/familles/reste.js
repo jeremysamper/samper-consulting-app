@@ -29,7 +29,7 @@ export const familleJournal = {
         { id: 'module', libelle: 'Par module', parts: (p) => compte(p.parModule, MODULES_JOURNAL) },
         { id: 'operation', libelle: 'Par action', parts: (p) => compte(p.parOperation, OPERATIONS_JOURNAL) },
       ],
-      phrase: 'Créations, modifications et suppressions relevées par le journal d\'activité : recettes, produits, pertes, inventaires et corrections de la caisse.',
+      phrase: 'Créations, modifications et suppressions du journal d\'activité.',
     },
   ],
 };
@@ -45,12 +45,12 @@ export const familleSop = {
     {
       id: 'sop.lancees', libelle: 'Exécutions lancées', unite: 'nombre', nature: 'flux',
       valeur: (p) => sauf(p, (x) => x.lancees),
-      phrase: 'Exécutions de procédures commencées, quel que soit leur sort.',
+      phrase: 'Exécutions de procédures commencées.',
     },
     {
       id: 'sop.terminees', libelle: 'Exécutions terminées', unite: 'nombre', nature: 'flux',
       valeur: (p) => sauf(p, (x) => x.terminees),
-      phrase: 'Exécutions validées comme terminées. L\'en-tête des SOP ne compte que les cent dernières exécutions chargées ; ici, toutes.',
+      phrase: 'Exécutions de procédures terminées.',
     },
     {
       id: 'sop.abandonnees', libelle: 'Exécutions abandonnées', unite: 'nombre', nature: 'flux',
@@ -60,7 +60,7 @@ export const familleSop = {
     {
       id: 'sop.etapes', libelle: 'Étapes cochées', unite: 'pct', nature: 'taux',
       valeur: (p) => p.tauxEtapes,
-      phrase: 'Étapes cochées divisées par les étapes des exécutions du pas ; recalculé sur chaque pas.',
+      phrase: 'Étapes cochées divisées par toutes les étapes.',
     },
   ],
 };
@@ -76,12 +76,12 @@ export const familleKds = {
     {
       id: 'kds.terminees', libelle: 'Commandes terminées en cuisine', unite: 'nombre', nature: 'flux',
       valeur: (p) => sauf(p, (x) => x.terminees),
-      phrase: 'Commandes de l\'écran de cuisine terminées, au jour de leur fin.',
+      phrase: 'Commandes terminées sur l\'écran de cuisine.',
     },
     {
       id: 'kds.duree', libelle: 'Durée d\'une commande en cuisine', unite: 'min', nature: 'taux',
       valeur: (p) => p.dureeMoyenne,
-      phrase: 'Minutes entre l\'ouverture du bon et sa fin au passe, en moyenne, la mesure du minuteur d\'un bon ; un bon de la caisse qui tient des suites ne finit qu\'avec la dernière, la durée couvre alors le repas. Le temps de préparation d\'un plat est dans « Préparation et service » ; recalculé sur chaque pas.',
+      phrase: 'Minutes entre l\'ouverture d\'un bon et sa fin au passe, en moyenne. Avec plusieurs services, la durée couvre tout le repas.',
     },
   ],
 };
@@ -101,7 +101,7 @@ export const familleService = {
     {
       id: 'service.envoyes', libelle: 'Plats envoyés en cuisine', unite: 'nombre', nature: 'flux',
       valeur: (p) => sauf(p, (x) => x.envoyees),
-      phrase: 'Lignes de caisse parties en cuisine, au jour de leur envoi ; une ligne compte une fois, quelle que soit sa quantité.',
+      phrase: 'Lignes envoyées en cuisine par la caisse, au jour de l\'envoi.',
     },
     {
       id: 'service.preparation', libelle: 'Temps de préparation d\'un plat', unite: 'min', nature: 'taux',
@@ -109,33 +109,33 @@ export const familleService = {
       // Lu par la tuile sur le total de la période : lignes mesurées sur
       // lignes éligibles, à côté de la durée.
       couverture: (p) => (p ? { mesurees: p.preparationsMesurees, eligibles: p.envoyees } : null),
-      phrase: 'Minutes entre l\'envoi en cuisine et le plat coché au KDS, en moyenne sur les seules lignes qui portent les deux heures ; recalculé sur chaque pas.',
+      phrase: 'Minutes entre l\'envoi en cuisine et le plat prêt au KDS, en moyenne.',
     },
     {
       id: 'service.preparation_mesurees', libelle: 'Plats mesurés jusqu\'au prêt', unite: 'nombre', nature: 'flux',
       valeur: (p) => sauf(p, (x) => x.preparationsMesurees),
-      phrase: 'Lignes envoyées dont la cuisine a coché le plat au KDS ; à lire à côté des plats envoyés.',
+      phrase: 'Plats envoyés et cochés prêts au KDS.',
     },
     {
       id: 'service.preparation_part', libelle: 'Part des plats mesurés jusqu\'au prêt', unite: 'pct', nature: 'taux',
       valeur: (p) => sauf(p, (x) => x.partPreparation),
-      phrase: 'Plats mesurés jusqu\'au prêt divisés par les plats envoyés ; recalculé sur chaque pas.',
+      phrase: 'Plats cochés prêts divisés par les plats envoyés.',
     },
     {
       id: 'service.attente', libelle: 'Attente entre prêt et servi', unite: 'min', nature: 'taux',
       valeur: (p) => sauf(p, (x) => x.attenteMoyenne),
       couverture: (p) => (p ? { mesurees: p.attentesMesurees, eligibles: p.pretes } : null),
-      phrase: 'Minutes entre le plat coché au KDS et le « Servi » confirmé en salle, en moyenne sur les seules lignes qui portent les deux heures. Confirmer « Servi » est facultatif : une ligne sans confirmation reste inconnue ; recalculé sur chaque pas.',
+      phrase: 'Minutes entre le plat prêt et « Servi », en moyenne. Seuls les plats confirmés servis comptent.',
     },
     {
       id: 'service.attente_mesurees', libelle: 'Plats prêts confirmés servis', unite: 'nombre', nature: 'flux',
       valeur: (p) => sauf(p, (x) => x.attentesMesurees),
-      phrase: 'Lignes prêtes dont la salle a confirmé le service avec son heure ; les confirmations d\'avant le 02.12.2026 n\'en ont pas.',
+      phrase: 'Plats prêts confirmés servis par la salle, depuis le 02.12.2026.',
     },
     {
       id: 'service.attente_part', libelle: 'Part des plats prêts confirmés servis', unite: 'pct', nature: 'taux',
       valeur: (p) => sauf(p, (x) => x.partAttente),
-      phrase: 'Plats prêts confirmés servis divisés par les plats prêts ; recalculé sur chaque pas.',
+      phrase: 'Plats confirmés servis divisés par les plats prêts.',
     },
   ],
 };
@@ -151,7 +151,7 @@ export const familleMep = {
     {
       id: 'mep.preparations', libelle: 'Préparations prévues', unite: 'nombre', nature: 'flux',
       valeur: (p) => sauf(p, (x) => x.preparations),
-      phrase: 'Préparations des listes de mise en place, au jour de service de la liste.',
+      phrase: 'Préparations des listes de mise en place, au jour du service.',
     },
     {
       id: 'mep.faites', libelle: 'Préparations faites', unite: 'nombre', nature: 'flux',
@@ -161,7 +161,7 @@ export const familleMep = {
     {
       id: 'mep.taux', libelle: 'Mise en place faite', unite: 'pct', nature: 'taux',
       valeur: (p) => p.taux,
-      phrase: 'Préparations faites divisées par les préparations des listes, comme l\'avancement d\'une liste ; recalculé sur chaque pas.',
+      phrase: 'Préparations faites divisées par les préparations prévues.',
     },
   ],
 };
@@ -186,7 +186,7 @@ export const familleSpa = {
       id: 'spa.soins', libelle: 'Soins réalisés ou prévus', unite: 'nombre', nature: 'flux',
       valeur: (p) => sauf(p, (x) => x.soins),
       ventilations: [parPraticien('soins')],
-      phrase: 'Rendez-vous ni annulés ni absents, au jour du rendez-vous, comme l\'agenda du Spa.',
+      phrase: 'Rendez-vous du Spa, sans les annulés ni les absents.',
     },
     {
       id: 'spa.minutes', libelle: 'Minutes en cabine', unite: 'min', nature: 'flux',
@@ -202,7 +202,7 @@ export const familleSpa = {
     {
       id: 'spa.bons', libelle: 'Bons cadeaux créés', unite: 'nombre', nature: 'flux',
       valeur: (p) => p.bons,
-      phrase: 'Bons cadeaux créés, au jour de leur création. Leur valeur est un texte, pas un montant : elle ne s\'additionne pas.',
+      phrase: 'Nombre de bons cadeaux créés, sans leur valeur.',
     },
   ],
 };
@@ -225,7 +225,7 @@ export const familleCatalogue = {
           .map((x) => ({ cle: x.id, libelle: x.nom || x.id })).sort((a, b) => String(a.libelle).localeCompare(String(b.libelle), 'fr')),
       },
       valeur: (p, id) => p.parProduit?.[id]?.prix ?? null,
-      phrase: 'Dernier prix unitaire relevé pour le produit choisi dans le pas, comme son historique de prix au catalogue ; un prix ne s\'additionne pas.',
+      phrase: 'Dernier prix relevé du produit choisi, par unité.',
     },
   ],
 };

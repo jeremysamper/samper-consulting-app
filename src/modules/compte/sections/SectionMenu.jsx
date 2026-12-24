@@ -5,6 +5,8 @@ import { useShell } from '../../../layouts/ShellContext.js';
 import { useMenuConfig } from '../../../hooks/useMenuConfig.js';
 import { applyNavOrder, useNavOrder } from '../../../hooks/useNavOrder.js';
 import { isModuleActiveForEtab, navItems, regrouperEntreesHotel } from '../../moduleConfig.js';
+import { basculeEspaces } from '../../../utils/espaces.js';
+import { BasculeEspaces, MenuEspacesMaison, MenuEspacesPerso } from './SectionMenuEspaces.jsx';
 import { aplatirMenu, configDepuisEdition, construireMenu, groupesDepuisMenu } from '../../../utils/menuConfig.js';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -29,7 +31,25 @@ function useLibelles() {
   return shell?.getLabelForModule || ((id, label) => label);
 }
 
-export function SectionMenuPerso({ user, etablissement }) {
+// Les quatre espaces allumés ici : leur éditeur, sinon celui des catégories.
+export function SectionMenuPerso(props) {
+  const shell = useShell();
+  if (props.etablissement?.id && shell?.espaces) return <MenuEspacesPerso {...props} />;
+  return <MenuCategoriesPerso {...props} />;
+}
+
+export function SectionMenuMaison(props) {
+  const { maisonBrut } = useMenuConfig({ etabId: props.etablissement?.id, userId: props.user?.id });
+  if (!props.etablissement?.id) return null;
+  return (
+    <>
+      <BasculeEspaces {...props} />
+      {basculeEspaces(maisonBrut) ? <MenuEspacesMaison {...props} /> : <MenuCategoriesMaison {...props} />}
+    </>
+  );
+}
+
+function MenuCategoriesPerso({ user, etablissement }) {
   const shell = useShell();
   const getLabel = useLibelles();
   const { perso, enregistrerPerso } = useMenuConfig({ etabId: etablissement?.id, userId: user?.id });
@@ -64,8 +84,8 @@ export function SectionMenuPerso({ user, etablissement }) {
       intro={(
         <p className="nav-organizer-intro">
           {perso
-            ? "Votre propre menu, pour vous seul dans cet établissement. Il passe avant le menu de l'établissement."
-            : "Vous suivez le menu de l'établissement. Rangez-le à votre façon : ce rangement ne vaudra que pour vous."}
+            ? "Votre menu personnel dans cet établissement."
+            : "Vous utilisez le menu de l'établissement. Changez son ordre pour vous seul."}
           {' '}Le tableau de bord reste en tête.
         </p>
       )}
@@ -73,7 +93,7 @@ export function SectionMenuPerso({ user, etablissement }) {
   );
 }
 
-export function SectionMenuMaison({ user, etablissement }) {
+function MenuCategoriesMaison({ user, etablissement }) {
   const getLabel = useLibelles();
   const { maison, perso, enregistrerMaison } = useMenuConfig({ etabId: etablissement?.id, userId: user?.id });
   const { order: navOrder } = useNavOrder();
@@ -116,8 +136,8 @@ export function SectionMenuMaison({ user, etablissement }) {
       libelleRevenir="Revenir au menu par défaut"
       intro={(
         <p className="nav-organizer-intro">
-          Le menu de toute l'équipe dans cet établissement. Chacun ne voit que les modules auxquels il a droit, et peut ranger son propre menu.
-          {perso ? " Vous avez votre propre menu : il reste tel quel pour vous." : ''}
+          Menu de toute l&apos;équipe. Chacun ne voit que ses modules et peut ranger son menu.
+          {perso ? " Votre menu personnel ne change pas." : ''}
         </p>
       )}
     />

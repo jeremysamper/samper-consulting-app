@@ -1,26 +1,30 @@
 import React from 'react';
 import { ChevronLeft, ChevronRight, GripVertical, Plus, X } from 'lucide-react';
 import { Btn } from '../../../components/ui/index.jsx';
-import { Fenetre, st } from '../../../components/ui/Fenetres.jsx';
+import { Fenetre } from '../../../components/ui/Fenetres.jsx';
 import { useBackLayer } from '../../../hooks/useBackLayer.js';
+import { usePageActive } from '../../../components/parcours/pageActive.js';
+import { fenetreOuverte } from '../../../components/ui/fenetreOuverte.js';
 import { NOMS_TAILLES } from './catalogue.js';
 import { REGISTRE_PAR_ID } from './registre.js';
 import {
-  ajouter, changerTaille, deplacer, deplacerA, estVisible, memeListe, origine, retirer,
+  ajouter, changerTaille, deplacer, deplacerA, estVisible, memeListe, enBandes, origine, retirer,
 } from './dispositionLogique.js';
 import { ChoixRaccourcis, Galerie } from './Galerie.jsx';
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Grille des widgets du tableau de bord, et son mode « Personnaliser ».
+// Widgets du tableau de bord en bandeaux, et leur mode « Personnaliser ».
 //
-// La grille range seule, dans l'ordre de la liste, en comblant les trous
-// (tableau.css : grid-auto-flow dense, deux colonnes au téléphone, quatre
-// ailleurs, deux quand le conteneur passe sous 760 px). Un widget que la garde
-// refuse ne se rend pas et garde sa place dans la liste. Un toucher sur un
-// widget, hors de ses boutons, ouvre son module quand la personne y a droit.
+// Chaque bandeau prend toute la largeur de l'écran, d'un bord à l'autre, dans
+// l'ordre de la liste (enBandes de dispositionLogique.js) : un widget en pleine
+// largeur fait un bandeau à lui seul, les petits et les moyens qui se suivent
+// partagent le même, à parts égales (tableau.css). Un ton par bandeau (nuit,
+// blanc, page, doux) dit où il finit, sans filet ni écart. Un widget que la
+// garde refuse ne se rend pas et garde sa place dans la liste. Un toucher sur
+// un widget, hors de ses boutons, ouvre son module quand la personne y a droit.
 //
 // Mode « Personnaliser » : chaque widget porte une poignée (glisser, ou
-// flèches au clavier), deux flèches, ses tailles en pilules et « Retirer » ;
+// flèches au clavier), deux flèches, ses tailles en mots et « Retirer » ;
 // leur contenu est inerte. Rien n'est enregistré avant « Terminé ». Le geste
 // retour et Échap quittent le mode, en demandant s'il y a des changements.
 // Glisser en Pointer Events, écouteurs posés dans le pointerdown (comme le
@@ -50,10 +54,20 @@ export default function GrilleWidgets({ t, poste, ctx, disposition, enregistrer,
     );
   }
   return (
-    <div className="tdb-grille" data-tdb-disposition={listeGardee ? 'gardee' : 'origine'}>
-      {liste.filter((x) => vu(x.id)).map((x) => <Cellule key={x.id} t={t} item={x} />)}
+    <div className="tdb-bandeaux" data-tdb-disposition={listeGardee ? 'gardee' : 'origine'}>
+      <Bandes liste={liste.filter((x) => vu(x.id))} rendre={(x) => <Cellule key={x.id} t={t} item={x} />} />
     </div>
   );
+}
+
+// Les bandeaux (enBandes) : un widget « pleine largeur » seul sur le sien, les
+// autres côte à côte. data-n dit combien, pour la tablette et le téléphone.
+function Bandes({ liste, rendre }) {
+  return enBandes(liste).map((b) => (
+    <div key={b.items[0].id} className={`tdb-bande tdb-bande--${b.pleine ? 'pleine' : 'rangee'}`} data-n={b.items.length}>
+      {b.items.map(rendre)}
+    </div>
+  ));
 }
 
 function Cellule({ t, item, mode = false, children }) {
@@ -71,6 +85,7 @@ function Cellule({ t, item, mode = false, children }) {
       className={`tdb-widget tdb-widget--${item.taille}${ouvrable ? ' tdb-widget--ouvrable' : ''}${mode ? ' tdb-widget--edition' : ''}`}
       data-widget={item.id}
       data-taille={item.taille}
+      data-ton={item.ton}
       onClick={ouvrable ? surClic : undefined}
     >
       {children}
@@ -125,9 +140,11 @@ function ModePersonnaliser({ t, poste, ctx, vu, disposition, listeDepart, enregi
   // des changements. L'entrée d'historique se repose si la personne reste.
   const demanderSortie = () => { if (change) setConfirmer(true); else onQuitter(); };
   useBackLayer(!confirmer, () => demanderSortie(), `tdb-personnaliser-${retour}`);
+  const pageActive = usePageActive();
   React.useEffect(() => {
+    if (!pageActive) return undefined;
     const echap = (e) => {
-      if (e.key !== 'Escape' || e.defaultPrevented || document.querySelector('[data-fenetre]')) return;
+      if (e.key !== 'Escape' || e.defaultPrevented || fenetreOuverte('[data-fenetre]')) return;
       e.preventDefault();
       demanderSortie();
     };
@@ -198,19 +215,20 @@ function ModePersonnaliser({ t, poste, ctx, vu, disposition, listeDepart, enregi
   return (
     <>
       <div className="tdb-mode-barre" role="toolbar" aria-label="Personnaliser le tableau de bord" data-brouillon={change ? '' : undefined}>
-        <p className="tdb-mode-aide">Glissez un widget par sa poignée, ou utilisez les flèches. Rien n&apos;est enregistré avant « Terminé ».</p>
+        <p className="tdb-mode-aide">Glissez un widget par sa poignée ou utilisez les flèches, puis touchez « Terminé ».</p>
         <div className="tdb-mode-actions">
-          <Btn variant="primary" onClick={() => setGalerie(true)}><Plus size={16} strokeWidth={2} aria-hidden="true" />Ajouter un widget</Btn>
+          <Btn onClick={() => setGalerie(true)}><Plus size={18} strokeWidth={1.75} aria-hidden="true" />Ajouter un widget</Btn>
           <Btn onClick={() => { setBrouillon(null); setRaccourcis(null); setAnnonce({ verbe: 'Disposition d\'origine rétablie' }); }}>Rétablir</Btn>
           <Btn onClick={onQuitter} disabled={enCours}>Annuler</Btn>
-          <Btn onClick={terminer} disabled={enCours}>Terminé</Btn>
+          <Btn variant="primary" onClick={terminer} disabled={enCours}>Terminé</Btn>
         </div>
       </div>
       <p aria-live="polite" style={srOnly}>{annonce && <>{annonce.nom && <><span>{annonce.nom}</span>{' : '}</>}<span>{annonce.verbe}</span></>}</p>
 
-      <div ref={grilleRef} className="tdb-grille tdb-grille--edition" data-tdb-disposition="edition">
+      <div ref={grilleRef} className="tdb-bandeaux tdb-bandeaux--edition" data-tdb-disposition="edition">
         {!visibles.length && <p className="tdb-mode-vide">Aucun widget. « Ajouter un widget » ouvre la galerie.</p>}
-        {visibles.map((x, i) => {
+        <Bandes liste={visibles} rendre={(x) => {
+          const i = visibles.findIndex((y) => y.id === x.id);
           const w = REGISTRE_PAR_ID.get(x.id);
           const classes = [glisse?.id === x.id ? 'est-souleve' : '', glisse?.cible === x.id ? 'est-cible' : ''].filter(Boolean).join(' ');
           return (
@@ -279,7 +297,8 @@ function ModePersonnaliser({ t, poste, ctx, vu, disposition, listeDepart, enregi
               </div>
             </Cellule>
           );
-        })}
+        }}
+        />
       </div>
 
       {galerie && (
@@ -315,8 +334,8 @@ function ModePersonnaliser({ t, poste, ctx, vu, disposition, listeDepart, enregi
           onClose={() => { setConfirmer(false); setRetour((n) => n + 1); }}
           pied={(
             <>
-              <button type="button" style={st.secondaire} onClick={() => { setConfirmer(false); setRetour((n) => n + 1); }}>Continuer</button>
-              <button type="button" style={st.primaire} onClick={() => { setConfirmer(false); onQuitter(); }}>Quitter sans enregistrer</button>
+              <Btn onClick={() => { setConfirmer(false); setRetour((n) => n + 1); }}>Continuer</Btn>
+              <Btn variant="danger" onClick={() => { setConfirmer(false); onQuitter(); }}>Quitter sans enregistrer</Btn>
             </>
           )}
         >

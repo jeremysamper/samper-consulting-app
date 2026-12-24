@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { notify } from '../../components/toast/index.js';
-import { CarteAvant, SegmentedTabs } from '../../components/ui/index.jsx';
-import { BoutonActions } from '../../components/ui/Fenetres.jsx';
-import { useIsMobile } from '../../hooks/useIsMobile.js';
+import { Btn, SegmentedTabs } from '../../components/ui/index.jsx';
+import { BoutonActions, Fenetre, fen, st } from '../../components/ui/Fenetres.jsx';
+import { LigneInterrupteur } from '../roles/Interrupteur.jsx';
 import { useResaClients, nomClient } from '../../hooks/useResaClients.js';
 import { confirmationEffacement, effacerPersonne, exporterPersonne, telechargerExport } from '../../services/personneService.js';
 import { listTicketsClient } from '../../services/caisseService.js';
@@ -72,46 +72,25 @@ const POINT = {
 function Champ({ label, children, aide }) {
   return (
     <label style={{ display: 'flex', flexDirection: 'column', gap: 5, minWidth: 0 }}>
-      <span style={{ fontSize: 'var(--t1)', fontWeight: 'var(--g3)', color: 'var(--text2)' }}>{label}</span>
+      <span style={st.label}>{label}</span>
       {children}
-      {aide && <span style={{ fontSize: 'var(--t1)', color: 'var(--text3)' }}>{aide}</span>}
+      {aide && <span style={st.remarque}>{aide}</span>}
     </label>
   );
 }
 
-const champ = {
-  width: '100%', boxSizing: 'border-box', padding: '10px 12px', minHeight: 44,
-  borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--champ-bord)', borderRadius: 'var(--r)',
-  background: 'var(--surface)', color: 'var(--text)', fontSize: 'var(--t3)', fontFamily: 'var(--font)',
-};
-
-const boutonSecondaire = {
-  minHeight: 44, padding: '8px 14px', borderRadius: 'var(--r-full)',
-  borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--btn-bord)',
-  background: 'var(--btn-fond)', color: 'var(--btn-texte)', fontSize: 'var(--t2)', fontFamily: 'var(--font)', cursor: 'pointer',
-};
-
 const Num = ({ children }) => <span style={{ fontFamily: 'var(--font-num)' }}>{children}</span>;
 
-const puce = (fond, encre) => ({
-  display: 'inline-block', padding: '2px 10px', margin: '0 4px 4px 0', borderRadius: 'var(--r-full)',
-  background: fond, color: encre, fontSize: 'var(--t1)', fontWeight: 'var(--g2)', lineHeight: 1.5,
-});
-const PUCE_ETIQUETTE = {
-  habitue: puce('var(--success-bg-soft)', 'var(--success-text)'),
-  regime: puce('var(--success-bg-soft)', 'var(--success-text)'),
-  autre: puce('var(--surface)', 'var(--text2)'),
-};
-
-function Propriete({ label, children, detail }) {
+// Une propriété : son nom, sa valeur, ce qui la précise dessous.
+function Propriete({ label, children, detail, ton }) {
   return (
-    <div style={{ display: 'grid', gridTemplateColumns: 'minmax(96px, 40%) minmax(0, 1fr)', gap: 10, padding: '8px 0', alignItems: 'baseline' }}>
-      <span style={{ fontSize: 'var(--t1)', color: 'var(--text3)' }}>{label}</span>
-      <div style={{ minWidth: 0, fontSize: 'var(--t2)', color: 'var(--text)', overflowWrap: 'anywhere' }}>
-        <div>{children}</div>
-        {detail && <div style={{ fontSize: 'var(--t1)', color: 'var(--text3)', marginTop: 2 }}>{detail}</div>}
-      </div>
-    </div>
+    <>
+      <dt>{label}</dt>
+      <dd data-ton={ton}>
+        {children}
+        {detail && <span className="fiche-client-detail">{detail}</span>}
+      </dd>
+    </>
   );
 }
 
@@ -122,8 +101,7 @@ function Jour({ jour, aujourdhui }) {
 
 function Proprietes({ p, aujourdhui }) {
   return (
-    <div data-fiche-proprietes="" style={{ background: 'var(--piste)', borderRadius: 'var(--r-lg)', padding: '12px 16px' }}>
-      <div style={{ fontSize: 'var(--t2)', fontWeight: 'var(--g3)', color: 'var(--text)', marginBottom: 2 }}>Propriétés</div>
+    <dl className="resa-fiche" data-fiche-proprietes="">
       <Propriete
         label="Visites"
         detail={p.derniere ? <><span>dernière le</span> <Num>{dateCh(p.derniere)}</Num></> : null}
@@ -144,14 +122,10 @@ function Proprietes({ p, aujourdhui }) {
         </Propriete>
       )}
       {p.allergies.length > 0 && (
-        <Propriete label="Allergies">
-          {p.allergies.map((a) => <span key={a} style={puce('var(--danger-bg-soft)', 'var(--danger-text)')}>{a}</span>)}
-        </Propriete>
+        <Propriete label="Allergies" ton="danger">{p.allergies.join(', ')}</Propriete>
       )}
       {p.etiquettes.length > 0 && (
-        <Propriete label="Étiquettes">
-          {p.etiquettes.map((e) => <span key={e.libelle} style={PUCE_ETIQUETTE[e.type] || PUCE_ETIQUETTE.autre}>{e.libelle}</span>)}
-        </Propriete>
+        <Propriete label="À savoir">{p.etiquettes.map((e) => e.libelle).join(', ')}</Propriete>
       )}
       {p.prochaine && (
         <Propriete
@@ -169,7 +143,7 @@ function Proprietes({ p, aujourdhui }) {
       {p.noShows > 0 && (
         <Propriete label="No-show"><Num>{p.noShows}</Num></Propriete>
       )}
-    </div>
+    </dl>
   );
 }
 
@@ -182,24 +156,25 @@ function Rythme({ r }) {
 
 function Suggestion({ s }) {
   return (
-    <CarteAvant ton="ciel" titre="À savoir" data-fiche-suggestion="" style={{ gap: 8, padding: '14px 16px' }}>
+    <div data-fiche-suggestion="" style={{ ...fen.texte, whiteSpace: 'normal' }}>
+      <h3 style={fen.rubrique}>Pour l'accueillir</h3>
       {s.article && (
-        <div style={{ fontSize: 'var(--t2)', lineHeight: 1.45 }}>
+        <div>
           <span>Souvent commandé</span> : <span data-no-translate style={{ fontWeight: 'var(--g3)' }}>{s.article.libelle}</span>
           {', '}<Num>{s.article.visites}</Num> <span>visites sur</span> <Num>{s.article.sur}</Num>.{' '}
           <span>À proposer avant la carte.</span>
         </div>
       )}
       {s.rythme && (
-        <div style={{ fontSize: 'var(--t2)', lineHeight: 1.45 }}>
+        <div>
           <span>Revient environ</span> <Rythme r={s.rythme} />.
         </div>
       )}
-    </CarteAvant>
+    </div>
   );
 }
 
-function LigneFil({ e, aujourdhui, derniere, deplie, onBasculer }) {
+function LigneFil({ e, aujourdhui, deplie, onBasculer }) {
   const svc = e.service ? SERVICE_META[serviceAffiche(e.service)] : null;
   // Une réservation non venue est un anneau à l'encre de son état ; ce qui a
   // eu lieu est un point plein.
@@ -239,8 +214,7 @@ function LigneFil({ e, aujourdhui, derniere, deplie, onBasculer }) {
       data-fil-type={e.type}
       style={{
         display: 'grid', gridTemplateColumns: '16px minmax(0, 1fr) auto', columnGap: 12,
-        padding: '12px 0', opacity: e.etat === 'annulee' ? 0.7 : 1,
-        borderBottomWidth: derniere ? 0 : 1, borderBottomStyle: 'solid', borderBottomColor: 'var(--rule-soft)',
+        padding: '10px 0', opacity: e.etat === 'annulee' ? 0.7 : 1,
       }}
     >
       <span aria-hidden="true" style={{
@@ -256,18 +230,9 @@ function LigneFil({ e, aujourdhui, derniere, deplie, onBasculer }) {
           </div>
         )}
         {lignes.length > 0 && (
-          <button
-            type="button"
-            aria-expanded={deplie}
-            onClick={onBasculer}
-            style={{
-              marginTop: 6, minHeight: 36, padding: '4px 12px', borderRadius: 'var(--r-full)',
-              borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--btn-bord)',
-              background: 'var(--btn-fond)', color: 'var(--btn-texte)', fontSize: 'var(--t1)', fontFamily: 'var(--font)', cursor: 'pointer',
-            }}
-          >
-            <Num>{lignes.length}</Num> <span>articles</span>
-          </button>
+          <Btn small aria-expanded={deplie} onClick={onBasculer}>
+            <span><Num>{lignes.length}</Num> <span>{lignes.length > 1 ? 'articles' : 'article'}</span></span>
+          </Btn>
         )}
         {deplie && (
           <div style={{ marginTop: 6, display: 'flex', flexDirection: 'column', gap: 2 }}>
@@ -292,7 +257,6 @@ function LigneFil({ e, aujourdhui, derniere, deplie, onBasculer }) {
 }
 
 export default function ClientFiche({ etablissementId, clientId = null, canEdit = false, peutEffacer = false, onClose, onSaved }) {
-  const isMobile = useIsMobile();
   const clients = useResaClients(etablissementId);
   const [client, setClient] = useState(null);
   const [form, setForm] = useState(FORM_VIDE);
@@ -416,212 +380,115 @@ export default function ClientFiche({ etablissementId, clientId = null, canEdit 
     <>
       {/* Accord pour les actualités */}
       {!nouveau && client && (
-        <div style={{
-          padding: '10px 12px', borderRadius: 'var(--r)',
-          borderWidth: 1, borderStyle: 'solid',
-          borderColor: client.consentementMarketing ? 'var(--success-bd)' : 'var(--rule-soft)',
-          background: client.consentementMarketing ? 'var(--success-bg-soft)' : 'var(--surface)',
-        }}>
-          <label style={{ display: 'flex', alignItems: 'center', gap: 10, cursor: canEdit && client.email ? 'pointer' : 'default', minHeight: 44 }}>
-            <input
-              type="checkbox"
-              checked={client.consentementMarketing}
-              disabled={!canEdit || enCours || (!client.email && !client.consentementMarketing)}
-              onChange={basculerConsentement}
-              style={{ width: 20, height: 20, accentColor: 'var(--accent)', flexShrink: 0 }}
-            />
-            <span style={{ fontSize: 'var(--t2)', color: 'var(--text)', fontWeight: 'var(--g2)' }}>
-              Accepte de recevoir les actualités et les bons cadeaux par e-mail
-            </span>
-          </label>
-          <div style={{ fontSize: 'var(--t1)', color: 'var(--text2)', marginLeft: 30 }}>
-            {client.consentementMarketing && client.consentementAt
-              ? `Accord donné ${client.consentementSource === 'en_ligne' ? 'en ligne' : 'à l\'équipe'} le ${dateHeureCh(client.consentementAt)}`
-              : client.desinscritAt
-                ? `Désinscrit le ${dateHeureCh(client.desinscritAt)}`
-                : client.email
-                  ? 'Pas d\'accord : aucun envoi d\'actualités.'
-                  : 'Ajoutez un e-mail pour pouvoir lui écrire.'}
-          </div>
-        </div>
+        <LigneInterrupteur
+          checked={client.consentementMarketing}
+          disabled={!canEdit || enCours || (!client.email && !client.consentementMarketing)}
+          onChange={basculerConsentement}
+          label="Actualités et bons cadeaux par e-mail"
+          detail={client.consentementMarketing && client.consentementAt
+            ? `Accord donné ${client.consentementSource === 'en_ligne' ? 'en ligne' : 'à l\'équipe'} le ${dateHeureCh(client.consentementAt)}`
+            : client.desinscritAt
+              ? `Désinscrit le ${dateHeureCh(client.desinscritAt)}`
+              : client.email
+                ? 'Pas d\'accord : aucun envoi d\'actualités.'
+                : 'Ajoutez un e-mail pour pouvoir lui écrire.'}
+        >
+          Accepte de recevoir les actualités et les bons cadeaux par e-mail
+        </LigneInterrupteur>
       )}
 
       {/* Coordonnées : deux colonnes dès que la place les tient (un champ date
           d'iPad demande environ 200 px). */}
-      <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : 'repeat(auto-fit, minmax(200px, 1fr))', gap: 12 }}>
-        <Champ label="Prénom"><input style={champ} value={form.prenom} readOnly={lecture} onChange={(e) => set('prenom', e.target.value)} autoComplete="off" /></Champ>
-        <Champ label="Nom"><input style={champ} value={form.nom} readOnly={lecture} onChange={(e) => set('nom', e.target.value)} autoComplete="off" /></Champ>
-        <Champ label="E-mail"><input style={champ} type="email" inputMode="email" value={form.email} readOnly={lecture} onChange={(e) => set('email', e.target.value)} autoComplete="off" /></Champ>
-        <Champ label="Téléphone"><input style={champ} type="tel" inputMode="tel" value={form.telephone} readOnly={lecture} onChange={(e) => set('telephone', e.target.value)} autoComplete="off" /></Champ>
-        <Champ label="Date de naissance"><input style={champ} type="date" value={form.dateNaissance} readOnly={lecture} onChange={(e) => set('dateNaissance', e.target.value)} /></Champ>
-        <Champ label="Allergies, régime"><input style={champ} value={form.allergies} readOnly={lecture} placeholder="Gluten, végétarien…" onChange={(e) => set('allergies', e.target.value)} /></Champ>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 200px), 1fr))', gap: 14 }}>
+        <Champ label="Prénom"><input style={st.champ} value={form.prenom} readOnly={lecture} onChange={(e) => set('prenom', e.target.value)} autoComplete="off" /></Champ>
+        <Champ label="Nom"><input style={st.champ} value={form.nom} readOnly={lecture} onChange={(e) => set('nom', e.target.value)} autoComplete="off" /></Champ>
+        <Champ label="E-mail"><input style={st.champ} type="email" inputMode="email" value={form.email} readOnly={lecture} onChange={(e) => set('email', e.target.value)} autoComplete="off" /></Champ>
+        <Champ label="Téléphone"><input style={st.champ} type="tel" inputMode="tel" value={form.telephone} readOnly={lecture} onChange={(e) => set('telephone', e.target.value)} autoComplete="off" /></Champ>
+        <Champ label="Date de naissance"><input style={st.champ} type="date" value={form.dateNaissance} readOnly={lecture} onChange={(e) => set('dateNaissance', e.target.value)} /></Champ>
+        <Champ label="Allergies, régime"><input style={st.champ} value={form.allergies} readOnly={lecture} placeholder="Gluten, végétarien…" onChange={(e) => set('allergies', e.target.value)} /></Champ>
       </div>
-      <Champ label="Préférences" aide="Table préférée, vins, habitudes : ce que la salle doit savoir en l'accueillant.">
-        <textarea style={{ ...champ, minHeight: 64, resize: 'vertical' }} value={form.preferences} readOnly={lecture} onChange={(e) => set('preferences', e.target.value)} />
+      <Champ label="Préférences" aide="Table préférée, vins, habitudes.">
+        <textarea style={{ ...st.champ, minHeight: 64, resize: 'vertical' }} value={form.preferences} readOnly={lecture} onChange={(e) => set('preferences', e.target.value)} />
       </Champ>
       <Champ label="Notes">
-        <textarea style={{ ...champ, minHeight: 64, resize: 'vertical' }} value={form.notes} readOnly={lecture} onChange={(e) => set('notes', e.target.value)} />
+        <textarea style={{ ...st.champ, minHeight: 64, resize: 'vertical' }} value={form.notes} readOnly={lecture} onChange={(e) => set('notes', e.target.value)} />
       </Champ>
+    </>
+  );
+  const pret = !chargement && !erreur;
+  // « Enregistrer » suit les coordonnées : il n'a rien à garder sous l'activité,
+  // sauf une saisie commencée qu'on n'a pas encore enregistrée.
+  const modifiee = Boolean(client) && Object.keys(FORM_VIDE).some((k) => form[k] !== (client[k] || ''));
+  const peutEnregistrer = canEdit && pret && (nouveau || onglet === 'coordonnees' || modifiee);
+  const pied = (
+    <>
+      {/* Actions rares : archiver, et pour le consultant et le patron le droit
+          d'accès et le droit à l'effacement (SI3). Seule, l'action reste un
+          bouton ; à plusieurs, elles passent au menu « Gérer ». */}
+      {actionsRares.length === 1 && (
+        <Btn style={{ marginRight: 'auto' }} onClick={actionsRares[0].onClick} disabled={enCours}>{actionsRares[0].titre}</Btn>
+      )}
+      {actionsRares.length > 1 && (
+        <BoutonActions
+          id="fiche-client-gerer" label="Gérer" style={{ ...st.secondaire, marginRight: 'auto' }}
+          disabled={enCours} titre={nom} sections={[{ items: actionsRares }]}
+        />
+      )}
+      {peutEnregistrer && <Btn onClick={onClose}>{enCours ? 'Fermer' : 'Annuler'}</Btn>}
+      {peutEnregistrer && <Btn variant="primary" onClick={enregistrer} disabled={enCours}>{enCours ? 'Enregistrement…' : 'Enregistrer'}</Btn>}
     </>
   );
 
   return (
-    <div
-      className="modal-full-overlay"
-      style={{
-        position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.45)',
-        display: 'flex', alignItems: 'center', justifyContent: 'center',
-        zIndex: 1000, padding: isMobile ? 0 : 16,
-      }}
-      onClick={onClose}
+    <Fenetre
+      id="fiche-client" brut={!nouveau} titre={nouveau ? 'Nouveau client' : nom || '…'} largeur={nouveau ? 640 : 960} onClose={onClose}
+      sousTitre={!nouveau && (calcul?.proprietes.premiere || client?.archive) ? (
+        <>
+          {client?.archive && <span>Fiche archivée</span>}
+          {client?.archive && calcul?.proprietes.premiere ? ', ' : null}
+          {calcul?.proprietes.premiere && <><span>première visite le</span> <Num>{dateCh(calcul.proprietes.premiere)}</Num></>}
+        </>
+      ) : null}
+      pied={peutEnregistrer || actionsRares.length > 0 ? pied : null}
     >
-      <div
-        className="modal-full"
-        role="dialog"
-        aria-modal="true"
-        aria-label={nouveau ? 'Nouveau client' : 'Fiche client'}
-        onClick={(e) => e.stopPropagation()}
-        style={{
-          background: 'var(--surface)', borderRadius: isMobile ? 0 : 'var(--r-xl)',
-          width: nouveau ? 640 : 1000, maxWidth: '100%',
-          maxHeight: isMobile ? '100%' : '90vh', height: isMobile ? '100%' : 'auto',
-          minHeight: isMobile || nouveau ? undefined : 'min(560px, 90vh)',
-          display: 'flex', flexDirection: 'column', boxShadow: 'var(--sh-lg)', overflow: 'hidden',
-        }}
-      >
-        {/* En-tête */}
-        <div style={{
-          display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12,
-          padding: '14px 18px', borderBottomWidth: 1, borderBottomStyle: 'solid', borderBottomColor: 'var(--rule-soft)',
-        }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 12, minWidth: 0 }}>
-            {!nouveau && (
-              <span aria-hidden="true" data-no-translate style={{
-                width: 44, height: 44, borderRadius: '50%', background: 'var(--piste)', color: 'var(--text2)', flexShrink: 0,
-                display: 'grid', placeItems: 'center', fontSize: 'var(--t3)', fontWeight: 'var(--g2)', fontFamily: 'var(--font)',
-              }}>
-                {(nom.trim()[0] || '?').toUpperCase()}
-              </span>
-            )}
-            <div style={{ minWidth: 0 }}>
-              <div style={{ fontWeight: 'var(--g2)', fontSize: 'var(--t4)', color: 'var(--text)', fontFamily: 'var(--font)', overflowWrap: 'anywhere' }}>
-                {nouveau ? 'Nouveau client' : <span data-no-translate>{nom}</span>}
-                {client?.archive && <span style={{ marginLeft: 8, fontSize: 'var(--t1)', fontWeight: 'var(--g1)', color: 'var(--text3)' }}>archivée</span>}
-              </div>
-              {!nouveau && calcul?.proprietes.premiere && (
-                <div style={{ fontSize: 'var(--t1)', color: 'var(--text2)', marginTop: 2 }}>
-                  <span>Première visite le</span> <Num>{dateCh(calcul.proprietes.premiere)}</Num>
+      {/* Le corps est le conteneur de requêtes de la grille à deux colonnes. */}
+      <div className="fiche-client-corps">
+        {chargement && <p className="phrase">Chargement…</p>}
+        {erreur && <p className="phrase" data-ton="danger" role="alert">{erreur}</p>}
+
+        {pret && nouveau && <div style={fen.colonne}>{coordonnees}</div>}
+
+        {pret && !nouveau && calcul && (
+          <div className="fiche-client-grille">
+            <aside className="fiche-client-cote" style={{ ...fen.colonne, minWidth: 0 }}>
+              <Proprietes p={calcul.proprietes} aujourdhui={aujourdhui} />
+              {calcul.suggestion && <Suggestion s={calcul.suggestion} />}
+            </aside>
+
+            <section className="fiche-client-fil" style={{ minWidth: 0, display: 'flex', flexDirection: 'column', gap: 12 }}>
+              <SegmentedTabs tabs={ONGLETS} active={onglet} onChange={setOnglet} deroulant={false} />
+
+              {onglet === 'activite' && (
+                <div data-fiche-fil="">
+                  {fil.length === 0 && <p className="phrase">Aucune activité pour l'instant.</p>}
+                  {filVisible.map((e) => (
+                    <LigneFil
+                      key={e.id}
+                      e={e}
+                      aujourdhui={aujourdhui}
+                      deplie={deplie === e.id}
+                      onBasculer={() => setDeplie(deplie === e.id ? null : e.id)}
+                    />
+                  ))}
+                  {fil.length > FIL_VISIBLE && !filComplet && <Btn onClick={() => setFilComplet(true)}>Voir tout</Btn>}
                 </div>
               )}
-            </div>
+
+              {onglet === 'coordonnees' && <div style={fen.colonne}>{coordonnees}</div>}
+            </section>
           </div>
-          <button type="button" onClick={onClose} aria-label="Fermer" className="ui-fermer" style={{
-            background: 'none', border: 'none', fontSize: 'var(--t4)', cursor: 'pointer', color: 'var(--text2)',
-            minWidth: 44, minHeight: 44, lineHeight: 1,
-          }}>×</button>
-        </div>
-
-        {/* Corps : conteneur de requêtes de la grille à deux colonnes. */}
-        <div className="fiche-client-corps" style={{ flex: 1, overflowY: 'auto', padding: '16px 18px' }}>
-          {chargement && <div style={{ padding: 24, textAlign: 'center', color: 'var(--text3)', fontSize: 'var(--t2)' }}>Chargement…</div>}
-          {erreur && <div style={{ padding: 12, color: 'var(--danger-text)', fontSize: 'var(--t2)' }}>{erreur}</div>}
-
-          {!chargement && !erreur && nouveau && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>{coordonnees}</div>
-          )}
-
-          {!chargement && !erreur && !nouveau && calcul && (
-            <div className="fiche-client-grille">
-              <aside className="fiche-client-cote" style={{ display: 'flex', flexDirection: 'column', gap: 16, minWidth: 0 }}>
-                <Proprietes p={calcul.proprietes} aujourdhui={aujourdhui} />
-                {calcul.suggestion && <Suggestion s={calcul.suggestion} />}
-              </aside>
-
-              <section className="fiche-client-fil" style={{ minWidth: 0, display: 'flex', flexDirection: 'column', gap: 12 }}>
-                <SegmentedTabs tabs={ONGLETS} active={onglet} onChange={setOnglet} />
-
-                {onglet === 'activite' && (
-                  <div data-fiche-fil="">
-                    {fil.length === 0 && (
-                      <div style={{ padding: '16px 0', fontSize: 'var(--t2)', color: 'var(--text3)' }}>Aucune activité pour l'instant.</div>
-                    )}
-                    {filVisible.map((e, i) => (
-                      <LigneFil
-                        key={e.id}
-                        e={e}
-                        aujourdhui={aujourdhui}
-                        derniere={i === filVisible.length - 1}
-                        deplie={deplie === e.id}
-                        onBasculer={() => setDeplie(deplie === e.id ? null : e.id)}
-                      />
-                    ))}
-                    {fil.length > FIL_VISIBLE && !filComplet && (
-                      <button
-                        type="button"
-                        onClick={() => setFilComplet(true)}
-                        style={{
-                          marginTop: 8, minHeight: 44, padding: '8px 16px', borderRadius: 'var(--r-full)',
-                          borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--btn-bord)',
-                          background: 'var(--btn-fond)', color: 'var(--btn-texte)', fontSize: 'var(--t2)', fontFamily: 'var(--font)', cursor: 'pointer',
-                        }}
-                      >
-                        Voir tout
-                      </button>
-                    )}
-                  </div>
-                )}
-
-                {onglet === 'coordonnees' && (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>{coordonnees}</div>
-                )}
-              </section>
-            </div>
-          )}
-        </div>
-
-        {/* Pied */}
-        <div style={{
-          display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap',
-          padding: '12px 18px', borderTopWidth: 1, borderTopStyle: 'solid', borderTopColor: 'var(--rule-soft)',
-        }}>
-          {/* Actions rares : archiver, et pour le consultant et le patron le
-              droit d'accès et le droit à l'effacement (SI3). Seule, l'action
-              reste un bouton ; à plusieurs, elles passent au menu « Gérer »
-              (le pied tient sur une ligne au téléphone). */}
-          {actionsRares.length === 1 && (
-            <button type="button" onClick={actionsRares[0].onClick} disabled={enCours} style={boutonSecondaire}>
-              {actionsRares[0].titre}
-            </button>
-          )}
-          {actionsRares.length > 1 && (
-            <BoutonActions
-              id="fiche-client-gerer"
-              label="Gérer"
-              style={boutonSecondaire}
-              disabled={enCours}
-              titre={nom}
-              sections={[{ items: actionsRares }]}
-            />
-          )}
-          <div style={{ flex: 1 }} />
-          <button type="button" onClick={onClose} style={{
-            minHeight: 44, padding: '8px 16px', borderRadius: 'var(--r)',
-            borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--btn-bord)',
-            background: 'var(--btn-fond)', color: 'var(--btn-texte)', fontSize: 'var(--t2)', fontWeight: 'var(--g2)', fontFamily: 'var(--font)', cursor: 'pointer',
-          }}>
-            {enCours ? 'Fermer' : canEdit ? 'Annuler' : 'Fermer'}
-          </button>
-          {canEdit && !chargement && !erreur && (
-            <button type="button" onClick={enregistrer} disabled={enCours} style={{
-              minHeight: 44, padding: '8px 16px', borderRadius: 'var(--r)', border: 'none',
-              background: 'var(--accent)', color: 'var(--on-accent)', fontSize: 'var(--t2)', fontWeight: 'var(--g3)',
-              fontFamily: 'var(--font)', cursor: enCours ? 'wait' : 'pointer', opacity: enCours ? 0.7 : 1,
-            }}>
-              {enCours ? 'Enregistrement…' : 'Enregistrer'}
-            </button>
-          )}
-        </div>
+        )}
       </div>
-    </div>
+    </Fenetre>
   );
 }

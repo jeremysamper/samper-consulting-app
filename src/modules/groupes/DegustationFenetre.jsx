@@ -137,7 +137,7 @@ export default function DegustationFenetre({ etablissement, source, voirPrix = t
       )}
 
       <div style={st.section}>
-        <div style={st.sectionTitre}>Qui paie</div>
+        <div style={st.sectionTitre}>Formule</div>
         <Options nom="Formule de la dégustation" valeur={formule} onChange={setFormule} options={FORMULES} />
       </div>
 
@@ -185,12 +185,12 @@ export default function DegustationFenetre({ etablissement, source, voirPrix = t
       </div>
 
       <div style={st.section}>
-        <div style={st.sectionTitre}>Le menu à goûter</div>
+        <div style={st.sectionTitre}>Menu à goûter</div>
         {aPreciser.length > 0 && (
           <div style={{ ...encadreStyle('alerte'), display: 'flex', flexDirection: 'column', gap: 6 }} data-degustation-a-preciser="">
             <div style={encadreTitreStyle('alerte')}>Menu à préciser</div>
             <div style={st.remarque}>
-              Le client n&apos;a pas encore choisi : {aPreciser.map((r) => minuscule(r.label)).join(', ')}.
+              Le client n&apos;a pas encore choisi&nbsp;: {aPreciser.map((r) => minuscule(r.label)).join(', ')}.
               {' '}La cuisine ne sait pas encore quoi préparer pour ces plats.
             </div>
             {source?.email ? (
@@ -202,7 +202,7 @@ export default function DegustationFenetre({ etablissement, source, voirPrix = t
               </label>
             ) : (
               <div style={st.remarque}>
-                Pas d&apos;e-mail dans son contact : demandez-lui ses choix par téléphone. La réservation note la demande à faire.
+                Aucun e-mail. Demandez les choix par téléphone, un rappel est noté dans la réservation.
               </div>
             )}
             {onCocherChoix && (
@@ -212,12 +212,12 @@ export default function DegustationFenetre({ etablissement, source, voirPrix = t
         )}
         {(source?.sections || []).length === 0 ? (
           <div style={st.remarque}>
-            {aPreciser.length ? 'Aucun plat choisi pour le moment.' : "Ce menu n'a pas encore de plats. Précisez ce qui se goûte dans la remarque."}
+            {aPreciser.length ? 'Aucun plat choisi pour le moment.' : "Menu sans plat. Écrivez les plats à goûter dans la remarque."}
           </div>
         ) : (
           <>
             <div style={st.remarque}>
-              {aPreciser.length ? 'Déjà connu, servi à tous ou choisi. ' : ''}Décochez ce qui ne se goûte pas : la cuisine lit la liste dans la réservation.
+              {aPreciser.length ? 'Plats déjà choisis ou servis à tous. ' : ''}Décochez les plats à ne pas goûter. La cuisine lit cette liste dans la réservation.
             </div>
             {source.sections.map((s) => (
               <div key={s.label} style={{ display: 'flex', flexDirection: 'column' }}>

@@ -1,0 +1,167 @@
+/* Écran du passe (KDS). Il se lit debout, à deux mètres, les mains prises :
+   les tailles suivent la largeur de l'écran (clamp), lisibles sur un iPad, plus
+   grandes sur un écran mural. Chaque bon est une colonne blanche posée sur le
+   gris de la page ; sa tête prend la couleur de son âge. Aucun cadre : le blanc,
+   le ton doux et l'espace séparent. */
+
+.kds {
+  --kds-table: clamp(24px, 2.2vw, 32px);
+  --kds-chrono: clamp(22px, 2vw, 30px);
+  --kds-qte: clamp(22px, 1.9vw, 28px);
+  --kds-nom: clamp(19px, 1.6vw, 24px);
+  --kds-nom-tenu: clamp(17px, 1.4vw, 20px);
+  --kds-mods: clamp(15px, 1.25vw, 18px);
+  container-type: inline-size;
+  container-name: kds;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+/* En plein écran le calque est une colonne à hauteur fixe : un enfant qui
+   rétrécit couperait le bas des bons. */
+.kds > * { flex-shrink: 0; }
+
+/* Plein écran : un calque au-dessus de la coque, sous les fenêtres et les
+   messages, avec les marges de sécurité des appareils à encoche. */
+.kds[data-kds-plein="oui"] {
+  --debord: calc(16px + max(env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px)));
+  position: fixed;
+  inset: 0;
+  z-index: 1300;
+  box-sizing: border-box;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  padding: calc(env(safe-area-inset-top, 0px) + 8px) var(--debord) calc(env(safe-area-inset-bottom, 0px) + 20px);
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font);
+}
+
+/* La barre : ce qu'on regarde à gauche, les repères du rail, les outils à droite. */
+.kds-tete { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 26px; min-width: 0; padding-bottom: 14px; }
+.kds-tete .segmented-tabs { flex: 0 1 auto; max-width: 100%; }
+.kds-tete .segmented-tab { font-size: var(--t3); }
+.kds-n { font-family: var(--font-num); font-variant-numeric: tabular-nums; }
+.kds-reperes { display: flex; flex-wrap: wrap; align-items: center; gap: 0 10px; min-width: 0; margin-left: -8px; }
+.kds-repere { display: inline-flex; align-items: center; gap: 7px; min-height: 44px; padding: 0 8px; border: 0; border-radius: var(--r); background: transparent; color: var(--text2); font: inherit; font-size: var(--t3); font-weight: var(--g2); white-space: nowrap; cursor: pointer; }
+.kds-repere > .kds-n { color: var(--text); font-size: var(--t5); line-height: 1; }
+.kds-repere:focus-visible { outline: 2px solid var(--focus-ring); }
+.kds-outils { display: flex; flex-wrap: wrap; align-items: center; gap: 0 14px; margin-left: auto; min-width: 0; }
+.kds-horloge { font-size: var(--t5); line-height: 1; color: var(--text); }
+
+/* Le compte des plats à sortir, sur tous les bons. Deux lignes de plats qui
+   défilent en largeur : il ne prend jamais la hauteur des bons. */
+.kds-recap { --pan-haut: 12px; display: grid; grid-template-columns: minmax(0, 1fr) fit-content(44%); gap: 10px 40px; min-width: 0; }
+.kds-recap-col { display: flex; align-items: center; gap: 24px; min-width: 0; }
+.kds-recap-titre { flex: none; display: grid; gap: 2px; margin: 0; color: var(--text2); font-size: var(--t3); font-weight: var(--g2); line-height: 1.2; white-space: nowrap; }
+.kds-recap-titre > .kds-n { color: var(--text); font-size: var(--t6); font-weight: var(--g1); line-height: 1; }
+.kds-recap-plats { display: grid; grid-auto-flow: column; grid-auto-columns: max-content; grid-template-rows: repeat(2, auto); gap: 2px 30px; align-content: center; min-width: 0; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
+.kds-recap-plats::-webkit-scrollbar { display: none; }
+.kds-recap-plat { display: inline-flex; align-items: baseline; gap: 10px; min-height: 36px; color: var(--text); font-size: var(--kds-nom-tenu); font-weight: var(--g2); line-height: 1.2; white-space: nowrap; }
+.kds-recap-plat > .kds-n { font-size: var(--kds-qte); line-height: 1.25; }
+.kds-recap-vide { color: var(--text2); font-size: var(--t3); }
+
+/* Le rail : les bons côte à côte, du plus ancien à faire jusqu'aux bons en
+   attente tout au bout. Il défile seul en largeur, d'un bord à l'autre. */
+.kds-rail { position: relative; display: flex; align-items: flex-start; gap: 12px; min-width: 0; margin-inline: calc(-1 * var(--debord, 0px)); padding: 16px var(--debord, 0px) 12px; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity; scroll-padding-inline: var(--debord, 0px); }
+.kds-rien { flex: none; align-self: center; padding: 34px 24px 34px 0; color: var(--text2); font-size: var(--t4); }
+.kds-fin { flex: none; align-self: stretch; display: flex; justify-content: center; width: 34px; min-height: 120px; padding-top: 14px; color: var(--text2); font-size: var(--t3); font-weight: var(--g2); white-space: nowrap; }
+.kds-fin > span { writing-mode: vertical-rl; }
+
+/* Un bon. En attente ou tout parti, il s'efface : plus de blanc derrière. */
+.kds-bon { flex: 0 0 clamp(290px, 29.5vw, 430px); max-width: 88vw; min-width: 0; box-sizing: border-box; scroll-snap-align: start; display: flex; flex-direction: column; border-radius: var(--r); overflow: hidden; background: var(--zone); color: var(--text); }
+.kds-bon[data-kds-zone="fin"] { background: var(--zone-demi); }
+.kds-bon-tete { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2px 12px; padding: 11px 16px 10px; background: var(--ton-doux); }
+.kds-bon-detail { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 18px; color: var(--text2); font-size: var(--t3); line-height: 1.3; }
+.kds-bon[data-kds-zone="fin"] .kds-bon-tete { background: transparent; }
+.kds-bon[data-age="alerte"] .kds-bon-tete { background: var(--warning-bg); }
+.kds-bon[data-age="retard"] .kds-bon-tete { background: var(--danger-bg); }
+.kds-table { min-width: 0; font-size: var(--kds-table); font-weight: var(--g3); line-height: 1.1; overflow-wrap: anywhere; }
+.kds-bon-tete .etat { color: var(--text); font-size: var(--t3); font-weight: var(--g3); }
+.kds-bon-etat { color: var(--text2); font-size: var(--t3); font-weight: var(--g2); white-space: nowrap; }
+.kds-chrono { font-size: var(--kds-chrono); font-weight: var(--g2); line-height: 1; }
+.kds-bon[data-age="alerte"] .kds-chrono { color: var(--warning-text); }
+.kds-bon[data-age="retard"] .kds-chrono { color: var(--danger-text); }
+
+/* Allergies de la table : l'aplat le plus fort du bon, qu'une tête en retard
+   (rouge pâle) ne couvre pas, à tous les postes. Régimes, et lecture en échec :
+   une ligne plus basse. */
+.kds-allergies { display: flex; align-items: center; gap: 10px; padding: 10px 16px; background: var(--danger-fill); color: var(--on-danger); font-size: var(--kds-nom); font-weight: var(--g3); line-height: 1.25; }
+.kds-allergies > svg { flex: none; }
+.kds-allergies > span { min-width: 0; overflow-wrap: anywhere; }
+.kds-regimes { padding: 8px 16px; background: var(--warning-bg-soft); color: var(--warning-text); font-size: var(--kds-mods); font-weight: var(--g3); line-height: 1.3; overflow-wrap: anywhere; }
+
+/* Une suite du bon. En attente, elle est sur le ton doux. */
+.kds-suite { display: flex; flex-direction: column; min-width: 0; padding-block: 8px 10px; }
+.kds-suite[data-kds-etat="attente"] { background: var(--ton-doux); }
+.kds-bon[data-kds-zone="fin"] .kds-suite[data-kds-etat="attente"] { background: transparent; }
+.kds-suite-tete { display: flex; flex-wrap: wrap; align-items: center; gap: 0 10px; min-height: 40px; padding-inline: 16px; }
+.kds-suite-nom { font-size: var(--t3); font-weight: var(--g3); white-space: nowrap; }
+.kds-suite-etat { color: var(--text2); font-size: var(--t3); white-space: nowrap; }
+.kds-suite[data-kds-etat="fait"] .kds-suite-nom { color: var(--text2); font-weight: var(--g2); }
+.kds-suite[data-kds-etat="fait"] .kds-suite-etat { color: var(--success-text); }
+
+/* Un plat : la ligne entière se touche. Grande tant que la suite est à faire,
+   plus basse quand elle est déjà partie. */
+.kds-plat { display: flex; align-items: stretch; min-width: 0; min-height: 60px; }
+.kds-plat[data-petit] { min-height: 44px; }
+.kds-plat[data-tenu] { align-items: center; gap: 12px; min-height: 48px; padding: 4px 16px; }
+.kds-plat-geste { display: flex; align-items: center; gap: 14px; flex: 1 1 auto; min-width: 0; min-height: inherit; padding: 6px 16px; border: 0; border-radius: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.kds-plat-geste:disabled { cursor: default; }
+.kds-plat-geste:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: -3px; }
+@media (hover: hover) { .kds-plat-geste:not(:disabled):hover { background: var(--ton-doux); } }
+.kds-rond { flex: none; display: flex; align-items: center; justify-content: center; box-sizing: border-box; width: 30px; height: 30px; border-width: 2px; border-style: solid; border-color: var(--text3); border-radius: 50%; }
+.kds-plat[data-petit] .kds-rond { width: 24px; height: 24px; }
+.kds-plat[data-fait] .kds-rond { border-color: transparent; background: var(--success-fill); color: var(--on-success); }
+.kds-libelle { display: grid; gap: 2px; flex: 1 1 auto; min-width: 0; }
+.kds-ligne { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
+.kds-qte { flex: none; font-size: var(--kds-qte); font-weight: var(--g2); line-height: 1.15; }
+.kds-nom { min-width: 0; font-size: var(--kds-nom); font-weight: var(--g3); line-height: 1.2; overflow-wrap: anywhere; }
+.kds-mod { color: var(--warning-text); font-size: var(--kds-mods); font-weight: var(--g3); line-height: 1.25; overflow-wrap: anywhere; }
+.kds-plat[data-fait] :is(.kds-qte, .kds-nom) { color: var(--text3); }
+.kds-plat[data-fait] .kds-nom { text-decoration: line-through; }
+.kds-plat[data-petit] :is(.kds-qte, .kds-nom) { font-size: var(--t3); }
+.kds-plat[data-tenu] :is(.kds-qte, .kds-nom) { color: var(--text2); font-size: var(--kds-nom-tenu); }
+.kds-plat[data-annule] { align-items: center; gap: 12px; min-height: 48px; padding: 4px 16px; background: var(--danger-bg); color: var(--danger-text); font-size: var(--kds-nom-tenu); font-weight: var(--g2); }
+.kds-plat[data-annule] > :first-child { flex: 1 1 auto; min-width: 0; text-decoration: line-through; overflow-wrap: anywhere; }
+.kds-plat[data-annule] > :last-child { font-weight: var(--g3); }
+.kds-plat > .ui-btn { flex: none; margin-inline: 0 8px !important; align-self: center; }
+
+/* Le pied : un seul geste par bon, large et haut. */
+.kds-pied { display: grid; justify-items: stretch; padding: 2px 12px 12px; }
+.kds-valider { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0 0.3em; width: 100%; min-height: 64px; padding: 8px 14px; border: 0; border-radius: var(--r); background: var(--accent); color: var(--on-accent); font: inherit; font-size: var(--kds-nom); font-weight: var(--g3); line-height: 1.2; cursor: pointer; }
+.kds-valider:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 2px; }
+.kds-valider--doux { background: var(--ton-doux); color: var(--text); }
+.kds-valide { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 64px; color: var(--success-text); font-size: var(--kds-nom); font-weight: var(--g3); }
+.kds-pied > .ui-btn { justify-self: start; margin-left: -4px !important; }
+.kds-pied-texte { margin: 0; padding: 6px 4px; color: var(--text2); font-size: var(--t3); line-height: 1.35; }
+
+/* Les bons terminés. */
+.kds-termine { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; min-width: 0; font-size: var(--t3); line-height: 1.35; color: var(--text2); }
+.kds-termine-tete { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 12px; align-self: stretch; padding-bottom: 4px; }
+.kds-termine-tete > :first-child { min-width: 0; color: var(--text); font-size: var(--t4); font-weight: var(--g3); overflow-wrap: anywhere; }
+.kds-termine-tete > :last-child { font-size: var(--t2); }
+.kds-termine [data-annule] { text-decoration: line-through; }
+
+/* Rien au passe, ou caisse pas encore reliée. */
+.kds-vide { padding: 60px 0; color: var(--text); font-size: var(--t5); font-weight: var(--g2); text-align: center; }
+.kds-vide > p { margin: 8px 0 0; color: var(--text2); font-size: var(--t3); font-weight: var(--g1); }
+.kds-etapes { display: grid; gap: 12px; margin: 0; padding: 4px 0 16px 22px; max-width: 72ch; font-size: var(--t3); line-height: 1.45; }
+
+/* Sur un iPad debout, « Plein écran » se dit par son picto : la barre tient sur
+   une ligne. Au téléphone, l'heure est déjà en haut de l'appareil : deux lignes. */
+@container kds (max-width: 800px) {
+  .kds-tete { column-gap: 16px; }
+  .kds-mot { display: none; }
+  .kds-outils { gap: 0 6px; }
+}
+@container kds (max-width: 560px) {
+  .kds-tete > .kds-reperes { order: 1; }
+  .kds-horloge { display: none; }
+  .kds-reperes { gap: 0; }
+}
+@container kds (max-width: 760px) {
+  .kds-recap { grid-template-columns: minmax(0, 1fr); }
+  .kds-recap-plats { grid-template-rows: auto; }
+  .kds-recap-titre { min-width: 82px; }
+}

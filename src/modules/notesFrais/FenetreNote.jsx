@@ -89,7 +89,7 @@ export default function FenetreNote({ note, etabId, userId, gere, onClose, onEcr
     }
     setEnCours(false);
     if (error) { setErreur(messageNote(error)); return; }
-    notify(nouvelle ? "Note enregistrée. Elle attend d'être traitée." : 'Note enregistrée.', 'success');
+    notify(nouvelle ? "Note enregistrée. En attente de traitement." : 'Note enregistrée.', 'success');
     onClose();
   };
 
@@ -188,7 +188,7 @@ export default function FenetreNote({ note, etabId, userId, gere, onClose, onEcr
         <div style={s.tuile}>Aucune photo pour ce ticket.</div>
       ) : (
         <button type="button" style={s.prendre} onClick={() => inputRef.current?.click()} disabled={enCours}>
-          <span style={s.prendreCercle} aria-hidden="true"><Camera size={22} strokeWidth={1.75} /></span>
+          <Camera size={26} strokeWidth={1.75} aria-hidden="true" />
           <span style={s.prendreTitre}>Photographier le ticket</span>
           <span style={s.prendreDetail}>ou choisir une photo, un PDF</span>
         </button>
@@ -238,7 +238,7 @@ export default function FenetreNote({ note, etabId, userId, gere, onClose, onEcr
                 {note.traitePar ? <Ligne libelle="Traitée par" valeur={userDisplayName(note.traitePar)} /> : null}
               </>
             ) : (
-              <span style={s.attente}>Elle attend d'être traitée.</span>
+              <span style={s.attente}>En attente de traitement.</span>
             )}
           </div>
           {droits.traiter && (
@@ -267,16 +267,14 @@ function Ligne({ libelle, valeur, fort = false }) {
 
 const s = {
   photoBloc: { display: 'flex', flexDirection: 'column', gap: 8, alignItems: 'stretch' },
-  photoLien: { display: 'block', borderRadius: 'var(--r)', overflow: 'hidden', background: 'var(--piste)' },
+  photoLien: { display: 'block', borderRadius: 'var(--r)', overflow: 'hidden', background: 'var(--zone-demi)' },
   photo: { display: 'block', width: '100%', maxHeight: 280, objectFit: 'contain' },
   photoActions: { display: 'flex', gap: 8, flexWrap: 'wrap' },
-  tuile: { display: 'flex', alignItems: 'center', gap: 10, minHeight: 52, padding: '12px 16px', borderRadius: 'var(--r)', background: 'var(--piste)', color: 'var(--text2)', textDecoration: 'none', fontSize: 'var(--t2)', overflowWrap: 'anywhere', boxSizing: 'border-box' },
+  tuile: { display: 'flex', alignItems: 'center', gap: 10, minHeight: 52, padding: '12px 16px', borderRadius: 'var(--r)', background: 'var(--zone-demi)', color: 'var(--text2)', textDecoration: 'none', fontSize: 'var(--t2)', overflowWrap: 'anywhere', boxSizing: 'border-box' },
   prendre: {
     display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6, width: '100%', padding: '22px 16px',
-    borderRadius: 'var(--r-lg)', borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--rule-soft)',
-    background: 'var(--piste)', color: 'var(--text)', cursor: 'pointer', fontFamily: 'var(--font)',
+    borderRadius: 'var(--r)', borderWidth: 0, background: 'var(--zone-demi)', color: 'var(--text)', cursor: 'pointer', fontFamily: 'var(--font)',
   },
-  prendreCercle: { width: 48, height: 48, borderRadius: '50%', background: 'var(--surface)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text)' },
   prendreTitre: { fontSize: 'var(--t2)', fontWeight: 'var(--g3)' },
   prendreDetail: { fontSize: 'var(--t1)', color: 'var(--text2)' },
   champ: { display: 'flex', flexDirection: 'column', gap: 6, minWidth: 0, flex: 1 },
@@ -286,7 +284,7 @@ const s = {
   ligneLibelle: { color: 'var(--text2)', fontSize: 'var(--t1)', minWidth: 110 },
   ligneValeur: { color: 'var(--text)', overflowWrap: 'anywhere' },
   ligneFort: { color: 'var(--text)', fontFamily: 'var(--font-num)', fontSize: 'var(--t4)' },
-  etat: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', padding: '12px 14px', borderRadius: 'var(--r)', background: 'var(--piste)' },
+  etat: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' },
   attente: { fontSize: 'var(--t1)', color: 'var(--text2)' },
   erreur: { fontSize: 'var(--t1)', color: 'var(--danger-text)', lineHeight: 1.4 },
 };

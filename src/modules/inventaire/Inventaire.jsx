@@ -1,10 +1,12 @@
 import React from 'react';
+import { Download, Folder, ListChecks } from 'lucide-react';
 import { getDemoData, canManageModule, getPermissionsForRole } from '../../data/demoData.js';
 import { pdfUtils } from '../../services/pdf.js';
 import { alertLegacy, confirmLegacy, notifyLegacy, readLegacyStorage, writeLegacyStorage } from '../../legacy/legacyApi.js';
 import { dbService } from '../../services/dbService.js';
 import { useSelection } from '../../hooks/useSelection.js';
 import { UI_STORAGE_KEYS, removeStorageKeys } from '../../utils/storage.js';
+import { lireClasseur } from '../../utils/lireClasseur.js';
 import { useDemandeOuverture } from '../../hooks/useDemandeOuverture.js';
 import { ouvrirDossier } from '../../services/navigationService.js';
 import { DOSSIERS_MODULES, peutOuvrirDocuments } from '../documents/gardesDocuments.js';
@@ -64,16 +66,19 @@ import { useHaussesPrix } from '../factures-achats/haussesPrixDonnees.js';
 import { useDemandeEcran } from '../../services/demandeEcran.js';
 import { messageErreur } from '../../utils/messageErreur.js';
 import { Btn } from '../../components/ui/index.jsx';
-import { BoutonActions, Fenetre } from '../../components/ui/Fenetres.jsx';
+import ChoixFiltre from '../../components/ui/ChoixFiltre.jsx';
+import SegmentedTabs from '../../components/ui/SegmentedTabs.jsx';
+import { BoutonActions, Fenetre, st as stF } from '../../components/ui/Fenetres.jsx';
 import GererInventaire from './GererInventaire.jsx';
 import { peutGererInventaire } from './gardesInventaire.js';
-import BoutonRegler, { LigneRegler } from '../../components/ui/BoutonRegler.jsx';
+import BoutonRegler from '../../components/ui/BoutonRegler.jsx';
+import GestesTete from '../../components/ui/GestesTete.jsx';
 
 // La consommation et les documents de « Écarts et documents » embarquent le
 // rapprochement et la visionneuse : chargés seulement quand on y va, le
 // comptage reste léger sur la tablette.
 const AchatsPanel = React.lazy(() => import('./AchatsPanel.jsx'));
-// Même principe pour « Je règle les factures ».
+// Même principe pour « Régler les factures ».
 const FacturesPanel = React.lazy(() => import('./FacturesPanel.jsx'));
 // Factures & achats : échéances, à la demande. Les analyses des dépenses
 // sont parties dans Statistiques (S3) : la tuile ouvre le module préréglé.
@@ -104,7 +109,7 @@ const ECRANS_REGLEMENT = ['reglement', 'echeances', 'hausses'];
 // Clé des anciens onglets de vues : effacée à l'ouverture du module.
 const ANCIENNE_CLE_VUE = 'sc_inventaire_vue';
 
-// « Je règle les factures » était un écran de l'Inventaire : mémorisé sous
+// « Régler les factures » était un écran de l'Inventaire : mémorisé sous
 // sc_inventaire_ecran, il est repris une fois par Factures & achats. Lu avant
 // que l'Inventaire ne réécrive sa propre clé (première instance montée).
 let repriseReglementFaite = false;
@@ -198,7 +203,7 @@ const Inventaire = ({ user, etablissement, vue = 'inventaire', ecranReglage = nu
   // Un seul périmètre à l'écran : tout le module (sélecteur de date, KPI,
   // comparaison vs précédent) ne travaille que sur cette pile.
   const inventaires = inventairesEtab.filter(i => perimetreOf(i) === perimetreActif).sort(parDateDesc);
-  // Bornes des périodes de « Je règle les factures » : chaque inventaire du périmètre.
+  // Bornes des périodes de « Régler les factures » : chaque inventaire du périmètre.
   const datesInventairesPerimetre = inventaires.map(i => i.date);
   const [selectedId, setSelectedId] = React.useState(() => readLegacyStorage('sc_inventaire_selected', inventaires[0]?.id));
   const [showNew, setShowNew] = React.useState(false);
@@ -236,7 +241,7 @@ const Inventaire = ({ user, etablissement, vue = 'inventaire', ecranReglage = nu
   const [aVerifier, setAVerifier] = React.useState([]);
   const [suiteVerification, setSuiteVerification] = React.useState(ECRAN_ACCUEIL);
   // Écran courant (socle des parcours) : mémorisé sous sc_inventaire_ecran ;
-  // « Je règle les factures » n'est repris que si le droit est là. « Retour »
+  // « Régler les factures » n'est repris que si le droit est là. « Retour »
   // vide la file de vérification : un document laissé à moitié reste signalé
   // « à compléter », il n'est pas rouvert d'office.
   repriseReglement();
@@ -599,7 +604,7 @@ const Inventaire = ({ user, etablissement, vue = 'inventaire', ecranReglage = nu
     });
   };
 
-  // « Je compte » : un seul périmètre dont le dernier inventaire est en cours,
+  // « Compter le stock » : un seul périmètre dont le dernier inventaire est en cours,
   // le comptage s'ouvre directement ; sinon « Quel périmètre ? ».
   const ouvrirJeCompte = () => {
     const seul = perimetres.length === 1 ? pilesParPerimetre.get(perimetres[0])?.[0] : null;
@@ -665,6 +670,8 @@ const Inventaire = ({ user, etablissement, vue = 'inventaire', ecranReglage = nu
   // Fenêtre de la date : 'changer' (à la main) ou 'proposer' (D1). Elle ne
   // survit pas à la sortie du comptage.
   const [fenetreDate, setFenetreDate] = React.useState(null);
+  // Écarts et documents : 'produits', 'consommation' ou 'documents'.
+  const [vueEcarts, setVueEcarts] = React.useState('produits');
   // Contrôle avant validation (A3), ouvert par « Terminer le comptage ».
   const [controleOuvert, setControleOuvert] = React.useState(false);
   // Lot A, A4 : un produit hors catalogue demande son unité avant que sa ligne
@@ -861,8 +868,8 @@ const Inventaire = ({ user, etablissement, vue = 'inventaire', ecranReglage = nu
     // personne ne la déclenche par accident.
     const fusion = perimetres.includes(cible);
     const question = fusion
-      ? `« ${cible} » existe déjà.\n\nLes ${aRenommer.length} inventaire(s) de « ${perimetreActif} » y seront rattachés : les deux piles fusionnent et « ${perimetreActif} » disparaît.\n\nContinuer ?`
-      : `Renommer « ${perimetreActif} » en « ${cible} » ?\n${aRenommer.length} inventaire(s) concerné(s).`;
+      ? `« ${cible} » existe déjà.\n\nLes inventaires de « ${perimetreActif} » y seront rattachés, et « ${perimetreActif} » disparaît.\nInventaires concernés : ${aRenommer.length}.\n\nContinuer ?`
+      : `Renommer « ${perimetreActif} » en « ${cible} » ?\nInventaires concernés : ${aRenommer.length}.`;
     if (!confirmLegacy(question)) return;
 
     setRenameBusy(true);
@@ -891,7 +898,7 @@ const Inventaire = ({ user, etablissement, vue = 'inventaire', ecranReglage = nu
         }
         notifyLegacy(
           fusion
-            ? `${renommes.length} inventaire(s) rattaché(s) à « ${cible} ».`
+            ? `Inventaires rattachés à « ${cible} » : ${renommes.length}.`
             : `Périmètre renommé en « ${cible} ».`,
           'success'
         );
@@ -918,28 +925,28 @@ const Inventaire = ({ user, etablissement, vue = 'inventaire', ecranReglage = nu
         largeur={420}
         pied={(
           <>
-            <button style={invs.exportBtn} onClick={() => setShowRename(false)} disabled={renameBusy}>Annuler</button>
-            <button style={invs.addBtn} onClick={renommerPerimetre} disabled={renameBusy}>
+            <Btn onClick={() => setShowRename(false)} disabled={renameBusy}>Annuler</Btn>
+            <Btn variant="primary" onClick={renommerPerimetre} disabled={renameBusy}>
               {renameBusy ? 'Renommage…' : (fusion ? 'Fusionner' : 'Renommer')}
-            </button>
+            </Btn>
           </>
         )}
       >
           <div style={{ display: 'flex', flexDirection: 'column', gap: 16, textAlign: 'left' }}>
             <div>
-              <label style={invs.fieldLabel}>Nouveau nom</label>
+              <label style={stF.label}>Nouveau nom</label>
               <input
                 type="text"
                 autoFocus
-                style={invs.fieldInput}
+                style={stF.champ}
                 value={renameValue}
                 onChange={e => setRenameValue(e.target.value)}
                 onKeyDown={e => { if (e.key === 'Enter' && !renameBusy) renommerPerimetre(); }}
               />
-              <div style={invs.fieldHint}>
+              <div style={aideChamp}>
                 {fusion
-                  ? `« ${cible} » existe déjà : les ${inventaires.length} inventaire(s) de « ${perimetreActif} » y seront rattachés (fusion).`
-                  : `${inventaires.length} inventaire(s) de « ${perimetreActif} » seront renommés, historique compris.`}
+                  ? `« ${cible} » existe déjà. Les inventaires de « ${perimetreActif} » y seront rattachés.`
+                  : `Les inventaires de « ${perimetreActif} » seront renommés, historique compris.`}
               </div>
             </div>
           </div>
@@ -968,16 +975,16 @@ const Inventaire = ({ user, etablissement, vue = 'inventaire', ecranReglage = nu
         largeur={propositions.zeros.length || propositions.pieces.length ? 480 : 420}
         pied={(
           <>
-            <button style={invs.exportBtn} onClick={() => setShowNew(false)}>Annuler</button>
-            <button style={invs.addBtn} onClick={createInventory}>Créer</button>
+            <Btn onClick={() => setShowNew(false)}>Annuler</Btn>
+            <Btn variant="primary" onClick={createInventory}>Créer</Btn>
           </>
         )}
       >
           <div style={{ display: 'flex', flexDirection: 'column', gap: 16, textAlign: 'left' }}>
             <div>
-              <label style={invs.fieldLabel}>Périmètre</label>
+              <label style={stF.label}>Périmètre</label>
               <select
-                style={invs.fieldInput}
+                style={stF.champ}
                 value={newInv.nom}
                 onChange={e => setNewInv({ ...newInv, nom: e.target.value })}
               >
@@ -997,39 +1004,39 @@ const Inventaire = ({ user, etablissement, vue = 'inventaire', ecranReglage = nu
                 <input
                   type="text"
                   autoFocus
-                  style={{ ...invs.fieldInput, marginTop: 8 }}
+                  style={{ ...stF.champ, marginTop: 8 }}
                   value={newInv.nomLibre}
                   placeholder="Ex : Cave à vin, Room service, Économat"
                   onChange={e => setNewInv({ ...newInv, nomLibre: e.target.value })}
                 />
               )}
-              <div style={invs.fieldHint}>
-                Chaque périmètre a sa propre pile d'inventaires et son propre historique de valeur.
+              <div style={aideChamp}>
+                Chaque périmètre a ses inventaires et son historique de valeur.
               </div>
             </div>
             <div>
-              <label style={invs.fieldLabel}>Date de l'inventaire</label>
+              <label style={stF.label}>Date de l'inventaire</label>
               <input
                 type="date"
-                style={invs.fieldInput}
+                style={stF.champ}
                 value={newInv.date}
                 onChange={e => setNewInv({ ...newInv, date: e.target.value })}
               />
             </div>
             <div>
-              <label style={invs.fieldLabel}>Contenu de départ</label>
-              <select style={invs.fieldInput} value={newInv.base} onChange={e => setNewInv({ ...newInv, base: e.target.value })}>
+              <label style={stF.label}>Contenu de départ</label>
+              <select style={stF.champ} value={newInv.base} onChange={e => setNewInv({ ...newInv, base: e.target.value })}>
                 <option value="dupliquer">Reprendre les produits du dernier inventaire de ce périmètre</option>
                 <option value="catalogue">Choisir les produits dans le catalogue</option>
                 <option value="vierge">Inventaire vierge</option>
               </select>
-              <div style={invs.fieldHint}>
+              <div style={aideChamp}>
                 {newInv.base === 'vierge'
-                  ? 'Aucune ligne : les produits s\'ajoutent ensuite en tapant leur nom ou depuis le catalogue.'
+                  ? 'Vous ajoutez les produits ensuite.'
                   : newInv.base === 'catalogue'
-                    ? 'Le choix des produits s\'ouvre juste après : cochez des catégories entières ou quelques produits.'
+                    ? 'Vous cochez les produits à la prochaine étape.'
                     : sourceDuplication
-                      ? `${(sourceDuplication.lignes || []).length} produit(s) repris de l'inventaire du ${sourceDuplication.date}. Les quantités sont à recompter ; celle du dernier comptage s'affiche en indication.`
+                      ? `Produits repris de l'inventaire du ${dateCH(sourceDuplication.date)} : ${(sourceDuplication.lignes || []).length}. Les quantités sont à recompter.`
                       : `Aucun inventaire précédent dans « ${nomRetenu} » : il démarrera vierge.`}
               </div>
             </div>
@@ -1102,14 +1109,12 @@ const Inventaire = ({ user, etablissement, vue = 'inventaire', ecranReglage = nu
   const nomPerimetre = <span data-no-translate>{perimetreActif}</span>;
   const renderSansInventaire = () => (
     <EcranTache titre={nomPerimetre} onRetour={retourAccueil}>
-      <div style={{ padding: 40, textAlign: 'center' }}>
-        <div style={{ fontSize: 'var(--t3)', fontWeight: 'var(--g3)', marginTop: 10, fontFamily: 'var(--font)' }}>Aucun inventaire pour cet établissement</div>
-        <div style={{ fontSize: 'var(--t2)', color: 'var(--text2)', marginTop: 6, marginBottom: 16 }}>
-          Créez un inventaire par périmètre : cuisine, boissons, matériel… chacun avec son propre rythme de comptage.
-        </div>
-        {loadError && <div style={invs.loadError}>Données indisponibles pour le moment. Ne créez pas d'inventaire avant d'avoir réessayé.</div>}
-        <button style={invs.addBtn} onClick={() => openNewInventory()} type="button">Créer le premier inventaire</button>
-      </div>
+      <section className="groupe">
+        <h2 className="groupe-titre" style={{ paddingBottom: 6 }}>Aucun inventaire pour cet établissement</h2>
+        <p className="phrase">Créez un inventaire par périmètre : cuisine, boissons, matériel.</p>
+        {loadError && <p className="phrase" data-ton="danger" role="alert">Les inventaires n'ont pas pu être lus. Réessayez avant d'en créer un.</p>}
+        <Btn variant="primary" onClick={() => openNewInventory()} style={{ marginTop: 14 }}>Créer le premier inventaire</Btn>
+      </section>
     </EcranTache>
   );
 
@@ -1154,7 +1159,7 @@ const Inventaire = ({ user, etablissement, vue = 'inventaire', ecranReglage = nu
 
   const rouvrirInventaire = async () => {
     if (!canManage || !estValide) return;
-    if (!confirmLegacy('Rouvrir cet inventaire ?\nIl repassera « en cours » et redeviendra modifiable.')) return;
+    if (!confirmLegacy('Rouvrir cet inventaire ?\nRetour à « en cours », modifiable')) return;
     await majInventaire(base => ({ ...base, statut: 'en cours', validePar: null }));
     notifyLegacy('Inventaire rouvert.', 'info');
   };
@@ -1409,7 +1414,7 @@ const Inventaire = ({ user, etablissement, vue = 'inventaire', ecranReglage = nu
   // ─── Mode sélection : suppression et export Excel en lot ───
   const supprimerLignesSelection = async () => {
     if (!canGererLignes || sel.count === 0) return;
-    if (!confirmLegacy(`Supprimer ${sel.count} ligne(s) d'inventaire ?`)) return;
+    if (!confirmLegacy(sel.count > 1 ? `Supprimer ${sel.count} lignes d'inventaire ?` : "Supprimer cette ligne d'inventaire ?")) return;
     setBulkBusy(true);
     await majLignes(lignes => lignes.filter(l => !sel.ids.has(l.id)));
     setBulkBusy(false);
@@ -1433,7 +1438,7 @@ const Inventaire = ({ user, etablissement, vue = 'inventaire', ecranReglage = nu
     });
     try {
       await exportRowsToXlsx(`inventaire-${inv.date}.xlsx`, 'Inventaire', headers, data, [28, 18, 8, 14, 12, 10, 16, 14, 16]);
-      notifyLegacy(`${rows.length} ligne(s) exportée(s) en Excel.`, 'success');
+      notifyLegacy(`Lignes exportées en Excel : ${rows.length}.`, 'success');
     } catch (err) {
       notifyLegacy('Export impossible. ' + messageErreur(err, 'inventaire'), 'error');
     }
@@ -1761,8 +1766,7 @@ const Inventaire = ({ user, etablissement, vue = 'inventaire', ecranReglage = nu
     reader.onload = async (evt) => {
       try {
         const XLSX = await import('xlsx'); // chargé à la demande (hors bundle du module)
-        const data = new Uint8Array(evt.target.result);
-        const wb = XLSX.read(data, { type: 'array' });
+        const wb = lireClasseur(XLSX, evt.target.result);
 
         // ─── DÉTECTION AUTO DU FORMAT ───
         const sheetNames = wb.SheetNames.map(n => n.toLowerCase());
@@ -1827,9 +1831,9 @@ const Inventaire = ({ user, etablissement, vue = 'inventaire', ecranReglage = nu
 
           notifyLegacy(
             `Inventaire importé dans « ${perimetreActif} »\n\n` +
-            `• ${stats.sec} produit${stats.sec > 1 ? 's' : ''} Sec\n` +
-            `• ${stats.positif} produit${stats.positif > 1 ? 's' : ''} Positif\n` +
-            `• ${stats.negatif} produit${stats.negatif > 1 ? 's' : ''} Négatif\n\n` +
+            `${stats.sec} produit${stats.sec > 1 ? 's' : ''} Sec\n` +
+            `${stats.positif} produit${stats.positif > 1 ? 's' : ''} Positif\n` +
+            `${stats.negatif} produit${stats.negatif > 1 ? 's' : ''} Négatif\n\n` +
             `Total : ${allLignes.length} lignes`,
             'success', { duration: 6000 }
           );
@@ -1917,6 +1921,12 @@ const Inventaire = ({ user, etablissement, vue = 'inventaire', ecranReglage = nu
     avecEcranEcarts(() => pdfUtils.printElement('inventaire-print', titreDocument, { etablissement, orientation: 'landscape' }));
   };
 
+  const exportsInventaire = [
+    { titre: 'PDF', detail: "Inventaire complet, à envoyer ou à archiver.", onClick: () => exporterEtat('pdf') },
+    { titre: 'Excel', detail: 'Inventaire complet, à modifier dans un tableur.', onClick: () => exporterEtat('xlsx') },
+    { titre: 'Imprimer', detail: "Tableau des écarts et des valeurs.", onClick: printInventory },
+  ];
+
   // ─── État d'inventaire (Excel + PDF) au format du classeur établissement ───
   // Reprend report, achats de la période et relevé : les documents déposés
   // sont relus ici, au moment de l'export, pour qu'un document ajouté sur une
@@ -1970,36 +1980,28 @@ const Inventaire = ({ user, etablissement, vue = 'inventaire', ecranReglage = nu
   return (
     <div style={invs.root}>
       {loadError && (
-        <div style={invs.loadError} className="no-print">
-          Données indisponibles pour le moment. La liste affichée peut être incomplète.
-          <button style={{ ...invs.exportBtn, marginLeft: 10 }} onClick={() => reloadRef.current?.()}>Réessayer</button>
+        <div className="bandeau-alerte no-print" role="alert">
+          <span>Données non lues. La liste peut être incomplète.</span>
+          <Btn onClick={() => reloadRef.current?.()}>Réessayer</Btn>
         </div>
       )}
 
       {saisiesEnAttente > 0 && (
-        <div style={invs.saisiesAttente} className="no-print">
+        <p className="phrase no-print" data-ton="warning" role="status">
           {/* Quantités comptées et modifications de produits : la même file. */}
           {saisiesEnAttente > 1
-            ? <><span>{saisiesEnAttente}</span> changements en attente de réseau (quantités, produits). Ils partiront seuls au retour du réseau : vous pouvez fermer l&apos;app.</>
-            : <>1 changement en attente de réseau (quantité ou produit). Il partira seul au retour du réseau : vous pouvez fermer l&apos;app.</>}
-        </div>
+            ? <><span>{saisiesEnAttente}</span> changements en attente de réseau. Ils seront envoyés au retour de la connexion.</>
+            : <>1 changement en attente de réseau. Il sera envoyé au retour de la connexion.</>}
+        </p>
       )}
 
-      {/* Factures & achats : hausses de prix, conditions de paiement et
-          catégories de charges dans Réglages (plan 15, lot 2). */}
-      {ecran === ECRAN_ACCUEIL && achatsVue && (
-        voitDocuments ? (
-          // Plan 15, lot 5 : le dossier Fournisseurs de Documents (contrats,
-          // conditions, attestations), à côté de « Régler ».
-          <div className="module-actions no-print" style={{ justifyContent: 'flex-end' }}>
-            <Btn variant="ghost" onClick={() => ouvrirDossier(DOSSIERS_MODULES.fournisseurs)} style={{ minHeight: 44 }}>Dossier des fournisseurs</Btn>
-            <BoutonRegler section="achats_paiement" user={user} etablissement={etablissement} />
-          </div>
-        ) : <LigneRegler section="achats_paiement" user={user} etablissement={etablissement} style={{ justifyContent: 'flex-end' }} />
-      )}
       {ecran === ECRAN_ACCUEIL && (
         <AccueilInventaire
           vue={vue}
+          // Factures & achats : le dossier Fournisseurs de Documents (contrats,
+          // conditions, attestations) et les réglages du module, dans la tête.
+          gestes={achatsVue && voitDocuments ? [{ titre: 'Dossier des fournisseurs', Icone: Folder, onClick: () => ouvrirDossier(DOSSIERS_MODULES.fournisseurs) }] : []}
+          regler={achatsVue ? <BoutonRegler section="achats_paiement" user={user} etablissement={etablissement} /> : null}
           perimetreActif={perimetreActif}
           perimetres={perimetres}
           pilesParPerimetre={pilesParPerimetre}
@@ -2129,35 +2131,46 @@ const Inventaire = ({ user, etablissement, vue = 'inventaire', ecranReglage = nu
       {ecran === 'ecarts' && (inv ? (
         <EcranTache
           titre="Écarts et documents"
-          etat={nomPerimetre}
+          etat={<>{nomPerimetre}, {estValide && validateurNom ? <><span>validé par</span> <span data-no-translate="">{validateurNom}</span></> : <span>{estValide ? 'validé' : 'en cours'}</span>}</>}
           onRetour={retourAccueil}
           actions={(
             <>
-              {/* « Sélectionner des lignes » était dans la fenêtre « Gérer » de
-                  l'accueil, partie dans la page des réglages : il agit sur cet
-                  écran, il y a son bouton. */}
-              {canGererLignes && !sel.active && <Btn variant="ghost" onClick={() => sel.enter()} style={{ minHeight: 44 }}>Sélectionner des lignes</Btn>}
-              <select style={invs.invSelect} value={inv.id} onChange={e => setSelectedId(e.target.value)} aria-label="Inventaire affiché">
-                {(inventaires || []).map(i => <option key={i.id} value={i.id}>{dateCH(i.date)}, {i.statut}</option>)}
-              </select>
-              <BoutonActions
-                id="inventaire-exporter"
-                label={exportEnCours ? 'Export en cours…' : 'Exporter'}
-                style={invs.exportBtn}
-                disabled={exportEnCours}
-                titre="Exporter l'inventaire"
-                sousTitre={`${perimetreActif}, inventaire du ${dateCH(inv.date)}${estValide ? ', validé' : ', en cours'}`}
-                sections={[{
-                  items: [
-                    { titre: 'PDF', detail: "L'état d'inventaire complet, prêt à envoyer ou à archiver.", onClick: () => exporterEtat('pdf') },
-                    { titre: 'Excel', detail: 'Le même état au format du classeur, à reprendre dans un tableur.', onClick: () => exporterEtat('xlsx') },
-                    { titre: 'Imprimer', detail: "Le tableau des écarts et des valeurs, envoyé à l'imprimante.", onClick: printInventory },
-                  ],
-                }]}
+              <ChoixFiltre
+                libelle="Inventaire affiché" valeur={inv.id} onChange={setSelectedId}
+                affiche={<span data-no-translate="">{dateCH(inv.date)}</span>}
+                options={(inventaires || []).map(i => ({ id: i.id, label: `${dateCH(i.date)}, ${i.statut}` }))}
               />
+              {/* « Sélectionner des lignes » agit sur cet écran : il y a son
+                  bouton, ou son entrée dans le « … » du téléphone. */}
+              <GestesTete
+                id="inventaire-gestes" titre="Écarts et documents"
+                gestes={[
+                  vueEcarts === 'produits' && canGererLignes && !sel.active ? { titre: 'Sélectionner des lignes', Icone: ListChecks, onClick: () => sel.enter() } : null,
+                  { titre: "Exporter l'inventaire", Icone: Download, picto: true, disabled: exportEnCours, choix: exportsInventaire },
+                ]}
+              >
+                {vueEcarts === 'produits' && canGererLignes && !sel.active && <Btn onClick={() => sel.enter()}>Sélectionner des lignes</Btn>}
+                <BoutonActions
+                  id="inventaire-exporter"
+                  label={exportEnCours ? 'Export en cours…' : 'Exporter'}
+                  style={stF.secondaire}
+                  disabled={exportEnCours}
+                  titre="Exporter l'inventaire"
+                  sousTitre={`${perimetreActif}, inventaire du ${dateCH(inv.date)}${estValide ? ', validé' : ', en cours'}`}
+                  sections={[{ items: exportsInventaire }]}
+                />
+              </GestesTete>
             </>
           )}
         >
+          <SegmentedTabs
+            titre="Écarts et documents"
+            active={vueEcarts}
+            onChange={setVueEcarts}
+            tabs={[{ id: 'produits', label: 'Produits' }, { id: 'consommation', label: 'Consommation' }, { id: 'documents', label: 'Documents' }]}
+          />
+          {/* Le tableau reste monté : c'est lui que l'impression reprend. */}
+          <div className="inv-ecran" hidden={vueEcarts !== 'produits'}>
           <EcartsPanel
             inv={inv}
             previousInv={comparaisonEcarts}
@@ -2177,10 +2190,12 @@ const Inventaire = ({ user, etablissement, vue = 'inventaire', ecranReglage = nu
             onExporterSelection={exporterLignesSelection}
             onChangerZone={changerZone}
           />
+          </div>
           {/* Consommation de la période et documents : la lecture de PDF et le
               rapprochement restent dans un chunk à part, chargé ici seulement. */}
-          <React.Suspense fallback={<div style={{ padding: 30, color: 'var(--text2)', fontSize: 'var(--t2)' }}>Chargement…</div>}>
+          {vueEcarts !== 'produits' && <React.Suspense fallback={<p className="phrase">Chargement…</p>}>
             <AchatsPanel
+              vue={vueEcarts}
               user={user}
               etabId={etabId}
               perimetreActif={perimetreActif}
@@ -2198,7 +2213,7 @@ const Inventaire = ({ user, etablissement, vue = 'inventaire', ecranReglage = nu
               onMajPrix={majPrixDepuisAchats}
               onCompleter={(d) => ouvrirVerification([d.id], 'ecarts')}
             />
-          </React.Suspense>
+          </React.Suspense>}
         </EcranTache>
       ) : renderSansInventaire())}
 
@@ -2231,7 +2246,7 @@ const Inventaire = ({ user, etablissement, vue = 'inventaire', ecranReglage = nu
         />
       ) : (
         <EcranTache titre="Vérifier la lecture" onRetour={retourAccueil}>
-          <div style={{ fontSize: 'var(--t2)', color: 'var(--text2)', padding: '12px 14px' }}>Rien à vérifier.</div>
+          <p className="phrase">Rien à vérifier.</p>
         </EcranTache>
       ))}
 
@@ -2258,8 +2273,8 @@ const Inventaire = ({ user, etablissement, vue = 'inventaire', ecranReglage = nu
 
       {reglementOuvert && canRegler && (
         <div style={ecranGarde('reglement')}>
-          <EcranTache titre="Je règle les factures" etat={nomPerimetre} onRetour={retourAccueil}>
-            <React.Suspense fallback={<div style={{ padding: 30, color: 'var(--text2)', fontSize: 'var(--t2)' }}>Chargement…</div>}>
+          <EcranTache titre="Régler les factures" etat={nomPerimetre} onRetour={retourAccueil}>
+            <React.Suspense fallback={<p className="phrase">Chargement…</p>}>
               <FacturesPanel
                 user={user}
                 etabId={etabId}
@@ -2276,15 +2291,15 @@ const Inventaire = ({ user, etablissement, vue = 'inventaire', ecranReglage = nu
 
       {ecran === 'echeances' && canRegler && (
         <EcranTache titre="Échéances" onRetour={retourAccueil}>
-          <React.Suspense fallback={<div style={{ padding: 30, color: 'var(--text2)', fontSize: 'var(--t2)' }}>Chargement…</div>}>
+          <React.Suspense fallback={<p className="phrase">Chargement…</p>}>
             <Echeancier docs={achats.tousLesDocs} aujourdhui={zurichToday()} onRegler={() => setEcran('reglement')} />
           </React.Suspense>
         </EcranTache>
       )}
 
       {ecran === 'hausses' && canRegler && achatsVue && (
-        <EcranTache titre="Hausses de prix" onRetour={retourAccueil}>
-          <React.Suspense fallback={<div style={{ padding: 30, color: 'var(--text2)', fontSize: 'var(--t2)' }}>Chargement…</div>}>
+        <EcranTache titre="Hausses de prix" onRetour={retourAccueil} actions={<BoutonRegler section="achats_hausses" user={user} etablissement={etablissement} />}>
+          <React.Suspense fallback={<p className="phrase">Chargement…</p>}>
             {/* Fiches touchées et écart par portion : la direction seule (consultant, patron), même condition que le widget du tableau de bord (TableauDeBord.jsx, voitHaussesPrix) ; le reste de cette condition est déjà la garde de cet écran. */}
             <HaussesPrix hausses={hausses} etabId={etabId} voitFiches={user.role === 'consultant' || user.role === 'patron'} />
           </React.Suspense>
@@ -2331,17 +2346,7 @@ const Inventaire = ({ user, etablissement, vue = 'inventaire', ecranReglage = nu
   );
 };
 
-const invs = {
-  root: {display:'flex',flexDirection:'column',gap:16},
-  loadError: { color:'var(--warning-text)',borderLeft: '2px solid var(--warning-bd)', padding: '10px 0 10px 12px',fontSize: 'var(--t1)',display:'flex',alignItems:'center',flexWrap:'wrap',gap:6},
-  fieldHint: {fontSize: 'var(--t1)',color:'var(--text2)',marginTop:6,lineHeight:1.45},
-  saisiesAttente: {fontSize: 'var(--t1)',lineHeight:1.5,padding:'10px 14px',borderRadius: 'var(--r)',background:'var(--info-bg, var(--warning-bg))',color:'var(--info-text, var(--warning-text))',border:'1px solid var(--info-bd, var(--warning-bd))'},
-  invSelect: {padding:'8px 12px',borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--champ-bord)',borderRadius: 'var(--r)',fontSize: 'var(--t2)',color:'var(--text)',background:'var(--surface)',fontFamily:'var(--font)',cursor:'pointer'},
-  // Gabarit des boutons de Btn (38 px sur ordinateur, 44 au toucher par la règle globale) : principal et secondaire.
-  addBtn: {minHeight:38,padding:'8px 14px',background:'var(--accent)',color:'var(--on-accent)',border:'1px solid var(--accent)',borderRadius:'var(--r-sm)',fontSize: 'var(--t2)',fontWeight: 'var(--g3)',cursor:'pointer',fontFamily:'var(--font)'},
-
-  exportBtn: {minHeight:38,padding:'8px 14px',background: 'var(--btn-fond)',borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--btn-bord)',color: 'var(--btn-texte)',borderRadius:'var(--r-sm)',fontSize: 'var(--t2)',fontWeight: 'var(--g2)',cursor:'pointer',fontFamily:'var(--font)',display:'inline-flex',alignItems:'center',justifyContent:'center',gap:6},
-  fieldLabel: {display:'block',fontSize: 'var(--t1)',fontWeight: 'var(--g2)',color:'var(--text2)',marginBottom:6}, fieldInput: {width:'100%',padding:'9px 12px',borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--champ-bord)',borderRadius: 'var(--r)',fontSize: 'var(--t2)',color:'var(--text)',background: 'var(--surface)',fontFamily:'var(--font)',boxSizing:'border-box'},
-};
+const invs = { root: { display: 'flex', flexDirection: 'column', gap: 16 } };
+const aideChamp = { ...stF.remarque, marginTop: 6 };
 
 export default Inventaire;

@@ -1,5 +1,5 @@
 import React from 'react';
-import { Btn, Panneau, ligneStyle } from '../../components/ui/index.jsx';
+import { Btn, choisiStyle } from '../../components/ui/index.jsx';
 import { Fenetre, st as stF } from '../../components/ui/Fenetres.jsx';
 import { notify } from '../../components/toast/index.js';
 import { confirmLegacy } from '../../legacy/legacyApi.js';
@@ -53,7 +53,7 @@ function FenetreDemande({ userId, aujourdhui, lignes, onDemander, onClose }) {
     <Fenetre
       id="planning-demande-conge"
       titre="Demander un congé"
-      sousTitre="La personne qui gère le planning accepte ou refuse votre demande."
+      sousTitre="Réponse donnée par le responsable du planning."
       onClose={onClose}
       pied={(
         <>
@@ -77,7 +77,7 @@ function FenetreDemande({ userId, aujourdhui, lignes, onDemander, onClose }) {
                   role="radio"
                   aria-checked={actif}
                   onClick={() => set('motif', id)}
-                  style={{ ...st.motif, ...(actif ? st.motifActif : null) }}
+                  style={{ ...st.motif, ...(actif ? choisiStyle : null) }}
                 >
                   {metaMotif(id).label}
                 </button>
@@ -118,18 +118,17 @@ export default function MesConges({ userId, aujourdhui, lignes = [], onDemander,
   }
 
   return (
-    <section data-mes-conges="">
-      <Panneau style={st.carte}>
+    <section className="bandeau" data-mes-conges="">
         <div style={st.entete}>
-          <h3 style={st.titre}>Mes congés</h3>
+          <h3 className="mh-titre">Mes congés</h3>
           <Btn onClick={() => setOuvert(true)} style={st.demander}>Demander un congé</Btn>
         </div>
         {miennes.length === 0 ? (
           <div style={st.vide}>Aucune demande en cours.</div>
         ) : (
-          <div className="pl-liste-conges">
+          <div className="mh-liste">
             {miennes.map((a) => (
-              <div key={a.id} style={st.ligne} data-ma-demande={a.statut}>
+              <div key={a.id} data-ma-demande={a.statut}>
                 <span style={{ flex: '1 1 auto', minWidth: 0 }}>
                   <span style={st.motifLigne}>{metaMotif(a.motif).label}</span>
                   <span style={st.periode}>{periodeAbsence(a)}</span>
@@ -145,7 +144,6 @@ export default function MesConges({ userId, aujourdhui, lignes = [], onDemander,
             ))}
           </div>
         )}
-      </Panneau>
       {ouvert && (
         <FenetreDemande userId={userId} aujourdhui={aujourdhui} lignes={lignes} onDemander={onDemander} onClose={fermer} />
       )}
@@ -154,22 +152,17 @@ export default function MesConges({ userId, aujourdhui, lignes = [], onDemander,
 }
 
 const st = {
-  carte: { display: 'flex', flexDirection: 'column', gap: 8, minWidth: 0 },
   entete: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' },
-  titre: { margin: 0, fontSize: 'var(--t3)', fontWeight: 'var(--g3)', color: 'var(--text)' },
-  demander: { minHeight: 40, fontSize: 'var(--t2)' },
+  demander: { minHeight: 40, fontSize: 'var(--t2)', paddingInline: 0 },
   vide: { fontSize: 'var(--t2)', color: 'var(--text2)' },
-  ligne: { ...ligneStyle(), gap: 10, flexWrap: 'wrap', padding: '6px 0' },
   motifLigne: { display: 'block', fontSize: 'var(--t2)', fontWeight: 'var(--g2)', color: 'var(--text)' },
   periode: { display: 'block', fontSize: 'var(--t1)', color: 'var(--text2)' },
   statut: { display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 'var(--t1)', fontWeight: 'var(--g2)', color: 'var(--text)', flexShrink: 0 },
-  point: { width: 8, height: 8, borderRadius: 'var(--r-full)', flexShrink: 0 },
+  point: { width: 8, height: 8, borderRadius: 'var(--r-rond)', flexShrink: 0 },
   form: { display: 'flex', flexDirection: 'column', gap: 14 },
-  motifs: { display: 'flex', gap: 6, flexWrap: 'wrap' },
+  motifs: { display: 'flex', gap: '4px 22px', flexWrap: 'wrap' },
   motif: {
-    minHeight: 40, padding: '8px 16px', borderRadius: 'var(--r-full)', cursor: 'pointer', fontFamily: 'var(--font)', fontSize: 'var(--t2)', fontWeight: 'var(--g2)',
-    background: 'var(--btn-fond)', color: 'var(--btn-texte)', borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--btn-bord)',
+    minHeight: 44, padding: '8px 0', borderWidth: 0, borderStyle: 'none', background: 'transparent', color: 'var(--text2)', cursor: 'pointer', fontFamily: 'var(--font)', fontSize: 'var(--t2)', fontWeight: 'var(--g2)',
   },
-  motifActif: { background: 'var(--accent)', color: 'var(--on-accent)', borderColor: 'var(--accent)' },
   dates: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 10 },
 };

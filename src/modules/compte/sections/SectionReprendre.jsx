@@ -78,7 +78,7 @@ function elements(format, v) {
     case 'categoriesDemande': return v?.length ? v.map((c) => [b(c.libelle)]) : aucun;
     case 'vueJournal': return [[t(libelleDe(VUES_JOURNAL, v) || v)]];
     case 'exportJournal': return [[t(libelleDe(FORMATS_EXPORT_JOURNAL, v) || v)]];
-    case 'vueStatistiques': return [[t(libelleDe(OPTIONS_VUE_MAISON, v || 'app') || "La vue de l'app")]];
+    case 'vueStatistiques': return [[t(libelleDe(OPTIONS_VUE_MAISON, v || 'app') || 'Vue par défaut')]];
     default: return [[b(JSON.stringify(v))]];
   }
 }
@@ -180,7 +180,7 @@ export default function SectionReprendre({ user, etablissement, permissions, she
       // pas les suivantes ; un autre établissement affiché non plus.
       if (!vivant.current) break;
       if (etabAffiche.current !== cible) {
-        resultats.push({ section: entree.section, ok: false, message: "L'établissement affiché a changé. Cette section n'a pas été écrite." });
+        resultats.push({ section: entree.section, ok: false, message: "L'établissement affiché a changé. Section non copiée." });
         continue;
       }
       const ici = await lireReglagesEtab(supabase, cible, {
@@ -223,7 +223,7 @@ export default function SectionReprendre({ user, etablissement, permissions, she
   return (
     <div style={ui.liste} data-reprise="">
       <p style={st.intro}>
-        Les réglages cochés sont copiés ici. Rien n'est lié ensuite : chaque établissement garde la main sur ses réglages.
+        Copie les réglages cochés. Chaque établissement reste ensuite indépendant.
       </p>
       <Ligne colonne titre="Reprendre depuis" aide="Choisissez l'établissement dont vous reprenez les réglages.">
         <ChoixPilules
@@ -263,6 +263,7 @@ export default function SectionReprendre({ user, etablissement, permissions, she
             <div key={l.entree.section} style={st.ligne} data-reprise-ligne={l.entree.section} data-reprise-etat={l.etat}>
               {l.cochable ? (
                 <CaseReglage
+                  choix
                   libelle={libelleSection(l.entree.section)}
                   aide={ETATS[l.etat]}
                   coche={coches.has(l.entree.section)}
@@ -287,7 +288,7 @@ export default function SectionReprendre({ user, etablissement, permissions, she
                 </div>
               )}
               {l.entree.bloc === 'pointage' && (
-                <p style={st.message}>Le pointage à la borne seulement n'est jamais repris : le réglage d'ici reste.</p>
+                <p style={st.message}>Le pointage à la borne seulement n&apos;est pas copié.</p>
               )}
             </div>
           ))}

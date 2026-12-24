@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Btn, Panneau } from '../../components/ui/index.jsx';
+import { Btn } from '../../components/ui/index.jsx';
 import { useIsMobile } from '../../hooks/useIsMobile.js';
 import { supabase } from '../../services/supabase.js';
 import { dbService } from '../../services/dbService.js';
@@ -288,8 +288,8 @@ function Composition({ jour, cellule, svc, pensionLue }) {
           {cellule.plancher && (
             <div style={{ ...texteDoux, marginTop: 2 }}>
               {cellule.pension > 0
-                ? 'Les réservations et les hôtes en pension dépassent le calcul : ils font la prévision.'
-                : 'Les réservations déjà prises dépassent le calcul : elles font la prévision.'}
+                ? 'Réservations et hôtes en pension dépassent la moyenne. Leur total sert de prévision.'
+                : 'Les réservations dépassent la moyenne. Leur total sert de prévision.'}
             </div>
           )}
         </>
@@ -327,8 +327,8 @@ function TempsDuJour({ jour }) {
 // ── Constats du calcul, en tête du panneau ──────────────────────────────
 const RAISONS = {
   jours_insuffisants: `effet de la météo non mesurable : il faut au moins ${JOURS_MIN_PAR_CLASSE} jours de pluie ou de neige et ${JOURS_MIN_PAR_CLASSE} jours secs comparables.`,
-  ecart_non_significatif: 'effet de la météo non mesurable : vos couverts ne changent pas assez entre jours de pluie et jours secs.',
-  sans_mesures: 'effet de la météo non mesurable : aucune station de mesure MétéoSuisse à moins de 25 km.',
+  ecart_non_significatif: 'effet de la météo non mesurable : trop peu d\'écart entre jours de pluie et jours secs.',
+  sans_mesures: 'effet de la météo non mesurable : aucune station MétéoSuisse à moins de 25 km.',
 };
 
 function Constats({ prevision, etatPension, relire }) {
@@ -350,7 +350,7 @@ function Constats({ prevision, etatPension, relire }) {
   if (etatMeteo === 'sans_localisation') {
     lignes.push(<div key="m" style={texteCourant}>Pas de météo : l'adresse de l'établissement ne contient pas de NPA.</div>);
   } else if (etatMeteo === 'indisponible') {
-    lignes.push(<div key="m" style={texteCourant}>Météo indisponible pour le moment : la prévision ne tient compte que des réservations.</div>);
+    lignes.push(<div key="m" style={texteCourant}>Météo indisponible. La prévision suit seulement les réservations.</div>);
   } else if (etatMeteo === 'chargement') {
     lignes.push(<div key="m" style={texteDoux}>Chargement de la météo…</div>);
   } else if (meteo && statut === 'prevision') {
@@ -395,16 +395,14 @@ export default function PrevisionCouverts({ etablissement, refreshKey }) {
   const isMobile = useIsMobile();
   const { donnees, prevision, etatPension, relire } = usePrevisionCouverts(etablissement, refreshKey);
   const [ouvert, setOuvert] = useState(() => zurichToday());
-  const colonnes = `104px repeat(${SERVICES_AFFICHES.length}, minmax(0, 1fr))`;
 
   if (!etablissement?.id) return null;
 
   return (
-    <Panneau style={{ padding: 0, overflow: 'hidden', marginTop: 24 }}>
-      <section aria-label="Prévision des couverts" style={{ fontFamily: 'var(--font)' }}>
-        <div style={{ padding: isMobile ? '14px 14px 12px' : '16px 18px 14px', display: 'flex', flexDirection: 'column', gap: 8 }}>
+      <section aria-label="Prévision des couverts" style={{ fontFamily: 'var(--font)', marginTop: 32, minWidth: 0 }}>
+        <div style={{ padding: '0 0 14px', display: 'flex', flexDirection: 'column', gap: 8 }}>
           <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
-            <h3 style={{ margin: 0, fontSize: 'var(--t3)', fontWeight: 'var(--g3)', color: 'var(--text)' }}>Prévision des couverts</h3>
+            <h2 style={{ margin: 0, fontSize: 'var(--t4)', fontWeight: 'var(--g2)', color: 'var(--text)' }}>Prévision des couverts</h2>
             <span style={texteDoux}>Les 7 prochains jours, service par service</span>
           </div>
           {donnees.etat === 'chargement' && <div style={texteDoux}>Calcul de la prévision…</div>}
@@ -420,34 +418,30 @@ export default function PrevisionCouverts({ etablissement, refreshKey }) {
         {/* Sans prévision (historique court), les jours restent : leurs
             réservations et leur météo servent quand même. */}
         {prevision && (
-          <div style={{ borderTop: '1px solid var(--rule-soft)' }}>
+          <div>
             {!isMobile && (
-              <div style={{ display: 'grid', gridTemplateColumns: colonnes, borderBottom: '1px solid var(--rule-soft)', background: 'var(--bg)' }}>
-                <div style={{ padding: '8px 12px', fontSize: 'var(--t1)', fontWeight: 'var(--g3)', color: 'var(--text3)' }}>Jour</div>
+              <div className="q-tete">
+                <div>Jour</div>
                 {SERVICES_AFFICHES.map((svc) => (
-                  <div key={svc} style={{
-                    padding: '8px 12px', fontSize: 'var(--t1)', fontWeight: 'var(--g3)',
-                    color: SERVICE_META[svc].couleur, background: SERVICE_META[svc].fond,
-                  }}>
+                  <div key={svc}>
+                    <span aria-hidden="true" className="q-point" style={{ color: SERVICE_META[svc].couleur }} />
                     {SERVICE_META[svc].label}
                   </div>
                 ))}
               </div>
             )}
+            <div className={isMobile ? 'bandeaux' : 'quadrille'}>
             {prevision.jours.map((jour, i) => {
               const deplie = ouvert === jour.jour;
-              const dernier = i === prevision.jours.length - 1;
               const basculer = () => setOuvert((cur) => (cur === jour.jour ? null : jour.jour));
               // Le nom du jour, puis sa date : à l'ordinateur, l'un sous
               // l'autre (« Aujourd'hui » et la date ne tiennent pas sur une
               // ligne de la colonne du jour).
               const entete = (
                 <>
-                  <span style={{ display: isMobile ? 'inline' : 'flex', flexDirection: 'column', gap: 1 }}>
-                    <span style={{ fontSize: 'var(--t2)', fontWeight: 'var(--g3)', color: i === 0 ? 'var(--lien)' : 'var(--text)' }}>
-                      {i === 0 ? "Aujourd'hui" : formatJourSemaine(jour.jour)}
-                    </span>
-                    <span data-no-translate="" style={{ fontSize: 'var(--t1)', fontWeight: 'var(--g2)', color: 'var(--text3)', marginLeft: isMobile ? 6 : 0 }}>
+                  <span style={{ display: isMobile ? 'inline' : 'flex', flexDirection: 'column', gap: 3 }}>
+                    <span className="q-jour">{i === 0 ? "Aujourd'hui" : formatJourSemaine(jour.jour)}</span>
+                    <span data-no-translate="" style={{ fontSize: 'var(--t2)', color: 'var(--text2)', marginLeft: isMobile ? 6 : 0 }}>
                       {formatDateCourte(jour.jour)}
                     </span>
                   </span>
@@ -455,29 +449,25 @@ export default function PrevisionCouverts({ etablissement, refreshKey }) {
                 </>
               );
               return (
-                <div key={jour.jour} style={{
-                  borderBottom: dernier ? 'none' : '1px solid var(--rule-soft)',
-                  background: deplie ? 'var(--selection)' : 'transparent',
-                }}>
+                <div key={jour.jour} className={isMobile ? 'bandeau' : undefined} data-aujourdhui={i === 0 ? '' : undefined} style={isMobile ? { '--pan-haut': '12px' } : undefined}>
                   <button
                     type="button"
                     onClick={basculer}
                     aria-expanded={deplie}
                     title={deplie ? 'Masquer le calcul' : 'Voir le calcul'}
+                    className={isMobile ? undefined : 'q-rang'}
                     style={{
-                      width: '100%', display: 'grid', alignItems: 'start', textAlign: 'left',
-                      gridTemplateColumns: isMobile ? '1fr 1fr' : colonnes,
-                      gap: isMobile ? '8px 12px' : 0,
-                      padding: isMobile ? '12px 14px' : 0,
+                      width: '100%', textAlign: 'left', padding: 0, borderRadius: 0,
+                      ...(isMobile ? { display: 'grid', alignItems: 'start', gridTemplateColumns: '1fr 1fr', gap: '8px 12px' } : null),
                       borderWidth: 0, borderStyle: 'none', background: 'transparent',
                       cursor: 'pointer', fontFamily: 'var(--font)', color: 'var(--text)',
                     }}
                   >
-                    <div style={isMobile ? { gridColumn: '1 / -1', display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 8 } : { padding: '10px 12px' }}>
+                    <div className={isMobile ? undefined : 'q-case'} style={isMobile ? { gridColumn: '1 / -1', display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 8 } : undefined}>
                       {entete}
                     </div>
                     {SERVICES_AFFICHES.map((svc) => (
-                      <div key={svc} style={{ padding: isMobile ? 0 : '10px 12px', minWidth: 0 }}>
+                      <div key={svc} className={isMobile ? undefined : 'q-case'} style={{ minWidth: 0 }}>
                         {isMobile && (
                           <div style={{ fontSize: 'var(--t1)', fontWeight: 'var(--g3)', color: SERVICE_META[svc].couleur, marginBottom: 2 }}>
                             {SERVICE_META[svc].label}
@@ -488,27 +478,26 @@ export default function PrevisionCouverts({ etablissement, refreshKey }) {
                     ))}
                   </button>
                   {deplie && (
-                    <div style={{
-                      display: 'grid', gap: isMobile ? 14 : 24,
-                      gridTemplateColumns: isMobile ? '1fr' : `104px repeat(${SERVICES_AFFICHES.length}, minmax(0, 1fr))`,
-                      padding: isMobile ? '0 14px 14px' : '0 12px 14px',
-                    }}>
-                      {!isMobile && <div style={texteDoux}>Le calcul</div>}
+                    <div className={isMobile ? undefined : 'q-rang'} style={isMobile ? { display: 'grid', gap: 14, paddingTop: 12 } : undefined}>
+                      {!isMobile && <div className="q-case" style={{ ...texteDoux, paddingTop: 0 }}>Calcul</div>}
                       {SERVICES_AFFICHES.map((svc) => (
-                        <Composition key={svc} jour={jour} cellule={jour.services[svc]} svc={svc} pensionLue={etatPension === 'pret'} />
+                        <div key={svc} className={isMobile ? undefined : 'q-case'} style={isMobile ? undefined : { paddingTop: 0 }}>
+                          <Composition jour={jour} cellule={jour.services[svc]} svc={svc} pensionLue={etatPension === 'pret'} />
+                        </div>
                       ))}
                     </div>
                   )}
                 </div>
               );
             })}
+            </div>
           </div>
         )}
 
         {prevision?.meteo && (
           <div style={{
             ...texteDoux, display: 'flex', flexWrap: 'wrap', columnGap: 16, rowGap: 2,
-            padding: isMobile ? '10px 14px 12px' : '10px 18px 12px', borderTop: '1px solid var(--rule-soft)',
+            paddingTop: 12,
           }}>
             <span>Source de la météo : MétéoSuisse, données ouvertes</span>
             <span><span>Point de prévision :</span>{' '}<span data-no-translate="">{prevision.meteo.point.nom}</span></span>
@@ -518,6 +507,5 @@ export default function PrevisionCouverts({ etablissement, refreshKey }) {
           </div>
         )}
       </section>
-    </Panneau>
   );
 }

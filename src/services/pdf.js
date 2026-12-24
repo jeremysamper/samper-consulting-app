@@ -163,6 +163,7 @@ export const pdfUtils = {
       color: ${BRAND.color.ink};
       z-index: -1; pointer-events: none;
     `;
+    // La copie est déjà dans la langue de l'écran : le traducteur n'y repasse pas.
     const clone = this._prepareClone(element);
     let headerHTML = '';
     if (!noHeader) {
@@ -173,7 +174,7 @@ export const pdfUtils = {
     container.innerHTML = `
       <style>${this._getPrintStyles(orientation)}</style>
       ${headerHTML}
-      <div class="pdf-content">${clone.innerHTML}</div>
+      <div class="pdf-content" data-no-translate="">${clone.innerHTML}</div>
     `;
     document.body.appendChild(container);
     return container;
@@ -274,7 +275,7 @@ export const pdfUtils = {
         logging: false,
       });
       if (!canvas || canvas.width === 0 || canvas.height === 0) {
-        throw new Error('Le rendu HTML→Canvas a produit une image vide. Vérifie que la zone à exporter contient du contenu visible.');
+        throw new Error('L\'export n\'a rien trouvé à mettre sur la page. Affichez ce que vous voulez exporter, puis réessayez.');
       }
       return canvas;
     };

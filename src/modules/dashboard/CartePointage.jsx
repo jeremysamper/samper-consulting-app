@@ -5,7 +5,7 @@ import { Duree, LienModule, Section } from './tableauBriques.jsx';
 import { gesteDuJour } from '../planning/gestePointage.js';
 
 // ─────────────────────────────────────────────────────────────────────────────
-// « Votre service aujourd'hui » : le pointage de l'équipier connecté.
+// « Mon service du jour » : le pointage de l'équipier connecté.
 //
 // Un seul geste à la fois, en grand, choisi par la règle partagée avec le
 // module Planning (planning/gestePointage.js) : le départ du service en cours,
@@ -38,6 +38,7 @@ function ponctualite(debut, maintenant) {
   return { texte: 'Commencé depuis', minutes: -ecart, couleur: 'var(--warning-text)' };
 }
 
+import { encadreStyle } from '../../components/ui/index.jsx';
 import PastillePoints, { porteurPoints } from '../points/PastillePoints.jsx';
 import { usePastillesPoints } from '../points/IndicateursPoints.jsx';
 
@@ -61,11 +62,11 @@ export default function CartePointage({
   return (
     <Section
       id="tdb-service"
-      titre="Votre service aujourd'hui"
+      titre="Mon service du jour"
       sousTitre={shifts.length ? (shifts.length > 1 ? 'Deux services aujourd\'hui' : 'Un service aujourd\'hui') : 'Pas d\'horaire aujourd\'hui'}
       action={<LienModule onClick={onVoirPlanning}>Voir mon planning</LienModule>}
     >
-      {erreur && <div role="alert" style={s.erreur}>{erreur}</div>}
+      {erreur && <div role="alert" style={{ ...encadreStyle('erreur'), marginBottom: 12, color: 'var(--danger-text)' }}>{erreur}</div>}
 
       {!shifts.length && (
         <p style={s.repos}>
@@ -93,11 +94,11 @@ export default function CartePointage({
             <LogIn size={20} strokeWidth={1.9} aria-hidden="true" />
             <span>{attenteHorsPlanning ? 'Pointage…' : 'Pointer mon arrivée'}</span>
           </button>
-          <p style={s.aide}>Hors planning : votre arrivée sera ajoutée au planning du jour, à votre nom.</p>
+          <p style={s.aide}>Hors planning : votre arrivée sera ajoutée au planning du jour.</p>
         </div>
       )}
 
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+      <div className="tdb-services">
         {affiches.map((shift) => {
           // Horaire créé par un pointage hors planning : pas d'heure prévue.
           const horsPlanning = shift.note === 'Pointage hors planning';
@@ -143,7 +144,7 @@ export default function CartePointage({
           if (precedents.includes(shift)) {
             return (
               <div key={shift.id} style={s.suivant}>
-                <p style={s.ensuite}>Vous n'avez pas pointé le départ de votre service précédent.</p>
+                <p style={s.ensuite}>Départ du service précédent non pointé.</p>
                 <button
                   type="button"
                   onClick={() => onPointer(shift, 'depart')}
@@ -228,10 +229,6 @@ export default function CartePointage({
 }
 
 const s = {
-  erreur: {
-    fontSize: 'var(--t2)', padding: '8px 0 8px 12px', marginBottom: 12, color: 'var(--danger-text)',
-    borderLeftWidth: 2, borderLeftStyle: 'solid', borderLeftColor: 'var(--danger-bd)',
-  },
   repos: { display: 'flex', alignItems: 'flex-start', gap: 10, margin: 0, padding: '4px 0', fontSize: 'var(--t2)', lineHeight: 1.5, color: 'var(--text)' },
   aide: { margin: '8px 0 0', fontSize: 'var(--t2)', lineHeight: 1.45, color: 'var(--text2)' },
   service: { minWidth: 0 },
@@ -246,10 +243,11 @@ const s = {
     fontVariantNumeric: 'tabular-nums',
   },
   termine: { display: 'flex', alignItems: 'center', gap: 8, margin: 0, fontSize: 'var(--t2)', lineHeight: 1.45, color: 'var(--text2)' },
-  suivant: { minWidth: 0, paddingTop: 12, borderTopWidth: 1, borderTopStyle: 'solid', borderTopColor: 'var(--rule-soft)' },
+  suivant: { minWidth: 0 },
   ensuite: { margin: 0, fontSize: 'var(--t2)', lineHeight: 1.45, color: 'var(--text2)' },
+  // Sur un bandeau de toute la largeur, le bouton garde la taille d'un bouton.
   action: {
-    display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10, width: '100%', marginTop: 10, boxSizing: 'border-box',
+    display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10, width: '100%', maxWidth: 440, marginTop: 10, boxSizing: 'border-box',
     padding: '0 18px', borderRadius: 'var(--r)', borderWidth: 0, borderStyle: 'solid', borderColor: 'transparent', cursor: 'pointer',
     fontFamily: 'var(--font)', fontSize: 'var(--t3)', fontWeight: 'var(--g3)', letterSpacing: 0.1,
   },

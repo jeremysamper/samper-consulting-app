@@ -1,7 +1,7 @@
 import {
   Armchair, Banknote, Bell, BellRing, BookOpen, CalendarCheck, CalendarDays, ChartColumn, CircleUser, Clock, CloudSun, Coins, ConciergeBell, CookingPot,
   Contrast, Copy, CreditCard, EyeOff, FileText, FlaskConical, Flower2, GraduationCap, Hand, Hotel, House, Image, KeyRound, Languages, LayoutGrid, LayoutList,
-  Mail, Monitor, NotebookText, Palette, PanelLeft, Plug, QrCode, Receipt, RefreshCw, ReceiptSwissFranc, Rows3, ShoppingBag, Sparkles, SunMoon, Table2, Tablet, Tags,
+  Mail, Monitor, NotebookText, Palette, PanelLeft, Plug, QrCode, Percent, Receipt, RefreshCw, ReceiptSwissFranc, Rocket, Rows3, ShoppingBag, Sparkles, SunMoon, Table2, Tablet, Tags,
   Target, Timer, TrendingUp, Type, UserCog, UserX, Users, UtensilsCrossed, WifiOff,
 } from 'lucide-react';
 import { getModuleIcon } from '../moduleIcons.js';
@@ -33,6 +33,8 @@ export const PICTOS_SUJETS = {
 
 const PICTOS = {
   // QR codes et liens : ce que le client obtient en scannant.
+  qr_imprimes: QrCode,
+  qr_permanents: QrCode,
   qr_carte: BookOpen,
   qr_chevalet: Table2,
   qr_commande: ShoppingBag,
@@ -58,6 +60,8 @@ const PICTOS = {
   logo: Image,
   // Établissement et équipe.
   parametres: LayoutGrid,
+  premiere_configuration: Rocket,
+  taxes_maison: Percent,
   horaires_fermetures: Clock,
   reprendre_reglages: Copy,
   roles: UserCog,

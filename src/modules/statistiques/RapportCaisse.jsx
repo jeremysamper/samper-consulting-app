@@ -8,10 +8,9 @@ import { useReglageModifie } from '../../services/reglagesSignal.js';
 import '../caisse/caisse.css';
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Le rapport complet de la caisse, monté tel quel dans les Statistiques
-// (14.11.2026 : la tuile « Rapports » a quitté la Caisse). Même composant,
-// mêmes lectures, mêmes exports et même dossier fiduciaire : rien n'est
-// recalculé ni recopié. La garde est celle de la famille Caisse
+// Le rapport complet de la caisse, monté dans les Statistiques (14.11.2026 : la
+// tuile « Rapports » a quitté la Caisse). Mêmes lectures, mêmes exports et même
+// dossier fiduciaire : rien n'est recalculé ni recopié. La garde est celle de la famille Caisse
 // (GARDES_ECRANS.caisse : habillage, hors mode test), puis la base décide du
 // niveau, comme avant.
 //
@@ -27,11 +26,7 @@ import '../caisse/caisse.css';
 
 const Rapports = lazy(() => import('../caisse/rapports/Rapports.jsx'));
 
-const st = {
-  etat: { fontSize: 'var(--t2)', color: 'var(--text2)', minHeight: 44, display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' },
-};
-
-export default function RapportCaisse({ etablissement, onRetour }) {
+export default function RapportCaisse({ etablissement }) {
   const etabId = etablissement?.id || null;
   const [lecture, setLecture] = useState({ status: 'loading', config: null });
   const [tour, setTour] = useState(0);
@@ -55,17 +50,17 @@ export default function RapportCaisse({ etablissement, onRetour }) {
 
   if (lecture.status === 'error') {
     return (
-      <div style={st.etat} data-stat-rapport-caisse="error">
+      <div className="bandeau-alerte" role="alert" data-stat-rapport-caisse="error">
         <span>Les réglages de la caisse n'ont pas pu être lus.</span>
-        <Btn variant="ghost" onClick={() => setTour((n) => n + 1)} style={{ minHeight: 44 }}>Réessayer</Btn>
+        <Btn onClick={() => setTour((n) => n + 1)}>Réessayer</Btn>
       </div>
     );
   }
-  if (!reglages) return <div style={st.etat} data-stat-rapport-caisse="loading">Lecture en cours</div>;
+  if (!reglages) return <p className="phrase" data-stat-rapport-caisse="loading">Lecture en cours</p>;
   return (
     <div data-stat-rapport-caisse="ready" style={{ minWidth: 0 }}>
-      <Suspense fallback={<div style={st.etat}>Lecture en cours</div>}>
-        <Rapports etablissement={etablissement} reglages={reglages} onRetour={onRetour} />
+      <Suspense fallback={<p className="phrase">Lecture en cours</p>}>
+        <Rapports etablissement={etablissement} reglages={reglages} />
       </Suspense>
     </div>
   );

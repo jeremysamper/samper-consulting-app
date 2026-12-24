@@ -42,7 +42,7 @@ export function pointsPastille(ind, action, { zoneId = null, perimetre = null } 
 // Pointé plus d'une heure avant le début : rien (migration 20261115_points_pointage_borne).
 export const BORNE_AVANT_MIN = 60;
 
-// Pastille du bouton « J'arrive » : pas encore pointé, dans l'heure qui précède
+// Pastille du bouton « Pointer l'arrivée » : pas encore pointé, dans l'heure qui précède
 // le début du service et pas après (à la minute, comme en base).
 export function pastillePointage(ind, shift, maintenant = new Date()) {
   const points = pointsPastille(ind, 'pointage_ponctuel');

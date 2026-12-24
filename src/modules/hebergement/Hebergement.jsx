@@ -5,11 +5,13 @@ import EcranTache from '../../components/parcours/EcranTache.jsx';
 import OngletsHotel from './OngletsHotel.jsx';
 import { ECRAN_ACCUEIL, useEcranModule } from '../../components/parcours/useEcranModule.js';
 import { Btn } from '../../components/ui/index.jsx';
+import { BandeCouleurs, CarteCouleur } from '../../components/ui/Couleurs.jsx';
 import { notify } from '../../components/toast/index.js';
 import { canManageModule, getPermissionsForRole } from '../../data/demoData.js';
 import { isModuleActiveForEtab, isPageActiveForEtab, peutOuvrirPage } from '../moduleConfig.js';
-import { zurichToday } from '../../utils/zurichTime.js';
+import { jourAbrege, zurichAjouterJours, zurichToday } from '../../utils/zurichTime.js';
 import { navigateToPage } from '../../services/navigationService.js';
+import { useDemandeEcran } from '../../services/demandeEcran.js';
 import {
   aVenir, arriveesDu, couvertsPetitDejeuner, departsDu, enMaison, libelleGroupe, libelleReservation, totauxNote, trierChambres,
   useChambres, useDemandes, useForfaits, useGroupesLegers, useHotes, useLignesSejour, useOccupants, useReglagesHotel, useResaClients, useReservationsLegeres,
@@ -22,7 +24,7 @@ import { aTraiter, compteurs, demandesPressantes, dimensionsDesChambres, journee
 import CockpitAujourdhui from './CockpitAujourdhui.jsx';
 import GrilleChambres from './GrilleChambres.jsx';
 import FicheChambre from './FicheChambre.jsx';
-import { LigneSejour, Liste, PageHotel, ReperesHotel, Vide, h } from './hotelUi.jsx';
+import { LigneSejour, Liste, PageHotel, Vide, enNombre, h } from './hotelUi.jsx';
 import SejourForm from './SejourForm.jsx';
 import SejourGroupeForm from './SejourGroupeForm.jsx';
 import SejourFiche from './SejourFiche.jsx';
@@ -48,11 +50,11 @@ import PlanOccupation from './PlanOccupation.jsx';
 
 const TITRES = {
   aujourdhui: 'Aujourd\'hui',
-  arrivees: 'Les arrivées du jour',
-  departs: 'Les départs du jour',
+  arrivees: 'Arrivées du jour',
+  departs: 'Départs du jour',
   en_maison: 'En maison',
-  chambres: 'Les chambres',
-  hotes: 'Les hôtes',
+  chambres: 'Chambres',
+  hotes: 'Hôtes',
   tarifs: 'Tarifs et taxes',
   registre: 'Registre et statistiques',
   tickets: 'Tickets à porter',
@@ -178,12 +180,21 @@ export default function Hebergement({ user, etablissement }) {
   const { ecran, setEcran, retourAccueil } = useEcranModule('hebergement', { repris: ecransRepris });
   const [form, setForm] = React.useState(null); // { sejour: null | sejour, plusieurs?: true, initial?: { chambreId, arrivee, depart } }
   const [ficheId, setFicheId] = React.useState(null);
+  // Fiche demandée par une autre page (accueil de l'espace Chambres).
+  const servirDemande = React.useCallback((d) => {
+    if (d?.sejourId) setFicheId(d.sejourId);
+    else if (d?.chambreId) setFicheChambre({ id: d.chambreId, onglet: 'synthese' });
+  }, []);
+  useDemandeEcran('hebergement', servirDemande);
   const [hoteForm, setHoteForm] = React.useState(null); // { nomInitial, sejour }
   const [noteId, setNoteId] = React.useState(null);
   const [occupantsId, setOccupantsId] = React.useState(null);
 
   const arrivees = arriveesDu(sejours.rows, aujourdhui);
   const departs = departsDu(sejours.rows, aujourdhui);
+  const semaine = Array.from({ length: 7 }, (_, i) => zurichAjouterJours(aujourdhui, i));
+  const arriveesParJour = semaine.map((d) => arriveesDu(sejours.rows, d).length);
+  const arriveesSemaine = arriveesParJour.reduce((n, x) => n + x, 0);
   const presents = enMaison(sejours.rows);
   const prochains = aVenir(sejours.rows, aujourdhui);
   const couverts = couvertsPetitDejeuner(sejours.rows, aujourdhui);
@@ -251,14 +262,10 @@ export default function Hebergement({ user, etablissement }) {
     return { error: null };
   };
 
-  const etat = (n, un, plusieurs) => (
-    <><span>{n}</span> <span>{n === 1 ? un : plusieurs}</span></>
-  );
-
   const tuiles = [
     {
       id: 'aujourdhui', libelle: 'Aujourd\'hui', Icone: LayoutDashboard,
-      etat: points.length ? etat(points.length, 'point à traiter', 'points à traiter') : <span>Rien à traiter</span>,
+      etat: enNombre(points.length, 'point à traiter', 'points à traiter', 'Rien à traiter'),
       onClick: () => setEcran('aujourdhui'),
     },
     {
@@ -266,22 +273,22 @@ export default function Hebergement({ user, etablissement }) {
       etat: <><span>{cpt.occupees}</span> <span>sur</span> <span>{cpt.total}</span> <span>{cpt.occupees > 1 ? 'occupées ce soir' : 'occupée ce soir'}</span></>,
       onClick: () => setEcran('chambres'),
     },
-    { id: 'arrivees', libelle: 'Arrivées du jour', Icone: LogIn, etat: etat(arrivees.length, 'arrivée', 'arrivées'), onClick: () => setEcran('arrivees') },
-    { id: 'departs', libelle: 'Départs du jour', Icone: LogOut, etat: etat(departs.length, 'départ', 'départs'), onClick: () => setEcran('departs') },
+    { id: 'arrivees', libelle: 'Arrivées du jour', Icone: LogIn, etat: enNombre(arrivees.length, 'séjour', 'séjours', 'Aucune arrivée'), onClick: () => setEcran('arrivees') },
+    { id: 'departs', libelle: 'Départs du jour', Icone: LogOut, etat: enNombre(departs.length, 'séjour', 'séjours', 'Aucun départ'), onClick: () => setEcran('departs') },
     {
       id: 'en_maison', libelle: 'En maison', Icone: BedDouble,
-      etat: <>{etat(presents.length, 'séjour', 'séjours')}<span aria-hidden="true"> </span><span>{couverts}</span> <span>{couverts === 1 ? 'couvert petit-déjeuner demain' : 'couverts petit-déjeuner demain'}</span></>,
+      etat: <>{enNombre(presents.length, 'séjour', 'séjours', 'Aucun séjour')}, {enNombre(couverts, 'couvert petit-déjeuner demain', 'couverts petit-déjeuner demain', 'aucun petit-déjeuner demain')}</>,
       onClick: () => setEcran('en_maison'),
     },
     // Lot 16 du panel : les quatorze prochaines nuits de toutes les chambres.
-    { id: 'plan', libelle: 'Plan d\'occupation', Icone: CalendarRange, etat: <span>Quatorze nuits d'un coup d'oeil</span>, onClick: () => setEcran('plan') },
+    { id: 'plan', libelle: 'Plan d\'occupation', Icone: CalendarRange, etat: <span>Quatorze prochaines nuits</span>, onClick: () => setEcran('plan') },
     { id: 'nouveau', libelle: 'Nouveau séjour', Icone: Plus, visible: peutGerer, onClick: () => setForm({ sejour: null }) },
-    { id: 'hotes', libelle: 'Hôtes', Icone: Users, etat: etat(hotes.rows.filter((x) => !x.archive).length, 'fiche', 'fiches'), onClick: () => setEcran('hotes') },
+    { id: 'hotes', libelle: 'Hôtes', Icone: Users, etat: enNombre(hotes.rows.filter((x) => !x.archive).length, 'fiche', 'fiches', 'Aucun hôte'), onClick: () => setEcran('hotes') },
     { id: 'registre', libelle: 'Registre et statistiques', Icone: BookOpen, visible: direction, etat: <span>Nuitées, HESTA, taxes du mois</span>, onClick: () => setEcran('registre') },
     {
       id: 'tickets', libelle: 'Tickets à porter', Icone: Receipt,
       visible: avecCaisse && ticketsAPorter.status === 'ready' && ticketsAPorter.rows.length > 0,
-      etat: etat(ticketsAPorter.rows.length, 'ticket payé sur la chambre', 'tickets payés sur la chambre'),
+      etat: enNombre(ticketsAPorter.rows.length, 'ticket payé sur la chambre', 'tickets payés sur la chambre'),
       onClick: () => setEcran('tickets'),
     },
   ];
@@ -361,16 +368,35 @@ export default function Hebergement({ user, etablissement }) {
 
       {etabId && ecran === ECRAN_ACCUEIL && (
         <PageHotel>
-          <OngletsHotel page="hebergement" user={user} etablissement={etablissement} />
-          <AccueilModule tuiles={tuiles} />
-          {sejours.status === 'ready' && (
-            <ReperesHotel reperes={[
-              { id: 'arrivees', Icone: LogIn, valeur: arrivees.length, libelle: arrivees.length === 1 ? 'arrivée' : 'arrivées', detail: 'Arrivées du jour' },
-              { id: 'departs', Icone: LogOut, valeur: departs.length, libelle: departs.length === 1 ? 'départ' : 'départs', detail: 'Départs du jour' },
-              { id: 'en-maison', Icone: BedDouble, valeur: presents.length, libelle: presents.length === 1 ? 'séjour' : 'séjours', detail: 'En maison' },
-              { id: 'couverts', Icone: Croissant, valeur: couverts, libelle: couverts === 1 ? 'couvert petit-déjeuner demain' : 'couverts petit-déjeuner demain' },
-            ]} />
+          <div className="pile-tete"><OngletsHotel page="hebergement" user={user} etablissement={etablissement} /></div>
+          {planPret && cpt.total > 0 && (
+            <BandeCouleurs data-hotel-couleurs="">
+              <CarteCouleur
+                ton="soleil" titre="Arrivées" sous="Sept prochains jours" valeur={arriveesSemaine} unite={arriveesSemaine > 1 ? 'arrivées' : 'arrivée'}
+                vide={arriveesSemaine ? null : 'Aucune arrivée dans les sept prochains jours.'}
+                barres={{ valeurs: arriveesParJour, libelles: semaine.map((d) => jourAbrege(d, aujourdhui)), fort: 0 }}
+                onOuvrir={() => setEcran('arrivees')} libelleOuvrir="Ouvrir les arrivées"
+              />
+              <CarteCouleur
+                titre="Départs du jour" vide={departs.length ? null : 'Aucun départ aujourd\'hui.'} onOuvrir={() => setEcran('departs')} libelleOuvrir="Ouvrir les départs"
+                lignes={departs.slice(0, 4).map((s) => ({
+                  id: s.id, titre: <span data-no-translate>{s.nomHote}</span>,
+                  detail: chambreDe(s) ? <><span>Chambre</span> <span data-no-translate>{chambreDe(s).numero}</span></> : <span>Sans chambre</span>,
+                  droite: <span>{s.statut === 'parti' ? 'Parti' : 'En maison'}</span>,
+                }))}
+              />
+              <CarteCouleur
+                ton="ciel" titre="Occupation" sous="Ce soir" valeur={`${cpt.occupees} / ${cpt.total}`} unite={cpt.occupees > 1 ? 'chambres occupées' : 'chambre occupée'}
+                arc={{ total: cpt.total, parts: [
+                  { id: 'occupees', valeur: cpt.occupees, mot: cpt.occupees > 1 ? 'occupées' : 'occupée', couleur: 'var(--serie-1)' },
+                  { id: 'hors_service', valeur: cpt.hors_service, mot: 'hors service', couleur: 'var(--text3)' },
+                  { id: 'libres', valeur: cpt.libres, mot: cpt.libres > 1 ? 'libres' : 'libre', couleur: 'var(--arc-libre)' },
+                ] }}
+                onOuvrir={() => setEcran('chambres')} libelleOuvrir="Ouvrir les chambres"
+              />
+            </BandeCouleurs>
           )}
+          <AccueilModule tuiles={tuiles} />
           {etatLecture && <Vide>{etatLecture}</Vide>}
         </PageHotel>
       )}
@@ -378,7 +404,7 @@ export default function Hebergement({ user, etablissement }) {
       {etabId && ecran !== ECRAN_ACCUEIL && (
         <EcranTache
           titre={TITRES[ecran] || ''}
-          etat={ecran === 'en_maison' ? <><span>{couverts}</span> <span>{couverts === 1 ? 'couvert petit-déjeuner demain' : 'couverts petit-déjeuner demain'}</span></> : null}
+          etat={ecran === 'en_maison' ? enNombre(couverts, 'couvert petit-déjeuner demain', 'couverts petit-déjeuner demain', 'Aucun petit-déjeuner demain') : null}
           onRetour={retourAccueil}
           actions={peutGerer && !['hotes', 'tarifs', 'registre', 'tickets'].includes(ecran) ? (
             <Btn variant="primary" onClick={() => setForm({ sejour: null })} style={{ minHeight: 48, padding: '10px 16px', fontSize: 14 }}>

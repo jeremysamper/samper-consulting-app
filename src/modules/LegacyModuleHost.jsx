@@ -1,11 +1,13 @@
 import { isModuleActiveForEtab } from './moduleConfig.js';
 import { lazy, Suspense } from 'react';
-import { estEnPause, isPageActiveForEtab, normalizePage, pageAccueil, peutOuvrirDemarrage, peutOuvrirPage } from './moduleConfig.js';
+import { estEnPause, isPageActiveForEtab, normalizePage, peutOuvrirDemarrage, peutOuvrirPage } from './moduleConfig.js';
 import { peutOuvrirStatistiques, voitUneAnalyse } from './statistiques/gardesStatistiques.js';
 import SafeModule from '../legacy/SafeModule.jsx';
 import { PageActive } from '../components/parcours/pageActive.js';
 import { getPermissionsForRole } from '../data/demoData.js';
 import { messageErreur } from '../utils/messageErreur.js';
+import { espaceDeLaPage } from '../utils/espaces.js';
+import { espacesActifsPour, pageAccueilDe } from '../services/espacesActifs.js';
 import { Btn } from '../components/ui/index.jsx';
 
 // Loaders nommés : partagés entre lazy() et le préchargement idle ci-dessous.
@@ -65,6 +67,8 @@ const loadTechnique = () => import('./technique/Technique.jsx');
 // Page d'accueil de la coque tactile (gros boutons) ; sur ordinateur, la même
 // page affiche le tableau de bord.
 const loadAccueilTactile = () => import('../layouts/AccueilTactile.jsx');
+// Accueil d'un des quatre espaces (utils/espaces.js), page `espace_<id>`.
+const loadAccueilEspace = () => import('./espaces/AccueilEspace.jsx');
 
 const Catalogue = lazy(loadCatalogue);
 const Commande = lazy(loadCommande);
@@ -108,6 +112,7 @@ const Passations = lazy(loadPassations);
 const Repas = lazy(loadRepas);
 const Technique = lazy(loadTechnique);
 const AccueilTactile = lazy(loadAccueilTactile);
+const AccueilEspace = lazy(loadAccueilEspace);
 
 // Modules du quotidien, préchargés en idle après le login pour que la première
 // navigation soit instantanée (le chunk est déjà en cache navigateur).
@@ -208,6 +213,13 @@ export default function LegacyModuleHost({
     return <ModuleInactif page={page} etablissement={etablissement} user={user} setPage={setPage} shellMode={shellMode} />;
   }
 
+  // Accueil d'un espace. Établissement sans espaces, ou pas encore su : rien, la
+  // coque remplace la page.
+  if (espaceDeLaPage(page)) {
+    if (!espacesActifsPour(etablissement?.id)) return null;
+    return wrap('Accueil', <AccueilEspace espace={espaceDeLaPage(page)} user={user} etablissement={etablissement} permissions={permissions} setPage={setPage} />);
+  }
+
   switch (page) {
     case 'dashboard':
       return wrap('Tableau de bord', <TableauDeBord user={user} etablissement={etablissement} setPage={setPage} />);
@@ -218,6 +230,7 @@ export default function LegacyModuleHost({
       // Téléphone et tablette : la grille des modules à gros boutons. La
       // tablette y arrive par le bouton Accueil ; sa page d'accueil après la
       // connexion reste le tableau de bord (pageAccueil).
+      if (espacesActifsPour(etablissement?.id)) return null;
       if (shellMode !== 'ordinateur') return wrap('Accueil', <AccueilTactile />);
       if (!isPageActiveForEtab(etablissement, 'dashboard')) return null;
       return wrap('Tableau de bord', <TableauDeBord user={user} etablissement={etablissement} setPage={setPage} />);
@@ -493,7 +506,7 @@ function AccessDenied() {
 
 function ModuleInactif({ page, etablissement, user, setPage, shellMode }) {
   const canGoHome = typeof setPage === 'function';
-  const retourAccueil = () => setPage(pageAccueil(etablissement, getPermissionsForRole(user.role), shellMode));
+  const retourAccueil = () => setPage(pageAccueilDe(etablissement, getPermissionsForRole(user.role), shellMode));
   // Module mis de côté (moduleConfig.modulesEnPause) : pas d'invitation à
   // l'activer, il n'est proposé nulle part pour l'instant.
   // Le nom du module est déjà dans la barre du haut : pas de titre répété ici.
@@ -518,12 +531,12 @@ function ModuleInactif({ page, etablissement, user, setPage, shellMode }) {
         <p>
           Ce module n'est pas activé pour {etablissement?.nom || 'cet établissement'}.
           {user.role === 'consultant'
-            ? ' Vous pouvez l\'activer dans Paramètres, fiche de l\'établissement.'
-            : ' Demandez à votre consultant de l\'activer si vous en avez besoin.'}
+            ? ' Activez-le dans Réglages, fiche de l\'établissement.'
+            : ' Votre consultant peut l\'activer.'}
         </p>
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginTop: 12 }}>
           {canGoHome && user.role === 'consultant' && (
-            <Btn variant="primary" onClick={() => setPage('parametres')}>Ouvrir les paramètres</Btn>
+            <Btn variant="primary" onClick={() => setPage('parametres')}>Ouvrir les réglages</Btn>
           )}
           {canGoHome && (
             <Btn onClick={retourAccueil}>Retour à l'accueil</Btn>

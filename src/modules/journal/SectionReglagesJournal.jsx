@@ -34,10 +34,10 @@ export default function SectionReglagesJournal({ etablissement }) {
 
   return (
     <div style={ui.liste} data-section-reglages="journal">
-      <Ligne colonne titre="Vue d'office" aide="Regroupée : les lignes identiques qui se suivent n'en font qu'une, qui se déplie. Ligne par ligne : chaque enregistrement à part.">
+      <Ligne colonne titre="Vue d'office" aide="« Regroupée » réunit les actions identiques qui se suivent.">
         <ChoixPilules label="Vue d'office" valeur={reglages.vue} options={VUES_JOURNAL} onChange={(vue) => ecrire({ vue })} />
       </Ligne>
-      <Ligne colonne derniere titre="Format de l'export" aide="CSV s'ouvre dans Excel et dans tous les tableurs. Excel donne un classeur prêt à lire, en-têtes figés.">
+      <Ligne colonne titre="Format de l'export" aide="CSV pour tous les tableurs. Excel pour un classeur mis en page.">
         <ChoixPilules label="Format de l'export" valeur={reglages.export} options={FORMATS_EXPORT_JOURNAL} onChange={(f) => ecrire({ export: f })} />
       </Ligne>
     </div>

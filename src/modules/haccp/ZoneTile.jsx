@@ -1,5 +1,5 @@
 import React from 'react';
-import { ArrowRight, TrendingDown, TrendingUp } from 'lucide-react';
+import { ArrowRight, Check, TrendingDown, TrendingUp, X } from 'lucide-react';
 import { hs } from './HACCP.styles.js';
 import ActionsCorrectives, { Mesure, PlageTexte } from './ActionsCorrectives.jsx';
 import { joursEntre, verdictReleve } from './haccpJour.js';
@@ -86,15 +86,16 @@ const ZoneTile = ({ zone, last, today, trend, actif, valeur, choix, canWrite, en
 
   return (
     <div data-haccp-zone={zone.id} style={st.zone}>
-      {/* Le nom, la plage et l'état à gauche ; le chiffre et « Relever » à
-          droite : une zone tient en une rangée sur téléphone. */}
-      <div style={st.haut}>
+      {/* Le nom, la plage et l'état ; le chiffre et « Relever » à côté. À
+          l'écran, le chiffre passe devant (haccp.css) : sur trois colonnes, il
+          reste collé à son nom. L'export garde l'ordre d'avant. */}
+      <div className="haccp-zone-haut" style={st.haut}>
         <div style={{ minWidth: 0, flex: '1 1 160px' }}>
           <div style={st.nom}>{zone.nom}</div>
           <div style={st.plage}><PlageTexte zone={zone} /></div>
           <div style={st.etat}>{etat}</div>
         </div>
-        <div style={st.droite}>
+        <div className="haccp-zone-chiffre" style={st.droite}>
           {last && (
             <div style={{ ...st.valeur, color: couleur }}>
               <Mesure valeur={last.valeur} unite={unite} />
@@ -126,8 +127,8 @@ const ZoneTile = ({ zone, last, today, trend, actif, valeur, choix, canWrite, en
               }}
             />
             <span data-no-translate="" style={{ fontSize: 'var(--t2)', fontWeight: 'var(--g3)', color: 'var(--text2)', flexShrink: 0 }}>{unite}</span>
-            <button type="button" aria-label="Enregistrer" disabled={enCours} style={st.valider} onClick={onEnregistrer}>✓</button>
-            <button type="button" aria-label="Annuler le relevé" style={st.annuler} onClick={onFermer}>×</button>
+            <button type="button" aria-label="Enregistrer" disabled={enCours} style={st.valider} onClick={onEnregistrer}><Check size={20} strokeWidth={2} aria-hidden="true" /></button>
+            <button type="button" aria-label="Annuler le relevé" style={st.annuler} onClick={onFermer}><X size={18} strokeWidth={1.75} aria-hidden="true" /></button>
           </div>
           {verdictSaisie?.ton === 'ok' && <div style={{ marginTop: 6, fontSize: 'var(--t2)', fontWeight: 'var(--g3)', color: 'var(--success-text)' }}>Bon</div>}
           <ActionsCorrectives zone={zone} valeur={valeur} choix={choix} onChoix={onChoix} rappelPlage desactive={enCours} />
@@ -155,8 +156,8 @@ const st = {
     fontSize: 'var(--t3)', fontWeight: 'var(--g-chiffre)', textAlign: 'center', fontFamily: 'var(--font-num)', background: 'var(--surface)', color: 'var(--text)',
   },
   champAlerte: { borderColor: 'var(--danger-strong)', color: 'var(--danger-text)' },
-  valider: { flexShrink: 0, width: 44, height: 44, background: 'var(--success-fill)', color: 'var(--on-success)', border: 'none', borderRadius: '50%', cursor: 'pointer', fontSize: 'var(--t3)', fontWeight: 'var(--g3)' },
-  annuler: { flexShrink: 0, width: 44, height: 44, background: 'var(--btn-fond)', color: 'var(--btn-texte)', borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--btn-bord)', borderRadius: '50%', cursor: 'pointer', fontSize: 'var(--t3)' },
+  valider: { flexShrink: 0, display: 'grid', placeItems: 'center', padding: 0, width: 44, height: 44, background: 'var(--success-fill)', color: 'var(--on-success)', border: 'none', borderRadius: 'var(--r-full)', cursor: 'pointer', fontSize: 'var(--t3)', fontWeight: 'var(--g3)' },
+  annuler: { flexShrink: 0, display: 'grid', placeItems: 'center', padding: 0, width: 44, height: 44, background: 'var(--btn-fond)', color: 'var(--btn-texte)', borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--btn-bord)', borderRadius: 'var(--r-full)', cursor: 'pointer', fontSize: 'var(--t3)' },
 };
 
 export default ZoneTile;

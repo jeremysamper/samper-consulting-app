@@ -1,7 +1,8 @@
 import React from 'react';
 import { Btn, Input } from '../../components/ui/index.jsx';
-import { useBackLayer } from '../../hooks/useBackLayer.js';
+import { Fenetre, fen } from '../../components/ui/Fenetres.jsx';
 import { COUVERTS_MAX } from './clients.js';
+import Pas from './Pas.jsx';
 import { ListeReservations, st as stQui } from './QuiEstLa.jsx';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -27,18 +28,6 @@ export default function CorrigerClient({ reservation, reservations, tableId, enC
     setCouverts(reservation?.nb_couverts || 1);
   }, [reservation?.id, reservation?.nom, reservation?.nb_couverts]);
 
-  useBackLayer(true, onClose, 'caisse-corriger');
-  React.useEffect(() => {
-    const echap = (e) => {
-      if (e.key !== 'Escape' || e.defaultPrevented) return;
-      if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target?.tagName || '')) return;
-      e.preventDefault();
-      onClose();
-    };
-    document.addEventListener('keydown', echap, true);
-    return () => document.removeEventListener('keydown', echap, true);
-  }, [onClose]);
-
   const groupe = Boolean(reservation?.groupe_evenement_id);
   const nomPropre = nom.trim();
   const change = reservation
@@ -61,16 +50,14 @@ export default function CorrigerClient({ reservation, reservations, tableId, enC
   }
 
   return (
-    <div className="modal-sheet-overlay" data-fenetre="" style={stQui.overlay} onClick={onClose}>
-      <div className="modal-sheet" role="region" aria-label="Corriger le client de la table" data-caisse-corriger="" style={stQui.feuille} onClick={(e) => e.stopPropagation()}>
-        <div style={stQui.enTete}>
-          <div style={{ minWidth: 0 }}>
-            <div style={stQui.titre}>Corriger le client de la table</div>
-            {reservation && <div style={stQui.sousTitre} data-no-translate>{reservation.nom}</div>}
-          </div>
-          <Btn variant="ghost" onClick={onClose} style={stQui.btn44}>Fermer</Btn>
-        </div>
-
+    <Fenetre
+      id="caisse-corriger"
+      titre="Corriger le client de la table"
+      sousTitre={reservation ? <span data-no-translate>{reservation.nom}</span> : null}
+      largeur={560}
+      onClose={onClose}
+    >
+      <div data-caisse-corriger="" style={fen.colonne}>
         {reservation && (
           <div style={stQui.colonne}>
             <div style={stQui.rangTitre}>Nom et couverts</div>
@@ -80,9 +67,12 @@ export default function CorrigerClient({ reservation, reservations, tableId, enC
               <>
                 <Input value={nom} onChange={(e) => setNom(e.target.value.slice(0, 120))} placeholder="Nom de la réservation" style={{ minHeight: 44 }} />
                 <div style={stQui.ligne}>
-                  <Btn variant="ghost" disabled={couverts <= 1} onClick={() => setCouverts((c) => Math.max(1, c - 1))} style={st.btnPas} ariaLabel="Un couvert de moins">-1</Btn>
-                  <span style={st.couverts}><span style={stQui.num}>{couverts}</span> <span style={st.couvertsMot}>couverts</span></span>
-                  <Btn variant="ghost" disabled={couverts >= COUVERTS_MAX} onClick={() => setCouverts((c) => Math.min(COUVERTS_MAX, c + 1))} style={st.btnPas} ariaLabel="Un couvert de plus">+1</Btn>
+                  <Pas
+                    moins="Un couvert de moins" onMoins={() => setCouverts((c) => Math.max(1, c - 1))} auMinimum={couverts <= 1}
+                    plus="Un couvert de plus" onPlus={() => setCouverts((c) => Math.min(COUVERTS_MAX, c + 1))} auMaximum={couverts >= COUVERTS_MAX}
+                  >
+                    <span style={st.couverts}><span style={stQui.num}>{couverts}</span> <span style={st.couvertsMot}>couverts</span></span>
+                  </Pas>
                   <Btn variant="primary" disabled={enCours || !change || !nomPropre} onClick={enregistrer} style={{ ...stQui.btn44, marginLeft: 'auto' }}>Enregistrer</Btn>
                 </div>
               </>
@@ -91,10 +81,10 @@ export default function CorrigerClient({ reservation, reservations, tableId, enC
             <div style={stQui.rangTitre}>Statut de la réservation</div>
             <div style={stQui.ligne}>
               {(reservation.statut === 'confirme' || reservation.statut === 'no_show') && (
-                <Btn variant="ghost" disabled={enCours} onClick={() => marquer('arrive')} style={st.btnStatut}>Marquer arrivé</Btn>
+                <Btn disabled={enCours} onClick={() => marquer('arrive')} style={st.btnStatut}>Marquer arrivé</Btn>
               )}
               {(reservation.statut === 'confirme' || reservation.statut === 'arrive') && (
-                <Btn variant="ghost" disabled={enCours} onClick={() => marquer('no_show')} style={st.btnStatut}>Marquer no-show</Btn>
+                <Btn disabled={enCours} onClick={() => marquer('no_show')} style={st.btnStatut}>Marquer no-show</Btn>
               )}
             </div>
           </div>
@@ -111,13 +101,12 @@ export default function CorrigerClient({ reservation, reservations, tableId, enC
           />
         </div>
       </div>
-    </div>
+    </Fenetre>
   );
 }
 
 const st = {
-  btnPas: { minHeight: 44, minWidth: 56, flexShrink: 0, fontFamily: 'var(--font-num)', fontSize: 16 },
-  btnStatut: { minHeight: 52, flex: '1 1 160px', fontSize: 15 },
-  couverts: { fontSize: 22, fontWeight: 600, minWidth: 96, textAlign: 'center', color: 'var(--text)' },
-  couvertsMot: { fontSize: 13, fontWeight: 400, color: 'var(--text2)' },
+  btnStatut: { minHeight: 48, marginInline: '-8px 4px' },
+  couverts: { minWidth: 96, textAlign: 'center', color: 'var(--text)', fontSize: 'var(--t4)', fontWeight: 'var(--g2)' },
+  couvertsMot: { color: 'var(--text2)', fontSize: 'var(--t2)', fontWeight: 'var(--g1)' },
 };

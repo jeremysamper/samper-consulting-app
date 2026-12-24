@@ -2,7 +2,7 @@ import { ArrowLeft } from 'lucide-react';
 import { Btn } from '../../components/ui/index.jsx';
 import PhoneLink from '../../components/PhoneLink.jsx';
 import { roles as roleConfig } from '../moduleConfig.js';
-import { fullName, initialsOf } from './conversations.js';
+import { fullName } from './conversations.js';
 import { sm } from './messagerie.styles.js';
 
 // Fiche d'une personne (vue Contacts) : nom, rôle, numéro seulement si la base
@@ -25,8 +25,7 @@ export default function FicheContact({ profile, tel, onEcrire, onVocal, onRetour
           </Btn>
         </div>
       )}
-      <div style={{ ...sf.corps, padding: empile ? '20px 14px' : 24 }}>
-        <span style={sf.pastille} data-no-translate>{initialsOf(profile)}</span>
+      <div style={{ ...sf.corps, padding: '12px var(--msg-bord, 14px)' }}>
         <div style={sf.nom} data-no-translate>{fullName(profile)}</div>
         <div style={sf.role}>{role.label}</div>
         {tel ? (
@@ -49,11 +48,10 @@ export default function FicheContact({ profile, tel, onEcrire, onVocal, onRetour
 const sf = {
   racine: { display: 'flex', flexDirection: 'column', minHeight: 0, minWidth: 0, flex: 1 },
   corps: { display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 4, minWidth: 0 },
-  pastille: { width: 56, height: 56, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--selection)', color: 'var(--text2)', fontWeight: 'var(--g3)', fontSize: 'var(--t3)', flexShrink: 0, marginBottom: 8 },
-  nom: { fontSize: 'var(--t4)', fontWeight: 'var(--g3)', color: 'var(--text)', maxWidth: '100%', overflowWrap: 'break-word' },
+  nom: { fontSize: 'var(--t5)', fontWeight: 'var(--g2)', lineHeight: 1.2, color: 'var(--text)', maxWidth: '100%', overflowWrap: 'break-word' },
   role: { fontSize: 'var(--t2)', color: 'var(--text2)' },
   tel: { display: 'flex', flexDirection: 'column', gap: 2, marginTop: 12 },
-  telLibelle: { fontSize: 'var(--t1)', color: 'var(--text2)' },
+  telLibelle: { fontSize: 'var(--t2)', color: 'var(--text2)' },
   telLien: { display: 'inline-flex', alignItems: 'center', color: 'var(--lien)', fontSize: 'var(--t3)', fontWeight: 'var(--g2)' },
   actions: { display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 20 },
   actionsEmpilees: { display: 'flex', flexDirection: 'column', gap: 8, marginTop: 20, alignSelf: 'stretch' },

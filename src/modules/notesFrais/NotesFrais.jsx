@@ -1,6 +1,6 @@
 import React from 'react';
-import { FileText, ReceiptText } from 'lucide-react';
-import { Btn, Encadre, Panneau, ligneStyle } from '../../components/ui/index.jsx';
+import { FileText } from 'lucide-react';
+import { Btn, Compte, GroupeListe, Rangee } from '../../components/ui/index.jsx';
 import { notify } from '../../components/toast/index.js';
 import { canManageModule } from '../../data/demoData.js';
 import { userDisplayName } from '../../utils/userDisplay.js';
@@ -13,8 +13,9 @@ import './notesFrais.css';
 // ─────────────────────────────────────────────────────────────────────────────
 // Notes de frais (18.12.2026, catégorie Administratif). Une personne
 // photographie son ticket et note son total ; la note attend « À traiter »
-// jusqu'à ce que la direction la passe « Traitées ». Chaque section dit le
-// total de ses notes.
+// jusqu'à ce que la direction la passe « Traitées ». Chaque liste dit le total
+// de ses notes. « À traiter » est le bandeau pétrole de ce qui attend un
+// geste ; sans rien à traiter, il redevient blanc.
 //
 // Qui gère (case « Modifier » du module, consultant et patron par défaut)
 // voit les notes de toute l'équipe et les traite ; les autres voient les
@@ -75,66 +76,60 @@ export default function NotesFrais({ user, etablissement }) {
 
   if (statut === 'absent') {
     return (
-      <div className="ndf-page">
-        <Encadre ton="info" titre="Notes de frais">Les notes de frais ne sont pas encore installées sur la base de données.</Encadre>
-      </div>
+      <div className="ndf-page"><p className="phrase">Notes de frais indisponibles pour le moment.</p></div>
     );
   }
 
+  const chargement = statut === 'chargement';
+  const lignes = (notes, action = null) => (
+    <Lignes notes={notes} vignettes={vignettes} montrerAuteur={gere} onOuvrir={(n) => setFenetre({ note: n })} action={action} />
+  );
+  // Ce que dit le bandeau quand il n'a pas de note à montrer. À la première
+  // visite d'une personne de l'équipe : le geste, en deux phrases.
+  let phrase = null;
+  if (statut === 'erreur') phrase = "Les notes n'ont pas pu être lues. Nouvel essai en cours.";
+  else if (chargement) phrase = 'Chargement…';
+  else if (!aTraiter.nombre && gere) phrase = 'Aucune note à traiter.';
+  else if (!aTraiter.nombre && traitees.nombre) phrase = "Vous n'avez aucune note à traiter.";
+  else if (!aTraiter.nombre) phrase = 'Photographiez le ticket et notez son total. La direction le traite ensuite.';
+
   return (
     <div className="ndf-page">
-      <div className="ndf-grille">
-        <div className="ndf-entete">
-          <p className="ndf-intro">
-            {gere
-              ? "Les notes de frais de toute l'équipe. Marquez une note traitée une fois remboursée."
-              : 'Photographiez le ticket et notez son total. La direction le traite ensuite.'}
-          </p>
-          <Btn variant="primary" onClick={() => setFenetre({ nouvelle: true })}>Nouvelle note</Btn>
-        </div>
-
+      <div className="pile">
         {echec && statut === 'pret' && <BandeauNonActualise onRetry={relire} />}
 
-        {statut === 'erreur' ? (
-          <Panneau>
-            <div className="ndf-vide">
-              <span>Les notes n&apos;ont pas pu être lues. Nouvel essai en cours.</span>
-              <Btn small onClick={relire}>Réessayer</Btn>
+        <section className={`bandeau${phrase ? '' : ' ton-nuit'}`} aria-label="À traiter" data-ndf="a-traiter">
+          <div className="ndf-tete">
+            <div>
+              <h2 className="groupe-titre">{phrase ? 'À traiter' : <Compte titre="À traiter" n={aTraiter.nombre} />}</h2>
+              {phrase ? <span className="couleur-sous">{phrase}</span> : (
+                <span className="couleur-chiffre"><span className="couleur-valeur" data-no-translate="">{chf(aTraiter.total)}</span><span className="couleur-unite">CHF</span></span>
+              )}
             </div>
-          </Panneau>
-        ) : (
-          <div className="ndf-sections">
-            <Section
-              titre="À traiter"
-              donnees={aTraiter}
-              notes={aTraiter.notes}
-              chargement={statut === 'chargement'}
-              vide={gere ? 'Aucune note à traiter.' : "Vous n'avez aucune note à traiter."}
-              vignettes={vignettes}
-              montrerAuteur={gere}
-              onOuvrir={(n) => setFenetre({ note: n })}
-              action={gere ? (n) => (
-                <Btn small variant="success" onClick={() => traiter(n)} disabled={Boolean(enTraitement[n.id])}>
-                  {enTraitement[n.id] ? 'En cours…' : 'Traitée'}
-                </Btn>
-              ) : null}
-            />
-            <Section
-              titre="Traitées"
-              donnees={traitees}
-              notes={traiteesAffichees}
-              chargement={statut === 'chargement'}
-              vide="Aucune note traitée pour l'instant."
-              vignettes={vignettes}
-              montrerAuteur={gere}
-              onOuvrir={(n) => setFenetre({ note: n })}
-              suite={!toutesTraitees && traitees.nombre > TRAITEES_VISIBLES ? (
-                <button type="button" className="ndf-suite" onClick={() => setToutesTraitees(true)}>
-                  Afficher toutes les notes traitées <span data-no-translate>({traitees.nombre})</span>
-                </button>
-              ) : null}
-            />
+            {statut === 'erreur' && <Btn onClick={relire}>Réessayer</Btn>}
+            <Btn variant="primary" onClick={() => setFenetre({ nouvelle: true })}>Nouvelle note</Btn>
           </div>
+          {!phrase && (
+            <div className={aTraiter.nombre > 1 ? 'deux-colonnes' : undefined}>
+              {lignes(aTraiter.notes, gere ? (n) => (
+                <Btn variant="success" onClick={() => traiter(n)} disabled={Boolean(enTraitement[n.id])}>
+                  {enTraitement[n.id] ? 'En cours…' : 'Traiter'}
+                </Btn>
+              ) : null)}
+            </div>
+          )}
+        </section>
+
+        {statut !== 'erreur' && !chargement && traitees.nombre > 0 && (
+          <GroupeListe
+            titre={<Compte titre="Traitées" n={traitees.nombre} />} data-ndf="traitees"
+            outils={<span data-no-translate="" className="ndf-montant">CHF {chf(traitees.total)}</span>}
+          >
+            {lignes(traiteesAffichees)}
+            {!toutesTraitees && traitees.nombre > TRAITEES_VISIBLES && (
+              <Rangee titre="Afficher toutes les notes traitées" droite={traitees.nombre} onClick={() => setToutesTraitees(true)} />
+            )}
+          </GroupeListe>
         )}
       </div>
 
@@ -152,62 +147,31 @@ export default function NotesFrais({ user, etablissement }) {
     </div>
   );
 }
-
-// Une section : son titre, le total de toutes ses notes et leur nombre, puis
-// la liste. Une ligne s'ouvre au toucher ; « Traitée » est son seul autre
-// contrôle, pour qui gère.
-function Section({ titre, donnees, notes, chargement, vide, vignettes, montrerAuteur, onOuvrir, action = null, suite = null }) {
-  return (
-    <Panneau style={{ padding: 0, overflow: 'hidden' }}>
-      <section className="ndf-section" aria-label={titre}>
-        <header className="ndf-tete">
-          <div className="ndf-tete-texte">
-            <h2 className="ndf-titre">{titre}</h2>
-            {!chargement && <span className="ndf-nombre" data-no-translate>{donnees.nombre}</span>}
-          </div>
-          <div className="ndf-total">
-            <span className="ndf-total-libelle">Total</span>
-            <span className="ndf-total-chiffre" data-no-translate>
-              {chargement ? '…' : <>CHF {chf(donnees.total)}</>}
-            </span>
-          </div>
-        </header>
-        {chargement ? (
-          <div className="ndf-vide">Chargement…</div>
-        ) : notes.length === 0 ? (
-          <div className="ndf-vide">{vide}</div>
-        ) : (
-          <div className="ndf-liste">
-            {notes.map((n) => (
-              <div key={n.id} style={{ ...ligneStyle(), paddingRight: action ? 14 : 0 }}>
-                <button type="button" className="ndf-ligne" onClick={() => onOuvrir(n)}>
-                  <Vignette chemin={n.photoPath} lien={n.photoPath ? vignettes[n.photoPath] : null} />
-                  <span className="ndf-ligne-texte">
-                    <span className="ndf-ligne-titre" data-no-translate>{n.libelle || dateSuisse(n.dateTicket)}</span>
-                    <span className="ndf-ligne-detail" data-no-translate>
-                      {[n.libelle ? dateSuisse(n.dateTicket) : null, montrerAuteur ? userDisplayName(n.creePar) : null].filter(Boolean).join(', ')}
-                    </span>
-                    {!n.photoPath && <span className="ndf-ligne-detail">Sans photo</span>}
-                  </span>
-                  <span className="ndf-ligne-montant" data-no-translate>{chf(n.montant)}</span>
-                </button>
-                {action ? action(n) : null}
-              </div>
-            ))}
-            {suite}
-          </div>
-        )}
-      </section>
-    </Panneau>
-  );
+// Les lignes d'une liste. Une ligne s'ouvre au toucher ; « Traiter » est son seul
+// autre contrôle, pour qui gère. La place de la photo n'est gardée que si une
+// note de la liste en a une.
+function Lignes({ notes, vignettes, montrerAuteur, onOuvrir, action = null }) {
+  const avecPhotos = notes.some((n) => n.photoPath);
+  return notes.map((n) => (
+    <Rangee
+      key={n.id} brut titre={n.libelle || dateSuisse(n.dateTicket)} onClick={() => onOuvrir(n)} data-note={n.id}
+      avant={avecPhotos ? <Photo chemin={n.photoPath} lien={n.photoPath ? vignettes[n.photoPath] : null} /> : null}
+      detail={(
+        <>
+          <span data-no-translate="">{[n.libelle ? dateSuisse(n.dateTicket) : null, montrerAuteur ? userDisplayName(n.creePar) : null].filter(Boolean).join(', ')}</span>
+          {!n.photoPath && <>, <span>sans photo</span></>}
+        </>
+      )}
+      droite={<span className="ndf-montant" data-no-translate="">{chf(n.montant)}</span>}
+      geste={action ? action(n) : null}
+    />
+  ));
 }
 
-function Vignette({ chemin, lien }) {
+function Photo({ chemin, lien }) {
   return (
-    <span className="ndf-vignette" aria-hidden="true">
-      {lien ? <img src={lien} alt="" loading="lazy" decoding="async" /> : (
-        estPdf(chemin) ? <FileText size={18} strokeWidth={1.75} /> : <ReceiptText size={18} strokeWidth={1.75} />
-      )}
+    <span className="ndf-photo" aria-hidden="true">
+      {lien ? <img src={lien} alt="" loading="lazy" decoding="async" /> : (estPdf(chemin) && <FileText size={20} strokeWidth={1.75} />)}
     </span>
   );
 }

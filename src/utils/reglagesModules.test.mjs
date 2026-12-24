@@ -86,3 +86,14 @@ test('lot 06 : sources de la prévision, pension éteinte par défaut et sur tou
   }
   assert.deepEqual(lireReglagesModule('previsions', { sources: { pension: true } }), { sources: { pension: true } });
 });
+
+test('les réponses de la maison : un texte par sujet, le reste est ignoré', () => {
+  assert.deepEqual(lireReglagesModule('groupes', undefined).reponses, {});
+  const g = lireReglagesModule('groupes', { reponses: { acompte: ' 30 % à la réservation. ', chiens: '', parking: 12, 'Pas un sujet !': 'x' } });
+  assert.deepEqual(g.reponses, { acompte: '30 % à la réservation.' });
+  assert.deepEqual(lireReglagesModule('groupes', { reponses: ['acompte'] }).reponses, {});
+  // Un texte trop long ne fait pas tomber les autres.
+  const long = lireReglagesModule('groupes', { reponses: { acompte: 'a'.repeat(400), parking: '30 places.' } }).reponses;
+  assert.equal(long.parking, '30 places.');
+  assert.ok(!long.acompte || long.acompte.length <= 300);
+});

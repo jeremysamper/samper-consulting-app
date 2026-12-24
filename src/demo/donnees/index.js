@@ -18,8 +18,10 @@ import {
   HACCP_ZONES, HACCP_CRENEAUX, HACCP_CTRL_TEMPLATES, HACCP_TRACABILITE, ETIQUETTES_PERSO, genererHaccp,
   genererInventaires, PERTES, COMMANDE_ITEMS, MEP_LISTES, MEP_ITEMS, SOPS, DOCUMENTS, genererMessages,
   PROFILE_CONTACTS, POINTS_REGLAGES, POINTS_CADEAUX, genererPointsMouvements, COMPTA_REGLAGES, CHARGES_FIXES,
-  genererAchats, genererVentesJour, SALAIRES_ESTIMES, genererJournal,
+  genererAchats, genererBanque, genererVentesJour, SALAIRES_ESTIMES, genererJournal,
 } from './operations.js';
+import { genererDemandesGroupes } from './demandesGroupes.js';
+import { reservationDuGroupe } from '../groupesVersReservations.js';
 import { genererCaisse, CARTE_VINS, CARTE_VINS_PLATS } from './caisse.js';
 import { REGLAGES_MODULES, MEP_MODELES, CANAUX_MESSAGES } from './reglages.js';
 import { genererPos } from './pos.js';
@@ -34,7 +36,7 @@ import { TVA_TAUX } from './tvaTaux.js';
 import { genererCatalogueDevis } from './devisCatalogue.js';
 import { empreinteDemo } from '../rpc.js';
 import { ETABLISSEMENT_2, ETAB_2, bonsSecondeMaison, reglagesSecondeMaison } from './secondeMaison.js';
-import { alertesCuisine, commandesCadeaux, executionsDuJour, fichesEnBrouillon, procedures } from './bureau.js';
+import { alertesCuisine, commandesCadeaux, executionsDuJour, fichesEnBrouillon, procedures, reglesAlerte } from './bureau.js';
 import { genererNotesFrais } from './notesFrais.js';
 
 // Codes de pointage de la brigade de démo (borne, lot L6) : Inès 4826,
@@ -122,12 +124,16 @@ function hotelAvecLienDemo(hotel, reservations) {
 
 function baseUneMaison() {
   const { reservations, tags, liens } = genererReservations();
+  // Chaque groupe tient sa ligne dans Réservations, comme en base.
+  const groupes = genererGroupes();
+  reservations.push(...groupes.filter((g) => !g.annule).map((g) => reservationDuGroupe(g, { id: `resa-${g.id}`, uid: g.created_by, maintenant: g.created_at })));
   const { releves, controles } = genererHaccp();
   const { plats_boissons: boissons, tickets_chambre: ticketsChambre, ...caisse } = genererCaisse();
   // Lots 4a et 4b : pertes reliées, liste J+1 (la commande par fournisseur ne part pas).
   const mep = mepLot4a(MEP_LISTES, MEP_ITEMS);
   const pos = genererPos();
   const facturation = genererFacturation();
+  const banque = genererBanque();
   const catalogueDevis = genererCatalogueDevis();
   const shifts = genererShifts();
   return {
@@ -166,10 +172,12 @@ function baseUneMaison() {
     resa_clients_stats: [],
     reservations,
     reservation_tags: tags,
-    reservation_tables: liens,
+    // La salle a déjà posé deux tables pour le groupe Atelier Nord.
+    reservation_tables: [...liens, ...['9', '7'].map((n) => ({ id: `rtb-ge-2-${n}`, reservation_id: 'resa-ge-2', table_id: SALLE_TABLES.find((t) => t.nom === n).id, created_at: groupes[0].created_at }))],
     reservation_en_ligne_parametres: RESERVATION_EN_LIGNE_PARAMETRES,
     groupe_menus: GROUPE_MENUS,
-    groupe_evenements: genererGroupes(),
+    groupe_evenements: groupes,
+    groupe_demandes: genererDemandesGroupes(),
     groupe_devis: facturation.devis,
     groupe_factures: facturation.factures,
     groupe_paiements: facturation.paiements,
@@ -235,8 +243,8 @@ function baseUneMaison() {
     achats_documents: genererAchats(),
     achats_hausses_vues: [],
     salaires_estimes: SALAIRES_ESTIMES,
-    releves_bancaires: [],
-    releve_lignes: [],
+    releves_bancaires: banque.releves,
+    releve_lignes: banque.lignes,
     // Notes de frais (18.12.2026) : trois à traiter, quatre traitées.
     notes_frais: genererNotesFrais(),
     ventes_jour: genererVentesJour(),
@@ -244,7 +252,7 @@ function baseUneMaison() {
     // Lot 5 : la semaine en cours du journal (vue de la base), mêmes lignes.
     journal_activite_semaine: genererJournal(),
     demarrage_etapes: ['etablissement', 'recettes', 'catalogue', 'planning', 'exemple'].map((etape) => ({ etablissement_id: ETAB, etape, fait_le: '2026-03-01T08:00:00Z', fait_par: 'demo-patron' })),
-    alert_rules: [],
+    alert_rules: reglesAlerte(),
     alert_instances: alertesCuisine(),
     alert_reads: [],
     push_abonnements: [],
@@ -261,7 +269,11 @@ function baseUneMaison() {
     // programmée, un brouillon, deux états du jour et une suggestion.
     ...donneesCarteDigitaleDemo({ etab: ETAB, jour: (n) => zurichAjouterJours(aujourdhui(), n), instant, cartes: CARTES, plats: PLATS, cartePlats: CARTE_PLATS }),
     temps_gagne: [],
-    reglages_maison: [],
+    // Les quatre espaces de travail sont allumés dans la démo (utils/espaces.js).
+    reglages_maison: [{
+      etablissement_id: ETAB, fermetures: {}, pointage: {}, updated_at: '2026-12-01T08:00:00Z',
+      menu: { v: 2, categories: [], espaces: { v: 3, actif: true } },
+    }],
     reglages_modules: REGLAGES_MODULES,
     bornes_pointage: [],
     bornes_pointage_essais: [],

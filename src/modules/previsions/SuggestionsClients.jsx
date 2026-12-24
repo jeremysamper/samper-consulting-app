@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
+import { Rangee } from '../../components/ui/index.jsx';
 import { nomClient } from '../../hooks/useResaClients.js';
 import { makeSearchMatcher } from '../../utils/searchText.js';
+import './suggestionsClients.css';
 
 // ═══════════════════════════════════════════════════════════════════════════
 // Clients connus, proposés pendant la saisie d'une réservation.
@@ -67,32 +69,25 @@ export function fichesCorrespondantes(fiches, { nom, telephone }) {
 export default function SuggestionsClients({ fiches, onChoisir }) {
   if (!fiches.length) return null;
   return (
-    <div role="listbox" aria-label="Clients connus" style={{ marginTop: 6 }}>
-      <div style={{ fontSize: 'var(--t1)', fontWeight: 'var(--g2)', color: 'var(--text3)' }}>Clients connus</div>
+    <div role="listbox" aria-label="Clients connus" className="resa-connus">
+      <div className="resa-connus-titre">Clients connus</div>
       {fiches.map((c) => (
-        <button
+        <Rangee
           key={c.id}
-          type="button"
           role="option"
           aria-selected="false"
+          brut titre={nomClient(c)}
+          detail={(
+            <>
+              {detailsClient(c)}
+              {c.allergies && <span className="resa-allergie" style={{ display: 'block' }}><span>Allergies</span> : <span data-no-translate="">{c.allergies}</span></span>}
+            </>
+          )}
           // Le champ garde le focus au toucher : sans ça il se fermait avant
           // que le choix ne soit pris.
           onMouseDown={(e) => e.preventDefault()}
           onClick={() => onChoisir(c)}
-          style={{
-            display: 'block', width: '100%', textAlign: 'left', minHeight: 48,
-            padding: '9px 2px', background: 'none', cursor: 'pointer',
-            borderWidth: '0 0 1px', borderStyle: 'solid', borderColor: 'var(--btn-bord)',
-            fontFamily: 'var(--font)', color: 'var(--btn-texte)',
-          }}>
-          <div style={{ fontSize: 'var(--t2)', fontWeight: 'var(--g3)' }}>{nomClient(c)}</div>
-          <div style={{ fontSize: 'var(--t1)', color: 'var(--text2)', marginTop: 2 }}>{detailsClient(c)}</div>
-          {c.allergies && (
-            <div style={{ fontSize: 'var(--t1)', color: 'var(--danger-text)', fontWeight: 'var(--g2)', marginTop: 2 }}>
-              Allergies : {c.allergies}
-            </div>
-          )}
-        </button>
+        />
       ))}
     </div>
   );

@@ -167,13 +167,13 @@ export function phraseRegle(regle) {
   switch (regle.mode) {
     case 'table': {
       const n = Number(regle.nombre) || 1;
-      const vege = regle.versionVege ? ', avec sa version végétarienne pour les végétariens' : '';
+      const vege = regle.versionVege ? ', version végétarienne à part' : '';
       return n > 1 ? `${n} au choix, pour toute la table` : `Un choix pour toute la table${vege}`;
     }
     case 'carte': {
       const n = Number(regle.retenir) || 3;
       const v = Number(regle.dontVege) || 0;
-      return `Les organisateurs en retiennent ${n}${v ? `, dont ${v} végétarienne${v > 1 ? 's' : ''}` : ''}, chaque convive choisit la sienne`;
+      return `${n} au choix${v ? `, dont ${v} végétarienne${v > 1 ? 's' : ''}` : ''}, une par convive`;
     }
     case 'quantites': return 'Quantités à commander, en supplément';
     default: return 'Servi à tous';

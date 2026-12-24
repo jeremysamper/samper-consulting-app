@@ -158,9 +158,9 @@ test('lecture en échec : jamais « aucune photo », la raison est donnée', () 
   const d = base({ tracabilite: [{ date: TODAY, produit: 'Saumon' }], lectures: { tracabilite: false, etiquettes: false } });
   assert.deepEqual(d.tracabilite, []);
   const trac = d.aFournir.find(a => a.titre === 'Traçabilité des produits reçus');
-  assert.match(trac.detail, /n'ont pas pu être lues/);
+  assert.match(trac.detail, /non lues/);
   assert.doesNotMatch(trac.detail, /Aucune photo/);
-  assert.match(d.aFournir.find(a => a.titre === 'Durées de vie des préparations').detail, /pas pu être lues/);
+  assert.match(d.aFournir.find(a => a.titre === 'Durées de vie des préparations').detail, /non lues/);
 });
 
 test('traçabilité : photos de la période, triées, avec qui les a prises', () => {

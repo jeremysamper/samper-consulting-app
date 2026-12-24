@@ -1,6 +1,7 @@
 import React from 'react';
 import { CreditCard } from 'lucide-react';
-import { Fenetre, st as fst } from '../ui/Fenetres.jsx';
+import { Btn } from '../ui/index.jsx';
+import { Fenetre } from '../ui/Fenetres.jsx';
 import { getModuleIcon } from '../../modules/moduleIcons.js';
 import { canManageModule } from '../../data/demoData.js';
 import { dbService } from '../../services/dbService.js';
@@ -128,16 +129,16 @@ export default function Nouveautes({ user, etablissement, donneesPretes, page, m
   return (
     <Fenetre
       id="nouveautes"
-      titre={carte.titre}
-      titreMasque
+      titre={<span style={s.titre}><Picto size={24} strokeWidth={1.9} aria-hidden="true" /><span>{carte.titre}</span></span>}
+      sousTitre={total > 1 ? <><span data-no-translate>{rang + 1}</span> sur <span data-no-translate>{total}</span></> : null}
       onClose={fermer}
-      largeur={440}
+      largeur={460}
       pied={(
         <>
-          {!derniere && <button type="button" onClick={fermer} style={fst.secondaire}>{BOUTONS.passer}</button>}
-          <button type="button" data-nouveautes-suite="" onClick={derniere ? fermer : () => aller(1)} style={fst.primaire}>
+          {!derniere && <Btn onClick={fermer}>{BOUTONS.passer}</Btn>}
+          <Btn variant="primary" data-nouveautes-suite="" onClick={derniere ? fermer : () => aller(1)}>
             {derniere ? BOUTONS.fin : BOUTONS.suivant}
-          </button>
+          </Btn>
         </>
       )}
     >
@@ -149,52 +150,33 @@ export default function Nouveautes({ user, etablissement, donneesPretes, page, m
         onPointerUp={surFin}
         onPointerCancel={() => { depart.current = null; }}
       >
-        <span style={s.picto} aria-hidden="true"><Picto size={26} strokeWidth={1.9} /></span>
-        <h2 style={s.titre}>{carte.titre}</h2>
         <ul style={s.liste}>
           {carte.lignes.map((ligne, i) => (
-            <li key={i} style={s.ligne}>
-              <span style={s.puce} aria-hidden="true" />
-              <span>
-                {ligne.map((morceau, j) => (
-                  <React.Fragment key={j}>
-                    {/* Après un nombre, espace insécable : « 2 points » ne se coupe pas. */}
-                    {j > 0 && (typeof ligne[j - 1] === 'string' ? ' ' : ' ')}
-                    {typeof morceau === 'string'
-                      ? <span>{morceau}</span>
-                      : <span data-no-translate style={s.nombre}>{morceau.n}</span>}
-                  </React.Fragment>
-                ))}
-              </span>
+            <li key={i}>
+              {ligne.map((morceau, j) => (
+                <React.Fragment key={j}>
+                  {/* Après un nombre, espace insécable : « 2 points » ne se coupe pas. */}
+                  {j > 0 && (typeof ligne[j - 1] === 'string' ? ' ' : ' ')}
+                  {typeof morceau === 'string'
+                    ? <span>{morceau}</span>
+                    : <span data-no-translate style={s.nombre}>{morceau.n}</span>}
+                </React.Fragment>
+              ))}
             </li>
           ))}
         </ul>
-        {total > 1 && (
-          <div style={s.points} aria-hidden="true">
-            {note.cartes.map((c, i) => <span key={c.id} style={i === rang ? s.pointActif : s.point} />)}
-          </div>
-        )}
       </div>
     </Fenetre>
   );
 }
 
 const s = {
-  carte: { display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 14, touchAction: 'pan-y', userSelect: 'none', paddingTop: 4 },
-  picto: {
-    width: 56, height: 56, borderRadius: 'var(--r-full)', background: 'var(--piste)', color: 'var(--text)',
-    display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0,
-  },
-  titre: { margin: 0, fontSize: 'var(--t5)', fontWeight: 'var(--g2)', color: 'var(--text)', fontFamily: 'var(--font)', lineHeight: 1.2, paddingRight: 32 },
+  carte: { touchAction: 'pan-y', userSelect: 'none' },
+  titre: { display: 'inline-flex', alignItems: 'center', gap: 12 },
   // Hauteur de cinq lignes : les boutons ne sautent pas d'une carte à l'autre.
   liste: {
-    margin: 0, padding: 0, listStyle: 'none', display: 'flex', flexDirection: 'column', gap: 10,
-    fontSize: 'var(--t3)', lineHeight: 1.35, minHeight: 'calc(5 * 1.35em + 40px)', width: '100%',
+    margin: 0, padding: 0, listStyle: 'none', display: 'flex', flexDirection: 'column', gap: 12,
+    minHeight: 'calc(5 * 1.4em + 48px)', color: 'var(--text)', fontFamily: 'var(--font)', fontSize: 'var(--t3)', lineHeight: 1.4,
   },
-  ligne: { display: 'flex', alignItems: 'baseline', gap: 10, color: 'var(--text)', fontFamily: 'var(--font)' },
-  puce: { width: 6, height: 6, borderRadius: 'var(--r-full)', background: 'var(--text3)', flexShrink: 0, transform: 'translateY(-3px)' },
   nombre: { fontFamily: 'var(--font-num)', whiteSpace: 'nowrap' },
-  points: { display: 'flex', gap: 6, alignSelf: 'center', paddingTop: 2 },
-  point: { width: 8, height: 8, borderRadius: 'var(--r-full)', background: 'var(--border2)' },
-  pointActif: { width: 20, height: 8, borderRadius: 'var(--r-full)', background: 'var(--accent)' },
 };

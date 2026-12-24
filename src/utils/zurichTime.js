@@ -57,6 +57,13 @@ export function punctualityVsStart(debut) {
 // Semaines du lundi au lundi, à l'heure de Zurich (écrans hebdomadaires).
 // ─────────────────────────────────────────────────────────────
 
+// « Auj. », sinon le jour de la semaine abrégé, sous une barre de graphique.
+const JOURS_ABREGES = ['Dim.', 'Lun.', 'Mar.', 'Mer.', 'Jeu.', 'Ven.', 'Sam.'];
+export function jourAbrege(iso, aujourdhui = null) {
+  if (iso === aujourdhui) return 'Auj.';
+  return JOURS_ABREGES[new Date(`${iso}T12:00:00Z`).getUTCDay()];
+}
+
 // Décale une date YYYY-MM-DD de n jours (calcul de calendrier, sans fuseau).
 export function zurichAjouterJours(dateStr, n) {
   const [y, m, d] = dateStr.split('-').map(Number);

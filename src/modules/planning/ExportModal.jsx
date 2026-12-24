@@ -113,7 +113,7 @@ export default function ExportModal({
         { v: 'equipe', label: 'Planning de l\'équipe', detail: 'PDF, une semaine par page, toute l\'équipe ou une catégorie.' },
         { v: 'personnes', label: 'Planning par personne', detail: 'PDF, une page par personne, à remettre ou à afficher.' },
         { v: 'pointages', label: 'Pointages', detail: 'PDF, arrivées, départs et écarts, jour par jour.' },
-        { v: 'excel', label: 'Heures pour les salaires', detail: 'Excel, le total par personne, le détail des horaires et le solde selon le contrat.' },
+        { v: 'excel', label: 'Heures pour les salaires', detail: 'Excel : total par personne, horaires et solde.' },
         { v: 'ccnt', label: 'Relevé CCNT', detail: 'Le relevé mensuel d\'une personne, conforme CCNT.' },
       ]
     : [{ v: 'personnes', label: 'Mon planning', detail: 'PDF de mes horaires.' }];
@@ -139,7 +139,7 @@ export default function ExportModal({
         <div>
           <div style={st.label}>Document</div>
           <Options nom="export-doc" valeur={doc} onChange={setDoc} options={optionsDoc} />
-          <div style={{ ...st.remarque, marginTop: 4 }}>Ces chiffres préparent les salaires ; la fiche de paie reste chez votre fiduciaire.</div>
+          <div style={{ ...st.remarque, marginTop: 4 }}>Pour préparer les salaires. La fiche de paie reste chez votre fiduciaire.</div>
         </div>
       )}
 
@@ -151,9 +151,9 @@ export default function ExportModal({
             valeur={periode}
             onChange={setPeriode}
             options={[
-              { v: 'affichee', label: horizon > 1 ? `Les ${horizon} semaines affichées` : 'La semaine affichée', detail: libellePeriode(semaine, ajouterJours(semaine, horizon * 7 - 1)) },
-              { v: 'mois', label: 'Le mois', detail: libellePeriode(debutMois, finDuMois(semaine)) },
-              { v: 'perso', label: 'D\'autres dates' },
+              { v: 'affichee', label: horizon > 1 ? <><span data-no-translate="">{horizon}</span> <span>semaines affichées</span></> : 'Semaine affichée', detail: libellePeriode(semaine, ajouterJours(semaine, horizon * 7 - 1)) },
+              { v: 'mois', label: 'Mois', detail: libellePeriode(debutMois, finDuMois(semaine)) },
+              { v: 'perso', label: 'Autres dates' },
             ]}
           />
           {periode === 'perso' && (
@@ -187,7 +187,7 @@ export default function ExportModal({
           <label style={st.label} htmlFor="export-personne">Personne</label>
           <select id="export-personne" style={{ ...st.champ, marginTop: 4 }} value={personne} onChange={e => setPersonne(e.target.value)}>
             <option value="tous">Toutes, une page par personne</option>
-            {personnes.filter(dansGroupe).map(p => <option key={p.id} value={p.id}>{p.prenom} {p.nom}</option>)}
+            {personnes.filter(dansGroupe).map(p => <option data-no-translate="" key={p.id} value={p.id}>{p.prenom} {p.nom}</option>)}
           </select>
         </div>
       )}

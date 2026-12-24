@@ -1,16 +1,17 @@
 import React from 'react';
 import { ChevronDown, ChevronRight } from 'lucide-react';
 import EcranTache from '../../components/parcours/EcranTache.jsx';
-import { Btn } from '../../components/ui/index.jsx';
-import { Fenetre, st as fs } from '../../components/ui/Fenetres.jsx';
+import { Btn, Compte, GroupeListe, Precisions, Rangee } from '../../components/ui/index.jsx';
+import { BoutonActions, Fenetre, st as fs } from '../../components/ui/Fenetres.jsx';
 import { notify } from '../../components/toast/index.js';
 import EtatAbsent from './EtatAbsent.jsx';
 import FenetreReleve from './FenetreReleve.jsx';
 import FenetreChoixFacture from './FenetreChoixFacture.jsx';
-import { DescFacture, DescLigne } from './LigneBanque.jsx';
+import { DescFacture, Paiement } from './LigneBanque.jsx';
 import { defaireRapprochement, ignorerLigne, rapprocher, regleeParLigne, supprimerReleve } from './comptaService.js';
+import { decoderTexte } from '../../utils/lireClasseur.js';
 import { apparier, etatBanque, lireReleve } from './rapprochement.js';
-import { Chf, dateCH, pluriel, st as ui } from './comptaUi.jsx';
+import { BandeauMontant, Chf, dateCH, pluriel } from './comptaUi.jsx';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Banque (droit « Régler les factures ») : import du relevé (camt.053 ou CSV
@@ -23,7 +24,8 @@ import { Chf, dateCH, pluriel, st as ui } from './comptaUi.jsx';
 // Défaire un rapprochement qui avait réglé la facture propose de la remettre
 // à régler (sinon elle sortirait de l'échéancier sans être payée). Un relevé
 // importé par erreur se supprime avec ses lignes, s'il n'a aucun paiement
-// rapproché.
+// rapproché. Un seul bouton plein à la fois : valider ce qui est sûr, sinon
+// importer un relevé.
 // ─────────────────────────────────────────────────────────────────────────────
 
 const MESSAGE_CSV = 'Ce fichier CSV n\'a pas été reconnu. Téléchargez plutôt le relevé camt.053 dans votre e-banking : toutes les banques suisses le proposent.';
@@ -31,31 +33,21 @@ const MESSAGE_XML = 'Ce fichier n\'est pas un relevé camt.053. Téléchargez le
 
 // Texte d'un fichier : UTF-8, sinon Windows-1252 (anciens exports CSV).
 async function texteFichier(fichier) {
-  const octets = await fichier.arrayBuffer();
-  try {
-    return new TextDecoder('utf-8', { fatal: true }).decode(octets);
-  } catch {
-    return new TextDecoder('windows-1252').decode(octets);
-  }
+  return decoderTexte(new Uint8Array(await fichier.arrayBuffer()));
 }
 
-function Section({ titre, n, id, replie, onBasculer, children }) {
-  if (onBasculer) {
-    return (
-      <section style={ui.section} data-section-banque={id}>
-        <button type="button" style={st.pli} aria-expanded={!replie} onClick={onBasculer}>
-          {replie ? <ChevronRight size={18} aria-hidden="true" /> : <ChevronDown size={18} aria-hidden="true" />}
-          <span style={ui.sectionTitre}><span>{titre}</span> <span>({n})</span></span>
-        </button>
-        {!replie && children}
-      </section>
-    );
-  }
+// Une liste repliée : son nom et son compte ; ses lignes s'ouvrent dessous.
+function Pli({ id, titre, n, ouvert, onBasculer, phrase = null, children }) {
+  const Chevron = ouvert ? ChevronDown : ChevronRight;
   return (
-    <section style={ui.section} data-section-banque={id}>
-      <div style={ui.sectionTitre}><span>{titre}</span> <span>({n})</span></div>
-      {children}
-    </section>
+    <>
+      <Rangee
+        avant={<Chevron size={18} strokeWidth={1.75} aria-hidden="true" style={{ flexShrink: 0 }} />}
+        titre={titre} droite={n} onClick={onBasculer} aria-expanded={ouvert} data-section-banque={id}
+      />
+      {ouvert && phrase && <p>{phrase}</p>}
+      {ouvert && children}
+    </>
   );
 }
 
@@ -151,16 +143,17 @@ export default function EcranBanque({ etabId, userId, releves, lignes, docs, onR
   const relevesTries = React.useMemo(() => releves.lignes.slice()
     .sort((a, b) => String(b.dateFin || '').localeCompare(String(a.dateFin || ''))), [releves.lignes]);
 
-  const action = (texte, onClick, primaire = false) => (
-    <Btn variant={primaire ? 'primary' : undefined} onClick={onClick} disabled={enCours} style={st.bouton}>{texte}</Btn>
-  );
+  const basculer = (id) => setPlis(p => ({ ...p, [id]: !p[id] }));
+  const importer = !absente && pret
+    ? <Btn variant={paires.surs.length ? 'ghost' : 'primary'} onClick={() => inputRef.current?.click()}>Importer un relevé</Btn>
+    : null;
 
   return (
     <EcranTache
       titre="Banque"
       etat={etatTitre}
       onRetour={onRetour}
-      actions={!absente && pret ? <Btn variant="primary" onClick={() => inputRef.current?.click()} style={ui.primaire}>Importer un relevé</Btn> : null}
+      actions={importer}
     >
       <input
         ref={inputRef}
@@ -170,160 +163,131 @@ export default function EcranBanque({ etabId, userId, releves, lignes, docs, onR
         onChange={choisirFichier}
         data-import-releve=""
       />
-      <div style={ui.page} data-banque="">
-        {absente ? <EtatAbsent />
-          : releves.status === 'error' || lignes.status === 'error'
-            ? <p style={{ ...ui.remarque, color: 'var(--danger-text)' }}>Lecture des relevés impossible pour l'instant. Nouvel essai en cours.</p>
-            : !pret ? <p style={ui.remarque}>Chargement…</p>
-              : !etat.dernier ? (
-                <p style={ui.texte}>Téléchargez le relevé camt.053 de votre compte dans l'e-banking (ou son export CSV), puis importez-le ici : l'app propose la facture de chaque paiement, vous validez.</p>
-              ) : (
-                <>
-                  {etat.dernier.soldeFin != null && (
-                    <p style={{ ...ui.texte, margin: 0 }} data-solde="">
-                      <span>Solde au</span> <span>{dateCH(etat.dernier.dateFin)}</span> : <Chf v={etat.dernier.soldeFin} />
-                    </p>
-                  )}
-                  <p style={{ ...ui.remarque, margin: 0 }}>Une facture encore à régler, rapprochée ici, est marquée réglée à la date du relevé, par virement.</p>
+      {absente ? <EtatAbsent />
+        : releves.status === 'error' || lignes.status === 'error'
+          ? <p className="phrase" data-ton="danger">Lecture des relevés impossible pour l'instant. Nouvel essai en cours.</p>
+          : !pret ? <p className="phrase">Chargement…</p>
+            : !etat.dernier ? (
+              <p className="phrase">Importez le relevé camt.053 ou CSV de votre e-banking. L&apos;app propose la facture de chaque paiement, vous validez.</p>
+            ) : (
+              <div className="pile" data-banque="">
+                {etat.dernier.soldeFin != null && (
+                  <BandeauMontant titre="Solde du compte" sous={<><span>au</span> <span>{dateCH(etat.dernier.dateFin)}</span></>} valeur={etat.dernier.soldeFin} data-solde="" />
+                )}
+                {!etat.aRapprocher && <p className="phrase">Tous les paiements sont rapprochés.</p>}
 
-                  {!etat.aRapprocher && <p style={ui.texte}>Tous les paiements sont rapprochés.</p>}
+                {paires.surs.length > 0 && (
+                  <GroupeListe
+                    data-section-banque="surs"
+                    titre={<Compte titre="Rapprochements sûrs" n={paires.surs.length} />}
+                    outils={(
+                      <Btn variant="primary" onClick={valider} disabled={enCours} data-valider-surs="">
+                        {paires.surs.length > 1
+                          ? <span><span>Valider les</span> <span>{paires.surs.length}</span> <span>rapprochements</span></span>
+                          : 'Valider le rapprochement'}
+                      </Btn>
+                    )}
+                  >
+                    {paires.surs.map(({ ligne, facture }) => <Paiement key={ligne.id} ligne={ligne} detail={<DescFacture facture={facture} />} data-sur={ligne.id} />)}
+                  </GroupeListe>
+                )}
 
-                  {paires.surs.length > 0 && (
-                    <Section titre="Rapprochements sûrs" n={paires.surs.length} id="surs">
-                      <div>
-                        {paires.surs.map(({ ligne, facture }) => (
-                          <div key={ligne.id} style={ui.ligne} data-sur={ligne.id}>
-                            <span style={ui.ligneGauche}>
-                              <span style={ui.ligneTitre}><DescLigne ligne={ligne} /></span>
-                              <span style={ui.ligneDetail}><DescFacture facture={facture} /></span>
-                            </span>
-                          </div>
-                        ))}
-                      </div>
-                      <div data-valider-surs="">
-                        <Btn variant="primary" onClick={valider} disabled={enCours} style={ui.primaire}>
-                          {paires.surs.length > 1
-                            ? <span><span>Valider les</span> <span>{paires.surs.length}</span> <span>rapprochements</span></span>
-                            : 'Valider le rapprochement'}
-                        </Btn>
-                      </div>
-                    </Section>
-                  )}
-
-                  {paires.aConfirmer.length > 0 && (
-                    <Section titre="À confirmer" n={paires.aConfirmer.length} id="confirmer">
-                      {paires.aConfirmer.map(({ ligne, facture, raisons }) => (
-                        <div key={ligne.id} style={ui.ligne} data-a-confirmer={ligne.id}>
-                          <span style={ui.ligneGauche}>
-                            <span style={ui.ligneTitre}><DescLigne ligne={ligne} avecTexte /></span>
-                            <span style={ui.ligneDetail}>
-                              <span>Facture proposée :</span> <DescFacture facture={facture} />
-                            </span>
-                            <span style={{ ...ui.ligneDetail, color: 'var(--warning-text)' }}>
+                {paires.aConfirmer.length > 0 && (
+                  <GroupeListe data-section-banque="confirmer" titre={<Compte titre="À confirmer" n={paires.aConfirmer.length} />}>
+                    {paires.aConfirmer.map(({ ligne, facture, raisons }) => (
+                      <Paiement
+                        key={ligne.id} ligne={ligne} texte data-a-confirmer={ligne.id}
+                        detail={(
+                          <>
+                            <span>Facture proposée :</span> <DescFacture facture={facture} />
+                            <span style={{ display: 'block', color: 'var(--warning-text)' }}>
                               {raisons.map((r, i) => <React.Fragment key={r}>{i ? ' ; ' : ''}<span>{r}</span></React.Fragment>)}
                             </span>
+                          </>
+                        )}
+                        geste={(
+                          <span className="rangee-gestes">
+                            <BoutonActions
+                              id={`compta-paiement-${ligne.id}`} label="Autre choix" style={fs.secondaire} disabled={enCours} titre="Paiement"
+                              sections={[{
+                                items: [
+                                  { titre: 'Choisir une autre facture', detail: 'La facture proposée n\'est pas la bonne.', onClick: () => setFenetre({ type: 'choix', ligne }) },
+                                  { titre: 'Ignorer ce paiement', detail: 'Un salaire, des frais bancaires ou un autre paiement sans facture.', onClick: () => ignorer(ligne) },
+                                ],
+                              }]}
+                            />
+                            <Btn variant="success" onClick={() => confirmer(ligne, facture)} disabled={enCours}>Confirmer</Btn>
                           </span>
-                          <span style={st.actions}>
-                            {action('Confirmer', () => confirmer(ligne, facture), true)}
-                            {action('Autre facture', () => setFenetre({ type: 'choix', ligne }))}
-                            {action('Ignorer', () => ignorer(ligne))}
-                          </span>
-                        </div>
-                      ))}
-                    </Section>
-                  )}
+                        )}
+                      />
+                    ))}
+                  </GroupeListe>
+                )}
 
-                  {paires.aLaMain.length > 0 && (
-                    <Section titre="À rapprocher à la main" n={paires.aLaMain.length} id="main">
-                      {paires.aLaMain.map(ligne => (
-                        <div key={ligne.id} style={ui.ligne} data-a-la-main={ligne.id}>
-                          <span style={ui.ligneGauche}>
-                            <span style={ui.ligneTitre}><DescLigne ligne={ligne} avecTexte /></span>
+                {paires.aLaMain.length > 0 && (
+                  <GroupeListe data-section-banque="main" titre={<Compte titre="À rapprocher à la main" n={paires.aLaMain.length} />}>
+                    {paires.aLaMain.map(ligne => (
+                      <Paiement
+                        key={ligne.id} ligne={ligne} texte data-a-la-main={ligne.id}
+                        geste={(
+                          <span className="rangee-gestes">
+                            <Btn onClick={() => ignorer(ligne)} disabled={enCours} title="Un salaire, des frais bancaires ou un autre paiement sans facture.">Ignorer</Btn>
+                            <Btn onClick={() => setFenetre({ type: 'choix', ligne })} disabled={enCours}>Choisir la facture</Btn>
                           </span>
-                          <span style={st.actions}>
-                            {action('Choisir la facture', () => setFenetre({ type: 'choix', ligne }), true)}
-                            {action('Ignorer (frais, salaire, autre)', () => ignorer(ligne))}
-                          </span>
-                        </div>
-                      ))}
-                    </Section>
-                  )}
+                        )}
+                      />
+                    ))}
+                  </GroupeListe>
+                )}
 
+                <GroupeListe>
                   {paires.entrees.length > 0 && (
-                    <Section
-                      titre="Encaissements"
-                      n={paires.entrees.length}
-                      id="encaissements"
-                      replie={plis.encaissements}
-                      onBasculer={() => setPlis(p => ({ ...p, encaissements: !p.encaissements }))}
-                    >
-                      <p style={{ ...ui.remarque, margin: 0 }}>Les encaissements ne se rapprochent pas des factures d'achat.</p>
-                      {paires.entrees.map(ligne => (
-                        <div key={ligne.id} style={ui.ligne} data-entree={ligne.id}>
-                          <span style={ui.ligneGauche}><span style={ui.ligneTitre}><DescLigne ligne={ligne} avecTexte /></span></span>
-                        </div>
-                      ))}
-                    </Section>
+                    <Pli id="encaissements" titre="Encaissements" n={paires.entrees.length} ouvert={!plis.encaissements} onBasculer={() => basculer('encaissements')} phrase="Les encaissements ne se rapprochent pas des factures d'achat.">
+                      {paires.entrees.map(ligne => <Paiement key={ligne.id} ligne={ligne} texte className="compta-sous" data-entree={ligne.id} />)}
+                    </Pli>
                   )}
-
                   {rapprochees.length > 0 && (
-                    <Section
-                      titre="Rapprochées"
-                      n={rapprochees.length}
-                      id="rapprochees"
-                      replie={plis.rapprochees}
-                      onBasculer={() => setPlis(p => ({ ...p, rapprochees: !p.rapprochees }))}
-                    >
-                      <p style={{ ...ui.remarque, margin: 0 }}>Défaire un rapprochement qui a réglé la facture propose de la remettre à régler ; un règlement saisi dans Factures & achats ne change pas.</p>
+                    <Pli id="rapprochees" titre="Rapprochées" n={rapprochees.length} ouvert={!plis.rapprochees} onBasculer={() => basculer('rapprochees')}>
                       {rapprochees.map((ligne) => {
                         const f = ligne.documentId ? parId.get(ligne.documentId) : null;
                         return (
-                          <div key={ligne.id} style={ui.ligne} data-rapprochee={ligne.id}>
-                            <span style={ui.ligneGauche}>
-                              <span style={ui.ligneTitre}><DescLigne ligne={ligne} /></span>
-                              <span style={ui.ligneDetail}>
-                                {ligne.ignoree ? <span>ignorée</span>
-                                  : f ? <DescFacture facture={f} />
-                                    : <span>facture introuvable</span>}
-                              </span>
-                            </span>
-                            <span style={st.actions}>{action('Défaire', () => defaire(ligne))}</span>
-                          </div>
+                          <Paiement
+                            key={ligne.id} ligne={ligne} className="compta-sous" data-rapprochee={ligne.id}
+                            detail={ligne.ignoree ? <span>ignorée</span> : f ? <DescFacture facture={f} /> : <span>facture introuvable</span>}
+                            geste={<Btn onClick={() => defaire(ligne)} disabled={enCours}>Défaire</Btn>}
+                          />
                         );
                       })}
-                    </Section>
+                    </Pli>
                   )}
-
-                  <Section
-                    titre="Relevés importés"
-                    n={relevesTries.length}
-                    id="releves"
-                    replie={plis.releves}
-                    onBasculer={() => setPlis(p => ({ ...p, releves: !p.releves }))}
-                  >
+                  <Pli id="releves" titre="Relevés importés" n={relevesTries.length} ouvert={!plis.releves} onBasculer={() => basculer('releves')}>
                     {relevesTries.map((r) => {
                       const n = lignesDuReleve(r).length;
                       return (
-                        <div key={r.id} style={ui.ligne} data-releve={r.id}>
-                          <span style={ui.ligneGauche}>
-                            <span style={ui.ligneTitre}>
-                              <span>Relevé du</span> <span>{dateCH(r.dateDebut)}</span> <span>au</span> <span>{dateCH(r.dateFin)}</span>
-                            </span>
-                            <span style={{ ...ui.ligneDetail, overflowWrap: 'anywhere' }}>
+                        <Rangee
+                          key={r.id} className="compta-sous" data-releve={r.id}
+                          titre={<><span>Relevé du</span> <span>{dateCH(r.dateDebut)}</span> <span>au</span> <span>{dateCH(r.dateFin)}</span></>}
+                          detail={(
+                            <>
                               {r.iban ? <><span data-no-translate>{r.iban}</span>, </> : null}
                               <span>{n}</span> <span>{pluriel(n, 'ligne', 'lignes')}</span>
-                              {r.soldeFin != null && <>, <span>solde</span> <Chf v={r.soldeFin} /></>}
                               {r.nomFichier ? <>, <span data-no-translate>{r.nomFichier}</span></> : null}
-                            </span>
-                          </span>
-                          <span style={st.actions}>{action('Supprimer', () => demanderSuppression(r))}</span>
-                        </div>
+                            </>
+                          )}
+                          droite={r.soldeFin != null ? <Chf v={r.soldeFin} /> : null}
+                          geste={<Btn variant="danger" onClick={() => demanderSuppression(r)} disabled={enCours}>Supprimer</Btn>}
+                        />
                       );
                     })}
-                  </Section>
-                </>
-              )}
-      </div>
+                  </Pli>
+                </GroupeListe>
+
+                <Precisions titre="Effets du rapprochement">
+                  <p>La facture rapprochée est marquée réglée, à la date du relevé.</p>
+                  <p>Défaire le rapprochement permet de la remettre à régler. Un règlement saisi dans Factures & achats ne change pas.</p>
+                </Precisions>
+              </div>
+            )}
 
       {fenetre?.type === 'releve' && (
         <FenetreReleve
@@ -349,7 +313,7 @@ export default function EcranBanque({ etabId, userId, releves, lignes, docs, onR
         >
           <p style={{ ...fs.apercu, margin: 0 }}><DescFacture facture={fenetre.facture} /></p>
           <p style={{ ...fs.apercu, margin: 0 }}>
-            <span>La Banque l'a marquée réglée le</span> <span>{dateCH(fenetre.ligne.dateOperation)}</span> <span>en rapprochant ce paiement. Si le paiement ne la concerne pas, remettez-la à régler : elle revient dans l'échéancier.</span>
+            <span>La Banque l'a marquée réglée le</span> <span>{dateCH(fenetre.ligne.dateOperation)}</span> <span>avec ce paiement. En cas d&apos;erreur, remettez-la à régler.</span>
           </p>
         </Fenetre>
       )}
@@ -387,12 +351,3 @@ export default function EcranBanque({ etabId, userId, releves, lignes, docs, onR
     </EcranTache>
   );
 }
-
-const st = {
-  actions: { display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center', flexShrink: 0, maxWidth: '100%' },
-  bouton: { minHeight: 44 },
-  pli: {
-    display: 'flex', alignItems: 'center', gap: 6, minHeight: 44, padding: 0, background: 'none', border: 'none',
-    color: 'var(--text)', cursor: 'pointer', fontFamily: 'var(--font)', textAlign: 'left',
-  },
-};

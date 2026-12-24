@@ -1,8 +1,10 @@
 import React from 'react';
 import { grouperParCategorie, categorieDuPlat } from '../../../utils/categoriesPlat.js';
 import { makeSearchMatcher, normalizeSearch } from '../../../utils/searchText.js';
-import { useBackLayer } from '../../../hooks/useBackLayer.js';
-import { ChevronDown, ChevronRight } from 'lucide-react';
+import { Btn } from '../../../components/ui/index.jsx';
+import { Fenetre } from '../../../components/ui/Fenetres.jsx';
+import ChampRecherche from '../../../components/ui/ChampRecherche.jsx';
+import { LigneACocher, TeteACocher } from '../ListeACocher.jsx';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // PlatPicker - modale « Rattacher à un plat », rangée comme une carte.
@@ -24,14 +26,14 @@ import { ChevronDown, ChevronRight } from 'lucide-react';
 // ou délier - le picker ne déclenche aucune écriture.
 //
 // Props :
-//   title / subtitle : en-tête
+//   title / subtitle : en-tête (le sous-titre peut être un nœud)
 //   plats / cartes   : plats de l'établissement, cartes actives
 //   initialSelected  : ids pré-cochés, décochables (= liens existants)
 //   lockedIds        : ids pré-cochés NON décochables (déjà liés en mode masse)
 //   badgeFor         : (plat) => noeud React | null - pastille de droite
-//   confirmLabel     : (nbChangements) => libellé du bouton de validation
+//   confirmLabel     : (nbChangements) => libellé du bouton de validation (nœud)
 //   emptyHint        : texte affiché quand l'établissement n'a aucun plat
-//   busy             : verrouille la modale pendant l'écriture
+//   busy             : une écriture est en cours ; la fenêtre reste refermable
 //   onConfirm        : (ids: string[]) => void - sélection finale
 //   onClose          : () => void
 //   onCreatePlat     : () => void | undefined - bouton « + Nouveau plat »
@@ -47,14 +49,13 @@ export default function PlatPicker({
   initialSelected = [],
   lockedIds = [],
   badgeFor,
-  confirmLabel = (n) => `Rattacher (${n})`,
-  emptyHint = 'Aucun plat. Créez-en un d\'abord.',
+  confirmLabel = () => 'Enregistrer',
+  emptyHint = 'Aucun plat pour l\'instant.',
   busy = false,
   onConfirm,
   onClose,
   onCreatePlat,
 }) {
-  useBackLayer(true, () => { if (!busy) onClose?.(); }, 'plat-picker');
   const locked = React.useMemo(() => new Set(lockedIds), [lockedIds]);
   // Point de départ figé : la sélection de l'utilisateur ne doit pas être
   // réinitialisée par un rafraîchissement realtime pendant qu'il coche.
@@ -80,11 +81,10 @@ export default function PlatPicker({
     const parCarte = (cartes || []).map(c => ({
       id: c.id,
       nom: c.nom,
-      icone: '📋',
       plats: platsVisibles.filter(p => (p.carteIds || []).includes(c.id)),
     }));
     const horsCarte = platsVisibles.filter(p => !(p.carteIds || []).some(id => carteIdsActives.has(id)));
-    if (horsCarte.length) parCarte.push({ id: HORS_CARTE, nom: 'Hors carte', icone: '🗂', plats: horsCarte });
+    if (horsCarte.length) parCarte.push({ id: HORS_CARTE, nom: 'Plats sans carte', plats: horsCarte });
     return parCarte.filter(d => d.plats.length > 0);
   }, [cartes, platsVisibles]);
 
@@ -115,179 +115,76 @@ export default function PlatPicker({
   const retraits = [...depart].filter(id => !sel.has(id)).length;
   const changements = ajouts + retraits;
 
+  const replier = (id) => setReplies(prev => {
+    const next = new Set(prev);
+    if (next.has(id)) next.delete(id); else next.add(id);
+    return next;
+  });
+
   return (
-    <div className="modal-full-overlay" style={ps.overlay} onClick={() => { if (!busy) onClose?.(); }}>
-      <div
-        className="modal-full"
-        style={{ ...ps.modal, width: 520, maxWidth: '94vw', maxHeight: '84vh', display: 'flex', flexDirection: 'column' }}
-        onClick={e => e.stopPropagation()}
-      >
-        <div style={ps.header}>
-          <div style={{ minWidth: 0 }}>
-            <div style={ps.title}>{title}</div>
-            {subtitle && <div style={ps.subtitle}>{subtitle}</div>}
-          </div>
-          <button type="button" className="ui-fermer" aria-label="Fermer" style={ps.closeBtn} onClick={() => onClose?.()} disabled={busy} title="Fermer">×</button>
-        </div>
-
-        {/* Champ de recherche permanent : dans une modale, la loupe repliable
-            cacherait le seul moyen de retrouver un plat dans une longue carte. */}
-        {plats.length > 0 && (
-          <div style={ps.searchRow}>
-            <input
-              style={ps.searchInput}
-              value={query}
-              onChange={e => setQuery(e.target.value)}
-              placeholder="Rechercher un plat ou une rubrique…"
-              disabled={busy}
-            />
-            {query && (
-              <button type="button" style={ps.clearBtn} onClick={() => setQuery('')} title="Effacer la recherche" aria-label="Effacer la recherche">×</button>
-            )}
-          </div>
+    <Fenetre
+      id="plat-picker"
+      titre={title}
+      sousTitre={subtitle}
+      onClose={() => onClose?.()}
+      largeur={560}
+      pied={(
+        <>
+          {onCreatePlat && <Btn onClick={onCreatePlat} disabled={busy} style={{ marginRight: 'auto' }}>Nouveau plat</Btn>}
+          <Btn onClick={() => onClose?.()}>Annuler</Btn>
+          <Btn variant="primary" onClick={() => onConfirm?.([...sel])} disabled={changements === 0 || busy}>
+            {busy ? 'Enregistrement…' : confirmLabel(changements)}
+          </Btn>
+        </>
+      )}
+    >
+      {/* Champ toujours ouvert : dans une fenêtre, la loupe repliable cacherait
+          le seul moyen de retrouver un plat dans une longue carte. */}
+      {plats.length > 0 && (
+        <ChampRecherche value={query} onChange={setQuery} placeholder="Rechercher un plat ou une rubrique…" disabled={busy} style={{ flex: 'none', maxWidth: 'none' }} />
+      )}
+      <div className="cocher">
+        {plats.length === 0 && <p className="phrase">{emptyHint}</p>}
+        {plats.length > 0 && dossiers.length === 0 && (
+          <p className="phrase"><span>Aucun plat ne correspond à</span> <span data-no-translate="">« {query.trim()} »</span>.</p>
         )}
-
-        <div style={ps.body}>
-          {plats.length === 0 ? (
-            <div style={ps.empty}>{emptyHint}</div>
-          ) : dossiers.length === 0 ? (
-            <div style={ps.empty}>Aucun plat ne correspond à « {query} ».</div>
-          ) : (
-            dossiers.map(dossier => {
-              const replie = replies.has(dossier.id);
-              const groupes = grouperParCategorie(dossier.plats);
-              return (
-                <div key={dossier.id}>
-                  <div
-                    style={ps.carteHeader}
-                    role="button"
-                    tabIndex={0}
-                    aria-expanded={!replie}
-                    onClick={() => setReplies(prev => {
-                      const next = new Set(prev);
-                      replie ? next.delete(dossier.id) : next.add(dossier.id);
-                      return next;
+        {dossiers.map(dossier => {
+          // Pendant une recherche, tout est déplié : le résultat se voit sans toucher.
+          const ouvert = Boolean(q) || !replies.has(dossier.id);
+          return (
+            <div key={dossier.id}>
+              <TeteACocher titre={dossier.nom} n={dossier.plats.length} pli={{ ouvert, basculer: () => replier(dossier.id) }} />
+              {ouvert && grouperParCategorie(dossier.plats).map(([categorie, platsCat]) => {
+                const selectionnables = platsCat.filter(p => !locked.has(p.id));
+                return (
+                  <div key={dossier.id + '-' + categorie}>
+                    <TeteACocher
+                      sous
+                      titre={categorie}
+                      n={platsCat.length}
+                      tout={selectionnables.length > 1 ? { coche: selectionnables.every(p => sel.has(p.id)), basculer: () => toggleGroupe(platsCat), eteint: busy } : null}
+                    />
+                    {platsCat.map(p => {
+                      const n = (p.recettes || []).length;
+                      return (
+                        <LigneACocher
+                          key={dossier.id + '-' + p.id}
+                          nom={p.nom}
+                          detail={badgeFor ? badgeFor(p) : null}
+                          droite={<><span data-no-translate="">{n}</span> <span>{n > 1 ? 'fiches' : 'fiche'}</span></>}
+                          coche={sel.has(p.id)}
+                          fige={busy || locked.has(p.id)}
+                          onBasculer={() => toggle(p.id)}
+                        />
+                      );
                     })}
-                    onKeyDown={e => {
-                      if (e.key === 'Enter' || e.key === ' ') {
-                        e.preventDefault();
-                        setReplies(prev => {
-                          const next = new Set(prev);
-                          replie ? next.delete(dossier.id) : next.add(dossier.id);
-                          return next;
-                        });
-                      }
-                    }}
-                    title={replie ? 'Développer' : 'Réduire'}
-                  >
-                    <span style={{ fontSize: 'var(--t1)', color: 'var(--text2)' }}>{!replie ? <ChevronDown size={12} aria-hidden="true" /> : <ChevronRight size={12} aria-hidden="true" />}</span>
-                    <span style={ps.carteNom}>{dossier.icone} {dossier.nom}</span>
-                    <span style={ps.carteCount}>{dossier.plats.length}</span>
                   </div>
-
-                  {!replie && groupes.map(([categorie, platsCat]) => {
-                    const selectionnables = platsCat.filter(p => !locked.has(p.id));
-                    const tousCoches = selectionnables.length > 0 && selectionnables.every(p => sel.has(p.id));
-                    return (
-                      <div key={dossier.id + '-' + categorie}>
-                        <div style={ps.catHeader}>
-                          <span style={ps.catNom}>{categorie}</span>
-                          {selectionnables.length > 1 && (
-                            <button
-                              style={ps.catAllBtn}
-                              onClick={() => toggleGroupe(platsCat)}
-                              disabled={busy}
-                              title={tousCoches ? 'Décocher la rubrique' : 'Cocher toute la rubrique'}
-                            >{tousCoches ? 'Aucun' : 'Tous'}</button>
-                          )}
-                        </div>
-                        {platsCat.map(p => {
-                          const coche = sel.has(p.id);
-                          const verrouille = locked.has(p.id);
-                          const badge = badgeFor ? badgeFor(p) : null;
-                          return (
-                            <label
-                              key={dossier.id + '-' + p.id}
-                              style={{
-                                ...ps.platRow,
-                                background: coche ? 'var(--selection)' : 'transparent',
-                                cursor: busy || verrouille ? 'default' : 'pointer',
-                                opacity: busy ? 0.6 : 1,
-                              }}
-                            >
-                              <input
-                                type="checkbox"
-                                checked={coche}
-                                disabled={busy || verrouille}
-                                onChange={() => toggle(p.id)}
-                                style={{ width: 16, height: 16, flexShrink: 0, cursor: busy || verrouille ? 'default' : 'pointer' }}
-                              />
-                              <div style={{ flex: 1, minWidth: 0 }}>
-                                <div style={ps.platNom}>{p.nom}</div>
-                                <div style={ps.platMeta}>
-                                  {(p.recettes || []).length} composant{(p.recettes || []).length > 1 ? 's' : ''}
-                                </div>
-                              </div>
-                              {badge}
-                            </label>
-                          );
-                        })}
-                      </div>
-                    );
-                  })}
-                </div>
-              );
-            })
-          )}
-        </div>
-
-        <div style={ps.footer}>
-          {onCreatePlat && (
-            <button
-              style={ps.ghostBtn}
-              onClick={onCreatePlat}
-              disabled={busy}
-              title="Créer le plat manquant, puis rouvrir ce rattachement"
-            >Nouveau plat</button>
-          )}
-          <div style={{ flex: 1 }} />
-          <button style={ps.ghostBtn} onClick={() => onClose?.()} disabled={busy}>Annuler</button>
-          <button
-            style={{ ...ps.newBtn, padding: '8px 16px', opacity: changements === 0 || busy ? 0.5 : 1, cursor: changements === 0 || busy ? 'default' : 'pointer' }}
-            onClick={() => onConfirm?.([...sel])}
-            disabled={changements === 0 || busy}
-          >{busy ? 'Rattachement…' : confirmLabel(changements)}</button>
-        </div>
+                );
+              })}
+            </div>
+          );
+        })}
       </div>
-    </div>
+    </Fenetre>
   );
 }
-
-const ps = {
-  // Repris des styles des Outils consultant (overlay, modal, ghostBtn, newBtn).
-  overlay: { position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.4)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000 },
-  modal: { background: 'var(--surface)', borderRadius: 'var(--r)', width: 420, maxWidth: '90vw', boxShadow: '0 20px 60px rgba(0,0,0,0.2)' },
-  ghostBtn: { padding: '7px 14px', background: 'var(--btn-fond)', borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--btn-bord)', color: 'var(--btn-texte)', fontWeight: 'var(--g2)', borderRadius: 'var(--r)', fontSize: 'var(--t2)', cursor: 'pointer', fontFamily: 'var(--font)' },
-  newBtn: { padding: '9px 14px', background: 'var(--accent)', color: 'var(--on-accent)', border: 'none', borderRadius: 'var(--r)', fontSize: 'var(--t2)', fontWeight: 'var(--g2)', cursor: 'pointer', fontFamily: 'var(--font)' },
-  header: { padding: '16px 20px', borderBottom: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10 },
-  title: { fontWeight: 'var(--g3)', fontSize: 'var(--t3)', fontFamily: 'var(--font)', color: 'var(--text)' },
-  subtitle: { fontSize: 'var(--t1)', color: 'var(--text2)', marginTop: 2, lineHeight: 1.4 },
-  closeBtn: { background: 'none', border: 'none', fontSize: 'var(--t4)', cursor: 'pointer', color: 'var(--text2)', flexShrink: 0, lineHeight: 1 },
-  searchRow: { display: 'flex', alignItems: 'center', gap: 6, padding: '10px 20px', borderBottom: '1px solid var(--border)' },
-  searchInput: { flex: 1, minWidth: 0, padding: '8px 12px', borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--champ-bord)', borderRadius: 'var(--r)', fontSize: 'var(--t2)', fontFamily: 'var(--font)', background: 'var(--surface)', color: 'var(--text)', outline: 'none', boxSizing: 'border-box' },
-  clearBtn: { background: 'none', border: 'none', fontSize: 'var(--t2)', cursor: 'pointer', color: 'var(--text2)', padding: '4px 6px', flexShrink: 0 },
-  body: { flex: 1, overflowY: 'auto', minHeight: 120 },
-  empty: { padding: 30, textAlign: 'center', color: 'var(--text2)', fontSize: 'var(--t2)' },
-  carteHeader: { display: 'flex', alignItems: 'center', gap: 6, padding: '9px 20px', background: 'var(--bg)', borderBottom: '1px solid var(--border)', cursor: 'pointer' },
-  carteNom: { flex: 1, minWidth: 0, fontSize: 'var(--t1)', fontWeight: 'var(--g3)', color: 'var(--text2)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
-  carteCount: { fontSize: 'var(--t1)', fontWeight: 'var(--g3)', color: 'var(--text3)', background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 'var(--r)', boxShadow: 'var(--sh-xs)', padding: '1px 8px', flexShrink: 0 },
-  catHeader: { display: 'flex', alignItems: 'center', gap: 8, padding: '7px 20px 3px 34px' },
-  catNom: { flex: 1, minWidth: 0, fontSize: 'var(--t1)', fontWeight: 'var(--g3)', color: 'var(--text3)' },
-  catAllBtn: { background: 'none', border: 'none', color: 'var(--lien)', fontSize: 'var(--t1)', fontWeight: 'var(--g3)', cursor: 'pointer', fontFamily: 'var(--font)', padding: '2px 4px', flexShrink: 0 },
-  // flexShrink 0 : sans lui, les lignes se superposent sur mobile (min-height
-  // global 44px sur les contrôles vs hauteur calculée par flex).
-  platRow: { display: 'flex', alignItems: 'center', gap: 10, padding: '9px 20px 9px 34px', borderBottom: '1px solid var(--border)', flexShrink: 0 },
-  platNom: { fontSize: 'var(--t2)', fontWeight: 'var(--g2)', color: 'var(--text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
-  platMeta: { fontSize: 'var(--t1)', color: 'var(--text2)', marginTop: 1 },
-  footer: { padding: '12px 20px', borderTop: '1px solid var(--border)', display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' },
-};

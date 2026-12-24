@@ -1,19 +1,25 @@
 import { useState } from 'react';
+import { CalendarPlus, ClipboardList, RotateCw, Undo2, Ungroup, UserPlus } from 'lucide-react';
 import { useBackLayer } from '../../hooks/useBackLayer.js';
+import { Btn, Rangee } from '../../components/ui/index.jsx';
+import ChampRecherche from '../../components/ui/ChampRecherche.jsx';
+import { Fenetre, fen } from '../../components/ui/Fenetres.jsx';
 import { makeSearchMatcher } from '../../utils/searchText.js';
+import { GrilleCouverts } from './SaisieMobile.jsx';
 import { metaStatut } from './statutsReservation.js';
+import './reservations.css';
 
-// ═══════════════════════════════════════════════════════════════════════════
+// ════════════════════════════════════════════════════════════════════════════
 // Ce qui s'ouvre quand on touche une table du plan pendant le service.
 //
 // Trois façons de donner une table, dans l'ordre où elles arrivent au coup de
 // feu :
-//   • Client de passage : on demande seulement le nombre de couverts. La
+//   - Client de passage : on demande seulement le nombre de couverts. La
 //     réservation est créée « arrivée », à l'heure qu'il est, et posée sur la
 //     table.
-//   • Réserver la table : le formulaire de réservation habituel, pré-rempli
+//   - Réserver la table : le formulaire de réservation habituel, pré-rempli
 //     sur le jour et le service ; la réservation enregistrée est posée ici.
-//   • Assigner la table : choisir une réservation du service. Celles qui
+//   - Placer une réservation : choisir une réservation du service. Celles qui
 //     n'ont pas de table d'abord ; une réservation déjà placée ailleurs est
 //     déplacée ici.
 //
@@ -24,44 +30,18 @@ import { metaStatut } from './statutsReservation.js';
 //
 // En mode « Déplacer des tables », la même fiche ne propose que les gestes sur
 // la table elle-même : la séparer de sa tablée, la remettre à sa place.
-// ═══════════════════════════════════════════════════════════════════════════
+// ════════════════════════════════════════════════════════════════════════════
 
-const COUVERTS_RAPIDES = [1, 2, 3, 4, 5, 6, 7, 8];
+const N = ({ children }) => <span data-no-translate="">{children}</span>;
+const couverts = (n) => (n > 1 ? 'couverts' : 'couvert');
+const picto = (Icone) => <Icone size={20} strokeWidth={1.75} aria-hidden="true" />;
 
-const styleBouton = (principal = false) => ({
-  width: '100%', minHeight: 48, padding: '10px 14px', borderRadius: 'var(--r)',
-  borderWidth: 1, borderStyle: 'solid',
-  borderColor: principal ? 'var(--accent)' : 'var(--border)',
-  background: principal ? 'var(--accent)' : 'var(--surface)',
-  color: principal ? 'var(--on-accent)' : 'var(--text)',
-  fontSize: 'var(--t2)', fontWeight: 'var(--g3)', fontFamily: 'var(--font)',
-  cursor: 'pointer', textAlign: 'left',
-  display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 2,
-});
-
-const stylePetit = (ton) => {
-  const c = ton === 'succes'
-    ? { bd: 'var(--success-bd)', bg: 'var(--success-bg-soft)', tx: 'var(--success-text)' }
-    : ton === 'danger'
-      ? { bd: 'var(--danger-bd)', bg: 'transparent', tx: 'var(--danger-text)' }
-      : { bd: 'var(--btn-bord)', bg: 'var(--btn-fond)', tx: 'var(--btn-texte)' };
-  return {
-    flexShrink: 0, minHeight: 40, padding: '6px 12px', borderRadius: 'var(--r)',
-    borderWidth: 1, borderStyle: 'solid', borderColor: c.bd,
-    background: c.bg, color: c.tx,
-    fontSize: 'var(--t1)', fontWeight: 'var(--g3)', fontFamily: 'var(--font)',
-    cursor: 'pointer', whiteSpace: 'nowrap',
-  };
-};
-
-function SousTitre({ children }) {
+function Rubrique({ titre, children }) {
   return (
-    <div style={{
-      fontSize: 'var(--t1)', fontWeight: 'var(--g3)',
-      color: 'var(--text3)', margin: '4px 0 8px',
-    }}>
+    <section className="fenetre-bandes">
+      <h3 style={{ ...fen.rubrique, margin: '0 0 8px' }}>{titre}</h3>
       {children}
-    </div>
+    </section>
   );
 }
 
@@ -72,12 +52,14 @@ export default function TableServiceSheet({
   onClose, onPassage, onReserver, onAssigner, onOpenResa, onStatut, onLiberer,
   onSeparer, onRemettre, onTourner,
 }) {
-  const [etape, setEtape]       = useState('menu');   // menu | passage | assigner
-  const [couverts, setCouverts] = useState(2);
+  const [etape, setEtape]         = useState('menu');   // menu | passage | assigner
+  const [nombre, setNombre]       = useState(2);
   const [recherche, setRecherche] = useState('');
 
-  // Retour (geste, Alt+←) : revient au menu depuis une étape, sinon ferme.
-  useBackLayer(true, () => (etape === 'menu' ? onClose() : setEtape('menu')), 'table-service');
+  // Retour (geste, Alt et flèche gauche) : revient au menu depuis une étape ; depuis le menu,
+  // la couche de Fenetre ferme.
+  const auMenu = () => setEtape('menu');
+  useBackLayer(etape !== 'menu', auMenu, 'table-service-etape');
 
   const assis = occupants.reduce((s, r) => s + (r.nb_couverts || 0), 0);
   const idsIci = new Set(occupants.map((r) => r.id));
@@ -87,317 +69,158 @@ export default function TableServiceSheet({
     .filter((r) => match(`${r.nom} ${r.telephone || ''}`));
   const sansTable = candidates.filter((r) => !(tablesParResa.get(r.id) || []).length);
   const placees   = candidates.filter((r) => (tablesParResa.get(r.id) || []).length);
+  const puisFermer = (geste) => () => { geste(); onClose(); };
 
-  const ligneCandidate = (r) => {
+  const nom = (r) => <><N>{r.nom}</N> <span className="resa-nb"><N>{r.nb_couverts}</N> <span>{couverts(r.nb_couverts)}</span></span></>;
+  const candidate = (r) => {
     const ailleurs = tablesParResa.get(r.id) || [];
     return (
-      <button
-        key={r.id}
-        type="button"
-        onClick={() => { onAssigner(r); onClose(); }}
-        style={{
-          ...styleBouton(false), minHeight: 52,
-          borderColor: r.nb_couverts > places && places > 0 ? 'var(--warning-bd)' : 'var(--btn-bord)',
-        }}
-      >
-        <span>{r.nom}, {r.nb_couverts} pax</span>
-        <span style={{ fontSize: 'var(--t1)', fontWeight: 'var(--g2)', color: 'var(--text2)' }}>
-          {(r.heure_arrivee || '').slice(0, 5)}
-          {r.statut === 'arrive' ? ', arrivé' : ''}
-          {ailleurs.length ? `, déplacer depuis la table ${ailleurs.join(' + ')}` : ''}
-        </span>
-      </button>
+      <Rangee
+        key={r.id} onClick={puisFermer(() => onAssigner(r))}
+        avant={<span className="resa-heure" data-no-translate="">{(r.heure_arrivee || '').slice(0, 5)}</span>}
+        titre={nom(r)}
+        detail={(
+          <span className="resa-details">
+            {r.statut === 'arrive' && <span>Déjà arrivé</span>}
+            {ailleurs.length > 0 && <span><span>Quitte la table</span> <N>{ailleurs.join(' + ')}</N></span>}
+            {r.nb_couverts > places && places > 0 && <span className="resa-serre">Trop de couverts pour cette table</span>}
+          </span>
+        )}
+      />
     );
   };
+  const tourner = onTourner ? (
+    <Rangee
+      avant={picto(RotateCw)} titre="Tourner la table" onClick={puisFermer(onTourner)}
+      detail={verticale ? 'La remettre à l’horizontale, pour ce service seulement.' : 'La mettre à la verticale, pour ce service seulement.'}
+    />
+  ) : null;
 
-  return (
-    <div
-      className="modal-sheet-overlay"
-      style={{
-        position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.45)',
-        display: 'flex', alignItems: 'center', justifyContent: 'center',
-        zIndex: 1000, padding: 16,
-      }}
-      onClick={onClose}
-    >
-      <div
-        role="dialog"
-        aria-label={titre}
-        className="modal-sheet"
-        style={{
-          background: 'var(--surface)', borderRadius: 'var(--r)',
-          width: 420, maxWidth: '100%', maxHeight: '85vh',
-          display: 'flex', flexDirection: 'column',
-          boxShadow: '0 20px 60px rgba(0,0,0,0.2)',
-        }}
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div style={{
-          display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10,
-          padding: '14px 18px',
-          borderBottomWidth: 1, borderBottomStyle: 'solid', borderBottomColor: 'var(--border)',
-        }}>
-          <div style={{ minWidth: 0 }}>
-            <div style={{ fontWeight: 'var(--g3)', fontSize: 'var(--t2)', color: 'var(--text)', fontFamily: 'var(--font)' }}>
-              {titre}
-            </div>
-            <div style={{ fontSize: 'var(--t1)', color: 'var(--text2)' }}>
-              {composition ? `${composition}, ` : ''}
-              {places} place{places > 1 ? 's' : ''}
-              {occupants.length ? `, ${assis} couvert${assis > 1 ? 's' : ''} ici` : ', libre'}
+  let corps;
+  let pied = null;
+  if (ajuster) {
+    // ── Déplacer des tables : gestes sur le meuble ──
+    corps = (
+      <>
+        {!groupe && !deplacee && (
+          <p className="phrase" style={{ paddingBlock: 0 }}>
+            Glissez la table pour la déplacer ou la coller à une autre.
+          </p>
+        )}
+        {(groupe || deplacee || tourner) && (
+          <div className="fenetre-bandes">
+            <div className="bandes">
+              {groupe && <Rangee avant={picto(Ungroup)} titre="Séparer cette table" detail="Retour à sa place habituelle" onClick={puisFermer(onSeparer)} />}
+              {!groupe && deplacee && <Rangee avant={picto(Undo2)} titre="Remettre à sa place" detail="Comme sur le plan de base." onClick={puisFermer(onRemettre)} />}
+              {tourner}
             </div>
           </div>
-          <button
-            type="button" onClick={onClose} aria-label="Fermer" className="ui-fermer"
-            style={{
-              background: 'none', border: 'none', fontSize: 'var(--t4)', minWidth: 44, minHeight: 44,
-              cursor: 'pointer', color: 'var(--text2)', lineHeight: 1,
-            }}
-          >
-            ×
-          </button>
-        </div>
-
-        <div style={{ flex: 1, overflowY: 'auto', padding: '14px 18px', display: 'flex', flexDirection: 'column', gap: 8 }}>
-          {/* ── Tablée rapprochée : le numéro qu'elle porte au passe ── */}
-          {numeros.length > 1 && onChoisirNumero && etape === 'menu' && (
-            <div style={{ marginBottom: 6 }}>
-              <SousTitre>Numéro de la tablée</SousTitre>
-              <div role="radiogroup" aria-label="Numéro de la tablée" style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-                {numeros.map((n) => {
-                  const actif = n.id === numeroActuel;
-                  return (
-                    <button
-                      key={n.id}
-                      type="button"
-                      role="radio"
-                      aria-checked={actif}
-                      onClick={() => { if (!actif) onChoisirNumero(n.id); }}
-                      style={{
-                        minWidth: 56, minHeight: 48, padding: '6px 14px', borderRadius: 'var(--r)',
-                        borderWidth: actif ? 2 : 1, borderStyle: 'solid',
-                        borderColor: actif ? 'var(--onglet)' : 'var(--btn-bord)',
-                        background: actif ? 'var(--ai-bg-soft)' : 'var(--btn-fond)',
-                        color: 'var(--btn-texte)', fontSize: 'var(--t3)', fontWeight: 'var(--g2)',
-                        fontFamily: 'var(--font-num)', cursor: actif ? 'default' : 'pointer',
-                      }}
-                    >
-                      {n.nom}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-
-          {/* ── Déplacer des tables : gestes sur le meuble ── */}
-          {ajuster && (
-            <>
-              {groupe && (
-                <button type="button" style={styleBouton(true)} onClick={() => { onSeparer(); onClose(); }}>
-                  <span>Séparer cette table</span>
-                  <span style={{ fontSize: 'var(--t1)', fontWeight: 'var(--g2)', opacity: 0.85 }}>
-                    Elle retourne seule à sa place habituelle.
-                  </span>
-                </button>
-              )}
-              {!groupe && deplacee && (
-                <button type="button" style={styleBouton(true)} onClick={() => { onRemettre(); onClose(); }}>
-                  <span>Remettre à sa place</span>
-                  <span style={{ fontSize: 'var(--t1)', fontWeight: 'var(--g2)', opacity: 0.85 }}>
-                    Comme sur le plan de base.
-                  </span>
-                </button>
-              )}
-              {!groupe && !deplacee && (
-                <div style={{ fontSize: 'var(--t2)', color: 'var(--text2)', lineHeight: 1.5 }}>
-                  Glisse la table pour la déplacer, ou lâche-la sur une autre table pour les rapprocher en une seule tablée.
-                </div>
-              )}
-            </>
-          )}
-          {ajuster && onTourner && (
-            <button type="button" style={styleBouton(false)} onClick={() => { onTourner(); onClose(); }}>
-              <span>⟳ Tourner la table</span>
-              <span style={{ fontSize: 'var(--t1)', fontWeight: 'var(--g2)', color: 'var(--text2)' }}>
-                {verticale
-                  ? 'La remettre à l’horizontale, pour ce service seulement.'
-                  : 'La mettre à la verticale, pour ce service seulement.'}
-              </span>
-            </button>
-          )}
-
-          {/* ── Service : clients à cette table ── */}
-          {!ajuster && etape === 'menu' && occupants.length > 0 && (
-            <div style={{ marginBottom: 6 }}>
-              <SousTitre>À cette table</SousTitre>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                {occupants.map((r) => (
-                  <div key={r.id} style={{
-                    display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap',
-                    padding: '8px 10px', borderRadius: 'var(--r)',
-                    borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--border)',
-                  }}>
-                    <button
-                      type="button"
-                      onClick={() => { onOpenResa?.(r); onClose(); }}
-                      style={{
-                        flex: 1, minWidth: 120, minHeight: 40, textAlign: 'left', background: 'none',
-                        border: 'none', padding: 0, cursor: 'pointer', fontFamily: 'var(--font)',
-                      }}
-                    >
-                      <div style={{ fontSize: 'var(--t2)', fontWeight: 'var(--g3)', color: 'var(--text)' }}>
-                        {r.nom}, {r.nb_couverts} pax
-                      </div>
-                      <div style={{ fontSize: 'var(--t1)', color: 'var(--text2)' }}>
-                        {(r.heure_arrivee || '').slice(0, 5)}, {metaStatut(r.statut || 'confirme').label}
-                      </div>
-                    </button>
-                    {canEdit && onStatut && (r.statut === 'confirme' || r.statut === 'demande') && (
-                      <button type="button" style={stylePetit('succes')} onClick={() => onStatut(r, 'arrive')}>
-                        Arrivé
-                      </button>
-                    )}
-                    {canEdit && onStatut && r.statut === 'arrive' && (
-                      <button type="button" style={stylePetit()} onClick={() => onStatut(r, 'parti')}>
-                        Parti
-                      </button>
-                    )}
-                    {canEdit && (
-                      <button type="button" style={stylePetit('danger')} onClick={() => { onLiberer(r); onClose(); }}>
-                        Libérer
-                      </button>
-                    )}
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* ── Service : donner la table ── */}
-          {!ajuster && etape === 'menu' && canEdit && (
-            <>
-              <SousTitre>{occupants.length ? 'Ajouter à cette table' : 'Donner cette table'}</SousTitre>
-              <button type="button" style={styleBouton(true)} onClick={() => setEtape('passage')}>
-                <span>Client de passage</span>
-                <span style={{ fontSize: 'var(--t1)', fontWeight: 'var(--g2)', opacity: 0.85 }}>Sans réservation, installé maintenant.</span>
-              </button>
-              <button type="button" style={styleBouton(false)} onClick={() => { onReserver(); onClose(); }}>
-                <span>Réserver la table</span>
-                <span style={{ fontSize: 'var(--t1)', fontWeight: 'var(--g2)', color: 'var(--text2)' }}>Nouvelle réservation posée sur cette table.</span>
-              </button>
-              <button type="button" style={styleBouton(false)} onClick={() => setEtape('assigner')}>
-                <span>Assigner la table</span>
-                <span style={{ fontSize: 'var(--t1)', fontWeight: 'var(--g2)', color: 'var(--text2)' }}>Choisir une réservation du service.</span>
-              </button>
-            </>
-          )}
-
-          {/* ── Le meuble, pour ce service : quart de tour ── */}
-          {!ajuster && etape === 'menu' && onTourner && (
-            <button type="button" style={styleBouton(false)} onClick={() => { onTourner(); onClose(); }}>
-              <span>⟳ Tourner la table</span>
-              <span style={{ fontSize: 'var(--t1)', fontWeight: 'var(--g2)', color: 'var(--text2)' }}>
-                {verticale
-                  ? 'La remettre à l’horizontale, pour ce service seulement.'
-                  : 'La mettre à la verticale, pour ce service seulement.'}
-              </span>
-            </button>
-          )}
-
-          {!ajuster && etape === 'menu' && !canEdit && occupants.length === 0 && (
-            <div style={{ fontSize: 'var(--t2)', color: 'var(--text2)' }}>Table libre.</div>
-          )}
-
-          {/* ── Client de passage : le nombre de couverts, rien d'autre ── */}
-          {!ajuster && etape === 'passage' && (
-            <>
-              <SousTitre>Combien de couverts ?</SousTitre>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 8 }}>
-                {COUVERTS_RAPIDES.map((n) => (
-                  <button
-                    key={n}
-                    type="button"
-                    onClick={() => setCouverts(n)}
-                    aria-pressed={couverts === n}
-                    style={{
-                      minHeight: 52, borderRadius: 'var(--r)',
-                      borderWidth: couverts === n ? 2 : 1, borderStyle: 'solid',
-                      borderColor: couverts === n ? 'var(--onglet)' : 'var(--btn-bord)',
-                      background: couverts === n ? 'var(--ai-bg-soft)' : 'var(--btn-fond)',
-                      color: 'var(--btn-texte)', fontSize: 'var(--t3)', fontWeight: 'var(--g2)',
-                      fontFamily: 'var(--font-num)', cursor: 'pointer',
-                    }}
-                  >
-                    {n}
-                  </button>
-                ))}
-              </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 4 }}>
-                <label htmlFor="passage-couverts" style={{ fontSize: 'var(--t2)', color: 'var(--text2)' }}>Autre nombre</label>
-                <input
-                  id="passage-couverts"
-                  type="number" inputMode="numeric" min={1} max={99}
-                  value={couverts}
-                  onChange={(e) => setCouverts(Math.max(1, Math.min(99, parseInt(e.target.value, 10) || 1)))}
-                  style={{
-                    width: 90, minHeight: 44, padding: '6px 10px', borderRadius: 'var(--r)',
-                    borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--border)',
-                    background: 'var(--bg)', color: 'var(--text)', fontSize: 'var(--t3)', fontFamily: 'var(--font)',
-                  }}
-                />
-              </div>
-              {couverts > places && places > 0 && (
-                <div style={{ fontSize: 'var(--t1)', color: 'var(--warning-text)' }}>
-                  {couverts} couverts pour {places} places : rapproche une autre table si besoin.
-                </div>
-              )}
-              <div style={{ display: 'flex', gap: 8, marginTop: 6 }}>
-                <button type="button" style={{ ...styleBouton(false), width: 'auto', alignItems: 'center' }} onClick={() => setEtape('menu')}>
-                  Retour
-                </button>
-                <button
-                  type="button"
-                  style={{ ...styleBouton(true), flex: 1, alignItems: 'center' }}
-                  onClick={() => { onPassage(couverts); onClose(); }}
-                >
-                  Installer {couverts} couvert{couverts > 1 ? 's' : ''}
-                </button>
-              </div>
-            </>
-          )}
-
-          {/* ── Assigner : une réservation du service ── */}
-          {!ajuster && etape === 'assigner' && (
-            <>
-              <input
-                type="search"
-                value={recherche}
-                onChange={(e) => setRecherche(e.target.value)}
-                placeholder="Nom ou téléphone"
-                aria-label="Chercher une réservation"
-                style={{
-                  width: '100%', boxSizing: 'border-box', minHeight: 44, padding: '8px 12px', borderRadius: 'var(--r)',
-                  borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--border)',
-                  background: 'var(--bg)', color: 'var(--text)', fontSize: 'var(--t3)', fontFamily: 'var(--font)',
-                }}
-              />
-              {sansTable.length > 0 && <SousTitre>Sans table</SousTitre>}
-              {sansTable.map(ligneCandidate)}
-              {placees.length > 0 && <SousTitre>Déjà placées</SousTitre>}
-              {placees.map(ligneCandidate)}
-              {candidates.length === 0 && (
-                <div style={{ fontSize: 'var(--t2)', color: 'var(--text2)', padding: '8px 0' }}>
-                  {recherche ? 'Aucune réservation ne correspond.' : 'Aucune autre réservation sur ce service.'}
-                </div>
-              )}
-              <button type="button" style={{ ...styleBouton(false), alignItems: 'center', marginTop: 6 }} onClick={() => setEtape('menu')}>
-                Retour
-              </button>
-            </>
-          )}
-        </div>
+        )}
+      </>
+    );
+  } else if (etape === 'passage') {
+    // ── Client de passage : le nombre de couverts, rien d'autre ──
+    corps = (
+      <div>
+        <h3 style={{ ...fen.rubrique, margin: '0 0 10px' }}>Couverts</h3>
+        <GrilleCouverts value={nombre} onChange={setNombre} />
+        {nombre > places && places > 0 && (
+          <p className="phrase" data-ton="warning" style={{ paddingBottom: 0 }}>
+            <N>{nombre}</N> <span>couverts pour</span> <N>{places}</N> <span>places : rapprochez une autre table si besoin.</span>
+          </p>
+        )}
       </div>
-    </div>
+    );
+    pied = (
+      <>
+        <Btn style={{ marginRight: 'auto' }} onClick={auMenu}>Retour</Btn>
+        <Btn variant="primary" onClick={puisFermer(() => onPassage(nombre))}>
+          <span><span>Installer</span> <N>{nombre}</N> <span>{couverts(nombre)}</span></span>
+        </Btn>
+      </>
+    );
+  } else if (etape === 'assigner') {
+    // ── Placer une réservation du service ──
+    corps = (
+      <>
+        <ChampRecherche value={recherche} onChange={setRecherche} placeholder="Nom ou téléphone" libelle="Chercher une réservation" />
+        {sansTable.length > 0 && <Rubrique titre="Sans table"><div className="bandes">{sansTable.map(candidate)}</div></Rubrique>}
+        {placees.length > 0 && <Rubrique titre="Réservations placées"><div className="bandes">{placees.map(candidate)}</div></Rubrique>}
+        {candidates.length === 0 && (
+          <p className="phrase">{recherche ? 'Aucune réservation ne correspond.' : 'Aucune autre réservation sur ce service.'}</p>
+        )}
+      </>
+    );
+    pied = <Btn style={{ marginRight: 'auto' }} onClick={auMenu}>Retour</Btn>;
+  } else {
+    corps = (
+      <>
+        {/* Tablée rapprochée : le numéro qu'elle porte au passe. */}
+        {numeros.length > 1 && onChoisirNumero && (
+          <section>
+            <h3 style={{ ...fen.rubrique, margin: '0 0 8px' }}>Numéro de la tablée</h3>
+            <div className="touches resa-cases" style={{ '--n': Math.min(5, numeros.length) }} role="radiogroup" aria-label="Numéro de la tablée">
+              {numeros.map((n) => (
+                <button
+                  key={n.id} type="button" role="radio" aria-checked={n.id === numeroActuel} aria-pressed={n.id === numeroActuel}
+                  data-no-translate="" onClick={() => { if (n.id !== numeroActuel) onChoisirNumero(n.id); }}
+                >
+                  {n.nom}
+                </button>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {occupants.length > 0 && (
+          <Rubrique titre="Réservations de la table">
+            <div className="bandes">
+              {occupants.map((r) => (
+                <Rangee
+                  key={r.id} titre={nom(r)} onClick={puisFermer(() => onOpenResa?.(r))}
+                  detail={<><N>{(r.heure_arrivee || '').slice(0, 5)}</N>, <span>{metaStatut(r.statut || 'confirme').label}</span></>}
+                  geste={canEdit ? (
+                    <>
+                      {onStatut && (r.statut === 'confirme' || r.statut === 'demande') && <Btn variant="success" onClick={() => onStatut(r, 'arrive')}>Arrivé</Btn>}
+                      {onStatut && r.statut === 'arrive' && <Btn onClick={() => onStatut(r, 'parti')}>Parti</Btn>}
+                      <Btn variant="danger" onClick={puisFermer(() => onLiberer(r))}>Libérer</Btn>
+                    </>
+                  ) : null}
+                />
+              ))}
+            </div>
+          </Rubrique>
+        )}
+
+        {(canEdit || tourner) && (
+          <Rubrique titre={occupants.length ? 'Ajouter à cette table' : 'Attribuer la table'}>
+            <div className="bandes">
+              {canEdit && <Rangee avant={picto(UserPlus)} titre="Client de passage" detail="Sans réservation, installé maintenant." onClick={() => setEtape('passage')} />}
+              {canEdit && <Rangee avant={picto(CalendarPlus)} titre="Réserver la table" detail="Une nouvelle réservation, posée sur cette table." onClick={puisFermer(onReserver)} />}
+              {canEdit && <Rangee avant={picto(ClipboardList)} titre="Placer une réservation" detail="À choisir parmi celles du service." onClick={() => setEtape('assigner')} />}
+              {tourner}
+            </div>
+          </Rubrique>
+        )}
+        {!canEdit && occupants.length === 0 && <p className="phrase">Cette table est libre.</p>}
+      </>
+    );
+  }
+
+  return (
+    <Fenetre
+      id="table-service" titre={titre} onClose={onClose} pied={pied}
+      sousTitre={(
+        <>
+          {composition && <>{composition}, </>}
+          <N>{places}</N> <span>{places > 1 ? 'places' : 'place'}</span>
+          {occupants.length > 0
+            ? <>, <N>{assis}</N> <span>{assis > 1 ? 'couverts ici' : 'couvert ici'}</span></>
+            : <>, <span>libre</span></>}
+        </>
+      )}
+    >
+      {corps}
+    </Fenetre>
   );
 }

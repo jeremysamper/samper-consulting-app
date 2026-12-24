@@ -1,14 +1,15 @@
 import { useState } from 'react';
-import { HeartPulse, MailCheck } from 'lucide-react';
+import { HeartPulse } from 'lucide-react';
+import { Btn } from '../../components/ui/index.jsx';
 import { notify } from '../../components/toast/index.js';
 import { zurichToday } from '../../utils/zurichTime.js';
-import { Champ, Modale, age, st } from './spaUi.jsx';
+import { Champ, Encart, Modale, TitreSection, age, nomClient, st } from './spaUi.jsx';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Création / modification d'une fiche client, en trois temps : qui, comment
 // le joindre, ce qu'il faut savoir pour le soigner.
 //
-// L'accord e-mail est une carte à part, décochée par défaut : un client ne
+// L'accord e-mail est une case à part, décochée par défaut : un client ne
 // reçoit ni les nouvelles ni le bon d'anniversaire tant qu'il ne l'a pas
 // accepté (nLPD / LCD). La base horodate l'accord et le retrait.
 // ─────────────────────────────────────────────────────────────────────────────
@@ -28,7 +29,7 @@ export default function ClientForm({ client = null, initial = null, onSave, onCl
   const ageSaisi = age(form.dateNaissance, aujourdhui);
 
   async function enregistrer() {
-    if (!form.prenom.trim() && !form.nom.trim()) { notify('Indique au moins le prénom ou le nom.', 'error'); return; }
+    if (!form.prenom.trim() && !form.nom.trim()) { notify('Indiquez au moins le prénom ou le nom.', 'error'); return; }
     if (form.email.trim() && !EMAIL_OK.test(form.email.trim())) { notify("L'adresse e-mail n'est pas valide.", 'error'); return; }
     if (form.dateNaissance && form.dateNaissance > aujourdhui) { notify('La date de naissance est dans le futur.', 'error'); return; }
     if (form.consentementMarketing && !form.email.trim()) {
@@ -47,16 +48,14 @@ export default function ClientForm({ client = null, initial = null, onSave, onCl
 
   return (
     <Modale
-      surTitre={client ? 'Modifier' : 'Nouveau client'}
-      titre={client ? 'Fiche client' : 'Accueillir un client'}
+      titre={client ? 'Modifier la fiche' : 'Nouveau client'}
+      sousTitre={client && <span data-no-translate>{nomClient(client)}</span>}
       onClose={() => onClose(null)}
       largeur={620}
       pied={(
         <>
-          <button type="button" onClick={() => onClose(null)} style={st.discret}>Fermer</button>
-          <button type="button" onClick={enregistrer} disabled={enCours} style={{ ...st.principal, opacity: enCours ? 0.6 : 1 }}>
-            {enCours ? 'Enregistrement…' : 'Enregistrer'}
-          </button>
+          <Btn onClick={() => onClose(null)}>Fermer</Btn>
+          <Btn variant="primary" onClick={enregistrer} disabled={enCours}>{enCours ? 'Enregistrement…' : 'Enregistrer'}</Btn>
         </>
       )}
     >
@@ -95,9 +94,8 @@ export default function ClientForm({ client = null, initial = null, onSave, onCl
       </Bloc>
 
       <Bloc titre="Bien-être">
-        <div style={{ ...st.encartSante, marginBottom: 12, fontSize: 13 }}>
-          <HeartPulse size={17} strokeWidth={1.8} color="var(--spa-sakura)" aria-hidden="true" style={{ flexShrink: 0, marginTop: 2 }} />
-          <span>Santé : notez ces informations seulement avec l'accord du client. Seule l'équipe du spa peut les voir.</span>
+        <div style={{ marginBottom: 14 }}>
+          <Encart icone={HeartPulse}>Santé : à noter seulement avec l&apos;accord du client. Visible par l&apos;équipe du spa uniquement.</Encart>
         </div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
           <Champ label="Santé : contre-indications, allergies" htmlFor="spa-sante">
@@ -112,14 +110,7 @@ export default function ClientForm({ client = null, initial = null, onSave, onCl
         </div>
       </Bloc>
 
-      <label
-        style={{
-          ...st.caseLabel, padding: 16, borderRadius: 'var(--spa-r)',
-          borderWidth: 1, borderStyle: 'solid',
-          borderColor: form.consentementMarketing ? 'var(--spa-matcha)' : 'var(--spa-line)',
-          background: form.consentementMarketing ? 'var(--spa-matcha-soft)' : 'var(--spa-surface2)',
-        }}
-      >
+      <label style={st.caseLabel}>
         <input
           type="checkbox"
           checked={form.consentementMarketing}
@@ -127,12 +118,9 @@ export default function ClientForm({ client = null, initial = null, onSave, onCl
           style={st.case}
         />
         <span>
-          <span style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 600 }}>
-            <MailCheck size={17} strokeWidth={1.8} aria-hidden="true" color="var(--spa-matcha)" />
-            Le client accepte de recevoir nos e-mails
-          </span>
-          <span style={{ display: 'block', fontSize: 13, color: 'var(--spa-ink2)', marginTop: 4 }}>
-            Nouvelles du spa et bon cadeau d'anniversaire. Cochez seulement si le client est d'accord. Il pourra se désinscrire à tout moment, depuis chaque e-mail.
+          <b>Le client accepte de recevoir nos e-mails</b>
+          <span style={{ display: 'block', color: 'var(--text2)', marginTop: 2 }}>
+            Nouvelles du spa et bon d&apos;anniversaire. Cochez seulement avec son accord. Chaque e-mail permet de se désinscrire.
           </span>
         </span>
       </label>
@@ -143,7 +131,7 @@ export default function ClientForm({ client = null, initial = null, onSave, onCl
 function Bloc({ titre, children }) {
   return (
     <section>
-      <h3 style={{ margin: '0 0 12px', fontFamily: 'var(--font-serif)', fontWeight: 400, fontSize: 18, color: 'var(--spa-ink)' }}>{titre}</h3>
+      <TitreSection>{titre}</TitreSection>
       {children}
     </section>
   );

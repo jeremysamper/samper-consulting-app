@@ -90,7 +90,7 @@ export function CartesAchats({ docs, aujourdhui, canRegler, onSaisirFacture }) {
   return (
     <>
       {canRegler && <ListeEcheances docs={docs} aujourdhui={aujourdhui} onSaisirFacture={onSaisirFacture} />}
-      <div className="ach-cartes">
+      <div className="ach-cartes paire doux">
         <CarteSixMois docs={docs} aujourdhui={aujourdhui} />
         <CarteFournisseurs docs={docs} aujourdhui={aujourdhui} />
       </div>
@@ -165,7 +165,7 @@ function CarteSixMois({ docs, aujourdhui }) {
           valeurs={s.mois.map(m => Math.round(m.valeur))}
           libelles={s.mois.map(m => m.libelle)}
           fort={s.mois.length - 1}
-          encre="var(--carte-soleil-texte)"
+          encre="var(--carte-soleil-trait)"
         />
       </div>
     </CarteAvant>

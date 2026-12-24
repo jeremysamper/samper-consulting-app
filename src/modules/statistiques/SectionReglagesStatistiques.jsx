@@ -33,7 +33,7 @@ export default function SectionReglagesStatistiques({ etablissement }) {
 
   return (
     <div style={ui.liste} data-section-reglages="statistiques">
-      <Ligne colonne derniere titre="Vue d'office" aide="Ce qui s'ouvre pour qui arrive dans les Statistiques sans vue à lui. Chacun garde ensuite la sienne.">
+      <Ligne colonne titre="Vue d'office" aide="Première vue affichée. Chacun peut ensuite garder la sienne.">
         <ChoixPilules label="Vue d'office" valeur={valeur} options={OPTIONS_VUE_MAISON} onChange={choisir} />
         <p style={st.detail}>{detail}</p>
       </Ligne>

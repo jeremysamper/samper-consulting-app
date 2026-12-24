@@ -1,5 +1,9 @@
 import React from 'react';
-import { Btn, Card, Input } from '../../../components/ui/index.jsx';
+import { Check, ChevronDown, X } from 'lucide-react';
+import { Anneau, Btn, Compte, Etat, Precisions, Rangee, SegmentedTabs } from '../../../components/ui/index.jsx';
+import ChampRecherche from '../../../components/ui/ChampRecherche.jsx';
+import { Fenetre, st } from '../../../components/ui/Fenetres.jsx';
+import EcranTache from '../../../components/parcours/EcranTache.jsx';
 import { notify } from '../../../components/toast/index.js';
 import { dbService } from '../../../services/dbService.js';
 import { matriceQr } from '../../../services/qrFacture.js';
@@ -7,10 +11,12 @@ import { makeSearchMatcher } from '../../../utils/searchText.js';
 import { listFormats } from '../../../services/formatsService.js';
 import { readLegacyGlobal } from '../../../legacy/legacyApi.js';
 import QrLien from '../../caisse/commandeQr/QrLien.jsx';
-import DiffusionCarte from './DiffusionCarte.jsx';
+import { useLargeur } from '../../caisse/mesures.js';
+import { mouvementReduit } from '../../../utils/mouvement.js';
+import { CodeDuSite, QrDesTables } from './DiffusionCarte.jsx';
 import {
   adresseValide, proposerAdresse, urlCarte, zoneDepuisPoints, deplacee, agrandie, dupliquee,
-  ficheProposee, bilanZones, platsProposes,
+  ficheProposee, bilanZones, platsProposes, ORIGINE_PUBLIQUE,
 } from './zones.js';
 import {
   detecterPlats, propositionsDeZones, prixAVerifier, libellePrixApp, montant,
@@ -30,6 +36,7 @@ import { LANGUES, NOMS_LANGUES } from '../../../carte/langues.js';
 import { translateTexts } from '../../../services/translationService.js';
 import { lireQrMaison } from '../../../qr/liensQrService.js';
 import { ouvrirCompte } from '../../../services/navigationService.js';
+import './carteGraphique.css';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Carte interactive : l'éditeur, dans Cartes & Recettes (lots 0 et 1).
@@ -41,22 +48,28 @@ import { ouvrirCompte } from '../../../services/navigationService.js';
 // calculés depuis les recettes, accords de la fiche salle).
 //
 // Gestes : à la souris, glisser sur la page trace une zone. Au doigt, la page
-// défile : « Tracer une zone » arme un seul tracé. Une zone choisie se déplace
-// en la glissant et s'agrandit par sa poignée en bas à droite. Chaque geste
-// s'écrit en base à sa fin.
+// défile : « Tracer une zone » arme un seul tracé. Toucher un plat sans zone
+// l'arme aussi : la zone tracée ensuite porte ce plat. Une zone choisie se
+// déplace en la glissant et s'agrandit par sa poignée en bas à droite. Chaque
+// geste s'écrit en base à sa fin.
+//
+// Quatre vues : les zones ; la mise en ligne (adresse, QR, heures, langues) ; les
+// QR des tables, une fois la carte en ligne ; les traductions, pour une autre
+// langue que le français. La vue de départ vient du repère demandé (ancres).
 //
 // Lot 4 : à l'import d'un PDF, et par « Relire le PDF », le texte des pages
 // est lu (detectionPlats.js, sans IA). Les plats de la carte reconnus
 // reçoivent une zone proposée, en pointillé : rien n'est écrit avant
 // « Garder » ou « Tout accepter », et une zone déjà posée pour un plat n'est
-// jamais remplacée. Les prix imprimés qui diffèrent de ceux de l'app forment
+// jamais remplacée. « Tout accepter » ne garde que les noms exacts : un nom
+// proche se vérifie et se garde un par un. Les prix imprimés qui diffèrent de ceux de l'app forment
 // la liste « Prix à vérifier » : une information, jamais une correction. Le
 // relevé vit dans l'état de l'écran, rien n'est gardé en base.
 //
 // Lot 4, langues : chaque langue est une version de la carte (une carte
 // graphique du même groupe), avec ses pages imprimées dans cette langue, ses
-// zones, son adresse et ses heures. Les pilules de langue passent d'une
-// version à l'autre. Pour une version autre que le français, la carte
+// zones, son adresse et ses heures. La langue, dans l'en-tête, passe d'une
+// version à l'autre. Pour une version autre que le français, la vue
 // « Traductions » prépare le nom et la description des plats (traducteur de
 // l'app) et permet de les corriger ; la page publique les lit dans la table
 // carte_traductions de l'établissement, le français en repli.
@@ -67,96 +80,13 @@ const TRADUCTION_REPLI = 'La traduction a échoué. Réessayez.';
 const pct = (v) => `${(Number(v) * 100).toFixed(3)}%`;
 const PROPOSES_MAX = 40;
 
-const es = {
-  racine: { display: 'flex', flexWrap: 'wrap', gap: 16, alignItems: 'flex-start', width: '100%', minWidth: 0 },
-  colPage: { flex: '1 1 520px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 12 },
-  colPanneau: { flex: '1 1 300px', minWidth: 0, maxWidth: '100%', display: 'flex', flexDirection: 'column', gap: 12 },
-  barre: { display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' },
-  pilule: (actif) => ({
-    minHeight: 40, padding: '0 16px', borderRadius: 999, borderWidth: 0, borderStyle: 'solid', borderColor: 'transparent',
-    background: actif ? 'var(--accent)' : 'var(--piste)', color: actif ? 'var(--on-accent)' : 'var(--text)',
-    fontFamily: 'var(--font)', fontSize: 'var(--t2)', fontWeight: 'var(--g2)', cursor: 'pointer',
-  }),
-  page: (trace) => ({
-    position: 'relative', width: '100%', lineHeight: 0, borderRadius: 'var(--r)', overflow: 'hidden',
-    background: 'var(--piste)', boxShadow: 'var(--sh)', userSelect: 'none', WebkitUserSelect: 'none',
-    touchAction: trace ? 'none' : 'auto', cursor: 'crosshair',
-  }),
-  image: { display: 'block', width: '100%', height: 'auto', pointerEvents: 'none' },
-  zone: (choisie, avecPlat, enGeste) => ({
-    position: 'absolute', boxSizing: 'border-box', borderRadius: 6,
-    borderWidth: 2, borderStyle: avecPlat ? 'solid' : 'dashed',
-    borderColor: choisie ? 'var(--accent)' : (avecPlat ? 'var(--lien)' : 'var(--text2)'),
-    background: choisie ? 'color-mix(in srgb, var(--accent) 16%, transparent)' : 'color-mix(in srgb, var(--lien) 8%, transparent)',
-    touchAction: choisie ? 'none' : 'auto', cursor: choisie ? 'move' : 'pointer', opacity: enGeste ? 0.85 : 1,
-  }),
-  // À cheval sur le bord bas, à droite (le coin le plus souvent vide d'une
-  // ligne de carte) : l'étiquette ne cache ni le nom imprimé ni le prix.
-  etiquette: {
-    position: 'absolute', right: 22, bottom: 0, transform: 'translateY(50%)', maxWidth: 'calc(100% - 44px)',
-    padding: '1px 8px', borderRadius: 999,
-    background: 'var(--surface)', color: 'var(--text)', fontFamily: 'var(--font)', fontSize: 11, lineHeight: 1.4,
-    whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', pointerEvents: 'none', boxShadow: 'var(--sh)',
-  },
-  poignee: {
-    position: 'absolute', right: -14, bottom: -14, width: 28, height: 28, borderRadius: 999,
-    background: 'var(--accent)', borderWidth: 3, borderStyle: 'solid', borderColor: 'var(--surface)',
-    touchAction: 'none', cursor: 'nwse-resize', boxSizing: 'border-box',
-  },
-  carte: { display: 'flex', flexDirection: 'column', gap: 10 },
-  titre: { fontSize: 'var(--t3)', fontWeight: 'var(--g3)', color: 'var(--text)', fontFamily: 'var(--font)' },
-  texte: { fontSize: 'var(--t2)', color: 'var(--text2)', lineHeight: 1.5, margin: 0 },
-  fort: { fontSize: 'var(--t2)', color: 'var(--text)', lineHeight: 1.5, margin: 0, overflowWrap: 'anywhere' },
-  liste: { display: 'flex', flexDirection: 'column', maxHeight: 320, overflowY: 'auto', gap: 2 },
-  ligne: (actif) => ({
-    display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, minHeight: 44, padding: '8px 12px',
-    borderRadius: 'var(--r)', borderWidth: 0, borderStyle: 'solid', borderColor: 'transparent', textAlign: 'left',
-    background: actif ? 'var(--selection)' : 'transparent', color: 'var(--text)', fontFamily: 'var(--font)',
-    fontSize: 'var(--t2)', cursor: 'pointer', width: '100%', boxSizing: 'border-box',
-  }),
-  prix: { fontFamily: 'var(--font-num)', color: 'var(--text2)', fontSize: 'var(--t1)', flexShrink: 0 },
-  select: {
-    minHeight: 44, width: '100%', padding: '0 12px', borderRadius: 'var(--r)', borderWidth: 1, borderStyle: 'solid',
-    borderColor: 'var(--border)', background: 'var(--surface)', color: 'var(--text)', fontFamily: 'var(--font)', fontSize: 'var(--t2)',
-  },
-  libelle: { fontSize: 'var(--t1)', fontWeight: 'var(--g2)', color: 'var(--text2)' },
-  qr: { display: 'flex', justifyContent: 'center', padding: 12, borderRadius: 'var(--r)', background: 'var(--surface)', color: 'var(--text)' },
-  lien: { fontSize: 'var(--t2)', color: 'var(--lien)', overflowWrap: 'anywhere', fontFamily: 'var(--font)' },
-  alerte: { fontSize: 'var(--t1)', color: 'var(--danger-strong)', lineHeight: 1.45, margin: 0 },
-  plage: {
-    display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, minHeight: 44,
-    borderBottomWidth: 1, borderBottomStyle: 'solid', borderBottomColor: 'var(--rule-soft)',
-  },
-  heure: { display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 'var(--t2)', color: 'var(--text2)' },
-  champHeure: {
-    minHeight: 44, minWidth: 110, padding: '0 10px', borderRadius: 'var(--r)', boxSizing: 'border-box',
-    borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--champ-bord)', background: 'var(--surface)',
-    color: 'var(--text)', fontFamily: 'var(--font-num)', fontSize: 'var(--t2)',
-  },
-  // Zone proposée par la lecture du PDF : en pointillé, rien n'est écrit. Un
-  // liseré de la surface entoure le pointillé : en thème sombre, l'encre claire
-  // se perdrait sur le papier clair de la carte, le liseré sombre reste visible.
-  proposition: (choisie) => ({
-    position: 'absolute', boxSizing: 'border-box', borderRadius: 6,
-    outlineWidth: 2, outlineStyle: 'solid', outlineColor: 'var(--surface)',
-    borderWidth: 3, borderStyle: 'dotted', borderColor: choisie ? 'var(--accent)' : 'var(--lien)',
-    background: choisie ? 'color-mix(in srgb, var(--accent) 16%, transparent)' : 'color-mix(in srgb, var(--lien) 10%, transparent)',
-    cursor: 'pointer',
-  }),
-  ligneReleve: {
-    display: 'flex', alignItems: 'center', gap: 8, minHeight: 44, padding: '4px 0',
-    borderBottomWidth: 1, borderBottomStyle: 'solid', borderBottomColor: 'var(--rule-soft)',
-  },
-  nomReleve: (actif) => ({
-    flex: '1 1 auto', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2, padding: '6px 8px',
-    borderRadius: 'var(--r)', borderWidth: 0, borderStyle: 'solid', borderColor: 'transparent', textAlign: 'left',
-    background: actif ? 'var(--selection)' : 'transparent', color: 'var(--text)', fontFamily: 'var(--font)',
-    fontSize: 'var(--t2)', cursor: 'pointer',
-  }),
-  detail: { fontSize: 'var(--t1)', color: 'var(--text3)', lineHeight: 1.4 },
-  prixLigne: { display: 'flex', flexWrap: 'wrap', gap: '2px 12px', fontSize: 'var(--t1)', color: 'var(--text2)' },
-  chiffre: { fontFamily: 'var(--font-num)', color: 'var(--text)' },
-};
+// Le repère demandé par les réglages, et la vue qui le porte.
+const VUE_DE_ANCRE = { publication: 'ligne', 'qr-tables': 'tables' };
+const vueDeAncres = (ancres) => (Array.isArray(ancres) ? ancres : []).map((a) => VUE_DE_ANCRE[a]).find(Boolean) || null;
+
+// En dessous, une seule colonne : la zone choisie s'ouvre dans une fenêtre
+// (même seuil que carteGraphique.css).
+const DEUX_COLONNES = 760;
 
 // Liste de numéros de page, en toutes lettres : « 2 », « 2 et 3 », « 2, 3 et 5 ».
 function numerosEnMots(liste) {
@@ -279,11 +209,12 @@ function PageEditable({
   return (
     <div
       ref={ref}
-      style={es.page(trace)}
+      className="cg-feuille"
+      data-trace={trace ? '' : undefined}
       onPointerDown={debutTrace}
       onClick={(e) => { if (e.target === ref.current && Date.now() - finTrace.current > 350) onChoisir(null); }}
     >
-      <img src={page.image_url} alt="" width={page.largeur} height={page.hauteur} style={es.image} draggable={false} />
+      <img src={page.image_url} alt="" width={page.largeur} height={page.hauteur} draggable={false} />
       {propositions.map((p) => {
         const plat = platsParId.get(p.platId);
         const choisie = p.id === propositionChoisie;
@@ -294,12 +225,15 @@ function PageEditable({
             tabIndex={0}
             aria-label={`Zone proposée : ${plat?.nom || ''}`}
             aria-pressed={choisie}
-            style={{ ...es.proposition(choisie), left: pct(p.x), top: pct(p.y), width: pct(p.largeur), height: pct(p.hauteur) }}
+            className="cg-zone"
+            data-proposee=""
+            data-choisie={choisie ? '' : undefined}
+            style={{ left: pct(p.x), top: pct(p.y), width: pct(p.largeur), height: pct(p.hauteur) }}
             onPointerDown={(e) => e.stopPropagation()}
             onClick={(e) => { e.stopPropagation(); onChoisirProposition?.(p.id); }}
             onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onChoisirProposition?.(p.id); } }}
           >
-            <span style={es.etiquette} data-no-translate="">{plat?.nom || ''}</span>
+            <span className="cg-etiquette" data-no-translate="">{plat?.nom || ''}</span>
           </div>
         );
       })}
@@ -314,16 +248,20 @@ function PageEditable({
             role="button"
             tabIndex={0}
             aria-label={plat ? `Zone : ${plat.nom}` : 'Zone sans plat'}
-            style={{ ...es.zone(choisie, !!z.plat_id, enGeste), left: pct(z.x), top: pct(z.y), width: pct(z.largeur), height: pct(z.hauteur) }}
+            className="cg-zone"
+            data-vide={z.plat_id ? undefined : ''}
+            data-choisie={choisie ? '' : undefined}
+            data-geste={enGeste ? '' : undefined}
+            style={{ left: pct(z.x), top: pct(z.y), width: pct(z.largeur), height: pct(z.hauteur) }}
             onPointerDown={(e) => debutGeste(e, z0, 'deplacer')}
             onClick={(e) => { e.stopPropagation(); onChoisir(z.id); }}
             onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onChoisir(z.id); } }}
           >
-            <span style={es.etiquette} data-no-translate="">{plat ? plat.nom : 'Sans plat'}</span>
+            <span className="cg-etiquette" data-no-translate={plat ? '' : undefined}>{plat ? plat.nom : 'Sans plat'}</span>
             {choisie && (
               <span
                 aria-hidden="true"
-                style={es.poignee}
+                className="cg-poignee"
                 onPointerDown={(e) => debutGeste(e, z0, 'agrandir')}
               />
             )}
@@ -331,15 +269,28 @@ function PageEditable({
         );
       })}
       {apercu && !apercu.id && apercu.zone && (
-        <div style={{ ...es.zone(true, false, true), left: pct(apercu.zone.x), top: pct(apercu.zone.y), width: pct(apercu.zone.largeur), height: pct(apercu.zone.hauteur), pointerEvents: 'none' }} />
+        <div className="cg-zone" data-vide="" data-choisie="" style={{ left: pct(apercu.zone.x), top: pct(apercu.zone.y), width: pct(apercu.zone.largeur), height: pct(apercu.zone.hauteur), pointerEvents: 'none' }} />
       )}
     </div>
   );
 }
 
 // ─── L'éditeur ───────────────────────────────────────────────────────────────
-export default function EditeurCarteGraphique({ etablissement, carte, platsCarte, platsMaison, peutChangerQr = false, peutLierQr = false }) {
+export default function EditeurCarteGraphique({ etablissement, carte, platsCarte, platsMaison, peutChangerQr = false, peutLierQr = false, ancres = null, onRetour }) {
   const etabId = etablissement?.id;
+  const [vue, setVue] = React.useState(() => vueDeAncres(ancres) || 'zones');
+  React.useEffect(() => { const v = vueDeAncres(ancres); if (v) setVue(v); }, [ancres]);
+  const racine = React.useRef(null);
+  const largeur = useLargeur(racine);
+  const seule = largeur > 0 && largeur < DEUX_COLONNES;
+  const cote = React.useRef(null);
+  const feuille = React.useRef(null);
+  const [choixLangue, setChoixLangue] = React.useState(false);
+  // Le plat qui attend sa zone, la zone dont on change le plat, et la fenêtre de
+  // la zone choisie (une colonne).
+  const [aPoser, setAPoser] = React.useState(null);
+  const [changer, setChanger] = React.useState(null);
+  const [fenetreZone, setFenetreZone] = React.useState(false);
   const [lecture, setLecture] = React.useState('lecture');
   const [cg, setCg] = React.useState(null);
   const [pages, setPages] = React.useState([]);
@@ -441,6 +392,9 @@ export default function EditeurCarteGraphique({ etablissement, carte, platsCarte
     return m;
   }, [platsMaison, platsCarte]);
   const fichesParId = React.useMemo(() => new Map((fiches || []).map((f) => [f.id, f])), [fiches]);
+
+  // La zone qu'on vient de choisir se lit depuis le haut de la colonne.
+  React.useEffect(() => { if (cote.current) cote.current.scrollTop = 0; }, [selection]);
 
   const page = pages[pageIdx] || null;
   const zonesPage = React.useMemo(() => (page ? zones.filter((z) => z.page_id === page.id) : []), [zones, page]);
@@ -556,16 +510,19 @@ export default function EditeurCarteGraphique({ etablissement, carte, platsCarte
     if (propositionChoisie === p.id) setPropositionChoisie(null);
   };
 
+  // Un nom seulement proche peut être un autre plat, avec d'autres allergènes :
+  // il se garde un par un.
+  const propositionsSures = propositions.filter((p) => !p.approche);
   const toutAccepter = async () => {
-    if (acceptation || !propositions.length) return;
+    if (acceptation || !propositionsSures.length) return;
     setAcceptation(true);
     let ecrites = 0;
     try {
-      for (const p of propositions) if (await garder(p, { seul: false })) ecrites += 1;
+      for (const p of propositionsSures) if (await garder(p, { seul: false })) ecrites += 1;
     } finally {
       setAcceptation(false);
     }
-    const ratees = propositions.length - ecrites;
+    const ratees = propositionsSures.length - ecrites;
     if (!ratees) notify(ecrites > 1 ? `${ecrites} zones ajoutées.` : 'Zone ajoutée.', 'success');
     else notify(`${ecrites} zone${ecrites > 1 ? 's' : ''} ajoutée${ecrites > 1 ? 's' : ''}, ${ratees} non enregistrée${ratees > 1 ? 's' : ''}. Réessayez.`, 'warning');
   };
@@ -663,13 +620,43 @@ export default function EditeurCarteGraphique({ etablissement, carte, platsCarte
     }
   };
 
+  const armer = (platId = null) => {
+    setAPoser(platId);
+    setTrace(true);
+    setSelection(null);
+    setPropositionChoisie(null);
+    if (platId && seule) feuille.current?.scrollIntoView({ block: 'start', behavior: mouvementReduit() ? 'auto' : 'smooth' });
+  };
+  const desarmer = () => { setTrace(false); setAPoser(null); };
+
+  // Tracée pour un plat, la zone le porte et la liste reste ouverte : le plat
+  // suivant se pose d'un toucher et d'un tracé. Sinon, on choisit son plat.
   const creerZone = (z) => {
-    const nouvelle = { id: nouvelId(), page_id: page.id, etablissement_id: etabId, ...z, plat_id: null, fiche_salle_id: null };
+    const plat = aPoser ? platsParId.get(aPoser) : null;
+    const fiche = plat ? ficheProposee(plat, fiches, carte?.id) : null;
+    const nouvelle = {
+      id: nouvelId(), page_id: page.id, etablissement_id: etabId, ...z,
+      plat_id: plat ? plat.id : null, fiche_salle_id: fiche ? fiche.id : null,
+    };
     setZones((l) => [...l, nouvelle]);
-    setSelection(nouvelle.id);
-    setTrace(false);
+    setSelection(plat ? null : nouvelle.id);
+    setFenetreZone(!plat && seule);
+    desarmer();
     setRecherche('');
     ecrireZone(nouvelle, null);
+  };
+
+  const choisirZone = (id) => {
+    setSelection(id);
+    setRecherche('');
+    setChanger(null);
+    if (id) setPropositionChoisie(null);
+  };
+  const ouvrirZone = (z) => {
+    const i = pages.findIndex((x) => x.id === z.page_id);
+    if (i >= 0 && i !== pageIdx) setPageIdx(i);
+    choisirZone(z.id);
+    if (seule) setFenetreZone(true);
   };
 
   const modifierZone = (z) => {
@@ -717,6 +704,8 @@ export default function EditeurCarteGraphique({ etablissement, carte, platsCarte
     const fiche = ficheProposee(plat, fiches, carte?.id);
     modifierZone({ ...zone, plat_id: plat.id, fiche_salle_id: fiche ? fiche.id : null });
     setRecherche('');
+    setChanger(null);
+    setFenetreZone(false);
   };
 
   const dupliquer = () => {
@@ -937,7 +926,7 @@ export default function EditeurCarteGraphique({ etablissement, carte, platsCarte
     return () => clearTimeout(minuteur);
   }, [etabId, fichesLues, languesAutres, cleTextes, publication, relanceTraduction]);
 
-  // « Préparer les traductions » d'une version, à la main.
+  // « Traduire ce qui manque » dans une version, à la main.
   const preparerTraductions = async () => {
     if (traduction || !cg || langueVersion === 'fr' || !(traductions instanceof Map)) return;
     const nomFr = reference && reference.id !== cg.id && cg.nom === reference.nom ? reference.nom : '';
@@ -1052,7 +1041,7 @@ export default function EditeurCarteGraphique({ etablissement, carte, platsCarte
     setPublication(false);
     notifierLangues(publiee
       ? 'Les autres langues sont à jour.'
-      : 'Les autres langues sont prêtes. Relisez-les : elles partiront en ligne avec cette carte.', bilan);
+      : 'Les autres langues sont prêtes. Relisez-les avant de publier.', bilan);
     relireVersions(cg.id);
   };
 
@@ -1107,7 +1096,6 @@ export default function EditeurCarteGraphique({ etablissement, carte, platsCarte
     if (error) { notify(messageErreur(error, 'La traduction n\'a pas été enregistrée. Réessayez.'), 'error'); return; }
     setTraductions((m) => new Map(m instanceof Map ? m : []).set(source, cible));
   };
-
   // ─── Rendu ───
   const champsFichiers = (
     <>
@@ -1120,245 +1108,256 @@ export default function EditeurCarteGraphique({ etablissement, carte, platsCarte
     </>
   );
 
+  const pret = lecture === 'pret';
+  const vide = !pages.length;
+  const vues = [
+    { id: 'zones', label: vide ? 'Pages' : <Compte titre="Zones" n={bilan.zones} /> },
+    !vide && { id: 'ligne', label: 'Mise en ligne' },
+    !vide && publiee && url && { id: 'tables', label: 'QR des tables' },
+    langueVersion !== 'fr' && { id: 'textes', label: 'Traductions' },
+  ].filter(Boolean);
+  // « QR des tables » demandé avant la mise en ligne mène à la mise en ligne.
+  const vueActive = vues.some((v) => v.id === vue) ? vue : (vue === 'tables' && !vide ? 'ligne' : 'zones');
+  const changerVue = (id) => { setVue(id); choisirZone(null); desarmer(); };
+  const copie = !!cg && langueVersion !== 'fr' && !vide && estCopie(cg.id, pages);
+
   // ─── Relevé du PDF : propositions et prix à vérifier ───
   const nomPlat = (id) => platsParId.get(id)?.nom || '';
-  const carteReleve = releve && (
-    <Card style={es.carte}>
-      <div style={es.titre}>Plats repérés dans le PDF</div>
+  const prixPlat = (p) => (p?.prixVente > 0 ? <span data-no-translate="">{Number(p.prixVente).toFixed(2)}</span> : null);
+  const blocReleve = releve && (
+    <section className="groupe">
+      <div className="groupe-tete">
+        <h2 className="groupe-titre"><Compte titre="Plats repérés dans le PDF" n={releve.trouves} /></h2>
+        <Btn ariaLabel="Fermer le relevé" onClick={() => { setReleve(null); setPropositionChoisie(null); }}>Fermer</Btn>
+      </div>
       {propositions.length > 0 && (
         <>
-          <p style={es.texte}>
-            Les zones en pointillé sont proposées d'après le texte du PDF. Gardez celles qui tombent juste : rien n'est enregistré avant.
-          </p>
-          <div>
+          <p className="phrase">Zones proposées en pointillé. Touchez « Garder » pour les enregistrer.</p>
+          {propositionsSures.length > 0 && (
+            <div className="cg-gestes" style={{ paddingBlock: '0 14px' }}>
+              <Btn variant="primary" disabled={acceptation} onClick={toutAccepter}>
+                {acceptation ? 'Enregistrement…' : propositionsSures.length < propositions.length ? 'Garder les noms exacts' : 'Tout accepter'}
+              </Btn>
+            </div>
+          )}
+          <div className="bandes cg-plats">
             {propositions.map((p) => (
-              <div key={p.id} style={es.ligneReleve}>
-                <button type="button" style={es.nomReleve(p.id === propositionChoisie)} onClick={() => choisirProposition(p.id)}>
-                  <span data-no-translate="" style={{ overflowWrap: 'anywhere' }}>{nomPlat(p.platId)}</span>
-                  <span style={es.detail}>
-                    Page <span data-no-translate="">{pages.findIndex((x) => x.id === p.pageId) + 1}</span>
-                    {p.approche && <span>, nom proche : vérifiez</span>}
+              <Rangee
+                key={p.id}
+                brut
+                titre={nomPlat(p.platId)}
+                detail={<>Page <span data-no-translate="">{pages.findIndex((x) => x.id === p.pageId) + 1}</span>{p.approche && <span>, nom proche : vérifiez</span>}</>}
+                onClick={() => choisirProposition(p.id)}
+                geste={(
+                  <span className="cg-releve">
+                    <Btn variant="success" disabled={acceptation} onClick={() => garder(p)}>Garder</Btn>
+                    <button type="button" className="picto" title="Écarter" aria-label="Écarter" disabled={acceptation} onClick={() => ecarter(p)}>
+                      <X size={18} strokeWidth={1.75} aria-hidden="true" />
+                    </button>
                   </span>
-                </button>
-                <Btn small variant="success" disabled={acceptation} onClick={() => garder(p)}>Garder</Btn>
-                <Btn small disabled={acceptation} onClick={() => ecarter(p)}>Écarter</Btn>
-              </div>
+                )}
+              />
             ))}
           </div>
         </>
       )}
       {!propositions.length && releve.trouves > 0 && !releve.ecartes && (
-        <p style={es.texte}>Les plats repérés ont tous une zone. Aucune zone n'est proposée.</p>
+        <p className="phrase">Tous les plats repérés ont déjà une zone.</p>
       )}
       {!propositions.length && releve.trouves > 0 && releve.ecartes > 0 && (
-        <p style={es.texte}>Toutes les zones proposées ont été gardées ou écartées.</p>
+        <p className="phrase">Toutes les zones proposées ont été gardées ou écartées.</p>
       )}
       {!propositions.length && !releve.trouves && !releve.toutSansTexte && (
-        <p style={es.texte}>Aucun plat de la carte n'a été reconnu dans le texte du PDF.</p>
+        <p className="phrase">Aucun plat de la carte n'a été reconnu dans le texte du PDF.</p>
       )}
       {releve.sansTexte.length > 0 && (
-        <p style={es.texte}>
+        <p className="phrase">
           {releve.sansTexte.length > 1 ? 'Les pages ' : 'La page '}
           <span data-no-translate="">{numerosEnMots(releve.sansTexte)}</span>
           {releve.sansTexte.length > 1
-            ? ' n\'ont pas de texte lisible (image ou PDF scanné) : tracez leurs zones à la main.'
-            : ' n\'a pas de texte lisible (image ou PDF scanné) : tracez ses zones à la main.'}
+            ? ' sans texte lisible. Tracez leurs zones à la main.'
+            : ' sans texte lisible. Tracez ses zones à la main.'}
         </p>
       )}
       {releve.formeDifferente.length > 0 && (
-        <p style={es.texte}>
+        <p className="phrase">
           {releve.formeDifferente.length > 1 ? 'Les pages ' : 'La page '}
           <span data-no-translate="">{numerosEnMots(releve.formeDifferente)}</span>
           {releve.formeDifferente.length > 1
-            ? ' du PDF n\'ont pas la forme des pages de la carte : aucune zone n\'y est proposée.'
-            : ' du PDF n\'a pas la forme de la page de la carte : aucune zone n\'y est proposée.'}
+            ? ' du PDF : format différent de la carte, aucune zone proposée.'
+            : ' du PDF : format différent de la carte, aucune zone proposée.'}
         </p>
       )}
       {releve.horsCarte > 0 && (
-        <p style={es.texte}>Le PDF a plus de pages que la carte : les pages en trop servent seulement aux prix.</p>
+        <p className="phrase">Les pages en trop du PDF servent seulement aux prix.</p>
       )}
       {releve.prix && releve.prixLus > 0 && releve.prix.length === 0 && (
-        <p style={es.texte}>Les prix lus sur la carte sont ceux de l'app.</p>
+        <p className="phrase">Les prix lus sur la carte sont ceux de l'app.</p>
       )}
       {!releve.prix && (
-        <p style={es.alerte}>Les prix n'ont pas pu être comparés. Relisez le PDF pour réessayer.</p>
+        <p className="phrase" data-ton="danger" role="alert">Prix non comparés. Relisez le PDF pour réessayer.</p>
       )}
-      <div style={es.barre}>
-        {propositions.length > 0 && (
-          <Btn small disabled={acceptation} onClick={toutAccepter}>
-            {acceptation ? 'Enregistrement…' : 'Tout accepter'}
-          </Btn>
-        )}
-        <Btn small onClick={() => { setReleve(null); setPropositionChoisie(null); }}>Fermer le relevé</Btn>
-      </div>
-    </Card>
+    </section>
   );
 
-  const cartePrix = releve?.prix?.length > 0 && (
-    <Card style={es.carte}>
-      <div style={es.titre}>Prix à vérifier</div>
-      <p style={es.texte}>
-        Le prix imprimé diffère du prix de l'app. Rien n'est corrigé : changez la carte imprimée ou le prix du plat.
-      </p>
-      <div>
+  const blocPrix = releve?.prix?.length > 0 && (
+    <section className="groupe">
+      <div className="groupe-tete"><h2 className="groupe-titre"><Compte titre="Prix à vérifier" n={releve.prix.length} /></h2></div>
+      <p className="phrase">Prix imprimé différent du prix de l&apos;app. Corrigez la carte ou le prix du plat.</p>
+      <div className="bandes">
         {releve.prix.map((l) => (
-          <div key={l.platId} style={{ ...es.ligneReleve, flexDirection: 'column', alignItems: 'stretch', padding: '8px 0' }}>
-            <span data-no-translate="" style={{ ...es.fort, fontWeight: 'var(--g2)' }}>{l.nom}</span>
-            <span style={es.prixLigne}>
-              <span>Imprimé : <span data-no-translate="" style={es.chiffre}>{l.imprimes.map(montant).join(', ')}</span></span>
-              <span>Dans l'app : {l.app.length ? <span data-no-translate="" style={es.chiffre}>{libellePrixApp(l.app)}</span> : 'aucun prix'}</span>
-            </span>
-          </div>
+          <Rangee
+            key={l.platId}
+            brut
+            titre={l.nom}
+            detail={(
+              <>
+                <span>Imprimé :</span> <span data-no-translate="">{l.imprimes.map(montant).join(', ')}</span>{', '}
+                <span>dans l'app :</span> {l.app.length ? <span data-no-translate="">{libellePrixApp(l.app)}</span> : <span>aucun prix</span>}
+              </>
+            )}
+          />
         ))}
       </div>
-    </Card>
+    </section>
   );
 
-  // ─── Langues : une pilule par version, l'ajout d'une langue au bout ───
-  const ajoutables = languesAjoutables(versions);
-  const barreLangues = cg && (
-    <div style={es.barre} role="group" aria-label="Langue de la carte">
-      {versions.length > 1 && versionsEnOrdre(versions).map((v) => (
-        <button
-          key={v.id}
-          type="button"
-          style={es.pilule(v.id === cg.id)}
-          aria-pressed={v.id === cg.id}
-          disabled={publication}
-          onClick={() => { if (v.id !== cg.id) charger(v.id); }}
-          data-no-translate=""
-        >
-          {NOMS_LANGUES[v.langue || 'fr']}
-        </button>
-      ))}
-      {ajoutables.length > 0 && (
-        <select
-          style={{ ...es.select, width: 'auto', minHeight: 40, borderRadius: 999 }}
-          value=""
-          disabled={publication}
-          aria-label="Ajouter une langue"
-          onChange={(e) => ajouterLangue(e.target.value)}
-        >
-          <option value="">Ajouter une langue</option>
-          {ajoutables.map((l) => <option key={l} value={l} data-no-translate="">{NOMS_LANGUES[l]}</option>)}
-        </select>
-      )}
-    </div>
-  );
-
-  const nbTraduits = traductions instanceof Map ? textesPlats.filter((x) => traductions.get(x.source)).length : 0;
-  const carteTraductions = cg && langueVersion !== 'fr' && (
-    <Card style={es.carte}>
-      <div style={es.titre}>Traductions</div>
-      <p style={es.texte}>
-        Sur la carte en ligne, le nom et la description des plats s'affichent dans cette langue. Sans traduction, le français reste.
-      </p>
-      {pages.length > 0 && estCopie(cg.id, pages) && (
-        <p style={es.texte}>
-          Cette version reprend les pages et les zones de la carte française. Changez-les sur la carte française, puis mettez les langues à jour.
-        </p>
-      )}
-      <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-        <span style={es.libelle}>Nom de la carte dans cette langue</span>
-        <Input
-          value={nomVersion}
-          onChange={(e) => setNomVersion(e.target.value.slice(0, 80))}
-          onBlur={enregistrerNomVersion}
-          aria-label="Nom de la carte dans cette langue"
-        />
-      </label>
-      {traductions === 'erreur' && (
-        <>
-          <p style={es.alerte}>Les traductions n'ont pas pu être lues. Vérifiez la connexion puis réessayez.</p>
-          <div><Btn small onClick={lireLesTraductions}>Réessayer</Btn></div>
-        </>
-      )}
-      {traductions === null && <p style={es.texte}>Lecture des traductions…</p>}
-      {traductions instanceof Map && (
-        <>
-          <p style={es.fort}>
-            Textes traduits : <span data-no-translate="">{nbTraduits} / {textesPlats.length}</span>
-          </p>
-          <div style={es.barre}>
-            <Btn small disabled={traduction || !textesPlats.length} onClick={preparerTraductions}>
-              {traduction ? 'Traduction en cours…' : 'Préparer les traductions'}
-            </Btn>
+  // ─── La zone choisie ───
+  const platZone = zone?.plat_id ? platsParId.get(zone.plat_id) : null;
+  const nomZone = platZone ? <span data-no-translate="">{platZone.nom}</span> : (zone?.plat_id ? 'Plat introuvable' : 'Zone sans plat');
+  const choisirLePlat = !!zone && (!zone.plat_id || changer === zone.id);
+  const corpsZone = zone && (
+    <>
+      {choisirLePlat && (
+        <div>
+          <ChampRecherche value={recherche} onChange={setRecherche} placeholder="Chercher un plat" libelle="Chercher un plat" style={{ display: 'flex', maxWidth: 'none' }} />
+          <div className="bandes cg-plats">
+            {proposes.length === 0 && <p>Aucun plat ne correspond.</p>}
+            {proposes.map((p) => (
+              <Rangee key={p.id} brut titre={p.nom} droite={prixPlat(p)} onClick={() => choisirPlat(p)} aria-pressed={p.id === zone.plat_id} />
+            ))}
           </div>
-          {textesPlats.length > 0 && (
-            <div style={{ ...es.liste, maxHeight: 420 }}>
-              {textesPlats.map((x) => {
-                const valeur = x.source in brouillons ? brouillons[x.source] : (traductions.get(x.source) || '');
-                return (
-                  <label key={x.source} style={{ display: 'flex', flexDirection: 'column', gap: 4, padding: '8px 0', borderBottomWidth: 1, borderBottomStyle: 'solid', borderBottomColor: 'var(--rule-soft)' }}>
-                    <span style={es.detail} data-no-translate="">{x.source}</span>
-                    <Input
-                      value={valeur}
-                      onChange={(e) => setBrouillons((b) => ({ ...b, [x.source]: e.target.value }))}
-                      onBlur={() => corrigerTraduction(x.source)}
-                      placeholder="Pas encore traduit"
-                      aria-label={x.champ === 'nom' ? 'Traduction du nom' : x.champ === 'accord' ? 'Traduction de l\'accord' : 'Traduction de la description'}
-                    />
-                  </label>
-                );
-              })}
-            </div>
-          )}
-        </>
-      )}
-      <div style={es.barre}>
-        <Btn small variant="danger" disabled={publication} onClick={supprimerLangue}>Supprimer cette version</Btn>
-      </div>
-    </Card>
-  );
-
-  if (lecture === 'lecture') return <Card><p style={es.texte}>Chargement de la carte interactive…</p></Card>;
-  if (lecture === 'erreur') return (
-    <Card style={es.carte}>
-      <p style={es.alerte}>La carte interactive n'a pas pu être lue. Vérifiez la connexion puis réessayez.</p>
-      <div><Btn onClick={() => charger(cgId)}>Réessayer</Btn></div>
-    </Card>
-  );
-
-  if (!pages.length) return (
-    <div style={es.racine}>
-      <div style={{ ...es.colPage, maxWidth: 640 }}>
-        {barreLangues}
-        <Card style={es.carte}>
-          {champsFichiers}
-          <div style={es.titre}>{langueVersion === 'fr' ? 'Importer la vraie carte' : 'Importer la carte dans cette langue'}</div>
-          <p style={es.texte}>
-            Envoyez la carte telle qu'elle est imprimée : un PDF, ou une image par page (PNG ou JPG).
-            Chaque page devient une image. Vous posez ensuite une zone sur chaque plat, et le client
-            voit la fiche du plat en le touchant.
-          </p>
-          <div style={es.barre}>
-            <Btn variant="primary" disabled={!!importEnCours} onClick={() => fichierAjout.current?.click()}>
-              {importEnCours ? 'Import en cours…' : 'Choisir le fichier'}
-            </Btn>
-          </div>
-          {importEnCours && <p style={es.texte} aria-live="polite">{importEnCours}</p>}
-        </Card>
-      </div>
-      {carteTraductions && <div style={es.colPanneau}>{carteTraductions}</div>}
-    </div>
-  );
-
-  return (
-    <div style={es.racine}>
-      {champsFichiers}
-      <div style={es.colPage}>
-        {barreLangues}
-        <div style={es.barre}>
-          {pages.map((p, i) => (
-            <button key={p.id} type="button" style={es.pilule(i === pageIdx)} onClick={() => { setPageIdx(i); setSelection(null); }}>
-              Page {i + 1}
-            </button>
-          ))}
-          <button type="button" style={es.pilule(trace)} aria-pressed={trace} onClick={() => { setTrace((t) => !t); setSelection(null); }}>
-            {trace ? 'Tracez sur la page' : 'Tracer une zone'}
-          </button>
         </div>
-        {importEnCours && <p style={es.texte} aria-live="polite">{importEnCours}</p>}
+      )}
+      {zone.plat_id && !choisirLePlat && (
+        <label style={st.section}>
+          <span style={st.label}>Fiche salle (description et accords)</span>
+          <select
+            style={st.champ}
+            value={zone.fiche_salle_id || ''}
+            onChange={(e) => modifierZone({ ...zone, fiche_salle_id: e.target.value || null })}
+          >
+            <option value="">Aucune</option>
+            {zone.fiche_salle_id && !fichesParId.has(zone.fiche_salle_id) && <option value={zone.fiche_salle_id}>Fiche actuelle</option>}
+            {fiches.map((f) => <option key={f.id} value={f.id}>{f.statut === 'brouillon' ? `${f.nom} (brouillon, hors carte en ligne)` : f.nom}</option>)}
+          </select>
+        </label>
+      )}
+    </>
+  );
+  const panneauZone = zone && (
+    <section className="groupe">
+      <div className="groupe-tete">
+        <h2 className="groupe-titre">{nomZone}</h2>
+        <Btn onClick={() => choisirZone(null)}>Terminé</Btn>
+      </div>
+      <div className="cg-gestes" style={{ paddingBlock: '0 12px' }}>
+        {zone.plat_id && !choisirLePlat && <Btn onClick={() => setChanger(zone.id)}>Changer de plat</Btn>}
+        <Btn onClick={dupliquer}>Dupliquer</Btn>
+        <Btn variant="danger" onClick={retirerZone}>Supprimer</Btn>
+      </div>
+      {corpsZone}
+    </section>
+  );
+
+  // ─── Rien de choisi : ce qui reste à poser ───
+  const sansPlat = zones.filter((z) => !z.plat_id);
+  const panneauZones = (
+    <>
+      {copie && (
+        <p className="phrase">Pages et zones reprises de la carte française. Modifiez-les sur celle-ci, puis mettez les langues à jour.</p>
+      )}
+      {sansPlat.length > 0 && (
+        <div className="bandeau-alerte" style={{ marginBottom: 20 }}>
+          <span>{sansPlat.length > 1 ? <><span data-no-translate="">{sansPlat.length}</span> zones n'ont pas de plat.</> : 'Une zone n\'a pas de plat.'}</span>
+          <Btn onClick={() => ouvrirZone(sansPlat[0])}>Choisir le plat</Btn>
+        </div>
+      )}
+      {bilan.platsSansZone.length > 0 ? (
+        <section className="groupe">
+          <div className="groupe-tete"><h2 className="groupe-titre"><Compte titre="Plats sans zone" n={bilan.platsSansZone.length} /></h2></div>
+          <p className="phrase">Touchez un plat, puis tracez sa zone sur la page.</p>
+          <div className="bandes cg-plats">
+            {bilan.platsSansZone.map((p) => (
+              <Rangee key={p.id} brut titre={p.nom} droite={prixPlat(p)} onClick={() => (aPoser === p.id ? desarmer() : armer(p.id))} aria-pressed={aPoser === p.id} />
+            ))}
+          </div>
+        </section>
+      ) : (platsCarte || []).length > 0 && <p className="phrase">Tous les plats de la carte ont leur zone.</p>}
+      {fichesAPoser.maj.length > 0 && (
+        <section className="groupe">
+          <div className="groupe-tete"><h2 className="groupe-titre">Fiches salle</h2></div>
+          <p className="phrase">
+            {fichesAPoser.maj.length > 1
+              ? `${fichesAPoser.maj.length} plats ont une fiche salle du même nom, pas encore reliée.`
+              : 'Un plat a une fiche salle du même nom, pas encore reliée.'}
+            {' '}La carte en ligne montre la description et les accords de la fiche.
+          </p>
+          <div className="cg-gestes" style={{ paddingTop: 0 }}><Btn disabled={publication} onClick={relierFiches}>Relier les fiches salle</Btn></div>
+        </section>
+      )}
+      {fichesAPoser.sansFiche.length > 0 && (
+        <Precisions titre={<>Plats sans fiche salle <span data-no-translate="">{fichesAPoser.sansFiche.length}</span></>}>
+          <p data-no-translate="">{fichesAPoser.sansFiche.join(', ')}</p>
+        </Precisions>
+      )}
+      <Precisions titre="Tracer une zone" open={!bilan.zones}>
+        <p>Touchez « Tracer une zone », puis glissez sur la page. Touchez ensuite la zone pour choisir son plat, la déplacer ou l&apos;agrandir.</p>
+      </Precisions>
+    </>
+  );
+
+  // Ce que l'on trace, dit à côté des onglets, ou dans la barre du bas quand il
+  // n'y a qu'une colonne.
+  const enTrace = trace && (
+    <>
+      <span>
+        {aPoser && nomPlat(aPoser)
+          ? <>Tracez la zone : <span data-no-translate="" style={{ fontWeight: 'var(--g3)' }}>{nomPlat(aPoser)}</span></>
+          : 'Tracez la zone sur la page.'}
+      </span>
+      <Btn onClick={desarmer}>Annuler</Btn>
+    </>
+  );
+  const boutonTracer = <Btn variant={propositions.length ? 'ghost' : 'primary'} onClick={() => armer()}>Tracer une zone</Btn>;
+
+  const vueZones = vide ? (
+    <section className="bandeau cg-bloc">
+      <h2 className="groupe-titre">{langueVersion === 'fr' ? 'Importer la vraie carte' : 'Importer la carte dans cette langue'}</h2>
+      <p className="phrase">
+        Envoyez la carte imprimée : un PDF, ou une image par page (PNG ou JPG). Posez ensuite une zone sur chaque plat.
+      </p>
+      <div className="cg-gestes">
+        <Btn variant="primary" disabled={!!importEnCours} onClick={() => fichierAjout.current?.click()}>
+          {importEnCours ? 'Import en cours…' : 'Choisir le fichier'}
+        </Btn>
+      </div>
+      {importEnCours && <p className="phrase" aria-live="polite">{importEnCours}</p>}
+    </section>
+  ) : (
+    <div className="cg-corps">
+      <div className="cg-page" ref={feuille}>
+        {pages.length > 1 && (
+          <div className="cg-pages">
+            <SegmentedTabs
+              size="sm"
+              titre="Pages de la carte"
+              tabs={pages.map((p, i) => ({ id: p.id, label: <>Page <span data-no-translate="">{i + 1}</span></> }))}
+              active={page?.id}
+              onChange={(id) => { setPageIdx(pages.findIndex((p) => p.id === id)); choisirZone(null); }}
+            />
+          </div>
+        )}
         {page && (
           <PageEditable
             page={page}
@@ -1366,7 +1365,7 @@ export default function EditeurCarteGraphique({ etablissement, carte, platsCarte
             platsParId={platsParId}
             selection={selection}
             trace={trace}
-            onChoisir={(id) => { setSelection(id); setRecherche(''); if (id) setPropositionChoisie(null); }}
+            onChoisir={choisirZone}
             onCreer={creerZone}
             onModifier={modifierZone}
             propositions={propositionsPage}
@@ -1374,206 +1373,332 @@ export default function EditeurCarteGraphique({ etablissement, carte, platsCarte
             onChoisirProposition={choisirProposition}
           />
         )}
-        <div style={es.barre}>
-          <Btn small disabled={!!importEnCours} onClick={() => fichierAjout.current?.click()}>Ajouter des pages</Btn>
-          <Btn small disabled={!!importEnCours || !page} onClick={() => fichierRemplacement.current?.click()}>Remplacer l'image de la page</Btn>
-          <Btn small disabled={!!importEnCours} onClick={lancerRelecture}>Relire le PDF</Btn>
-          <Btn small variant="danger" disabled={!!importEnCours || !page} onClick={retirerPage}>Supprimer la page</Btn>
+        {importEnCours && <p className="phrase" aria-live="polite">{importEnCours}</p>}
+        <div className="cg-gestes">
+          <Btn disabled={!!importEnCours} onClick={() => fichierAjout.current?.click()}>Ajouter des pages</Btn>
+          <Btn disabled={!!importEnCours || !page} onClick={() => fichierRemplacement.current?.click()}>Remplacer l'image</Btn>
+          <Btn disabled={!!importEnCours} onClick={lancerRelecture}>Relire le PDF</Btn>
+          <Btn variant="danger" disabled={!!importEnCours || !page} onClick={retirerPage}>Supprimer la page</Btn>
         </div>
       </div>
-
-      <div style={es.colPanneau}>
-        {carteReleve}
-        {cartePrix}
-        <Card style={es.carte}>
-          <div style={es.titre}>{zone ? 'La zone choisie' : 'Les zones'}</div>
-          {!zone && (
+      <div className="cg-cote">
+        <div ref={cote}>
+          {!seule && zone ? panneauZone : (
             <>
-              <p style={es.texte}>
-                À la souris, glissez sur la page pour tracer une zone. Au doigt, touchez « Tracer une zone » puis glissez.
-                Touchez ensuite une zone pour lui choisir son plat.
-              </p>
-              <p style={es.fort}>
-                {bilan.zones} zone{bilan.zones > 1 ? 's' : ''}{bilan.sansPlat ? `, dont ${bilan.sansPlat} sans plat` : ''}.
-              </p>
-              {bilan.platsSansZone.length > 0 && (
-                <p style={es.texte}>
-                  Plats de la carte sans zone : <span data-no-translate="">{bilan.platsSansZone.slice(0, 8).map((p) => p.nom).join(', ')}</span>
-                  {bilan.platsSansZone.length > 8 ? ` et ${bilan.platsSansZone.length - 8} autres.` : '.'}
-                </p>
-              )}
-              {fichesAPoser.maj.length > 0 && (
-                <>
-                  <p style={es.texte}>
-                    {fichesAPoser.maj.length > 1
-                      ? `${fichesAPoser.maj.length} plats ont une fiche salle du même nom, pas encore reliée.`
-                      : 'Un plat a une fiche salle du même nom, pas encore reliée.'}
-                    {' '}La carte en ligne montre la description et les accords de la fiche.
-                  </p>
-                  <div style={es.barre}>
-                    <Btn small disabled={publication} onClick={relierFiches}>Relier les fiches salle</Btn>
-                  </div>
-                </>
-              )}
-              {fichesAPoser.sansFiche.length > 0 && (
-                <p style={es.texte}>
-                  Plats sans fiche salle : <span data-no-translate="">{fichesAPoser.sansFiche.slice(0, 8).join(', ')}</span>
-                  {fichesAPoser.sansFiche.length > 8 ? ` et ${fichesAPoser.sansFiche.length - 8} autres.` : '.'}
-                </p>
-              )}
+              {blocReleve}
+              {blocPrix}
+              {panneauZones}
             </>
           )}
-          {zone && (
-            <>
-              <p style={es.fort}>
-                {zone.plat_id
-                  ? <>Plat : <span data-no-translate="">{platsParId.get(zone.plat_id)?.nom || 'plat introuvable'}</span></>
-                  : 'Choisissez le plat de cette zone.'}
-              </p>
-              <Input value={recherche} onChange={(e) => setRecherche(e.target.value)} placeholder="Chercher un plat" aria-label="Chercher un plat" />
-              <div style={es.liste}>
-                {proposes.length === 0 && <p style={es.texte}>Aucun plat ne correspond.</p>}
-                {proposes.map((p) => (
-                  <button key={p.id} type="button" style={es.ligne(p.id === zone.plat_id)} onClick={() => choisirPlat(p)}>
-                    <span data-no-translate="" style={{ minWidth: 0, overflowWrap: 'anywhere' }}>{p.nom}</span>
-                    {p.prixVente > 0 && <span style={es.prix}>{Number(p.prixVente).toFixed(2)}</span>}
-                  </button>
-                ))}
-              </div>
-              {zone.plat_id && (
-                <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                  <span style={es.libelle}>Fiche salle (description et accords)</span>
-                  <select
-                    style={es.select}
-                    value={zone.fiche_salle_id || ''}
-                    onChange={(e) => modifierZone({ ...zone, fiche_salle_id: e.target.value || null })}
-                  >
-                    <option value="">Aucune</option>
-                    {zone.fiche_salle_id && !fichesParId.has(zone.fiche_salle_id) && <option value={zone.fiche_salle_id}>Fiche actuelle</option>}
-                    {fiches.map((f) => <option key={f.id} value={f.id}>{f.statut === 'brouillon' ? `${f.nom} (brouillon, hors carte en ligne)` : f.nom}</option>)}
-                  </select>
-                </label>
-              )}
-              <div style={es.barre}>
-                <Btn small onClick={dupliquer}>Dupliquer</Btn>
-                <Btn small variant="danger" onClick={retirerZone}>Supprimer la zone</Btn>
-                <Btn small onClick={() => setSelection(null)}>Terminé</Btn>
-              </div>
-            </>
-          )}
-        </Card>
+        </div>
+      </div>
+    </div>
+  );
 
-        {carteTraductions}
-
-        <Card style={es.carte}>
-          <div style={es.titre} data-reglage-ancre="publication">Publication</div>
-          <p style={es.texte}>
-            {publiee
-              ? 'La carte est en ligne. Le QR code reste le même quand vous modifiez les zones ou remplacez une page.'
-              : 'La carte n\'est pas encore en ligne. Choisissez son adresse, puis publiez-la.'}
-          </p>
-          {imprime && !publiee && (
-            <p style={es.texte}>Le QR « {imprime.nom} » imprimé sur vos cartes mènera à cette carte dès sa publication.</p>
-          )}
-          {qrMaison?.espace && !imprime && (
-            <p style={es.texte}>Aucun QR imprimé ne mène à cette carte. Choisissez-la comme destination d'un QR dans QR codes et liens.</p>
-          )}
-          {qrMaison?.espace && peutLierQr && (
-            <div style={es.barre}>
-              <Btn small onClick={() => ouvrirCompte('qr_permanents')}>Ouvrir QR codes et liens</Btn>
-            </div>
-          )}
-          <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-            <span style={es.libelle}>Adresse de la carte</span>
-            <Input
+  // ─── Mise en ligne : l'adresse, le QR, les heures, les autres langues ───
+  const plages = cg?.plages || [];
+  const versLesQr = qrMaison?.espace && peutLierQr && <Btn onClick={() => ouvrirCompte('qr_permanents')}>Ouvrir QR codes et liens</Btn>;
+  const vueLigne = (
+    <>
+      <div className="paire">
+        <section className="bandeau cg-bloc" data-reglage-ancre="publication">
+          <h2 className="groupe-titre">Adresse de la carte</h2>
+          {!publiee && <p className="phrase">Choisissez une adresse, puis publiez la carte.</p>}
+          <div className="cg-adresse">
+            <span data-no-translate="">{`${ORIGINE_PUBLIQUE.replace(/^https?:\/\//, '')}/carte/`}</span>
+            <input
+              style={st.champ}
               value={adresse}
               onChange={(e) => setAdresse(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, '-').slice(0, 40))}
               placeholder="nom-de-la-maison"
               aria-label="Adresse de la carte"
+              autoCapitalize="none"
+              autoComplete="off"
               data-no-translate=""
             />
-          </label>
-          {!adresseValide(adresse) && adresse && <p style={es.alerte}>3 à 40 signes, sans trait d'union au début ni à la fin.</p>}
+          </div>
+          {!adresseValide(adresse) && adresse && <p className="phrase" data-ton="danger" role="alert">3 à 40 signes, sans trait d'union au début ni à la fin.</p>}
           {imprime && imprime.adresse === cg?.adresse && adresse !== cg?.adresse && (
-            <p style={es.alerte}>
-              Le QR « {imprime.nom} » imprimé sur vos cartes mène à l'adresse actuelle. Si vous la changez, changez aussi sa destination dans Réglages, Carte digitale et QR codes.
+            <p className="phrase" data-ton="warning">
+              Le QR « <span data-no-translate="">{imprime.nom}</span> » imprimé sur vos cartes utilise l&apos;adresse actuelle. Changez aussi sa destination dans Réglages, Carte digitale et QR codes.
             </p>
           )}
-          <div style={es.barre}>
+          {!publiee && imprime && (
+            <p className="phrase">Le QR « <span data-no-translate="">{imprime.nom}</span> » imprimé sur vos cartes mènera à cette carte dès sa publication.</p>
+          )}
+          <div className="cg-gestes">
             {(!publiee || adresse !== cg?.adresse) && (
               <Btn variant="primary" disabled={publication || !adresseValide(adresse)} onClick={lancerPublication}>
                 {publiee ? 'Enregistrer l\'adresse' : 'Publier la carte'}
               </Btn>
             )}
-            {publiee && <Btn disabled={publication} onClick={arreterPublication}>Retirer la carte</Btn>}
+            {publiee && <Btn variant="danger" disabled={publication} onClick={arreterPublication}>Retirer la carte</Btn>}
           </div>
-          {estReference && (
-            <>
-              <p style={es.texte}>
-                {publiee
-                  ? 'Les autres langues reprennent les pages et les zones de cette carte. Après un changement, mettez-les à jour.'
-                  : 'Elle part aussi en ligne en anglais, allemand, italien, espagnol et portugais, avec les noms et les descriptions des plats traduits. Préparez ces langues avant pour les relire.'}
-              </p>
-              <div style={es.barre}>
-                <Btn small disabled={publication} onClick={mettreAJourLangues}>
-                  {synchro
-                    ? <>Mise à jour : <span data-no-translate="">{synchro}</span>…</>
-                    : (publiee || versions.length > 1 ? 'Mettre à jour les langues' : 'Préparer les langues')}
-                </Btn>
-                {versions.length > 1 && zones.length > 0 && (
-                  <Btn small disabled={publication} onClick={copierZones}>Copier les zones sur les autres langues</Btn>
+        </section>
+
+        {publiee && url && (
+          <section className="bandeau cg-bloc">
+            <h2 className="groupe-titre">QR code</h2>
+            <div className="cg-qr">
+              <QrLien texte={lienQr} taille={156} label="QR code de la carte" />
+              <div>
+                {imprime ? (
+                  <p className="phrase">
+                    <span>QR imprimé sur vos cartes :</span> <span data-no-translate="">{imprime.nom}</span>. <span>{versions.length > 1 ? 'La carte s\'ouvre dans la langue du téléphone.' : 'Il ouvre cette carte.'}</span>
+                  </p>
+                ) : <p className="phrase">QR valable même après un changement de zones ou de pages.</p>}
+                {imprime?.maintenance && (
+                  <p className="phrase" data-ton="danger">
+                    QR en maintenance, carte invisible pour les clients. Arrêtez la maintenance dans Réglages, Carte digitale et QR codes.
+                  </p>
                 )}
+                {qrMaison?.espace && !imprime && (
+                  <p className="phrase">Aucun QR imprimé pour cette carte. Choisissez-la comme destination dans QR codes et liens.</p>
+                )}
+                <a href={lienQr} target="_blank" rel="noopener noreferrer" className="lien-geste" data-no-translate="">{lienQr.replace(/^https?:\/\//, '')}</a>
               </div>
-            </>
-          )}
-          <div style={es.libelle}>Heures de service</div>
-          <p style={es.texte}>
-            {(cg?.plages || []).length
-              ? 'Pendant ces heures, le QR d\'une autre carte de la maison montre celle-ci. Les clients passent d\'une carte à l\'autre en haut de la page.'
-              : 'Sans heure, la carte ne s\'affiche que par son adresse. Avec des heures, le QR des autres cartes la montre pendant ce temps.'}
+            </div>
+            <div className="cg-gestes">
+              <Btn onClick={() => telechargerQr(lienQr, imprime?.fichier || cg.adresse).catch(() => notify('Le QR code n\'a pas pu être créé.', 'error'))}>Télécharger le QR code</Btn>
+              <Btn onClick={copierLien}>Copier le lien</Btn>
+              {versLesQr}
+            </div>
+          </section>
+        )}
+
+        <section className="bandeau cg-bloc">
+          <h2 className="groupe-titre">Heures de service</h2>
+          <p className="phrase">
+            {plages.length
+              ? 'Pendant ces heures, les QR de la maison ouvrent cette carte. Les clients peuvent en changer en haut de la page.'
+              : 'Ajoutez des heures pour ouvrir cette carte avec les QR des autres cartes.'}
           </p>
-          {(cg?.plages || []).map((p, i) => (
-            <div key={`${p.de}-${p.a}-${i}`} style={es.plage} data-plage-carte="">
-              <span style={es.fort} data-no-translate="">{libellePlage(p)}</span>
-              <Btn small disabled={publication} onClick={() => ecrirePlages(cg.plages.filter((_, j) => j !== i))}>Retirer</Btn>
+          {plages.map((p, i) => (
+            <div key={`${p.de}-${p.a}-${i}`} className="cg-plage" data-plage-carte="">
+              <span data-no-translate="">{libellePlage(p)}</span>
+              <Btn disabled={publication} onClick={() => ecrirePlages(plages.filter((_, j) => j !== i))}>Retirer</Btn>
             </div>
           ))}
-          {(cg?.plages || []).length < PLAGES_MAX && (
-            <div style={es.barre}>
-              <label style={es.heure}>
+          {plages.length < PLAGES_MAX && (
+            <div className="cg-heures">
+              <label>
                 <span>De</span>
-                <input type="time" value={nouvellePlage.de} onChange={(e) => setNouvellePlage((n) => ({ ...n, de: e.target.value }))} style={es.champHeure} />
+                <input type="time" value={nouvellePlage.de} onChange={(e) => setNouvellePlage((n) => ({ ...n, de: e.target.value }))} style={st.champ} />
               </label>
-              <label style={es.heure}>
+              <label>
                 <span>à</span>
-                <input type="time" value={nouvellePlage.a} onChange={(e) => setNouvellePlage((n) => ({ ...n, a: e.target.value }))} style={es.champHeure} />
+                <input type="time" value={nouvellePlage.a} onChange={(e) => setNouvellePlage((n) => ({ ...n, a: e.target.value }))} style={st.champ} />
               </label>
-              <Btn small disabled={publication || !cg} onClick={ajouterPlage}>Ajouter</Btn>
+              <Btn disabled={publication || !cg} onClick={ajouterPlage} ariaLabel="Ajouter ces heures">Ajouter</Btn>
             </div>
           )}
-          {publiee && url && (
-            <>
-              <div style={es.qr}><QrLien texte={lienQr} taille={176} label={`QR code de la carte ${cg.nom}`} /></div>
-              {imprime && (
-                <p style={es.texte}>
-                  C'est le QR « {imprime.nom} » imprimé sur vos cartes.{versions.length > 1 ? ' Il ouvre cette carte dans la langue du téléphone.' : ' Il ouvre cette carte.'}
-                </p>
-              )}
-              {imprime?.maintenance && (
-                <p style={es.alerte}>
-                  Ce QR est en maintenance : les clients voient « En cours de maintenance ». Coupez la maintenance dans Réglages, Carte digitale et QR codes.
-                </p>
-              )}
-              <a href={lienQr} target="_blank" rel="noopener noreferrer" style={es.lien} data-no-translate="">{lienQr}</a>
-              <div style={es.barre}>
-                <Btn small onClick={() => telechargerQr(lienQr, imprime?.fichier || cg.adresse).catch(() => notify('Le QR code n\'a pas pu être créé.', 'error'))}>Télécharger le QR code</Btn>
-                <Btn small onClick={copierLien}>Copier le lien</Btn>
+        </section>
+
+        {estReference && (
+          <section className="bandeau cg-bloc">
+            <h2 className="groupe-titre">Autres langues</h2>
+            <p className="phrase">
+              {publiee
+                ? 'Mettez les autres langues à jour après chaque changement.'
+                : 'Publiée aussi en anglais, allemand, italien, espagnol et portugais. Préparez ces langues pour les relire.'}
+            </p>
+            {versionsEnOrdre(versions).filter((v) => v.id !== cg.id).map((v) => (
+              <div key={v.id} className="cg-plage">
+                <span data-no-translate="">{NOMS_LANGUES[v.langue || 'fr']}</span>
+                <Etat ton={v.statut === 'publiee' ? 'success' : 'neutre'}>{v.statut === 'publiee' ? 'En ligne' : 'Pas encore en ligne'}</Etat>
               </div>
-              <DiffusionCarte etablissement={etablissement} adresse={cg.adresse} peutChangerQr={peutChangerQr} />
+            ))}
+            <div className="cg-gestes">
+              <Btn disabled={publication} onClick={mettreAJourLangues}>
+                {synchro
+                  ? <span>Mise à jour : <span data-no-translate="">{synchro}</span>…</span>
+                  : (publiee || versions.length > 1 ? 'Mettre à jour les langues' : 'Préparer les langues')}
+              </Btn>
+              {versions.length > 1 && zones.length > 0 && (
+                <Btn disabled={publication} onClick={copierZones}>Copier les zones sur les autres langues</Btn>
+              )}
+            </div>
+          </section>
+        )}
+      </div>
+      {!publiee && versLesQr && <div className="cg-gestes">{versLesQr}</div>}
+      {publiee && url && <CodeDuSite adresse={cg.adresse} />}
+    </>
+  );
+
+  // ─── Traductions d'une autre langue ───
+  const nbTraduits = traductions instanceof Map ? textesPlats.filter((x) => traductions.get(x.source)).length : 0;
+  const nomATraduire = !!cg && !!reference && reference.id !== cg.id && cg.nom === reference.nom;
+  const resteATraduire = traductions instanceof Map && (nbTraduits < textesPlats.length || nomATraduire);
+  const vueTextes = (
+    <>
+      <div className="cg-textes">
+        <label style={st.section}>
+          <span style={st.label}>Nom de la carte dans cette langue</span>
+          <input
+            style={st.champ}
+            value={nomVersion}
+            onChange={(e) => setNomVersion(e.target.value.slice(0, 80))}
+            onBlur={enregistrerNomVersion}
+            data-no-translate=""
+          />
+        </label>
+        {traductions instanceof Map && textesPlats.length > 0 && (
+          <span className="cg-avance">
+            <Anneau part={nbTraduits / textesPlats.length} couleur="var(--accent-encre)" piste="var(--ton-doux)" taille={40} />
+            <span><span data-no-translate="">{nbTraduits}</span> textes traduits sur <span data-no-translate="">{textesPlats.length}</span></span>
+          </span>
+        )}
+        {resteATraduire && (
+          <Btn variant="primary" disabled={traduction || !textesPlats.length} onClick={preparerTraductions}>
+            {traduction ? 'Traduction en cours…' : 'Traduire ce qui manque'}
+          </Btn>
+        )}
+      </div>
+      {traductions === 'erreur' && (
+        <div className="pile-tete">
+          <p className="phrase" data-ton="danger" role="alert" style={{ flex: '1 1 260px' }}>Traductions non lues. Vérifiez la connexion, puis réessayez.</p>
+          <Btn onClick={lireLesTraductions}>Réessayer</Btn>
+        </div>
+      )}
+      {traductions === null && <p className="phrase">Lecture des traductions…</p>}
+      {traductions instanceof Map && textesPlats.length > 0 && (
+        <div className="bandes">
+          {textesPlats.map((x) => (
+            <label key={x.source} className="cg-texte">
+              <span data-no-translate="" lang="fr">{x.source}</span>
+              <input
+                value={x.source in brouillons ? brouillons[x.source] : (traductions.get(x.source) || '')}
+                lang={langueVersion}
+                onChange={(e) => { const v = e.target.value; setBrouillons((b) => ({ ...b, [x.source]: v })); }}
+                onBlur={() => corrigerTraduction(x.source)}
+                placeholder="Pas encore traduit"
+                autoComplete="off"
+                aria-label={x.champ === 'nom' ? 'Traduction du nom' : x.champ === 'accord' ? 'Traduction de l\'accord' : 'Traduction de la description'}
+              />
+            </label>
+          ))}
+        </div>
+      )}
+      <Precisions titre="Affichage client">
+        <p>Noms et descriptions affichés dans cette langue. Sans traduction, le français reste.</p>
+      </Precisions>
+    </>
+  );
+
+  // ─── La langue de la carte : une version par langue ───
+  const ajoutables = languesAjoutables(versions);
+  const fenetreLangue = choixLangue && cg && (
+    <Fenetre
+      id="carte-interactive-langue"
+      titre="Langue de la carte"
+      onClose={() => setChoixLangue(false)}
+      pied={langueVersion !== 'fr' && (
+        <Btn variant="danger" style={{ marginRight: 'auto' }} disabled={publication} onClick={() => { setChoixLangue(false); supprimerLangue(); }}>
+          <span>Supprimer cette version : <span data-no-translate="">{NOMS_LANGUES[langueVersion]}</span></span>
+        </Btn>
+      )}
+    >
+      <div className="fenetre-bandes">
+        <div className="bandes cg-plats">
+          {versionsEnOrdre(versions).map((v) => (
+            <Rangee
+              key={v.id}
+              brut
+              titre={NOMS_LANGUES[v.langue || 'fr']}
+              detail={<Etat ton={v.statut === 'publiee' ? 'success' : 'neutre'}>{v.statut === 'publiee' ? 'En ligne' : 'Pas encore en ligne'}</Etat>}
+              droite={v.id === cg.id ? <Check size={20} strokeWidth={2.25} aria-hidden="true" /> : null}
+              disabled={publication}
+              aria-current={v.id === cg.id ? 'true' : undefined}
+              onClick={() => { setChoixLangue(false); if (v.id !== cg.id) charger(v.id); }}
+            />
+          ))}
+        </div>
+      </div>
+      {ajoutables.length > 0 && (
+        <div>
+          <p style={{ ...st.label, margin: '6px 0 2px' }}>Ajouter une langue</p>
+          <div className="fenetre-bandes">
+            <div className="bandes cg-plats">
+              {ajoutables.map((l) => (
+                <Rangee key={l} brut titre={NOMS_LANGUES[l]} disabled={publication} onClick={() => { setChoixLangue(false); ajouterLangue(l); }} />
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+    </Fenetre>
+  );
+
+  return (
+    <div className="cg" ref={racine}>
+      <EcranTache
+        titre="Carte interactive"
+        etat={(
+          <span className="cg-etat">
+            <span data-no-translate="">{carte?.nom}</span>
+            {pret && cg && <Etat ton={publiee ? 'success' : 'neutre'}>{publiee ? 'En ligne' : 'Pas encore en ligne'}</Etat>}
+          </span>
+        )}
+        onRetour={onRetour}
+        actions={pret && cg && (
+          <>
+            <Btn onClick={() => setChoixLangue(true)} title="Langue de la carte" aria-haspopup="dialog" aria-expanded={choixLangue}>
+              <span data-no-translate="">{NOMS_LANGUES[langueVersion]}</span>
+              <ChevronDown size={16} strokeWidth={2} aria-hidden="true" />
+            </Btn>
+            {publiee && url && <a className="lien-geste" href={lienQr} target="_blank" rel="noopener noreferrer">Voir la carte</a>}
+          </>
+        )}
+      />
+      {champsFichiers}
+      {lecture === 'lecture' && <p className="phrase">Chargement de la carte interactive…</p>}
+      {lecture === 'erreur' && (
+        <div className="pile-tete">
+          <p className="phrase" data-ton="danger" role="alert" style={{ flex: '1 1 260px' }}>Carte interactive non lue. Vérifiez la connexion, puis réessayez.</p>
+          <Btn onClick={() => charger(cgId)}>Réessayer</Btn>
+        </div>
+      )}
+      {pret && (
+        <>
+          <div className="pile-tete cg-barre">
+            {vues.length > 1 && <SegmentedTabs titre="Carte interactive" tabs={vues} active={vueActive} onChange={changerVue} />}
+            {vueActive === 'zones' && !vide && !seule && (enTrace ? <span className="cg-trace">{enTrace}</span> : boutonTracer)}
+          </div>
+          {vueActive === 'zones' && vueZones}
+          {vueActive === 'ligne' && vueLigne}
+          {vueActive === 'tables' && <QrDesTables etablissement={etablissement} adresse={cg.adresse} peutChangerQr={peutChangerQr} />}
+          {vueActive === 'textes' && vueTextes}
+          {vueActive === 'zones' && !vide && seule && (
+            <div className="barre-bas no-print">
+              {enTrace || (zone ? (
+                <>
+                  <span style={{ fontWeight: 'var(--g3)', overflowWrap: 'anywhere' }}>{nomZone}</span>
+                  <Btn onClick={() => choisirZone(null)}>Terminé</Btn>
+                  <Btn variant="primary" onClick={() => setFenetreZone(true)}>{zone.plat_id ? 'Modifier' : 'Choisir le plat'}</Btn>
+                </>
+              ) : <><span />{boutonTracer}</>)}
+            </div>
+          )}
+        </>
+      )}
+      {fenetreLangue}
+      {seule && zone && fenetreZone && (
+        <Fenetre
+          id="carte-interactive-zone"
+          titre={nomZone}
+          onClose={() => setFenetreZone(false)}
+          pied={(
+            <>
+              <Btn variant="danger" style={{ marginRight: 'auto' }} onClick={() => { setFenetreZone(false); retirerZone(); }}>Supprimer</Btn>
+              <Btn onClick={dupliquer}>Dupliquer</Btn>
+              {zone.plat_id && !choisirLePlat && <Btn onClick={() => setChanger(zone.id)}>Changer de plat</Btn>}
             </>
           )}
-        </Card>
-      </div>
+        >
+          <div className="cg-fenetre">{corpsZone}</div>
+        </Fenetre>
+      )}
     </div>
   );
 }

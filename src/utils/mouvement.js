@@ -2,7 +2,7 @@
 // Mouvement : le socle partagé de tout ce qui bouge dans l'app.
 //
 // Les durées, les courbes et les ampleurs sont des jetons d'app.css (--mvt-1
-// à --mvt-3, --courbe, --courbe-depart, --courbe-ressort, --mvt-enfonce,
+// à --mvt-3, --courbe, --courbe-depart, --courbe-ressort, --courbe-ample, --mvt-enfonce,
 // --mvt-trajet). Ce fichier les lit sur l'élément animé : un mouvement joué
 // ici suit donc les mêmes réglages que les classes .mvt-* de la feuille.
 //
@@ -53,6 +53,7 @@ export function reglages(el) {
     courbe: lire('--courbe').trim() || 'ease-out',
     depart: lire('--courbe-depart').trim() || 'ease-in',
     ressort: lire('--courbe-ressort').trim() || 'ease-out',
+    ample: lire('--courbe-ample').trim() || 'ease-out',
     enfonce: enNombre(lire('--mvt-enfonce'), 0.98),
     trajet: enNombre(lire('--mvt-trajet'), 6),
   };

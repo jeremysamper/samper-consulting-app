@@ -1,23 +1,24 @@
-import { fullName, initialsOf } from './conversations.js';
+import { fullName } from './conversations.js';
 import { sm } from './messagerie.styles.js';
+import './messages.css';
 
 // Ligne d'une personne, partagée par la page Messages (Discussions, Contacts)
-// et le panneau de la barre du haut : initiales, nom, date éventuelle, une
-// ligne d'aperçu (dernier message ou rôle) et le compteur de non-lus.
+// et le panneau de la barre du haut : nom, date éventuelle, une ligne d'aperçu
+// (dernier message ou rôle) et le compteur de non-lus. La ligne ouverte prend
+// le gris du volet de droite : elle s'y prolonge.
 // apercuDonnee : l'aperçu est un message saisi (jamais traduit), pas un
 // libellé de rôle.
 export default function LignePersonne({ profile, date, apercu, apercuDonnee = false, nonLus = 0, actif = false, onClick }) {
   return (
     <button
       type="button"
-      style={{ ...sm.ligne, ...(actif ? sm.ligneActive : null) }}
+      className="msg-ligne"
       onClick={onClick}
       aria-current={actif ? 'true' : undefined}
     >
-      <span style={sm.pastille} data-no-translate>{initialsOf(profile)}</span>
       <span style={sm.corps}>
         <span style={sm.haut}>
-          <span style={sm.nom} data-no-translate>{fullName(profile)}</span>
+          <span style={sm.nom} data-no-translate><span className="msg-nom">{fullName(profile)}</span></span>
           {date ? <span style={sm.date}>{date}</span> : null}
         </span>
         <span style={sm.bas}>

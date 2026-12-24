@@ -1,6 +1,8 @@
 import React from 'react';
+import { Btn } from '../../components/ui/index.jsx';
 import { st as fs } from '../../components/ui/Fenetres.jsx';
 import { notify } from '../../components/toast/index.js';
+import { Ligne, ui } from '../compte/sections/reglagesUi.jsx';
 import { SEUIL_HAUSSE_DEFAUT } from './analysesAchats.js';
 import { enregistrerSeuilHausse, lireSeuilHausse } from './haussesPrixDonnees.js';
 
@@ -33,8 +35,8 @@ export default function SectionHaussesPrix({ user, etablissement, signaler }) {
   }, [etabId]);
 
   if (!etabId) return null;
-  if (lu === null) return <p style={st.attente}>Chargement…</p>;
-  if (lu === 'erreur') return <p style={st.attente}>Le seuil n'a pas pu être lu. Réessayez dans un instant.</p>;
+  if (lu === null) return <p className="phrase">Chargement…</p>;
+  if (lu === 'erreur') return <p className="phrase" data-ton="danger" role="alert">Le seuil n'a pas pu être lu. Réessayez dans un instant.</p>;
 
   const pct = lirePct(saisie);
   const valide = pct != null && pct >= 1 && pct <= 50;
@@ -55,33 +57,24 @@ export default function SectionHaussesPrix({ user, etablissement, signaler }) {
       setEnCours(false);
     }
   }
-
   return (
-    <div style={st.page}>
-      <div style={st.bloc}>
-        <label htmlFor="achats-seuil-hausse" style={fs.label}>Alerter dès une hausse de (%)</label>
-        <input
-          id="achats-seuil-hausse" style={{ ...fs.champ, maxWidth: 160 }} inputMode="decimal" autoComplete="off"
-          value={saisie} onChange={(e) => setSaisie(e.target.value)}
-          onKeyDown={(e) => { if (e.key === 'Enter') enregistrer(); }}
-        />
-        <span style={fs.remarque}>
-          <span>Prix à l'unité (kilo, litre ou pièce) d'un article, comparé à son prix précédent chez le même fournisseur. Par défaut :</span>
-          {' '}<span>{`${SEUIL_HAUSSE_DEFAUT} %`}</span><span>.</span>
+    <div style={ui.liste}>
+      <Ligne titre="Alerter dès une hausse de" aide={<><span>Comparaison avec le prix précédent chez le même fournisseur. Valeur de départ :</span> <span data-no-translate="">{`${SEUIL_HAUSSE_DEFAUT} %`}</span></>}>
+        <span style={st.nombre}>
+          <input
+            style={{ ...fs.champ, width: 88, textAlign: 'right' }} inputMode="decimal" autoComplete="off" aria-label="Alerter dès une hausse de, en pour cent"
+            value={saisie} onChange={(e) => setSaisie(e.target.value)}
+            onKeyDown={(e) => { if (e.key === 'Enter') enregistrer(); }}
+          />
+          <span aria-hidden="true">%</span>
         </span>
-        {!valide && <span style={{ ...fs.remarque, color: 'var(--danger-text)' }}>Un seuil entre 1 et 50 %.</span>}
-      </div>
-      <div>
-        <button type="button" style={{ ...fs.primaire, opacity: change && !enCours ? 1 : 0.5 }} onClick={enregistrer} disabled={!change || enCours}>
-          {enCours ? 'Enregistrement…' : 'Enregistrer'}
-        </button>
+      </Ligne>
+      {!valide && <p className="phrase" data-ton="danger" role="alert">Écrivez un seuil entre 1 et 50 %.</p>}
+      <div className="regl-gestes" style={{ paddingTop: 8 }}>
+        <Btn variant="primary" onClick={enregistrer} disabled={!change || enCours}>{enCours ? 'Enregistrement…' : 'Enregistrer'}</Btn>
       </div>
     </div>
   );
 }
 
-const st = {
-  page: { display: 'flex', flexDirection: 'column', gap: 14, minWidth: 0 },
-  bloc: { display: 'flex', flexDirection: 'column', gap: 4 },
-  attente: { margin: 0, fontSize: 'var(--t2)', color: 'var(--text2)' },
-};
+const st = { nombre: { display: 'inline-flex', alignItems: 'center', gap: 8, color: 'var(--text2)' } };

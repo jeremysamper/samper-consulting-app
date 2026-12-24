@@ -1,0 +1,110 @@
+/* ════════════════════════════════════════════════════════════════════════════
+   Réservation d'un soin en ligne (/reserver/<adresse>) et son guide
+   d'installation (/reserver/<adresse>/integrer).
+   ────────────────────────────────────────────────────────────────────────────
+   La mise en page vient de la feuille commune des pages publiques
+   (src/publique/pagesPubliques.css). Celle-ci porte la palette du spa, papier
+   et eau, sous les noms de jetons de la feuille commune, la liste des soins et
+   les codes du guide.
+
+   Les jetons sont sur la page elle-même, jamais sur :root : cette feuille se
+   charge aussi avec la réservation d'une table, qui garde ses couleurs.
+   Contrastes vérifiés par fondsSoin.test.mjs.
+   ════════════════════════════════════════════════════════════════════════════ */
+
+.soin {
+  --bg: #f4f1eb;
+  --surface: #fffdf9;
+  --zone: #fffdf9;
+  --zone-demi: #f8f5ef;
+  --ton-doux: #e8e1d4;
+  --selection: #e8e1d4;
+  --damier: #efe9de;
+  --piste: #f3eee5;
+  --text: #25302c;
+  --text2: #4b5752;
+  --text3: #58635e;
+  --accent: #2f6f77;
+  --accent-encre: #2f6f77;
+  --on-accent: #ffffff;
+  --champ-bord: #c0b5a2;
+  --focus-ring: #245a61;
+  --success-text: #3f5e37;
+  --success-strong: #58784f;
+  --danger-text: #8f3a42;
+  --danger-strong: #a9545b;
+  --danger-bg: #f7e6e5;
+  --carte-ciel: #d9e7e6;
+  --carte-ciel-texte: #1c3b40;
+}
+
+.soin[data-theme="dark"] {
+  --bg: #111615;
+  --surface: #182020;
+  --zone: #182020;
+  --zone-demi: #151c1b;
+  --ton-doux: #25302e;
+  --selection: #25302e;
+  --damier: #1f2927;
+  --piste: #2a3634;
+  --text: #e6ece9;
+  --text2: #adbab5;
+  --text3: #98a5a0;
+  --accent: #3a7982;
+  --accent-encre: #7cbcc2;
+  --on-accent: #fafcfc;
+  --champ-bord: #70807b;
+  --focus-ring: #9ad0d5;
+  --success-text: #9dc093;
+  --success-strong: #9dc093;
+  --danger-text: #eab0b5;
+  --danger-strong: #e39aa0;
+  --danger-bg: #3a2326;
+  --carte-ciel: #1b3235;
+  --carte-ciel-texte: #dcebec;
+}
+
+/* Le fond derrière la page, vu quand le défilement rebondit. */
+html:has(.soin) { --bg: #f4f1eb; }
+html[data-theme="dark"]:has(.soin) { --bg: #111615; }
+
+/* ── Les soins ── */
+.soin-famille + .soin-famille { margin-top: 26px; }
+.soin-famille > .pub-titre { margin-bottom: 10px; }
+.soin-famille:first-child > .pub-titre { padding-top: 20px; }
+.soin-ligne { align-items: flex-start; min-height: 50px; padding-block: 14px; }
+.soin-ligne .pub-ligne-detail { margin-top: 2px; }
+.soin-ligne > svg { align-self: center; margin-right: -6px; }
+.soin-mesure { flex: none; color: var(--text2); font-size: var(--t2); line-height: 1.35; text-align: right; font-variant-numeric: tabular-nums; }
+.soin-mesure > b { display: block; color: var(--text); font-size: 16px; font-weight: var(--g3); }
+
+/* ── Coordonnées et fin ── */
+.soin-detail { display: block; font-size: var(--t2); }
+.pub-accord .soin-detail { margin-top: 2px; color: var(--text2); }
+.soin-accord { margin-top: 16px; }
+.soin-naissance { max-width: 260px; margin-top: 14px; }
+.soin-adresse { color: var(--text); font-weight: var(--g3); }
+.soin-autre { padding-top: 14px; }
+
+/* ── Guide d'installation ── */
+.guide .pub-titre { margin-bottom: 6px; }
+.guide-code {
+  margin: 14px 0 0;
+  padding: 14px var(--marge);
+  background: var(--case-fond);
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-size: 13px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+/* Le lien se lit d'un coup d'œil, il n'est pas du code. */
+.guide-lien { font-family: var(--font); font-size: var(--t3); font-weight: var(--g3); line-height: 1.4; word-break: normal; overflow-wrap: anywhere; }
+.guide-code + .pub-gestes { margin-top: 8px; }
+.guide-lien + .pub-gestes { margin-top: 14px; }
+.guide .pub-gestes + .pub-note { margin-top: 12px; }
+.guide-apercu { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; min-height: 48px; margin-top: 14px; }
+.guide-sites { margin-bottom: 4px; }
+.guide-consignes > dt { margin-top: 14px; font-weight: var(--g3); }
+.guide-consignes > dd { margin-top: 2px; color: var(--text2); line-height: 1.55; overflow-wrap: anywhere; }
+.guide-fin { padding-block: 24px 32px; }

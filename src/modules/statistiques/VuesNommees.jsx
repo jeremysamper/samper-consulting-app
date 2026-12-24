@@ -1,7 +1,8 @@
 import { useState } from 'react';
+import { Pencil, Trash2 } from 'lucide-react';
 import { getBrowserWindow } from '../../legacy/legacyApi.js';
 import { notify } from '../../components/toast/index.js';
-import { Btn, ligneStyle } from '../../components/ui/index.jsx';
+import { Btn, Rangee } from '../../components/ui/index.jsx';
 import { Fenetre, st as fst } from '../../components/ui/Fenetres.jsx';
 import {
   MAX_NOM_VUE, MAX_VUES, enregistrerVueNommee, renommerVueNommee, retirerVueNommee,
@@ -10,26 +11,22 @@ import {
 // ═════════════════════════════════════════════════════════════════════
 // Vues enregistrées et nommées des Statistiques (Q4) : la vue affichée
 // (cases, période, pas, comparaison, graphiques) se range sous un nom dans
-// user_settings, se rouvre, se renomme, se supprime. Aucune table nouvelle.
+// user_settings, se rouvre au toucher, se renomme, se supprime. Aucune table
+// nouvelle.
 // La liste et son écriture viennent de l'écran (useUserSettings).
 // Les noms sont des données : jamais traduits.
 // ═════════════════════════════════════════════════════════════════════
 
 const st = {
   section: { display: 'flex', flexDirection: 'column', gap: 8 },
-  enregistrer: { display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'stretch' },
+  enregistrer: { display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' },
   champ: { ...fst.champ, flex: '1 1 200px', width: 'auto', minWidth: 0 },
-  nom: { flex: '1 1 auto', minWidth: 0, overflowWrap: 'anywhere', fontSize: 'var(--t2)', color: 'var(--text)', padding: '6px 0' },
-  actions: { display: 'flex', gap: 6, flexWrap: 'wrap', flexShrink: 0 },
-  bouton: { minHeight: 44, flexShrink: 0 },
-  vide: { fontSize: 'var(--t2)', color: 'var(--text2)', padding: '8px 0' },
-  compte: { fontSize: 'var(--t1)', color: 'var(--text2)' },
 };
 
 const MESSAGES = {
   ajoutee: ['Vue enregistrée.', 'success'],
   remplacee: ['Vue mise à jour : ce nom existait déjà.', 'success'],
-  pleine: ['Vingt vues au plus : supprimez-en une avant d\'en enregistrer une autre.', 'warning'],
+  pleine: ['Vingt vues au plus. Supprimez-en une avant de continuer.', 'warning'],
   sans_nom: ['Donnez un nom à la vue.', 'warning'],
   pris: ['Ce nom est déjà pris par une autre vue.', 'warning'],
 };
@@ -90,36 +87,33 @@ export default function VuesNommees({ vues, vue, ecrire, ouvrir, onClose }) {
             id="stat-vue-nom" style={st.champ} value={nom} maxLength={MAX_NOM_VUE} placeholder="Par exemple : ventes du mois"
             onChange={(e) => setNom(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') enregistrer(); }} data-stat-vue-nom=""
           />
-          <Btn variant="primary" onClick={enregistrer} disabled={enCours === 'enregistrer'} style={st.bouton}>Enregistrer</Btn>
+          <Btn variant="primary" onClick={enregistrer} disabled={enCours === 'enregistrer'}>Enregistrer</Btn>
         </div>
       </div>
-      <div style={st.section} data-stat-vues="">
-        <div style={st.compte}><span data-no-translate>{vues.length}</span> <span>sur</span> <span data-no-translate>{MAX_VUES}</span></div>
-        {!vues.length ? <div style={st.vide}>Aucune vue enregistrée.</div> : vues.map((v, i) => (
-          <div key={v.id} style={{ ...ligneStyle({ derniere: i === vues.length - 1 }), flexWrap: 'wrap' }} data-stat-vue={v.id}>
-            {renomme?.id === v.id ? (
-              <>
-                <input
-                  style={st.champ} value={renomme.nom} maxLength={MAX_NOM_VUE} aria-label="Nouveau nom" autoFocus
-                  onChange={(e) => setRenomme({ ...renomme, nom: e.target.value })} onKeyDown={(e) => { if (e.key === 'Enter') renommer(); if (e.key === 'Escape') setRenomme(null); }}
-                />
-                <div style={st.actions}>
-                  <Btn variant="primary" onClick={renommer} disabled={enCours === v.id} style={st.bouton}>Valider</Btn>
-                  <Btn variant="ghost" onClick={() => setRenomme(null)} style={st.bouton}>Annuler</Btn>
-                </div>
-              </>
-            ) : (
-              <>
-                <span style={st.nom} data-no-translate>{v.nom}</span>
-                <div style={st.actions}>
-                  <Btn variant="ghost" onClick={() => { ouvrir(v.vue); onClose(); }} style={st.bouton}>Ouvrir</Btn>
-                  <Btn variant="ghost" onClick={() => setRenomme({ id: v.id, nom: v.nom })} style={st.bouton}>Renommer</Btn>
-                  <Btn variant="ghost" onClick={() => supprimer(v)} disabled={enCours === v.id} style={st.bouton}>Supprimer</Btn>
-                </div>
-              </>
-            )}
+      <div data-stat-vues="">
+        {!vues.length ? <p className="phrase">Aucune vue enregistrée.</p> : (
+          <p className="phrase"><span data-no-translate>{vues.length}</span> <span>sur</span> <span data-no-translate>{MAX_VUES}</span></p>
+        )}
+        {vues.map((v) => (renomme?.id === v.id ? (
+          <div key={v.id} style={st.enregistrer} data-stat-vue={v.id}>
+            <input
+              style={st.champ} value={renomme.nom} maxLength={MAX_NOM_VUE} aria-label="Nouveau nom" autoFocus
+              onChange={(e) => setRenomme({ ...renomme, nom: e.target.value })} onKeyDown={(e) => { if (e.key === 'Enter') renommer(); if (e.key === 'Escape') setRenomme(null); }}
+            />
+            <Btn onClick={() => setRenomme(null)}>Annuler</Btn>
+            <Btn variant="success" onClick={renommer} disabled={enCours === v.id}>Valider</Btn>
           </div>
-        ))}
+        ) : (
+          <Rangee
+            key={v.id} brut titre={v.nom} data-stat-vue={v.id} onClick={() => { ouvrir(v.vue); onClose(); }}
+            geste={(
+              <span className="rangee-gestes" style={{ gap: 0 }}>
+                <button type="button" className="picto" title="Renommer" aria-label="Renommer" onClick={() => setRenomme({ id: v.id, nom: v.nom })}><Pencil size={18} strokeWidth={1.75} aria-hidden="true" /></button>
+                <button type="button" className="picto picto--danger" title="Supprimer" aria-label="Supprimer" disabled={enCours === v.id} onClick={() => supprimer(v)}><Trash2 size={18} strokeWidth={1.75} aria-hidden="true" /></button>
+              </span>
+            )}
+          />
+        )))}
       </div>
     </Fenetre>
   );

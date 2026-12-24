@@ -1,8 +1,8 @@
-import { CalendarDays, LayoutGrid, ListTodo, Megaphone, MessageSquareQuote, Timer } from 'lucide-react';
+import { CalendarClock, CalendarDays, LayoutGrid, ListTodo, Megaphone, MessageSquareQuote, Timer } from 'lucide-react';
 import { getModuleIcon } from '../../moduleIcons.js';
 import { CATALOGUE } from './catalogue.js';
 import {
-  WidgetAbsences, WidgetAFaire, WidgetAVenir, WidgetChiffre, WidgetEquipe, WidgetGroupes, WidgetHaussesPrix, WidgetHotel, WidgetMesPoints, WidgetMessages,
+  WidgetAbsences, WidgetAFaire, WidgetAVenir, WidgetChiffre, WidgetEquipe, WidgetGroupes, WidgetHaussesPrix, WidgetHotel, WidgetMesHoraires, WidgetMesPoints, WidgetMessages,
   WidgetMot, WidgetPertesSemaines, WidgetPointage, WidgetQuiTravaille, WidgetRaccourcis, WidgetRegularite, WidgetReleves,
   WidgetBriefing, WidgetMiseEnRoute, WidgetRepere, WidgetReservations, WidgetSemaine, WidgetTempsGagne,
 } from './Widgets.jsx';
@@ -19,6 +19,7 @@ const COMPOSANTS = {
   'repere-groupes': WidgetRepere,
   'repere-equipe': WidgetRepere,
   'pointage': WidgetPointage,
+  'mes-horaires': WidgetMesHoraires,
   'a-faire': WidgetAFaire,
   'equipe': WidgetEquipe,
   'semaine': WidgetSemaine,
@@ -46,7 +47,7 @@ const COMPOSANTS = {
 };
 
 // Picto des widgets qui n'ouvrent pas un module (leurs lignes le font).
-const PICTOS = { 'a-faire': ListTodo, 'mot-consultant': MessageSquareQuote, 'a-venir': CalendarDays, 'raccourcis': LayoutGrid, 'temps-gagne': Timer, 'briefing': Megaphone };
+const PICTOS = { 'a-faire': ListTodo, 'mot-consultant': MessageSquareQuote, 'a-venir': CalendarDays, 'mes-horaires': CalendarClock, 'raccourcis': LayoutGrid, 'temps-gagne': Timer, 'briefing': Megaphone };
 
 export const REGISTRE = CATALOGUE.map((w) => ({
   ...w,

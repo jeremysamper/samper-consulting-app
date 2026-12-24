@@ -118,7 +118,7 @@ export default function PlanTables({
   // « À faire maintenant » : réservations en retard (reservationsDuService)
   // et leurs deux gestes, que Caisse.jsx pose. actionsResa faux en mode test.
   retards = [], onPoserStatut = null, statutEnCours = null, actionsResa = true, delaiNoShow = 30,
-  // Appels ouverts des tables (useAppelsTable) et leur « C'est fait » ;
+  // Appels ouverts des tables (useAppelsTable) et leur « Fait » ;
   // onTraiterAppel null : l'appel se lit, sans geste (mode test).
   appels = [], onTraiterAppel = null, appelEnCours = null, maintenantAppels = null,
   // Ids des plats vendus depuis une carte de boissons (etatTicket).
@@ -128,6 +128,9 @@ export default function PlanTables({
   reglagesCaisse = null,
   // (colonne) => le bandeau du service ; colonne vrai en deux colonnes.
   rendreBandeau = null,
+  // Commandes QR à valider : en tête de la colonne quand elle existe, sinon
+  // en bandeau au-dessus du plan (Caisse.jsx).
+  rendreAlerte = null,
   // { avant, apres } : les actions de la caisse (Vente directe, Tickets
   // ouverts, Plus) et le plein écran, posés sur la barre du plan.
   barreCaisse = null, modeService = false,
@@ -224,6 +227,9 @@ export default function PlanTables({
   // tuile du sol, hors téléphone : la rangée au-dessus du plan disparaît et
   // le plan prend sa hauteur. Ils se retirent pendant un déplacement.
   const filtresDansPlan = Boolean(barreCaisse) && !tel && !deplacerActif;
+  // Plan étroit (petit iPad couché) : le texte des filtres se resserre, la
+  // rangée tient encore sans défiler.
+  const filtreSerre = filtresDansPlan && largeurCol < 750 ? st.compteurSerre : null;
   const dispoL = Math.max(0, largeurCol - pad * 2);
   const dispoH = hauteurDispo && largeurCol >= 560 ? Math.max(200, hauteurDispo - pad * 2) : null;
   const vueDessin = cadrage(deplacerActif ? null : [...visibles, ...decor]);
@@ -488,7 +494,7 @@ export default function PlanTables({
             type="button"
             aria-pressed={!filtreActif}
             onClick={() => setFiltre(null)}
-            style={{ ...st.compteur, ...(!filtreActif ? st.compteurChoisi : null) }}
+            style={{ ...st.compteur, ...filtreSerre, ...(!filtreActif ? st.compteurChoisi : null) }}
           >
             Toutes
           </button>
@@ -498,6 +504,7 @@ export default function PlanTables({
               etat={k}
               n={compte[k]}
               choisi={filtreActif === k}
+              serre={filtreSerre}
               onClick={() => setFiltre((f) => (f === k ? null : k))}
             />
           ))}
@@ -549,11 +556,11 @@ export default function PlanTables({
   // de la colonne de droite (deux par deux) en deux colonnes.
   const enTete = rendreBandeau && !choixSeul ? rendreBandeau(deuxColonnes) : null;
   const bandeauDeplacer = deplacerActif ? (
-        <div style={st.bandeau} data-caisse-deplacer="">
+        <div className="bandeau" style={st.bandeau} data-caisse-deplacer="">
           <span style={st.bandeauTexte}>
             {tableeChoisie.length > 1
               ? 'Tablée choisie : séparez-la, ou glissez-la pour la déplacer.'
-              : 'Glissez une table pour la déplacer, posez-la sur une autre pour les réunir. Pour ce service seulement : Réservations voit le même plan.'}
+              : 'Glissez une table pour la déplacer, ou sur une autre pour les réunir. Pour ce service seulement.'}
           </span>
           <span style={st.bandeauActions}>
             {tableeChoisie.length > 1 && (
@@ -589,7 +596,7 @@ export default function PlanTables({
     <>
       <div className="service-plan-barre" role="group" aria-label="Commandes du plan">
         {boutonSalle || <span style={{ flex: 1 }} data-no-translate="">{onglets[0]?.label || 'Salle'}</span>}
-        <span className="service-vues" data-selection={enListeService ? 1 : 0}>
+        <span className="mots service-vues">
           <button type="button" aria-pressed={!enListeService} onClick={() => { setZoomTel(1); setVueService('plan'); }}>Plan</button>
           <button type="button" aria-pressed={enListeService} onClick={() => setVueService('liste')}>Liste</button>
         </span>
@@ -597,7 +604,7 @@ export default function PlanTables({
           <SlidersHorizontal size={17} aria-hidden="true" />
         </button>
         {premierPret && <button type="button" className="service-plan-btn" onClick={() => onTapTable(premierPret.table, premierPret.ticket)}
-          aria-label={'Plats prêts · ' + premierPret.table.nom}>{premierPret.e.pretsQuantite} prêts</button>}
+          aria-label={'Plats prêts, ' + premierPret.table.nom}>{premierPret.e.pretsQuantite} prêts</button>}
       </div>
       {filtresService && <Fenetre id="service-filtres-tables" titre="Filtres du plan" onClose={() => setFiltresService(false)} largeur={420}>
         <ul className="service-liste service-liste-filtres">
@@ -633,13 +640,14 @@ export default function PlanTables({
           <li key={table.id}><button type="button" onClick={() => onTapTable(table, ticket)}>
             <strong data-no-translate="">{table.nom}</strong>
             <small>{rechercheService.trim() && onglets.find((o) => o.id === table.salle_id)?.label
-              ? <><span data-no-translate="">{onglets.find((o) => o.id === table.salle_id).label}</span>{' · '}</> : null}{LIBELLES_ETAT[etat][0]}</small>
+              ? <><span data-no-translate="">{onglets.find((o) => o.id === table.salle_id).label}</span>{', '}</> : null}{LIBELLES_ETAT[etat][0]}</small>
           </button></li>
         ))}</ul>
       </>}
       {barreUnique && panneauReglages}
       {barreUnique && bandeauDeplacer}
       {!deuxColonnes && enTete}
+      {!deuxColonnes && rendreAlerte?.()}
       {/* Barre du plan, au-dessus de lui. Plusieurs salles : les salles et les
           gestes du plan sur une ligne, les filtres d'état sur la suivante.
           Une seule salle : les filtres et les gestes partagent la ligne. */}
@@ -660,8 +668,8 @@ export default function PlanTables({
       {!deuxColonnes && !barreUnique && !(tel && onglets.length <= 1) && panneauReglages}
       {!deuxColonnes && !barreUnique && bandeauDeplacer}
 
-      <div hidden={enListeService} style={enListeService ? { display: 'none' } : (deuxColonnes ? st.grille : st.corps)}>
-        <div style={deuxColonnes ? st.gauche : st.colPlan}>
+      <div hidden={enListeService} className="caisse-corps" data-colonnes={deuxColonnes ? '2' : '1'} style={enListeService ? { display: 'none' } : undefined}>
+        <div className="caisse-sol">
           {/* Sans la barre de la caisse, la barre du plan porte la salle et
               les gestes, les filtres restent dans la colonne. Avec elle, les
               filtres sont dans le cadre du plan. */}
@@ -796,7 +804,7 @@ export default function PlanTables({
                     >
                       {contenu}
                       {estPrincipale && e && e.aSuivre > 0 && (
-                        <span style={st.tableRepere} aria-hidden="true"><ChevronsRight size={14} strokeWidth={2.25} /></span>
+                        <span style={ronde ? { ...st.tableRepere, ...st.tableRepereRonde } : st.tableRepere} aria-hidden="true"><ChevronsRight size={14} strokeWidth={2.25} /></span>
                       )}
                     </button>
                     {/* Pastilles posées sur les coins, hors du bouton : elles ne
@@ -809,7 +817,7 @@ export default function PlanTables({
                       </span>
                     )}
                     {estPrincipale && appelsTablee.has(principale.id) && (
-                      <span style={{ ...st.pastille, ...st.pastilleAppel, left: -6, bottom: 0, transform: 'translateY(70%)' }} data-table-appel="">
+                      <span style={{ ...st.pastille, ...st.pastilleAppel, bottom: 0, ...(ronde ? { left: '50%', transform: 'translate(-50%, 92%)' } : { left: -6, transform: 'translateY(70%)' }) }} data-table-appel="">
                         <BellRing size={13} strokeWidth={2.25} aria-hidden="true" />
                         <span>{pastilleAppels(appelsTablee.get(principale.id))}</span>
                       </span>
@@ -859,15 +867,17 @@ export default function PlanTables({
             maintenant » (en vue sans défiler), puis les filtres d'état ;
             sinon cette liste seule, sous le plan ou à côté. */}
         {(deuxColonnes || (affichage.liste && !choixSeul)) && (
-        <div style={deuxColonnes ? st.colonne : st.colonnePile}>
+        <div className="caisse-cote">
         {deuxColonnes && enTete}
+        {deuxColonnes && rendreAlerte?.()}
         {/* « À faire maintenant » : ce qui presse, sur toute la maison. Une
             tablée s'ouvre d'un toucher, comme sur le plan ; une réservation en
             retard porte ses deux gestes (jamais en mode test). */}
         {affichage.liste && !choixSeul && (
-          <div className="caisse-liste" data-cadre="" style={st.liste} data-caisse-a-faire="">
-            <div style={st.listeTitre}>À faire maintenant</div>
-            {!aFaire.length && <p style={st.listeVide}>Rien ne presse pour le moment.</p>}
+          <div data-caisse-a-faire="">
+            <h2 className="caisse-titre">À faire maintenant</h2>
+            {!aFaire.length && <p className="caisse-vide">Rien d&apos;urgent.</p>}
+            <div className="caisse-rangs">
             {aFaire.map((a) => {
               if (a.type === 'appel') {
                 const ap = a.appel;
@@ -887,7 +897,7 @@ export default function PlanTables({
                     </span>
                     {onTraiterAppel && (
                       <Btn variant="ghost" onClick={() => onTraiterAppel(ap.id)} disabled={appelEnCours === ap.id} style={{ flexShrink: 0 }}>
-                        C'est fait
+                        Fait
                       </Btn>
                     )}
                   </div>
@@ -946,6 +956,7 @@ export default function PlanTables({
                 </button>
               );
             })}
+            </div>
           </div>
         )}
         {deuxColonnes && !barreUnique && <div style={st.barreColonne}>{filtres}</div>}
@@ -1007,39 +1018,40 @@ function ContenuTable({ t, w, h, k, echelle, ronde, e, etat, info, attendue, nom
       txt = essai;
       return true;
     });
-    return gardes.length ? <span style={{ ...st.tableDetail, fontSize: fTexte }}>{gardes.map((m) => <React.Fragment key={m.cle}>{m.el}</React.Fragment>)}</span> : null;
+    return gardes.length ? <span style={{ ...st.tableDetail, fontSize: fTexte }}>{gardes.map((m) => <span key={m.cle} style={st.morceau}>{m.el}</span>)}</span> : null;
   };
   const lignes = [];
   const pousser = (cle, el) => { if (el) lignes.push({ cle, el }); };
   // Mot d'état et sa minute : la minute part la première si la place manque.
   const motEtat = (mot, minutes, cle = 'etat') => {
-    const morceaux = [{ cle: 'w', txt: mot, el: <span style={st.sepFin}>{mot}</span> }];
-    if (affichage.minutes && minutes != null) morceaux.push({ cle: 'm', txt: `${minutes} min`, el: <><span>{minutes}</span><span style={st.sep}>min</span></> });
+    const morceaux = [{ cle: 'w', txt: mot, el: <span>{mot}</span> }];
+    if (affichage.minutes && minutes != null) morceaux.push({ cle: 'm', txt: `${minutes} min`, el: <><span>{minutes}</span><span>min</span></> });
     const el = detail(morceaux);
     pousser(cle, el ? <span style={{ ...st.tableEtat, fontSize: fTexte }}>{el}</span> : null);
   };
   if (e) {
-    motEtat(MOT_ETAT[etat], minutesEtat(etat, e));
+    // En retard de commande, la pastille porte déjà les minutes.
+    motEtat(MOT_ETAT[etat], commandeEnRetard(e) ? null : minutesEtat(etat, e));
     if (affichage.montant && tient(chf(e.montant), fNum)) pousser('montant', <span style={{ ...st.tableMontant, fontSize: fNum }}>{chf(e.montant)}</span>);
     if (affichage.nom && nom && utile >= 40) pousser('nom', <N style={{ ...st.tableTexte, fontSize: fTexte, fontWeight: 'var(--g2)' }}>{nom}</N>);
     if (affichage.couverts && ticket?.couverts) {
-      pousser('detail', detail([{ cle: 'c', txt: `${ticket.couverts} couv.`, el: <><span>{ticket.couverts}</span><span style={st.sep}>couv.</span></> }]));
+      pousser('detail', detail([{ cle: 'c', txt: `${ticket.couverts} couv.`, el: <><span>{ticket.couverts}</span><span>couv.</span></> }]));
     }
   } else if (attendue) {
     if (info?.arrivee) motEtat('Arrivée', null);
     else if (info?.retard > 0) motEtat('Retard', info.retard);
     if (affichage.nom && utile >= 40) pousser('nom', <N style={{ ...st.tableTexte, fontSize: fTexte, fontWeight: 'var(--g3)' }}>{attendue.nom}</N>);
-    const morceaux = [{ cle: 'h', txt: attendue.heure, el: <span style={st.sepFin}>{attendue.heure}</span> }];
-    if (affichage.couverts && attendue.couverts) morceaux.push({ cle: 'c', txt: `${attendue.couverts} couv.`, el: <><span>{attendue.couverts}</span><span style={st.sep}>couv.</span></> });
+    const morceaux = [{ cle: 'h', txt: attendue.heure, el: <span>{attendue.heure}</span> }];
+    if (affichage.couverts && attendue.couverts) morceaux.push({ cle: 'c', txt: `${attendue.couverts} couv.`, el: <><span>{attendue.couverts}</span><span>couv.</span></> });
     pousser('detail', detail(morceaux));
   } else {
     // Libre : jusqu'à l'heure d'une réservation plus lointaine, puis ses places.
     if (info?.jusqua) {
-      const el = detail([{ cle: 'j', txt: `jusqu'à ${info.jusqua}`, el: <><span style={st.sepFin}>jusqu'à</span><span>{info.jusqua}</span></> }]);
+      const el = detail([{ cle: 'j', txt: `jusqu'à ${info.jusqua}`, el: <><span>jusqu'à</span><span>{info.jusqua}</span></> }]);
       pousser('jusqua', el ? <span style={{ ...st.tableEtat, fontSize: fTexte }}>{el}</span> : null);
     }
     if (affichage.couverts && t.nb_places && t.forme !== 'tabouret' && tient(`${t.nb_places} places`, fTexte)) {
-      pousser('places', <span style={{ ...st.tableDetail, fontSize: fTexte, color: 'var(--text3)' }}><span>{t.nb_places}</span><span style={st.sep}>places</span></span>);
+      pousser('places', <span style={{ ...st.tableDetail, ...st.morceau, fontSize: fTexte, color: 'var(--text3)' }}><span>{t.nb_places}</span><span>places</span></span>);
     }
   }
   return (
@@ -1052,15 +1064,17 @@ function ContenuTable({ t, w, h, k, echelle, ronde, e, etat, info, attendue, nom
 
 // Filtre d'un état : sa couleur, son nombre, son nom. Un toucher met ses
 // tables en avant, un second les rend toutes.
-function Compteur({ etat, n, choisi, onClick }) {
-  const [un, plusieurs] = LIBELLES_ETAT[etat];
+// Le mot court des tables prêtes : sept états tiennent sur un iPad couché.
+const FILTRE_COURT = { pret: ['prête', 'prêtes'] };
+function Compteur({ etat, n, choisi, serre, onClick }) {
+  const [un, plusieurs] = FILTRE_COURT[etat] || LIBELLES_ETAT[etat];
   return (
     <button
       type="button"
       aria-pressed={choisi}
       onClick={onClick}
       data-caisse-filtre={etat}
-      style={{ ...st.compteur, ...(choisi ? st.compteurChoisi : null) }}
+      style={{ ...st.compteur, ...serre, ...(choisi ? st.compteurChoisi : null) }}
     >
       <span aria-hidden="true" style={{ ...st.point, background: TEINTES[etat].point }} />
       <N style={st.num}>{n}</N>
@@ -1102,9 +1116,7 @@ function BoutonRond({ label, onClick, disabled = false, children }) {
 
 function Pilule({ choisi, onClick, children }) {
   return (
-    <button type="button" aria-pressed={choisi} onClick={onClick} style={{ ...st.pilule, ...(choisi ? st.piluleChoisie : null) }}>
-      {children}
-    </button>
+    <button type="button" aria-pressed={choisi} onClick={onClick}>{children}</button>
   );
 }
 
@@ -1114,7 +1126,7 @@ function ReglagesAffichage({ affichage, onChange, tel = false }) {
     <Panneau style={st.reglages}>
       <div style={st.reglagesGroupe}>
         <span style={st.reglagesTitre}>Sur les tables</span>
-        <span style={st.pilules}>
+        <span className="mots">
           <Pilule choisi={affichage.montant} onClick={() => bascule('montant')}>Montant</Pilule>
           <Pilule choisi={affichage.nom} onClick={() => bascule('nom')}>Nom du client</Pilule>
           <Pilule choisi={affichage.couverts} onClick={() => bascule('couverts')}>Couverts</Pilule>
@@ -1123,14 +1135,14 @@ function ReglagesAffichage({ affichage, onChange, tel = false }) {
       </div>
       <div style={st.reglagesGroupe}>
         <span style={st.reglagesTitre}>Taille du texte</span>
-        <span style={st.pilules}>
+        <span className="mots">
           <Pilule choisi={!affichage.grand} onClick={() => onChange({ grand: false })}>Normale</Pilule>
           <Pilule choisi={affichage.grand} onClick={() => onChange({ grand: true })}>Grande</Pilule>
         </span>
       </div>
       <div style={st.reglagesGroupe}>
         <span style={st.reglagesTitre}>À faire maintenant</span>
-        <span style={st.pilules}>
+        <span className="mots">
           <Pilule choisi={affichage.liste} onClick={() => onChange({ liste: true })}>Affichée</Pilule>
           <Pilule choisi={!affichage.liste} onClick={() => onChange({ liste: false })}>Masquée</Pilule>
         </span>
@@ -1138,7 +1150,7 @@ function ReglagesAffichage({ affichage, onChange, tel = false }) {
       {tel && (
         <div style={st.reglagesGroupe}>
           <span style={st.reglagesTitre}>Sens du plan</span>
-          <span style={st.pilules}>
+          <span className="mots">
             <Pilule choisi={affichage.sens !== 'dessin'} onClick={() => onChange({ sens: 'auto' })}>Adapté à l'écran</Pilule>
             <Pilule choisi={affichage.sens === 'dessin'} onClick={() => onChange({ sens: 'dessin' })}>Comme dessiné</Pilule>
           </span>
@@ -1155,72 +1167,57 @@ const st = {
   // Une seule ligne, toujours : quand la place manque (iPad debout), elle
   // défile de côté plutôt que de prendre une seconde ligne.
   compteurs: { display: 'flex', flexWrap: 'nowrap', alignItems: 'center', gap: 2, flex: '1 1 auto', minWidth: 0, overflowX: 'auto', scrollbarWidth: 'none' },
-  // Filtre d'état, discret (27.11.2026) : un point, le nombre et l'état en
-  // petit texte, sans fond ni contour au repos ; le filtre choisi en aplat
-  // sombre (direction Galet). Toute la rangée tient sur une ligne.
+  // Filtre d'état : un point, le nombre et l'état en texte ; le filtre choisi
+  // est souligné. Toute la rangée tient sur une ligne.
   compteur: {
-    display: 'inline-flex', alignItems: 'center', gap: 5, minHeight: 36, margin: 0, padding: '0 8px', borderRadius: 'var(--r-full)',
-    background: 'transparent', color: 'var(--text2)', fontSize: 'var(--t1)', fontWeight: 'var(--g2)', whiteSpace: 'nowrap',
+    display: 'inline-flex', alignItems: 'center', gap: 5, minHeight: 36, margin: '0 6px', padding: 0, borderRadius: 0,
+    background: 'transparent', color: 'var(--text2)', fontSize: 'var(--t2)', fontWeight: 'var(--g2)', whiteSpace: 'nowrap',
     borderWidth: 1, borderStyle: 'solid', borderColor: 'transparent', cursor: 'pointer', fontFamily: 'var(--font)', flexShrink: 0,
   },
+  compteurSerre: { fontSize: 'var(--t1)', margin: '0 5px', gap: 4 },
   // Posés sur la tuile du sol : la rangée ne prend que sa largeur, et seuls
   // les marqueurs captent le toucher (le reste de la bande laisse passer).
   compteursPlan: { flex: '0 1 auto', maxWidth: '100%', pointerEvents: 'auto' },
   filtresPlan: { position: 'absolute', zIndex: 4, display: 'flex', pointerEvents: 'none' },
-  compteurChoisi: { background: 'var(--accent)', color: 'var(--on-accent)', borderColor: 'var(--accent)' },
+  compteurChoisi: { color: 'var(--text)', fontWeight: 'var(--g3)', borderRadius: 0, boxShadow: 'inset 0 -3px 0 var(--accent-encre)' },
   point: { width: 8, height: 8, borderRadius: '50%', flexShrink: 0 },
   actionsBarre: { display: 'inline-flex', alignItems: 'center', gap: 8, marginLeft: 'auto' },
   btn44: { minHeight: 44 },
   rond: {
-    width: 44, height: 44, borderRadius: '50%', display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+    width: 44, height: 44, borderRadius: 'var(--r-full)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
     background: 'var(--btn-fond)', color: 'var(--btn-texte)', cursor: 'pointer', padding: 0, flexShrink: 0,
     borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--btn-bord)',
   },
-  rondActif: { background: 'var(--accent)', color: 'var(--on-accent)', borderColor: 'var(--accent)' },
-  // Ce qui flotte sur le plan porte l'ombre des éléments flottants.
-  rondFlottant: { background: 'var(--surface)', color: 'var(--text)', boxShadow: 'var(--sh-lg)' },
+  rondActif: { boxShadow: 'inset 0 -3px 0 var(--accent-encre)' },
+  rondFlottant: { background: 'var(--surface)', color: 'var(--text)' },
   rondEteint: { opacity: 0.65, cursor: 'default' },
   compteursTel: { flex: '1 1 0', flexWrap: 'nowrap', overflowX: 'auto', scrollbarWidth: 'none' },
   // Téléphone : la fenêtre sur la salle défile au doigt dans les deux sens ;
   // le pincement est pris par la page (touchAction), pas par le navigateur.
   fenetre: {
-    position: 'relative', overflow: 'auto', background: 'var(--piste)', borderRadius: 'var(--r)', flexShrink: 0,
+    position: 'relative', overflow: 'auto', flexShrink: 0,
     userSelect: 'none', WebkitUserSelect: 'none', touchAction: 'pan-x pan-y', WebkitOverflowScrolling: 'touch', scrollbarWidth: 'none',
   },
   zoom: { position: 'absolute', zIndex: 3, display: 'flex', gap: 8 },
   bandeau: {
-    display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10, padding: '10px 14px', borderRadius: 'var(--r)',
-    background: 'var(--info-bg-soft)', color: 'var(--info-text)', borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--info-bd)',
+    display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '6px 20px', paddingBlock: 14, color: 'var(--text)',
   },
   bandeauTexte: { flex: '1 1 260px', minWidth: 0, fontSize: 'var(--t2)', lineHeight: 1.45 },
   bandeauActions: { display: 'inline-flex', flexWrap: 'wrap', gap: 8 },
-  // Le plan à gauche, la liste des tables ouvertes à droite quand la place le
-  // permet ; sinon la liste passe dessous et le plan prend toute la largeur.
-  corps: { display: 'flex', flexWrap: 'wrap', gap: 16, alignItems: 'flex-start', minWidth: 0 },
-  colPlan: { flex: '1 1 720px', minWidth: 0 },
-  colonnePile: { display: 'flex', flexDirection: 'column', gap: 12, flex: '1 1 280px', minWidth: 0, maxWidth: 900 },
-  // Deux colonnes : le plan à gauche, la colonne de droite à largeur fixe.
-  grille: { display: 'grid', gridTemplateColumns: `minmax(0, 1fr) ${LARGEUR_COLONNE}px`, gap: 16, alignItems: 'start', minWidth: 0 },
-  gauche: { display: 'flex', flexDirection: 'column', gap: 12, minWidth: 0 },
-  colonne: { display: 'flex', flexDirection: 'column', gap: 12, minWidth: 0 },
   barreColonne: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, minWidth: 0 },
   // Barre de la caisse posée par le plan : sa marge basse vient de l'écart
   // de la racine ; les gestes du plan et le plein écran, groupés à droite.
   barreCaisse: { marginBottom: 0 },
   barreCaisseDroite: { display: 'inline-flex', alignItems: 'center', gap: 8, marginLeft: 'auto', flexShrink: 0 },
-  carte: {
-    position: 'relative',
-    display: 'flex', justifyContent: 'center', boxSizing: 'border-box', background: 'var(--zone)', borderRadius: 'var(--r-lg)',
-    boxShadow: 'var(--sh)', borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--rule-soft)',
-  },
-  // Le sol de la salle : la tuile intérieure de la carte.
-  canevas: { position: 'relative', overflow: 'hidden', background: 'var(--piste)', borderRadius: 'var(--r)', flexShrink: 0, userSelect: 'none', WebkitUserSelect: 'none' },
-  chaise: { position: 'absolute', borderRadius: 'var(--r-full)', pointerEvents: 'none' },
+  // Le sol de la salle : le bandeau du plan (caisse.css, .caisse-sol).
+  carte: { position: 'relative', display: 'flex', justifyContent: 'center', boxSizing: 'border-box' },
+  canevas: { position: 'relative', overflow: 'hidden', flexShrink: 0, userSelect: 'none', WebkitUserSelect: 'none' },
+  chaise: { position: 'absolute', borderRadius: 'var(--r-rond)', pointerEvents: 'none' },
   // Cibles tactiles : jamais sous 44 px, même pour un tabouret.
   table: {
     position: 'absolute', inset: 0, width: '100%', height: '100%', boxSizing: 'border-box',
     display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 1,
-    background: 'var(--surface)', color: 'var(--text)', boxShadow: 'var(--sh)',
+    background: 'var(--surface)', color: 'var(--text)',
     borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--border2)',
     padding: '2px 4px', fontFamily: 'var(--font)', lineHeight: 1.2, overflow: 'hidden',
     WebkitTapHighlightColor: 'transparent',
@@ -1231,49 +1228,33 @@ const st = {
   tableEtat: { fontWeight: 'var(--g3)', display: 'inline-flex', maxWidth: '100%' },
   tableTexte: { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '100%' },
   tableMontant: { fontWeight: 'var(--g2)', fontFamily: 'var(--font-num)', whiteSpace: 'nowrap' },
-  tableDetail: { fontFamily: 'var(--font-num)', display: 'inline-flex', alignItems: 'baseline', whiteSpace: 'nowrap', maxWidth: '100%', overflow: 'hidden' },
-  sep: { margin: '0 6px 0 2px' },
-  sepFin: { marginRight: 8 },
+  tableDetail: { fontFamily: 'var(--font-num)', display: 'inline-flex', alignItems: 'baseline', gap: 8, whiteSpace: 'nowrap', maxWidth: '100%', overflow: 'hidden' },
+  // Un écart entre les mots, jamais une marge au bout : le texte reste centré.
+  morceau: { display: 'inline-flex', alignItems: 'baseline', gap: 3 },
   cadreTablee: { position: 'absolute', zIndex: 0, pointerEvents: 'none', boxSizing: 'border-box', borderRadius: 'var(--r-lg)', borderWidth: 2, borderStyle: 'solid' },
   tableRepere: { position: 'absolute', top: 4, right: 6, display: 'inline-flex' },
+  // Dans un rond, le coin utile est celui du carré inscrit.
+  tableRepereRonde: { top: '14%', right: '14%' },
   pastille: {
     position: 'absolute', zIndex: 2, pointerEvents: 'none', display: 'inline-flex', alignItems: 'center', gap: 3,
-    padding: '2px 8px', borderRadius: 'var(--r-full)', boxShadow: 'var(--sh)', borderWidth: 1, borderStyle: 'solid',
+    padding: '2px 8px', borderRadius: 'var(--r-full)', borderWidth: 1, borderStyle: 'solid',
     fontSize: 'var(--t1)', fontWeight: 'var(--g3)', fontFamily: 'var(--font-num)', lineHeight: 1.3, whiteSpace: 'nowrap',
   },
   pastillePrets: { background: 'var(--success-fill)', color: 'var(--on-success)', borderColor: 'var(--success-fill)' },
   pastilleCommander: { background: 'var(--warning-bg)', color: 'var(--warning-text)', borderColor: 'var(--warning-bd)' },
   pastilleAppel: { background: 'var(--info-bg)', color: 'var(--info-text)', borderColor: 'var(--info-strong)', fontFamily: 'var(--font)' },
-  reglages: { display: 'flex', flexWrap: 'wrap', gap: '14px 28px', alignItems: 'flex-start', padding: '14px 18px' },
+  reglages: { display: 'flex', flexWrap: 'wrap', gap: '14px 40px', alignItems: 'flex-start' },
   reglagesGroupe: { display: 'flex', flexDirection: 'column', gap: 8, minWidth: 0 },
   reglagesTitre: { fontSize: 'var(--t1)', fontWeight: 'var(--g3)', color: 'var(--text2)' },
   reglagesNote: { flex: '1 1 100%', fontSize: 'var(--t1)', color: 'var(--text3)' },
-  pilules: { display: 'flex', flexWrap: 'wrap', gap: 6 },
-  pilule: {
-    minHeight: 40, padding: '0 14px', borderRadius: 'var(--r-full)', cursor: 'pointer', fontFamily: 'var(--font)',
-    fontSize: 'var(--t2)', fontWeight: 'var(--g2)', background: 'var(--btn-fond)', color: 'var(--btn-texte)',
-    borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--btn-bord)', whiteSpace: 'nowrap',
-  },
-  piluleChoisie: { background: 'var(--accent)', color: 'var(--on-accent)', borderColor: 'var(--accent)' },
   rangPret: { display: 'inline-flex', alignItems: 'center', gap: 5, color: 'var(--success-text)', fontSize: 'var(--t1)', fontWeight: 'var(--g3)' },
-  // Tables ouvertes : une carte blanche à titre (direction Galet), une ligne
-  // par tablée séparée par son filet doux ; la dernière n'en porte pas
-  // (caisse.css).
-  liste: {
-    display: 'flex', flexDirection: 'column', minWidth: 0, padding: '4px 18px', boxSizing: 'border-box',
-    background: 'var(--zone)', borderRadius: 'var(--r-lg)', boxShadow: 'var(--sh)',
-    borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--rule-soft)',
-  },
-  listeTitre: { fontSize: 'var(--t2)', fontWeight: 'var(--g3)', color: 'var(--text)', margin: '12px 0 4px' },
-  listeVide: { margin: '4px 0 14px', fontSize: 'var(--t2)', color: 'var(--text3)' },
   rangGestes: { display: 'flex', width: '100%', paddingLeft: 24, boxSizing: 'border-box' },
   rang: {
-    display: 'flex', alignItems: 'center', gap: 14, minHeight: 60, padding: '10px 0', width: '100%', boxSizing: 'border-box',
-    borderRadius: 0, background: 'transparent', color: 'var(--text)',
-    borderWidth: 0, borderBottomWidth: 1, borderStyle: 'solid', borderColor: 'var(--rule-soft)',
+    display: 'flex', alignItems: 'center', gap: 12, minHeight: 60, width: '100%', boxSizing: 'border-box',
+    borderRadius: 0, color: 'var(--text)', borderWidth: 0,
     cursor: 'pointer', fontFamily: 'var(--font)', fontSize: 'var(--t2)', textAlign: 'left',
   },
-  rangNom: { fontSize: 'var(--t4)', fontWeight: 'var(--g2)', fontFamily: 'var(--font-num)', minWidth: 44, flexShrink: 0 },
+  rangNom: { fontSize: 'var(--t4)', fontWeight: 'var(--g2)', fontFamily: 'var(--font-num)', minWidth: 30, flexShrink: 0 },
   rangInfos: { display: 'flex', flexDirection: 'column', gap: 2, flex: 1, minWidth: 0 },
   rangClient: { fontSize: 'var(--t2)', fontWeight: 'var(--g3)', color: 'var(--text)', overflowWrap: 'anywhere' },
   rangLigne: { color: 'var(--text2)', fontSize: 'var(--t1)' },

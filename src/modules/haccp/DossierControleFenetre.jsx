@@ -124,7 +124,7 @@ export default function DossierControleFenetre({ etablissement, etabId, legacySB
         </div>
       )}
       <div style={st.remarque}>
-        Le dossier reprend les relevés, les contrôles, les actions correctives, les problèmes signalés, les photos de traçabilité et les durées de vie des étiquettes. Sa dernière page liste ce que vous devez fournir à côté.
+        Contient les relevés, les contrôles, les actions correctives, la traçabilité et les durées de vie. La dernière page liste les documents à fournir en plus.
       </div>
     </Fenetre>
   );

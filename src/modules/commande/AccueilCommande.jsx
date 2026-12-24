@@ -21,20 +21,20 @@ export default function AccueilCommande({ listeVide, busy, onAjouter, onPdf, onI
   React.useEffect(() => { if (fenetre && !permise) setFenetre(null); }, [fenetre, permise]);
 
   const tuiles = [
-    { id: 'ajouter', Icone: PackagePlus, libelle: "J'ajoute un produit", etat: <>à la main</>, onClick: onAjouter },
-    { id: 'envoyer', Icone: Send, libelle: "J'envoie la commande", etat: busy ? <>Mise à jour…</> : <>PDF ou imprimante</>, visible: !listeVide, onClick: () => { if (!busy) setFenetre('envoyer'); } },
+    { id: 'ajouter', Icone: PackagePlus, libelle: "Ajouter un produit", etat: <>à la main</>, onClick: onAjouter },
+    { id: 'envoyer', Icone: Send, libelle: "Envoyer la commande", etat: busy ? <>Mise à jour…</> : <>PDF ou imprimante</>, visible: !listeVide, onClick: () => { if (!busy) setFenetre('envoyer'); } },
   ];
 
   return (
     <>
       {/* Hors de l'impression de la page, comme l'ancienne barre d'actions. */}
-      <div className="no-print"><AccueilModule tuiles={tuiles} /></div>
+      <div className="commande-tuiles no-print"><AccueilModule tuiles={tuiles} /></div>
       {fenetre === 'envoyer' && permise && (
-        <Fenetre id="commande-exporter" titre="J'envoie la commande" onClose={fermer}>
+        <Fenetre id="commande-exporter" titre="Envoyer la commande" onClose={fermer}>
           <div style={stFenetre.section}>
             <Choix titre="Télécharger le PDF" detail="Ma commande rangée par rayon, prête à envoyer." onClick={choisir(onPdf)} />
             <Choix titre="Imprimer" detail="La même liste, envoyée à l'imprimante." onClick={choisir(onImprimer)} />
-            <Choix titre="Vider la commande" detail="Une fois la commande passée : tout se décoche, pour la suivante." danger onClick={choisir(onVider)} />
+            <Choix titre="Vider la commande" detail="Décoche tous les produits pour la commande suivante." danger onClick={choisir(onVider)} />
           </div>
         </Fenetre>
       )}

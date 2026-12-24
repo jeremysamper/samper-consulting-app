@@ -1,0 +1,35 @@
+/* ─────────────────────────────────────────────────────────────────────────────
+   Factures du consultant : le formulaire en bandeaux à gauche, la feuille telle
+   qu'elle sortira à droite, sur le gris de la page. La racine porte son propre
+   nom : .fac-page est celle des factures de groupe, et les deux feuilles
+   restent chargées ensemble quand on passe d'un module à l'autre.
+   ───────────────────────────────────────────────────────────────────────────── */
+.factures-page { container-type: inline-size; container-name: factures; min-width: 0; }
+.fac-corps { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; }
+.fac-form { min-width: 0; align-content: start; }
+.fac-form > .bandeau { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.fac-form > .bandeau > .rangee { min-height: 48px; padding-block: 2px; }
+
+.fac-champs { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr)); gap: 14px 12px; min-width: 0; }
+.fac-champs > div, .fac-champs > .fac-large > div, .fac-paire > div { display: grid; align-content: start; gap: 6px; min-width: 0; }
+.fac-champs > .fac-large { grid-column: 1 / -1; }
+.fac-champs > .fac-paire { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.fac-point { flex: none; width: 10px; height: 10px; border-radius: 50%; }
+.fac-suite { display: flex; flex-wrap: wrap; gap: 0 14px; margin-top: -8px; }
+
+/* Ce que porte le QR : le nom à gauche, la valeur à droite. */
+.fac-qr { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 18px; margin: 0; font-size: var(--t2); line-height: 1.4; }
+.fac-qr dt { color: var(--text2); }
+.fac-qr dd { margin: 0; color: var(--text); overflow-wrap: anywhere; }
+
+.fac-apercu { min-width: 0; padding-block: 22px; }
+.fac-apercu > .groupe-titre { margin-bottom: 14px; }
+.fac-scan { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 14px 18px; max-width: 720px; margin: 22px auto 0; }
+.fac-scan > div { flex: 1 1 220px; }
+
+/* Deux colonnes dès que la feuille garde une largeur lisible. */
+@container factures (min-width: 860px) {
+  .fac-corps { grid-template-columns: minmax(330px, 5fr) minmax(0, 7fr); }
+  .fac-form > .bandeau { --bord-d: 0px; padding-right: 28px; }
+  .fac-apercu { padding-left: 28px; }
+}

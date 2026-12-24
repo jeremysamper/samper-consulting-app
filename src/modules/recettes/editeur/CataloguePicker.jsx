@@ -1,104 +1,105 @@
 import React from 'react';
-import { Fenetre, st as fst } from '../../../components/ui/Fenetres.jsx';
+import { Btn, ChoixFiltre, Rangee } from '../../../components/ui/index.jsx';
+import ChampRecherche from '../../../components/ui/ChampRecherche.jsx';
+import { Fenetre } from '../../../components/ui/Fenetres.jsx';
+import { getBrowserWindow } from '../../../legacy/legacyApi.js';
 import { normalizeSearch } from '../../../utils/searchText.js';
+import { LigneACocher } from '../ListeACocher.jsx';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Choix dans le catalogue produits, pour l'éditeur de fiches : un produit pour
 // une ligne (mode « ligne »), ou plusieurs lignes d'un coup (mode « multi »).
-// Repris de l'éditeur des Outils consultant, sans les prix : ils se lisent et
-// se tiennent dans le Chiffrage.
+// Sans les prix : ils se lisent et se tiennent dans le Chiffrage.
+//   onDelier : la ligne est déjà reliée ; le geste retire ce lien.
+//   propositions : les produits de nom voisin, en tête tant que la recherche est
+//   le nom de la ligne (« Courgete » ne trouve rien par la recherche seule).
 // ─────────────────────────────────────────────────────────────────────────────
 
-export default function CataloguePicker({ catalogue = [], mode = 'ligne', rechercheInitiale = '', onChoisir, onAjouter, onClose }) {
+const N = ({ children }) => <span data-no-translate="">{children}</span>;
+
+// Rubrique et fournisseur d'un produit, chacun dans son nœud.
+const detailDe = (p) => (p.categorie || p.fournisseurNom ? (
+  <>
+    {p.categorie && <span>{p.categorie}</span>}
+    {p.categorie && p.fournisseurNom && ', '}
+    {p.fournisseurNom && <N>{p.fournisseurNom}</N>}
+  </>
+) : null);
+
+export default function CataloguePicker({ catalogue = [], mode = 'ligne', rechercheInitiale = '', propositions = [], onChoisir, onAjouter, onDelier = null, onClose }) {
   const multi = mode === 'multi';
   const [recherche, setRecherche] = React.useState(rechercheInitiale);
   const [categorie, setCategorie] = React.useState('Tous');
   const [choisis, setChoisis] = React.useState(() => new Set());
+  // Au doigt, le clavier cacherait la liste : le champ ne prend pas la main.
+  const [auDoigt] = React.useState(() => Boolean(getBrowserWindow()?.matchMedia?.('(pointer: coarse)').matches));
 
-  const categories = ['Tous', ...new Set(catalogue.map(p => p.categorie).filter(Boolean))];
+  const categories = [...new Set(catalogue.map((p) => p.categorie).filter(Boolean))];
   const q = normalizeSearch(recherche);
-  const visibles = catalogue
-    .filter(p => (categorie === 'Tous' || p.categorie === categorie) && (q === '' || normalizeSearch(p.nom).includes(q)))
-    .sort((a, b) => String(a.nom || '').localeCompare(String(b.nom || '')));
+  const deLaCategorie = (p) => categorie === 'Tous' || p.categorie === categorie;
+  const enTete = recherche === rechercheInitiale ? propositions.filter(deLaCategorie) : [];
+  const visibles = [...enTete, ...catalogue
+    .filter((p) => deLaCategorie(p) && (q === '' || normalizeSearch(p.nom).includes(q)) && !enTete.includes(p))
+    .sort((a, b) => String(a.nom || '').localeCompare(String(b.nom || '')))];
 
-  const basculer = (id) => setChoisis(prev => {
-    const next = new Set(prev);
-    if (next.has(id)) next.delete(id); else next.add(id);
-    return next;
+  const basculer = (id) => setChoisis((avant) => {
+    const suite = new Set(avant);
+    if (suite.has(id)) suite.delete(id); else suite.add(id);
+    return suite;
   });
-
-  const pied = (
-    <>
-      <span style={{ ...fst.remarque, marginRight: 'auto' }}>
-        {visibles.length} produit{visibles.length > 1 ? 's' : ''}
-        {multi && choisis.size > 0 && `, ${choisis.size} choisi${choisis.size > 1 ? 's' : ''}`}
-      </span>
-      <button type="button" style={fst.secondaire} onClick={onClose}>Annuler</button>
-      {multi && (
-        <button
-          type="button"
-          style={{ ...fst.primaire, opacity: choisis.size === 0 ? 0.5 : 1 }}
-          disabled={choisis.size === 0}
-          onClick={() => onAjouter([...choisis].map(id => catalogue.find(p => p.id === id)).filter(Boolean))}
-        >Ajouter{choisis.size > 0 ? ` (${choisis.size})` : ''}</button>
-      )}
-    </>
-  );
 
   return (
     <Fenetre
       id="fiche-catalogue"
       titre={multi ? 'Ajouter depuis le catalogue' : 'Choisir un produit'}
-      sousTitre={multi ? 'Cochez les produits, puis Ajouter.' : 'Le produit choisi remplace le lien de cette ligne.'}
       onClose={onClose}
-      largeur={640}
-      pied={pied}
-    >
-      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-        <input
-          autoFocus
-          type="text"
-          value={recherche}
-          onChange={e => setRecherche(e.target.value)}
-          placeholder="Rechercher un produit…"
-          aria-label="Rechercher un produit"
-          style={{ ...fst.champ, flex: '1 1 200px', width: 'auto' }}
-        />
-        <select value={categorie} onChange={e => setCategorie(e.target.value)} style={{ ...fst.champ, flex: '0 1 200px', width: 'auto' }} aria-label="Catégorie">
-          {categories.map(c => <option key={c} value={c}>{c}</option>)}
-        </select>
-      </div>
-      <div style={{ display: 'flex', flexDirection: 'column' }}>
-        {visibles.length === 0 ? (
-          <div style={{ ...fst.remarque, padding: 24, textAlign: 'center' }}>
-            {catalogue.length === 0 ? 'Catalogue vide. Ajoutez des produits dans le module Catalogue.' : 'Aucun produit ne correspond à votre recherche.'}
-          </div>
-        ) : visibles.map((p) => {
-          const coche = multi && choisis.has(p.id);
-          return (
-            <button
-              key={p.id}
-              type="button"
-              onClick={() => (multi ? basculer(p.id) : onChoisir(p))}
-              style={{ ...ligne, background: coche ? 'var(--selection)' : 'transparent' }}
+      largeur={600}
+      pied={(
+        <>
+          {!multi && onDelier && <Btn onClick={onDelier} style={{ marginRight: 'auto' }}>Délier ce produit</Btn>}
+          <Btn onClick={onClose}>Annuler</Btn>
+          {multi && (
+            <Btn
+              variant="primary"
+              disabled={choisis.size === 0}
+              onClick={() => onAjouter([...choisis].map((id) => catalogue.find((p) => p.id === id)).filter(Boolean))}
             >
-              {multi && <input type="checkbox" checked={coche} readOnly tabIndex={-1} style={{ width: 18, height: 18, accentColor: 'var(--accent)', flexShrink: 0 }} />}
-              <span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2, textAlign: 'left' }}>
-                <span style={{ fontSize: 'var(--t2)', fontWeight: 'var(--g2)', color: 'var(--text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.nom}</span>
-                <span style={{ fontSize: 'var(--t1)', color: 'var(--text2)' }}>
-                  {p.categorie}{p.fournisseurNom ? `, ${p.fournisseurNom}` : ''}{p.uniteRef ? `, par ${p.uniteRef}` : ''}
-                </span>
-              </span>
-            </button>
-          );
-        })}
+              {choisis.size > 1 ? <span>Ajouter <N>{choisis.size}</N> produits</span> : 'Ajouter'}
+            </Btn>
+          )}
+        </>
+      )}
+    >
+      <div style={{ display: 'flex', alignItems: 'center', gap: 18 }}>
+        <ChampRecherche
+          autoFocus={!auDoigt}
+          value={recherche}
+          onChange={setRecherche}
+          placeholder="Nom d'un produit"
+          libelle="Chercher un produit"
+          style={{ flex: '1 1 200px', maxWidth: 'none' }}
+        />
+        {categories.length > 1 && (
+          <ChoixFiltre
+            libelle="Catégorie"
+            court
+            valeur={categorie}
+            defaut="Tous"
+            onChange={setCategorie}
+            options={[{ id: 'Tous', label: 'Toutes' }, ...categories.map((c) => ({ id: c, label: c }))]}
+          />
+        )}
+      </div>
+      <div className="cocher">
+        {visibles.length === 0 && (
+          <p className="phrase">{catalogue.length === 0 ? 'Catalogue vide. Ajoutez des produits dans le module Catalogue.' : 'Aucun produit ne porte ce nom.'}</p>
+        )}
+        {visibles.map((p) => (multi ? (
+          <LigneACocher key={p.id} nom={p.nom} detail={detailDe(p)} droite={p.uniteRef ? <N>{p.uniteRef}</N> : null} coche={choisis.has(p.id)} onBasculer={() => basculer(p.id)} />
+        ) : (
+          <Rangee key={p.id} titre={p.nom} detail={detailDe(p)} droite={p.uniteRef ? <span style={{ color: 'var(--text2)' }}><N>{p.uniteRef}</N></span> : null} onClick={() => onChoisir(p)} />
+        )))}
       </div>
     </Fenetre>
   );
 }
-
-const ligne = {
-  display: 'flex', alignItems: 'center', gap: 10, width: '100%', padding: '10px 4px', minHeight: 48,
-  borderWidth: 0, borderBottomWidth: 1, borderStyle: 'solid', borderColor: 'var(--border)',
-  cursor: 'pointer', fontFamily: 'var(--font)', flexShrink: 0, boxSizing: 'border-box',
-};

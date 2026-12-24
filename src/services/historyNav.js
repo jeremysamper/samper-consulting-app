@@ -16,10 +16,16 @@ import { getBrowserWindow } from '../legacy/legacyApi.js';
 //   - layer : { sc: 1, idx, page, layer }     un calque ouvert par-dessus le
 //             module (tiroir de navigation, palette…) : « retour » le referme
 //             au lieu de changer de module, comme sur une app native.
+//
+// Chaque entrée porte aussi `espace` : l'espace de travail (utils/espaces.js)
+// d'où la page a été ouverte. Le planning ouvert depuis la Cuisine reste un
+// module de la Cuisine après un retour ou un rechargement. Rien ici ne décide
+// si cet espace est permis : la coque le revalide (espaceDePage).
 // ─────────────────────────────────────────────────────────────────────────────
 
 let currentIdx = 0;
 let currentPage = null;
+let currentEspace = null;
 let popHandler = null;
 let started = false;
 // Page d'accueil de la coque tactile : index de sa dernière entrée dans la
@@ -39,6 +45,7 @@ const layers = [];
 let pendingBacks = 0;
 let deferredPage = null;
 let deferredOptions = null;
+let deferredEspace = null;
 // Calques ouverts pendant qu'un retour interne est en route : posés au popstate.
 const deferredLayers = [];
 // Gestes à faire une fois les retours internes arrivés (quandRetoursArrives).
@@ -51,6 +58,11 @@ function emit() {
   });
 }
 
+// État d'une entrée ; l'espace n'y figure que s'il est connu.
+function etat(page, suite) {
+  return { sc: 1, idx: currentIdx, page, ...(currentEspace ? { espace: currentEspace } : {}), ...suite };
+}
+
 function isOurState(state) {
   return Boolean(state && state.sc === 1 && typeof state.idx === 'number');
 }
@@ -61,6 +73,7 @@ function onPopState(event) {
   if (!isOurState(state)) return;
 
   currentIdx = state.idx;
+  currentEspace = state.espace || null;
 
   // Referme tout calque posé au-dessus de l'entrée atteinte.
   while (layers.length && layers[layers.length - 1].idx > state.idx) {
@@ -79,6 +92,7 @@ function onPopState(event) {
     const options = deferredOptions || undefined;
     deferredPage = null;
     deferredOptions = null;
+    currentEspace = deferredEspace;
     pushPage(next, options);
   }
   if (pendingBacks === 0 && deferredLayers.length) {
@@ -103,9 +117,11 @@ export function startHistory(initialPage, onPop) {
   if (!win?.history) return () => {};
   const existing = win.history.state;
   currentIdx = isOurState(existing) ? existing.idx : 0;
+  // Rechargement : l'espace d'origine tient tant que c'est la même page.
+  currentEspace = isOurState(existing) && existing.page === initialPage ? existing.espace || null : null;
   accueilIdx = initialPage === PAGE_ACCUEIL ? currentIdx : null;
   try {
-    win.history.replaceState({ sc: 1, idx: currentIdx, page: initialPage }, '');
+    win.history.replaceState(etat(initialPage), '');
   } catch { /* historique indisponible (iframe sandbox…) : l'app marche sans */ }
   if (!started) {
     win.addEventListener('popstate', onPopState);
@@ -130,23 +146,23 @@ export function startHistory(initialPage, onPop) {
 export function pushPage(page, { parDessus = false } = {}) {
   const win = getBrowserWindow();
   if (!win?.history || !page) { currentPage = page; return; }
-  if (pendingBacks > 0) { deferredPage = page; deferredOptions = { parDessus }; return; }
+  if (pendingBacks > 0) { deferredPage = page; deferredOptions = { parDessus }; deferredEspace = currentEspace; return; }
   const top = win.history.state;
   const topIsLayer = isOurState(top) && top.layer;
   if (!topIsLayer && page === currentPage) return;
   try {
     if (topIsLayer && parDessus) {
       currentIdx += 1;
-      win.history.pushState({ sc: 1, idx: currentIdx, page }, '');
+      win.history.pushState(etat(page), '');
     } else if (topIsLayer) {
       // Le calque est consommé par la navigation : on le retire de la pile
       // sans appeler close() (l'appelant referme lui-même son UI).
       while (layers.length && layers[layers.length - 1].idx >= top.idx) layers.pop();
-      win.history.replaceState({ sc: 1, idx: top.idx, page }, '');
       currentIdx = top.idx;
+      win.history.replaceState(etat(page), '');
     } else {
       currentIdx += 1;
-      win.history.pushState({ sc: 1, idx: currentIdx, page }, '');
+      win.history.pushState(etat(page), '');
     }
   } catch { /* quota d'historique : on navigue quand même */ }
   noterAccueil(page, currentIdx);
@@ -179,9 +195,30 @@ export function replacePage(page) {
   const top = win.history.state;
   if (isOurState(top) && top.layer) return;
   try {
-    win.history.replaceState({ sc: 1, idx: currentIdx, page }, '');
+    win.history.replaceState(etat(page), '');
   } catch { /* historique indisponible : on navigue quand même */ }
   noterAccueil(page, currentIdx);
+  emit();
+}
+
+// Espace d'où la page courante a été ouverte (null : on ne sait pas).
+export function espaceCourant() {
+  return currentEspace;
+}
+
+// Note l'espace sur l'entrée courante, sans en poser une nouvelle. Les pages
+// ouvertes ensuite en partent.
+export function poserEspace(id) {
+  const suivant = id || null;
+  if (suivant === currentEspace) return;
+  currentEspace = suivant;
+  const win = getBrowserWindow();
+  const top = win?.history?.state;
+  // Un retour interne en route : l'entrée du dessus va partir, on n'y écrit pas.
+  if (isOurState(top) && pendingBacks === 0) {
+    const { espace: _avant, ...reste } = top;
+    try { win.history.replaceState({ ...reste, ...(suivant ? { espace: suivant } : {}) }, ''); } catch { /* sans historique, l'espace vaut pour la visite */ }
+  }
   emit();
 }
 
@@ -196,7 +233,7 @@ export function pushLayer(id, close) {
     entry.idx = currentIdx;
     layers.push(entry);
     try {
-      win.history.pushState({ sc: 1, idx: currentIdx, page: currentPage, layer: id }, '');
+      win.history.pushState(etat(currentPage, { layer: id }), '');
     } catch { /* sans historique, le calque se ferme uniquement par l'UI */ }
     emit();
   };

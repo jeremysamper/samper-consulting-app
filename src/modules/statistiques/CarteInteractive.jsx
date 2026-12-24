@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { BookOpen, QrCode, ScanEye } from 'lucide-react';
-import { Barres, Btn, CarteRepere, Panneau, ligneStyle } from '../../components/ui/index.jsx';
+import { BandeCouleurs, CarteCouleur } from '../../components/ui/Couleurs.jsx';
+import { Btn, ChoixFiltre, Compte, GroupeListe, Precisions, Rangee } from '../../components/ui/index.jsx';
 import SegmentedTabs from '../../components/ui/SegmentedTabs.jsx';
 import { zurichToday } from '../../utils/zurichTime.js';
 import { NOMS_LANGUES } from '../../carte/langues.js';
@@ -13,23 +13,16 @@ import { lireConsultations, lireNomsCarte } from './carteInteractiveLecture.js';
 // QR d'une table), les fiches de plats ouvertes, les plats les plus regardés
 // et, quand la maison en a plusieurs, chaque carte et chaque langue. Mêmes
 // droits que le module : qui ouvre les Statistiques voit cette vue.
+// Une rangée de couleur (le volume en jaune, sa répartition en bleu), puis les
+// plats en bandes.
 // ─────────────────────────────────────────────────────────────────────────────
 
 const PLATS_MAX = 10;
 
-const sc = {
-  page: { display: 'flex', flexDirection: 'column', gap: 16, minWidth: 0 },
-  reperes: (colonnes) => ({ display: 'grid', gridTemplateColumns: `repeat(${colonnes}, minmax(0, 1fr))`, gap: 16, minWidth: 0 }),
-  carte: { padding: '20px 22px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 14 },
-  titre: { fontSize: 'var(--t3)', fontWeight: 'var(--g3)', color: 'var(--text)', margin: 0 },
-  texte: { fontSize: 'var(--t2)', color: 'var(--text2)', lineHeight: 1.5, margin: 0 },
-  note: { fontSize: 'var(--t1)', color: 'var(--text3)', lineHeight: 1.5, margin: 0 },
-  nom: { flex: '1 1 auto', minWidth: 0, fontSize: 'var(--t2)', overflowWrap: 'anywhere' },
-  detail: { fontSize: 'var(--t1)', color: 'var(--text3)' },
-  chiffre: { fontFamily: 'var(--font-num)', fontWeight: 'var(--g-chiffre)', fontSize: 'var(--t2)', color: 'var(--text)', fontVariantNumeric: 'tabular-nums', flexShrink: 0 },
-};
+const CARTES_EN_RANGEE = 4;
 
-export default function CarteInteractive({ etablissement, etroit = false }) {
+//   avant : le choix de l'analyse, posé au début de la barre au téléphone
+export default function CarteInteractive({ etablissement, avant = null }) {
   const etabId = etablissement?.id || null;
   const [periode, setPeriode] = useState('30');
   const [etat, setEtat] = useState({ statut: 'lecture' });
@@ -46,22 +39,25 @@ export default function CarteInteractive({ etablissement, etroit = false }) {
     setEtat({ statut: 'pret', resume, noms });
   }, [etabId, bornes]);
   useEffect(() => { lire(); }, [lire]);
-
-  const choixPeriode = (
-    <SegmentedTabs tabs={PERIODES_CARTE.map((p) => ({ id: p.id, label: p.label }))} active={periode} onChange={setPeriode} />
+  const barre = (
+    <div className="pile-tete stat-barre">
+      {avant}
+      {avant
+        ? <ChoixFiltre libelle="Période" valeur={periode} options={PERIODES_CARTE} onChange={setPeriode} />
+        : <SegmentedTabs tabs={PERIODES_CARTE} active={periode} onChange={setPeriode} />}
+    </div>
   );
 
-  if (etat.statut === 'lecture') {
-    return <div style={sc.page} data-stat-carte="lecture">{choixPeriode}<p style={sc.texte}>Lecture en cours</p></div>;
-  }
-  if (etat.statut === 'erreur') {
+  if (etat.statut !== 'pret') {
     return (
-      <div style={sc.page} data-stat-carte="erreur">
-        {choixPeriode}
-        <Panneau style={sc.carte}>
-          <p style={sc.texte}>Les consultations de la carte n'ont pas pu être lues. Vérifiez la connexion puis réessayez.</p>
-          <div><Btn onClick={lire}>Réessayer</Btn></div>
-        </Panneau>
+      <div data-stat-carte={etat.statut}>
+        {barre}
+        {etat.statut === 'lecture' ? <p className="phrase">Lecture en cours</p> : (
+          <div className="bandeau-alerte" role="alert">
+            <span>Consultations non lues. Vérifiez la connexion, puis réessayez.</span>
+            <Btn onClick={lire}>Réessayer</Btn>
+          </div>
+        )}
       </div>
     );
   }
@@ -69,12 +65,9 @@ export default function CarteInteractive({ etablissement, etroit = false }) {
   const { resume, noms } = etat;
   if (!resume.ouvertures && !resume.fiches) {
     return (
-      <div style={sc.page} data-stat-carte="vide">
-        {choixPeriode}
-        <Panneau style={sc.carte}>
-          <p style={sc.texte}>Aucune consultation de la carte en ligne sur cette période.</p>
-          <p style={sc.note}>{PHRASE_INDICATIVE}</p>
-        </Panneau>
+      <div data-stat-carte="vide">
+        {barre}
+        <section className="bandeau"><p className="phrase">Aucune consultation de la carte en ligne sur cette période.</p></section>
       </div>
     );
   }
@@ -82,71 +75,59 @@ export default function CarteInteractive({ etablissement, etroit = false }) {
   const valeurs = resume.tranches.map((t) => t.ouvertures);
   const max = Math.max(...valeurs);
   const plats = resume.plats.slice(0, PLATS_MAX);
-  const nomCarte = (id) => {
-    const c = noms.cartes.get(id);
-    if (!c) return { nom: 'Carte supprimée', langue: '' };
-    return { nom: c.nom, langue: NOMS_LANGUES[c.langue || 'fr'] };
-  };
+  const depuisTable = Math.round((resume.partTable || 0) * resume.ouvertures);
+  const cartes = resume.cartes.map((c) => {
+    const n = noms.cartes.get(c.carteGraphiqueId);
+    return { id: c.carteGraphiqueId, nom: n ? n.nom : 'Carte supprimée', connue: !!n, langue: n ? NOMS_LANGUES[n.langue || 'fr'] : '', ouvertures: c.ouvertures };
+  });
+  const enRangee = cartes.length > 1 && cartes.length <= CARTES_EN_RANGEE;
+  const nomCarte = (c) => (c.connue ? <span data-no-translate="">{c.nom}</span> : <span>{c.nom}</span>);
 
   return (
-    <div style={sc.page} data-stat-carte="pret">
-      {choixPeriode}
-      <div style={sc.reperes(etroit ? 2 : 3)}>
-        <CarteRepere
-          Icone={ScanEye}
-          valeur={resume.ouvertures}
-          libelle="Ouvertures de la carte"
-          detail={etroit && resume.partTable != null ? <>Depuis une table : <span data-no-translate="">{pourCent(resume.partTable)}</span></> : null}
+    <div data-stat-carte="pret">
+      {barre}
+      <BandeCouleurs>
+        <CarteCouleur
+          ton="soleil" titre="Ouvertures de la carte" valeur={resume.ouvertures} unite={resume.ouvertures > 1 ? 'ouvertures' : 'ouverture'}
+          barres={{ valeurs, libelles: resume.tranches.map((t) => t.libelle), fort: max > 0 ? valeurs.indexOf(max) : -1 }}
         />
-        <CarteRepere Icone={BookOpen} valeur={resume.fiches} libelle="Fiches de plats ouvertes" />
-        {!etroit && (
-          <CarteRepere Icone={QrCode} valeur={pourCent(resume.partTable) || '0 %'} libelle="Depuis le QR d'une table" />
-        )}
-      </div>
+        {enRangee ? (
+          <CarteCouleur
+            titre="Par carte"
+            lignes={cartes.map((c) => ({ id: c.id, titre: nomCarte(c), detail: c.langue ? <span data-no-translate="">{c.langue}</span> : null, droite: <span data-no-translate="">{c.ouvertures}</span> }))}
+          />
+        ) : null}
+        <CarteCouleur
+          ton="ciel" titre="Depuis le QR d'une table" valeur={pourCent(resume.partTable) || '0 %'} unite="des ouvertures"
+          arc={{
+            total: resume.ouvertures || 1,
+            parts: [
+              { id: 'table', valeur: depuisTable, mot: 'à table', couleur: 'var(--serie-1)' },
+              { id: 'ailleurs', valeur: resume.ouvertures - depuisTable, mot: "d'un autre lien", couleur: 'var(--arc-libre)' },
+            ],
+          }}
+        />
+      </BandeCouleurs>
 
-      <Panneau style={sc.carte}>
-        <h3 style={sc.titre}>Ouvertures de la carte</h3>
-        <Barres valeurs={valeurs} libelles={resume.tranches.map((t) => t.libelle)} fort={max > 0 ? valeurs.indexOf(max) : -1} encre="var(--text2)" encreForte="var(--accent)" />
-        <p style={sc.texte}>
-          Ouvertures sur la période : <span data-no-translate="">{resume.ouvertures}</span>
-        </p>
-      </Panneau>
+      <GroupeListe
+        titre={<Compte titre="Plats les plus regardés" n={plats.length} />}
+        outils={<span className="stat-note"><span data-no-translate="">{resume.fiches}</span> <span>{resume.fiches > 1 ? 'fiches ouvertes' : 'fiche ouverte'}</span></span>}
+      >
+        {plats.length === 0 ? <p>Aucune fiche de plat ouverte sur la période.</p> : plats.map((p) => {
+          const nom = noms.plats.get(p.platId);
+          return <Rangee key={p.platId} brut={!!nom} titre={nom || 'Plat retiré de la carte'} droite={<span className="stat-valeur" data-no-translate="">{p.compte}</span>} />;
+        })}
+      </GroupeListe>
 
-      <Panneau style={sc.carte}>
-        <h3 style={sc.titre}>Plats les plus regardés</h3>
-        {plats.length === 0 ? <p style={sc.texte}>Aucune fiche de plat ouverte sur la période.</p> : (
-          <div>
-            {plats.map((p, i) => (
-              <div key={p.platId} style={ligneStyle({ serree: true, derniere: i === plats.length - 1 })}>
-                <span style={sc.nom} data-no-translate="">{noms.plats.get(p.platId) || 'Plat retiré de la carte'}</span>
-                <span style={sc.chiffre} data-no-translate="">{p.compte}</span>
-              </div>
-            ))}
-          </div>
-        )}
-      </Panneau>
-
-      {resume.cartes.length > 1 && (
-        <Panneau style={sc.carte}>
-          <h3 style={sc.titre}>Par carte</h3>
-          <div>
-            {resume.cartes.map((c, i) => {
-              const n = nomCarte(c.carteGraphiqueId);
-              return (
-                <div key={c.carteGraphiqueId} style={ligneStyle({ serree: true, derniere: i === resume.cartes.length - 1 })}>
-                  <span style={{ ...sc.nom, display: 'flex', flexDirection: 'column' }}>
-                    <span data-no-translate="">{n.nom}</span>
-                    {n.langue && <span style={sc.detail} data-no-translate="">{n.langue}</span>}
-                  </span>
-                  <span style={sc.chiffre} data-no-translate="">{c.ouvertures}</span>
-                </div>
-              );
-            })}
-          </div>
-        </Panneau>
+      {cartes.length > CARTES_EN_RANGEE && (
+        <GroupeListe titre="Par carte">
+          {cartes.map((c) => (
+            <Rangee key={c.id} titre={nomCarte(c)} detail={c.langue ? <span data-no-translate="">{c.langue}</span> : null} droite={<span className="stat-valeur" data-no-translate="">{c.ouvertures}</span>} />
+          ))}
+        </GroupeListe>
       )}
 
-      <p style={sc.note}>{PHRASE_INDICATIVE}</p>
+      <Precisions><p>{PHRASE_INDICATIVE}</p></Precisions>
     </div>
   );
 }

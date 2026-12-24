@@ -37,16 +37,16 @@ export default function FondPersonnel() {
   }
 
   return (
-    <Ligne colonne derniere ancre="fond-personnel" titre="Fond d’écran personnel" aide="Ce fond et ce mode sont enregistrés dans votre compte Jouanet et suivent vos appareils. Opaque masque l’image sans l’effacer. L’option Contraste rend le fond plus discret.">
+    <Ligne colonne ancre="fond-personnel" titre="Fond d’écran personnel" aide="Fond enregistré dans votre compte, visible sur tous vos appareils. Opaque masque l’image sans l’effacer.">
       {statut === 'chargement' && <span role="status">Chargement de votre apparence…</span>}
-      {statut === 'erreur' && <div><span>Votre apparence est temporairement indisponible. </span><Btn variant="ghost" style={ui.btn44} onClick={reessayer}>Réessayer</Btn></div>}
+      {statut === 'erreur' && <div style={ui.aide}><span>Votre apparence est temporairement indisponible. </span><Btn onClick={reessayer}>Réessayer</Btn></div>}
       {statut === 'pret' && (
         <>
           <ChoixPilules label="Rendu du fond" valeur={choix.mode} options={MODES} onChange={(mode) => modifier(() => ({ ...choix, mode }))} />
-          {choix.image && <img src={choix.image} alt="Aperçu de votre fond d’écran" style={{ width: 176, maxWidth: '100%', height: 84, objectFit: 'cover', borderRadius: 'var(--r)' }} />}
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-            <Btn variant="ghost" style={ui.btn44} disabled={enCours} onClick={() => input.current?.click()}>Choisir une image</Btn>
-            {choix.image && <Btn variant="ghost" style={ui.btn44} disabled={enCours} onClick={() => modifier(() => ({ ...choix, image: null }))}>Retirer le fond</Btn>}
+          {choix.image && <img src={choix.image} alt="Aperçu de votre fond d’écran" style={{ display: 'block', width: 176, maxWidth: '100%', height: 84, margin: '8px 0', objectFit: 'cover', borderRadius: 'var(--r)' }} />}
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 18px' }}>
+            <Btn disabled={enCours} onClick={() => input.current?.click()}>Choisir une image</Btn>
+            {choix.image && <Btn disabled={enCours} onClick={() => modifier(() => ({ ...choix, image: null }))}>Retirer le fond</Btn>}
           </div>
           <input ref={input} type="file" accept="image/jpeg,image/png,image/webp,image/avif,image/bmp" hidden
             onChange={(event) => {

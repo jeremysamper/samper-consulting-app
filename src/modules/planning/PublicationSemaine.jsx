@@ -77,13 +77,15 @@ const ACTIONS = {
   publier: 'Publier',
   prevenir: 'Prévenir les personnes concernées',
 };
+const ACTIONS_COURTES = { publier: 'Publier', prevenir: 'Prévenir' };
 
 // État de la semaine et son bouton, sur une rangée : à droite de la ligne de
 // la période sous la barre de la semaine (grille), en tête de la liste du jour
-// (téléphone). Le bouton passe sous l'état quand la place manque. barre :
+// (téléphone, courte : un seul mot au bout de l'état, sur la même ligne). Le
+// bouton passe sous l'état quand la place manque. barre :
 // etatBarre ; null, rien n'est rendu. onPublier(cibles) rend { ajoutees,
 // error } ; la confirmation passe par notify.
-export function BarrePublication({ barre, onPublier, style = null }) {
+export function BarrePublication({ barre, onPublier, courte = false, style = null }) {
   const [enCours, setEnCours] = React.useState(false);
   if (!barre) return null;
   const { etat, action, cibles } = barre;
@@ -110,12 +112,12 @@ export function BarrePublication({ barre, onPublier, style = null }) {
       data-publication-semaine={etat.type}
       role="group"
       aria-label="Publication de la semaine"
-      style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '6px 8px', fontSize: 'var(--t1)', fontWeight: 'var(--g2)', lineHeight: 1.3, ...style }}
+      style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '0 16px', fontSize: 'var(--t2)', lineHeight: 1.4, ...(courte ? { justifyContent: 'space-between' } : null), ...style }}
     >
       {texte}
       {action && (
-        <Btn small onClick={agir} disabled={enCours} style={{ flexShrink: 0 }}>
-          {ACTIONS[action]}
+        <Btn small onClick={agir} disabled={enCours} title={courte ? ACTIONS[action] : undefined} style={{ flexShrink: 0, [courte ? 'marginRight' : 'marginLeft']: -8, fontSize: 'var(--t2)' }}>
+          {(courte ? ACTIONS_COURTES : ACTIONS)[action]}
         </Btn>
       )}
     </div>
@@ -126,7 +128,7 @@ export function BarrePublication({ barre, onPublier, style = null }) {
 export function EtatPublicationEmploye({ etat }) {
   if (!etat) return null;
   return (
-    <div data-publication-employe={etat.provisoire ? 'provisoire' : 'publiee'} style={{ fontSize: 'var(--t1)', color: etat.provisoire ? 'var(--warning-text)' : 'var(--text2)', marginTop: 2 }}>
+    <div data-publication-employe={etat.provisoire ? 'provisoire' : 'publiee'} style={etat.provisoire ? { color: 'var(--warning-text)' } : undefined}>
       {etat.provisoire
         ? <span>Horaire provisoire</span>
         : <><span>Publié le</span> <span>{semaineEnLettres(etat.jour)}</span></>}

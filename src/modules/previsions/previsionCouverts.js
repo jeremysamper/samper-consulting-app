@@ -17,7 +17,7 @@
 // passée encore « attendue » compte : les équipes ne marquent pas toujours
 // l'arrivée (Woodland, octobre et novembre 2026 : 120 réservations passées
 // « attendues » pour 87 « arrivées »). Les clients sans réservation entrent
-// par l'origine 'passage' (PassageRapide, plan de salle) et comptent comme
+// par l'origine 'passage' (saisie d'une réservation, plan de salle) et comptent comme
 // les autres. La Caisse n'est pas lue : elle n'a pas encore de vraies ventes
 // et ses tickets doubleraient les réservations qu'ils encaissent.
 //
@@ -126,10 +126,10 @@ export function pensionParService({ sejours, liens, resas, aujourdhui }) {
 // cours de lecture : l'écran d'avant).
 export function phrasePension(etat) {
   if (etat === 'pret') {
-    return { texte: "Les hôtes en pension comptent dans la prévision. Source : les séjours de l'Hébergement.", reessayer: false };
+    return { texte: "Hôtes en pension compris, d'après les séjours de l'Hébergement.", reessayer: false };
   }
   if (etat === 'erreur') {
-    return { texte: "Les séjours n'ont pas pu être lus : la prévision ne compte pas les hôtes en pension.", reessayer: true };
+    return { texte: "Séjours non lus. Les hôtes en pension ne sont pas comptés.", reessayer: true };
   }
   return null;
 }

@@ -115,7 +115,7 @@
     var boite = document.createElement('div');
     var petit = window.matchMedia && window.matchMedia('(max-width: 600px)').matches;
     boite.style.cssText = 'position:relative;width:100%;max-width:760px;height:' + (petit ? '100%' : 'min(900px, calc(100vh - 32px))')
-      + ';border-radius:' + (petit ? '0' : '24px') + ';overflow:hidden;background:#eceef1;box-shadow:0 24px 64px rgba(15,18,23,0.18);';
+      + ';border-radius:' + (petit ? '0' : '12px') + ';overflow:hidden;background:#eceef1;box-shadow:0 24px 64px rgba(15,18,23,0.18);';
     if (petit) voile.style.padding = '0';
     var cadre = document.createElement('iframe');
     cadre.src = urlPage('modal');
@@ -166,7 +166,7 @@
   bouton.type = 'button';
   bouton.textContent = texte;
   bouton.style.cssText = 'display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:12px 26px;'
-    + 'border:0;border-radius:999px;cursor:pointer;font:500 16px/1.2 system-ui,-apple-system,"Segoe UI",sans-serif;'
+    + 'border:0;border-radius:8px;cursor:pointer;font:600 16px/1.2 system-ui,-apple-system,"Segoe UI",sans-serif;'
     + 'background:' + fond + ';color:' + texteClair(fond) + ';transition:opacity .18s ease,transform .14s ease;';
   bouton.addEventListener('mouseenter', function () { bouton.style.opacity = '0.9'; });
   bouton.addEventListener('mouseleave', function () { bouton.style.opacity = ''; bouton.style.transform = ''; });

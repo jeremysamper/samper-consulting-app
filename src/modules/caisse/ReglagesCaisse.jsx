@@ -1,10 +1,15 @@
 import React from 'react';
-import { Btn, Input, SegmentedTabs } from '../../components/ui/index.jsx';
+import { Btn, GroupeListe, Rangee, SegmentedTabs, encadreStyle } from '../../components/ui/index.jsx';
+import ChampRecherche from '../../components/ui/ChampRecherche.jsx';
+import { Fenetre, st as fst } from '../../components/ui/Fenetres.jsx';
 import { notify } from '../../components/toast/index.js';
 import { makeSearchMatcher } from '../../utils/searchText.js';
 import { zurichDateHeure } from '../../utils/zurichTime.js';
 import * as caisse from '../../services/caisseService.js';
 import { dbService } from '../../services/dbService.js';
+import Interrupteur from '../roles/Interrupteur.jsx';
+import { ChoixPilules, Ligne, ui } from '../compte/sections/reglagesUi.jsx';
+import { ListeTextes } from '../compte/sections/reglagesModulesUi.jsx';
 import { platDeLaRecette, recettesDuPlat, recettesSansPlat } from './platsDetailles.js';
 import { libellePoste } from './modeTest.js';
 import ListeTriable from './ListeTriable.jsx';
@@ -53,28 +58,45 @@ const TAUX_CATEGORIE = [8.1, 2.6, 0];
 // Les noms saisis sont des données : data-no-translate.
 // ─────────────────────────────────────────────────────────────────────────────
 
-const SECTIONS = [
-  { id: 'categories', label: 'Catégories' },
-  { id: 'produits', label: 'Produits' },
-  // Lot 09 du panel : formules à prix fixe.
-  { id: 'formules', label: 'Formules' },
-  { id: 'modes', label: 'Modes' },
-  { id: 'cuissons', label: 'Cuissons' },
-  { id: 'sans', label: 'Sans' },
-  { id: 'paiement', label: 'Paiement' },
-  { id: 'terminal', label: 'Terminal de paiement' },
-  { id: 'tva', label: 'TVA et clôture' },
-  { id: 'grille', label: 'Grille' },
-  { id: 'cartes', label: 'Cartes en vente' },
-  // 29.11.2026 : un plat qui regroupe plusieurs recettes, vendu recette par recette.
-  { id: 'detail', label: 'Vente en détail' },
-  { id: 'no_show', label: 'No-show' },
-  { id: 'test', label: 'Mode test' },
-  // L3 : commande de boissons par QR, réglée par la direction.
-  { id: 'qr', label: 'Commande par QR' },
-  // Lot 11 du panel : partage des pourboires, direction seulement
-  // (peutReglerPourboires) ; retirée de la liste pour les autres rôles.
-  { id: 'pourboires', label: 'Pourboires', direction: true },
+// Seize réglages, rangés en quatre groupes tous en vue : ce qui se vend, ce qui
+// sert en salle, ce qui encaisse, et de quoi s'exercer.
+const GROUPES = [
+  {
+    titre: 'Articles et cartes',
+    sections: [
+      { id: 'categories', label: 'Catégories' },
+      { id: 'produits', label: 'Produits' },
+      { id: 'cartes', label: 'Cartes en vente' },
+      // Lot 09 du panel : les formules à prix fixe (formules.js).
+      { id: 'formules', label: 'Formules' },
+      // 29.11.2026 : un plat qui regroupe plusieurs recettes, vendu recette par recette.
+      { id: 'detail', label: 'Vente en détail' },
+    ],
+  },
+  {
+    titre: 'Pendant le service',
+    sections: [
+      { id: 'modes', label: 'Modes' },
+      { id: 'cuissons', label: 'Cuissons' },
+      { id: 'sans', label: 'Mentions « sans »' },
+      { id: 'grille', label: 'Grille' },
+      { id: 'no_show', label: 'No-show' },
+      // L3 : commande de boissons par QR, réglée par la direction.
+      { id: 'qr', label: 'Commande par QR' },
+    ],
+  },
+  {
+    titre: "À l'encaissement",
+    sections: [
+      { id: 'paiement', label: 'Paiement' },
+      { id: 'terminal', label: 'Terminal de paiement' },
+      { id: 'tva', label: 'TVA et clôture' },
+      // Lot 11 du panel : partage des pourboires, direction seulement
+      // (peutReglerPourboires) ; retirée de la liste pour les autres rôles.
+      { id: 'pourboires', label: 'Pourboires', direction: true },
+    ],
+  },
+  { titre: "Entraînement", sections: [{ id: 'test', label: 'Mode test' }] },
 ];
 
 // Repère plus fin qu'un onglet (recherche des Réglages, « hors ligne ») : le
@@ -82,6 +104,7 @@ const SECTIONS = [
 const ONGLET_DU_REPERE = { 'especes-sans-reseau': 'tva' };
 
 const chf = (n) => (Math.round(Number(n || 0) * 100) / 100).toFixed(2);
+const nombre = (n) => <span data-no-translate="">{n}</span>;
 
 // Terminal de paiement (v9) : la section vit dans son fichier, avec ce qui
 // touche la clé du prestataire.
@@ -95,10 +118,13 @@ export default function ReglagesCaisse({
   // Sous-section demandée (Réglages : « Pourboires », « No-show »), validée
   // contre les onglets que le rôle voit : un onglet réservé à la direction
   // n'est jamais choisi pour un autre rôle (l'écran resterait vide).
-  const sections = React.useMemo(() => SECTIONS.filter((x) => !x.direction || peutReglerPourboires(role)), [role]);
+  const rangees = React.useMemo(
+    () => GROUPES.map((g) => ({ ...g, sections: g.sections.filter((x) => !x.direction || peutReglerPourboires(role)) })),
+    [role],
+  );
   const [section, setSection] = React.useState(() => {
     const demandee = ONGLET_DU_REPERE[sectionInitiale] || sectionInitiale;
-    return sections.some((x) => x.id === demandee) ? demandee : 'categories';
+    return rangees.some((g) => g.sections.some((x) => x.id === demandee)) ? demandee : 'categories';
   });
   // Copie locale de la config : l'écran suit le geste sans attendre la base.
   const [brouillon, setBrouillon] = React.useState(config || {});
@@ -167,149 +193,190 @@ export default function ReglagesCaisse({
   }
 
   return (
-      <div role="region" aria-label="Réglages de la caisse" data-reglages-caisse="" style={st.section}>
-        <SegmentedTabs className="caisse-onglets" tabs={sections} active={section} onChange={setSection} retourLigne />
+    <div className="regl-niveau" role="region" aria-label="Réglages de la caisse" data-reglages-caisse="">
+      <Sommaire rangees={rangees} actif={section} onChange={setSection} />
 
-        <div style={st.corps} data-reglage-ancre={section}>
-          {section === 'categories' && (
-            <SectionCategories
-              rangement={rangement}
-              aucuneMaison={aucuneMaison}
-              ecrire={ecrire}
-              idReel={idReel}
-              categoriesReelles={categoriesReelles}
-              etablissementId={etablissementId}
-            />
-          )}
-          {section === 'produits' && (
-            <SectionProduits
-              rangement={rangement}
-              boutons={boutons}
-              ecrire={ecrire}
-              idReel={idReel}
-              etablissementId={etablissementId}
-            />
-          )}
-          {section === 'modes' && <SectionModes reglages={reglages} regler={regler} />}
-          {section === 'cuissons' && (
-            <SectionListe
-              titre="Cuissons proposées sur la fiche d'une ligne"
-              valeurs={reglages.cuissons}
-              perso={reglages.perso.cuissons}
-              placeholder="Nouvelle cuisson"
-              onChange={(liste) => regler({ cuissons: liste })}
-              onDefaut={() => regler({ cuissons: null })}
-            />
-          )}
-          {section === 'sans' && (
-            <SectionListe
-              titre="« Sans » toujours proposés (gluten, lactose, oignon...)"
-              aide="Les derniers « sans » saisis en service restent proposés à la suite."
-              valeurs={reglages.sans_rapides}
-              perso
-              videPermis
-              placeholder="Sans quoi ?"
-              onChange={(liste) => regler({ sans_rapides: liste })}
-            />
-          )}
-          {section === 'formules' && (
-            <SectionFormules
-              etablissementId={etablissementId}
-              formules={formules}
-              lectureEchouee={lectureFormules === 'echec'}
-              rangement={rangement}
-              reglages={reglages}
-              onChange={onChange}
-            />
-          )}
-          {section === 'paiement' && <SectionPaiement reglages={reglages} regler={regler} />}
-          {section === 'pourboires' && peutReglerPourboires(role) && (
-            <SectionPourboires reglages={reglages} regler={regler} groupes={groupes} statutGroupes={statutGroupes} />
-          )}
-          {section === 'terminal' && (
-            <SectionTerminal
-              etablissementId={etablissementId}
-              role={role}
-              config={brouillon}
-              regler={regler}
-              terminaux={terminaux}
-              lecture={lectureTerminaux}
-              onChange={onTerminauxChange}
-            />
-          )}
-          {section === 'tva' && (
-            <SectionTva rangement={rangement} reglages={reglages} regler={regler} ecrire={ecrire} idReel={idReel} role={role} />
-          )}
-          {section === 'grille' && (
-            <div style={st.bloc}>
-              <div style={st.sousTitre}>Taille des boutons produits</div>
-              <div style={st.rang}>
-                <Btn variant={reglages.grille === 'large' ? 'primary' : 'ghost'} onClick={() => regler({ grille: null })} style={st.btnChoix}>Grands boutons</Btn>
-                <Btn variant={reglages.grille === 'dense' ? 'primary' : 'ghost'} onClick={() => regler({ grille: 'dense' })} style={st.btnChoix}>Grille dense</Btn>
-              </div>
-              <p style={st.aide}>La grille dense montre plus de produits par écran. Les boutons restent à 44 px au moins.</p>
-              <div style={st.sousTitre}>À l'ouverture d'un ticket, la grille montre</div>
-              <div style={st.rang}>
-                <Btn variant={reglages.ouverture === 'tout' ? 'primary' : 'ghost'} onClick={() => regler({ ouverture: null })} style={st.btnChoix}>Tous les produits</Btn>
-                <Btn variant={reglages.ouverture === 'categorie' ? 'primary' : 'ghost'} onClick={() => regler({ ouverture: 'categorie' })} style={st.btnChoix}>La première catégorie</Btn>
-              </div>
-              <p style={st.aide}>Avec une grande carte, ouvrir sur la première catégorie évite de faire défiler toute la liste.</p>
+      <section className="bandeau" data-reglage-ancre={section}>
+        {section === 'categories' && (
+          <SectionCategories
+            rangement={rangement}
+            aucuneMaison={aucuneMaison}
+            ecrire={ecrire}
+            idReel={idReel}
+            categoriesReelles={categoriesReelles}
+            etablissementId={etablissementId}
+          />
+        )}
+        {section === 'produits' && (
+          <SectionProduits
+            rangement={rangement}
+            boutons={boutons}
+            ecrire={ecrire}
+            idReel={idReel}
+            etablissementId={etablissementId}
+          />
+        )}
+        {section === 'modes' && <SectionModes reglages={reglages} regler={regler} />}
+        {section === 'cuissons' && (
+          <SectionListe
+            titre="Cuissons"
+            aide="Proposées sur la fiche d'une ligne, au moment de la commande."
+            label="Nouvelle cuisson"
+            valeurs={reglages.cuissons}
+            perso={reglages.perso.cuissons}
+            min={1}
+            onChange={(liste) => regler({ cuissons: liste })}
+            onDefaut={() => regler({ cuissons: null })}
+          />
+        )}
+        {section === 'sans' && (
+          <SectionListe
+            titre="« Sans » toujours proposés"
+            aide="Exemples : gluten, lactose, oignon. Les derniers saisis sont proposés ensuite."
+            label="Sans quoi ?"
+            valeurs={reglages.sans_rapides}
+            perso
+            onChange={(liste) => regler({ sans_rapides: liste })}
+          />
+        )}
+        {section === 'formules' && (
+          <SectionFormules
+            etablissementId={etablissementId}
+            formules={formules}
+            lectureEchouee={lectureFormules === 'echec'}
+            rangement={rangement}
+            reglages={reglages}
+            onChange={onChange}
+          />
+        )}
+        {section === 'paiement' && <SectionPaiement reglages={reglages} regler={regler} />}
+        {section === 'pourboires' && peutReglerPourboires(role) && (
+          <SectionPourboires reglages={reglages} regler={regler} groupes={groupes} statutGroupes={statutGroupes} />
+        )}
+        {section === 'terminal' && (
+          <SectionTerminal
+            etablissementId={etablissementId}
+            role={role}
+            config={brouillon}
+            regler={regler}
+            terminaux={terminaux}
+            lecture={lectureTerminaux}
+            onChange={onTerminauxChange}
+          />
+        )}
+        {section === 'tva' && (
+          <SectionTva rangement={rangement} reglages={reglages} regler={regler} ecrire={ecrire} idReel={idReel} role={role} />
+        )}
+        {section === 'grille' && (
+          <div style={ui.liste}>
+            <Ligne colonne titre="Taille des boutons produits" aide="La grille dense montre plus de produits par écran.">
+              <ChoixPilules
+                label="Taille des boutons produits"
+                valeur={reglages.grille}
+                options={[{ id: 'large', label: 'Grands boutons' }, { id: 'dense', label: 'Grille dense' }]}
+                onChange={(v) => regler({ grille: v === 'dense' ? 'dense' : null })}
+              />
+            </Ligne>
+            <Ligne colonne titre="À l'ouverture d'un ticket" aide="Utile avec une grande carte.">
+              <ChoixPilules
+                label="À l'ouverture d'un ticket"
+                valeur={reglages.ouverture}
+                options={[{ id: 'tout', label: 'Tous les produits' }, { id: 'categorie', label: 'Première catégorie' }]}
+                onChange={(v) => regler({ ouverture: v === 'categorie' ? 'categorie' : null })}
+              />
+            </Ligne>
+          </div>
+        )}
+        {section === 'cartes' && <SectionCartes cartes={cartes} reglages={reglages} regler={regler} />}
+        {section === 'detail' && (
+          <SectionDetail
+            etablissementId={etablissementId}
+            plats={platsDetaillables}
+            tous={tousPlats}
+            boutons={boutons}
+            onChange={onChange}
+            reglages={reglages}
+            regler={regler}
+            onPlatsChange={onPlatsChange}
+          />
+        )}
+        {section === 'no_show' && (
+          <div style={ui.liste}>
+            <Ligne
+              colonne titre="Proposer un no-show après"
+              aide="Après ce délai, une réservation sans table ouverte passe dans « Réservations sans ticket ». Vous confirmez le no-show."
+            >
+              <ChoixPilules
+                label="Proposer un no-show après"
+                valeur={reglages.delai_no_show_min}
+                options={DELAIS_NO_SHOW.map((d) => ({ id: d, label: <>{nombre(d)} <span>min</span></> }))}
+                onChange={(d) => regler({ delai_no_show_min: d === REGLAGES_DEFAUT.delai_no_show_min ? null : d })}
+              />
+            </Ligne>
+          </div>
+        )}
+        {section === 'qr' && (
+          <SectionCommandeQr
+            etablissementId={etablissementId}
+            nomEtablissement={nomEtablissement}
+            categories={categories}
+            role={role}
+          />
+        )}
+        {section === 'test' && (
+          <SectionTest
+            etablissementId={etablissementId}
+            reglages={reglages}
+            regler={regler}
+            poste={poste}
+            peutLireJournal={peutLireJournalTests}
+            onTestsVides={onTestsVides}
+            role={role}
+          />
+        )}
+      </section>
+    </div>
+  );
+}
+
+// Les seize réglages en vue, groupe par groupe ; au téléphone, un mot qui se
+// déroule (reglages.css, .caisse-sommaire).
+function Sommaire({ rangees, actif, onChange }) {
+  return (
+    <>
+      <SegmentedTabs
+        className="caisse-sommaire-replie" deroulant titre="Réglages de la caisse"
+        tabs={rangees.flatMap((g) => g.sections)} active={actif} onChange={onChange}
+      />
+      <div className="caisse-sommaire">
+        {rangees.map((g) => (
+          <div key={g.titre} role="group" aria-label={g.titre}>
+            <span aria-hidden="true">{g.titre}</span>
+            <div className="mots">
+              {g.sections.map((x) => (
+                <button key={x.id} type="button" aria-pressed={x.id === actif} onClick={() => onChange(x.id)}>
+                  <span>{x.label}</span>
+                </button>
+              ))}
             </div>
-          )}
-          {section === 'cartes' && <SectionCartes cartes={cartes} reglages={reglages} regler={regler} />}
-          {section === 'detail' && (
-            <SectionDetail
-              etablissementId={etablissementId}
-              plats={platsDetaillables}
-              tous={tousPlats}
-              boutons={boutons}
-              onChange={onChange}
-              reglages={reglages}
-              regler={regler}
-              onPlatsChange={onPlatsChange}
-            />
-          )}
-          {section === 'no_show' && (
-            <div style={st.bloc}>
-              <div style={st.sousTitre}>Proposer une réservation en no-show après</div>
-              <div style={st.rang}>
-                {DELAIS_NO_SHOW.map((d) => (
-                  <Btn
-                    key={d}
-                    variant={reglages.delai_no_show_min === d ? 'primary' : 'ghost'}
-                    onClick={() => regler({ delai_no_show_min: d === REGLAGES_DEFAUT.delai_no_show_min ? null : d })}
-                    style={st.btnChoix}
-                  >
-                    <span style={st.num}>{d}</span> <span>min</span>
-                  </Btn>
-                ))}
-              </div>
-              <p style={st.aide}>
-                Passé ce délai après l'heure réservée, une réservation confirmée sans table ouverte apparaît dans « Réservations sans ticket ». La caisse ne marque jamais un no-show seule : un tap le confirme.
-              </p>
-            </div>
-          )}
-          {section === 'qr' && (
-            <SectionCommandeQr
-              etablissementId={etablissementId}
-              nomEtablissement={nomEtablissement}
-              categories={categories}
-              role={role}
-            />
-          )}
-          {section === 'test' && (
-            <SectionTest
-              etablissementId={etablissementId}
-              reglages={reglages}
-              regler={regler}
-              poste={poste}
-              peutLireJournal={peutLireJournalTests}
-              onTestsVides={onTestsVides}
-              role={role}
-            />
-          )}
-        </div>
+          </div>
+        ))}
       </div>
+    </>
+  );
+}
+
+// Un texte à ajouter à une liste : le champ, puis son geste.
+function Ajout({ label, max = 40, valeur, onValeur, onAjouter }) {
+  return (
+    <div style={st.ajout}>
+      <input
+        type="text" value={valeur} maxLength={max} aria-label={label} placeholder={label}
+        onChange={(e) => onValeur(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') onAjouter(); }}
+        style={{ ...fst.champ, flex: '1 1 200px' }}
+      />
+      <Btn onClick={onAjouter} disabled={!valeur.trim()}>Ajouter</Btn>
+    </div>
   );
 }
 
@@ -318,6 +385,9 @@ function SectionCategories({ rangement, aucuneMaison, ecrire, idReel, categories
   const [nouveau, setNouveau] = React.useState('');
   const [editee, setEditee] = React.useState(null); // id de la catégorie ouverte
   const liste = rangement.categories.filter((c) => !estCategorieVirtuelle(c.id));
+  const ouverte = liste.find((c) => c.id === editee) || null;
+  // La colonne des pictos n'existe que si une catégorie en porte un.
+  const habillees = liste.some((c) => c.couleur || pictoParId(c.picto));
 
   async function ajouter() {
     const nom = nouveau.trim().slice(0, 40);
@@ -344,116 +414,111 @@ function SectionCategories({ rangement, aucuneMaison, ecrire, idReel, categories
   }
 
   return (
-    <div style={st.bloc}>
-      {aucuneMaison && (
-        <p style={st.aide}>La caisse utilise les catégories proposées. Elles deviennent les vôtres au premier changement.</p>
-      )}
+    <>
+      <p className="phrase">
+        {aucuneMaison && <><span>Catégories proposées. Modifiez-les pour créer les vôtres.</span>{' '}</>}
+        <span>Une catégorie désactivée quitte les onglets. Ses produits restent dans la recherche.</span>
+      </p>
       <ListeTriable
         items={liste}
         cle={(c) => c.id}
         onOrdonner={ordonner}
         rendu={(c) => {
           const picto = pictoParId(c.picto);
-          return editee === c.id ? (
-            <EditeurCategorie
-              categorie={c}
-              vide={c.articles.length === 0}
-              onEnregistrer={(valeurs) => ecrire(async () => {
-                const id = await idReel(c);
-                if (!id) return {};
-                const r = await caisse.majCategorie(id, valeurs);
-                if (!r.error) setEditee(null);
-                return r;
-              })}
-              onSupprimer={() => ecrire(async () => {
-                const id = await idReel(c);
-                if (!id) return {};
-                setEditee(null);
-                return caisse.supprimerCategorie(id);
-              })}
-              onFermer={() => setEditee(null)}
-            />
-          ) : (
-            <div style={st.ligneCat}>
-              <span style={{ ...st.pastilleCat, ...(c.couleur ? { background: `var(--caisse-${c.couleur})` } : null) }} data-cadre="" aria-hidden="true">
-                {picto && <picto.Icone size={16} strokeWidth={1.75} />}
-              </span>
-              <span style={st.nomCat}>
-                <span data-no-translate style={c.actif === false ? st.masquee : null}>{c.nom}</span>
-                <span style={st.compte}>
-                  <span style={st.num}>{c.articles.length}</span> <span>{c.articles.length > 1 ? 'produits' : 'produit'}</span>
-                  {c.actif === false && <>{', '}<span>masquée</span></>}
+          const masquee = c.actif === false;
+          return (
+            <div className="rangee" style={st.ligne}>
+              {habillees && (
+                <span style={{ ...st.pastilleCat, ...(c.couleur ? { background: `var(--caisse-${c.couleur})` } : null) }} data-cadre="" aria-hidden="true">
+                  {picto && <picto.Icone size={18} strokeWidth={1.75} />}
+                </span>
+              )}
+              <span className="rangee-corps">
+                <span className="rangee-titre" data-no-translate="" style={masquee ? st.masquee : null}>{c.nom}</span>
+                <span className="rangee-detail">
+                  {nombre(c.articles.length)} <span>{c.articles.length > 1 ? 'produits' : 'produit'}</span>
+                  {masquee && <>{', '}<span>masquée</span></>}
                   {c.poste && POSTES.some((p) => p.id === c.poste) && <>{', '}<span>{POSTES.find((p) => p.id === c.poste).phrase}</span></>}
                 </span>
               </span>
-              <Btn variant="ghost" onClick={() => setEditee(c.id)} style={st.btn44}>Modifier</Btn>
-              <Btn
-                variant="ghost"
-                onClick={() => ecrire(async () => {
+              <Btn onClick={() => setEditee(c.id)}>Modifier</Btn>
+              <Interrupteur
+                checked={!masquee} label="Affichée à la caisse"
+                onChange={() => ecrire(async () => {
                   const id = await idReel(c);
-                  return id ? caisse.majCategorie(id, { actif: c.actif === false }) : {};
+                  return id ? caisse.majCategorie(id, { actif: masquee }) : {};
                 })}
-                style={st.btn44}
-              >
-                {c.actif === false ? 'Afficher' : 'Masquer'}
-              </Btn>
+              />
             </div>
           );
         }}
       />
-      <div style={st.rang}>
-        <Input value={nouveau} onChange={(e) => setNouveau(e.target.value.slice(0, 40))} placeholder="Nouvelle catégorie" style={st.champ} />
-        <Btn variant="primary" onClick={ajouter} style={st.btn44}>Ajouter</Btn>
-      </div>
-      <p style={st.aide}>Une catégorie masquée disparaît des onglets ; ses produits restent trouvables par la recherche.</p>
-    </div>
+      <Ajout label="Nouvelle catégorie" valeur={nouveau} onValeur={setNouveau} onAjouter={ajouter} />
+
+      {ouverte && (
+        <FenetreCategorie
+          categorie={ouverte}
+          vide={ouverte.articles.length === 0}
+          onEnregistrer={(valeurs) => ecrire(async () => {
+            const id = await idReel(ouverte);
+            if (!id) return {};
+            const r = await caisse.majCategorie(id, valeurs);
+            if (!r.error) setEditee(null);
+            return r;
+          })}
+          onSupprimer={() => ecrire(async () => {
+            const id = await idReel(ouverte);
+            if (!id) return {};
+            setEditee(null);
+            return caisse.supprimerCategorie(id);
+          })}
+          onFermer={() => setEditee(null)}
+        />
+      )}
+    </>
   );
 }
 
-function EditeurCategorie({ categorie, vide, onEnregistrer, onSupprimer, onFermer }) {
+function FenetreCategorie({ categorie, vide, onEnregistrer, onSupprimer, onFermer }) {
   const [nom, setNom] = React.useState(categorie.nom);
   const [couleur, setCouleur] = React.useState(categorie.couleur || null);
   const [picto, setPicto] = React.useState(categorie.picto || null);
   const [poste, setPoste] = React.useState(categorie.poste || null);
   return (
-    <div style={st.editeur}>
-      <Input value={nom} onChange={(e) => setNom(e.target.value.slice(0, 40))} placeholder="Nom de la catégorie" style={st.champ} />
-      <div style={st.sousTitre}>Couleur des boutons de la catégorie</div>
-      <ChoixCouleur valeur={couleur} onChange={setCouleur} />
-      <div style={st.sousTitre}>Pictogramme</div>
-      <ChoixPicto valeur={picto} onChange={setPicto} />
+    <Fenetre
+      id="caisse-categorie" titre={categorie.nom} largeur={620} onClose={onFermer}
+      pied={(
+        <>
+          {vide && <Btn variant="danger" style={{ marginRight: 'auto' }} onClick={onSupprimer}>Supprimer</Btn>}
+          <Btn onClick={onFermer}>Annuler</Btn>
+          <Btn variant="primary" disabled={!nom.trim()} onClick={() => onEnregistrer({ nom: nom.trim(), couleur, picto, poste })}>Enregistrer</Btn>
+        </>
+      )}
+    >
+      <label style={fst.section}>
+        <span style={fst.label}>Nom de la catégorie</span>
+        <input type="text" value={nom} maxLength={40} onChange={(e) => setNom(e.target.value)} style={fst.champ} />
+        {!vide && <span style={fst.remarque}>Une catégorie se supprime une fois vidée de ses produits.</span>}
+      </label>
+      <div style={fst.section}>
+        <span style={fst.label}>Couleur des boutons de la catégorie</span>
+        <ChoixCouleur valeur={couleur} onChange={setCouleur} />
+      </div>
+      <div style={fst.section}>
+        <span style={fst.label}>Pictogramme</span>
+        <ChoixPicto valeur={picto} onChange={setPicto} />
+      </div>
       {/* Poste en cuisine (lot L4) : le KDS montre les plats de la catégorie
           dans l'onglet de ce poste. Sans poste, ils restent dans « Tous ». */}
-      <div style={st.sousTitre}>Poste en cuisine</div>
-      <div style={st.rang} role="group" aria-label="Poste en cuisine" data-poste-categorie="">
-        {[{ id: null, label: 'Aucun' }, ...POSTES].map((p) => (
-          <Btn
-            key={p.id || 'aucun'}
-            variant={poste === p.id ? 'primary' : 'ghost'}
-            onClick={() => setPoste(p.id)}
-            style={st.btn44}
-          >
-            {p.label}
-          </Btn>
-        ))}
+      <div style={fst.section} data-poste-categorie="">
+        <span style={fst.label}>Poste en cuisine</span>
+        <ChoixPilules
+          label="Poste en cuisine" valeur={poste} onChange={setPoste}
+          options={[{ id: null, label: 'Aucun' }, ...POSTES.map((p) => ({ id: p.id, label: p.label }))]}
+        />
+        <span style={fst.remarque}>Au KDS, chaque poste ne voit que les plats de ses catégories.</span>
       </div>
-      <p style={st.aide}>Au KDS, chaque poste ne voit que les plats de ses catégories.</p>
-      <div style={{ ...st.rang, justifyContent: 'space-between', marginTop: 6 }}>
-        {vide
-          ? <Btn variant="danger" onClick={onSupprimer} style={st.btn44}>Supprimer</Btn>
-          : <span style={st.aide}>Une catégorie se supprime une fois vidée de ses produits.</span>}
-        <span style={st.rang}>
-          <Btn variant="ghost" onClick={onFermer} style={st.btn44}>Annuler</Btn>
-          <Btn
-            variant="primary"
-            onClick={() => { const n = nom.trim(); if (n) onEnregistrer({ nom: n, couleur, picto, poste }); }}
-            style={st.btn44}
-          >
-            Enregistrer
-          </Btn>
-        </span>
-      </div>
-    </div>
+    </Fenetre>
   );
 }
 
@@ -491,47 +556,38 @@ function SectionProduits({ rangement, boutons, ecrire, idReel, etablissementId }
   const rang = (a) => (
     <label style={st.produit}>
       <input type="checkbox" checked={choisis.includes(a.id)} onChange={() => basculer(a.id)} style={st.case} />
-      <span data-no-translate style={st.produitNom}>{a.nom}</span>
+      <span data-no-translate="">{a.nom}</span>
     </label>
   );
 
   return (
-    <div style={st.bloc}>
-      <SegmentedTabs
-        className="caisse-onglets"
-        tabs={avecProduits.map((c) => ({
-          id: c.id,
-          label: <><span data-no-translate>{c.nom}</span> <span style={st.num}>{c.articles.length}</span></>,
-        }))}
-        active={actif}
-        onChange={(id) => { setFiltre(id); setChoisis([]); }}
-        retourLigne
-      />
-      <div style={st.rang}>
-        <Input data-saisie-libre="" value={recherche} onChange={(e) => setRecherche(e.target.value)} placeholder="Chercher un produit" style={st.champ} />
-        <Btn
-          variant="ghost"
-          onClick={() => setChoisis(tousChoisis ? [] : produits.map((a) => a.id))}
-          style={st.btn44}
-        >
-          {tousChoisis ? 'Tout décocher' : 'Tout cocher'}
-        </Btn>
+    <>
+      <div className="pile-tete">
+        <SegmentedTabs
+          tabs={avecProduits.map((c) => ({
+            id: c.id,
+            label: <><span data-no-translate="">{c.nom}</span> {nombre(c.articles.length)}</>,
+          }))}
+          active={actif}
+          onChange={(id) => { setFiltre(id); setChoisis([]); }}
+        />
+        <ChampRecherche value={recherche} onChange={setRecherche} placeholder="Chercher un produit" libelle="Chercher un produit" style={{ flex: '1 1 200px' }} />
+        <Btn onClick={() => setChoisis(tousChoisis ? [] : produits.map((a) => a.id))}>{tousChoisis ? 'Tout décocher' : 'Tout cocher'}</Btn>
       </div>
 
-      {choisis.length > 0 && (
-        <div style={st.barreRanger} data-cadre="">
-          <div style={st.sousTitre}><span style={st.num}>{choisis.length}</span> <span>{choisis.length > 1 ? 'produits choisis, à ranger dans :' : 'produit choisi, à ranger dans :'}</span></div>
-          <div style={st.rang}>
-            {cibles.map((c) => (
-              <Btn key={c.id} variant="primary" onClick={() => ranger(c)} style={st.btn44}>
-                <span data-no-translate>{c.nom}</span>
-              </Btn>
-            ))}
-          </div>
+      {choisis.length > 0 ? (
+        <div className="bandeau-geste" role="group" aria-label="Ranger dans une catégorie">
+          <span>{nombre(choisis.length)} <span>{choisis.length > 1 ? 'produits choisis, à ranger dans :' : 'produit choisi, à ranger dans :'}</span></span>
+          {cibles.map((c) => <Btn key={c.id} onClick={() => ranger(c)}><span data-no-translate="">{c.nom}</span></Btn>)}
         </div>
+      ) : (
+        <p className="phrase">
+          <span>Cochez des produits pour les ranger dans une autre catégorie.</span>
+          {triable && produits.length > 1 && <>{' '}<span>Glissez la poignée pour changer leur ordre.</span></>}
+        </p>
       )}
 
-      {!produits.length && <p style={st.aide}>Aucun produit ici.</p>}
+      {!produits.length && <p className="phrase">Aucun produit ici.</p>}
       {triable ? (
         <ListeTriable
           items={produits}
@@ -540,106 +596,77 @@ function SectionProduits({ rangement, boutons, ecrire, idReel, etablissementId }
           rendu={rang}
         />
       ) : (
-        <div style={st.listeSimple}>{produits.map((a) => <div key={a.id} style={st.rangSimple}>{rang(a)}</div>)}</div>
+        <div className="bandes">{produits.map((a) => <div key={a.id}>{rang(a)}</div>)}</div>
       )}
-      {triable && produits.length > 1 && (
-        <p style={st.aide}>Glissez la poignée pour changer l'ordre des produits dans cette catégorie.</p>
-      )}
-    </div>
+    </>
   );
 }
 
 // ── Modes ────────────────────────────────────────────────────────────────────
 function SectionModes({ reglages, regler }) {
   const { visibles, max, libelles } = reglages.modes;
-  const [noms, setNoms] = React.useState(libelles);
-  React.useEffect(() => { setNoms(libelles); }, [libelles]);
   const ecrireModes = (partiel) => regler({ modes: { visibles, max, libelles, ...partiel } });
   const rangs = Array.from({ length: 1 + max }, (_, i) => i + 1);
+  const nombres = (de) => Array.from({ length: MODES_SUIVRE_MAX - de + 1 }, (_, i) => ({ id: de + i, label: nombre(de + i) }));
 
   return (
-    <div style={st.bloc}>
-      <div style={st.sousTitre}>Modes « à suivre » toujours affichés</div>
-      <div style={st.rang}>
-        <Btn variant="ghost" onClick={() => ecrireModes({ visibles: Math.max(0, visibles - 1) })} style={st.btn44} ariaLabel="Un mode de moins">-1</Btn>
-        <span style={st.grandNombre}>{visibles}</span>
-        <Btn variant="ghost" onClick={() => ecrireModes({ visibles: Math.min(MODES_SUIVRE_MAX, visibles + 1), max: Math.max(max, Math.min(MODES_SUIVRE_MAX, visibles + 1)) })} style={st.btn44} ariaLabel="Un mode de plus">+1</Btn>
-      </div>
-      <div style={st.sousTitre}>Jusqu'où le « + » peut ouvrir des modes en service</div>
-      <div style={st.rang}>
-        <Btn variant="ghost" onClick={() => ecrireModes({ max: Math.max(visibles, max - 1) })} style={st.btn44} ariaLabel="Un mode de moins au plus">-1</Btn>
-        <span style={st.grandNombre}>{max}</span>
-        <Btn variant="ghost" onClick={() => ecrireModes({ max: Math.min(MODES_SUIVRE_MAX, max + 1) })} style={st.btn44} ariaLabel="Un mode de plus au plus">+1</Btn>
-      </div>
-      <p style={st.aide}>
-        {max > visibles
-          ? 'Le « + » de la barre de modes ouvre les modes suivants, un par un.'
+    <div style={ui.liste}>
+      <Ligne colonne titre="Modes « à suivre » affichés" aide="Toujours visibles dans la commande, avec « En direct ».">
+        <ChoixPilules
+          label="Modes « à suivre » affichés" valeur={visibles} options={nombres(0)}
+          onChange={(n) => ecrireModes({ visibles: n, max: Math.max(max, n) })}
+        />
+      </Ligne>
+      <Ligne
+        colonne titre="Jusqu'où va le « + »"
+        aide={max > visibles
+          ? 'Le « + » affiche les modes suivants, un par un.'
           : 'Sans « + » : la barre montre toujours les mêmes modes.'}
-      </p>
-      <div style={st.sousTitre}>Nom de chaque mode</div>
-      {rangs.map((s) => {
-        const valeur = noms[s - 1] || '';
-        const change = valeur.trim() !== (libelles[s - 1] || '');
-        return (
-          <div key={s} style={st.rang}>
-            <Input
-              value={valeur}
-              onChange={(e) => { const suite = [...noms]; while (suite.length < s) suite.push(''); suite[s - 1] = e.target.value.slice(0, 24); setNoms(suite); }}
-              placeholder={libelleModeDefaut(s)}
-              style={st.champ}
+      >
+        <ChoixPilules label="Jusqu'où va le « + »" valeur={max} options={nombres(visibles)} onChange={(n) => ecrireModes({ max: n })} />
+      </Ligne>
+      <Ligne colonne titre="Nom de chaque mode" aide="Nom vide : le nom proposé est repris.">
+        <div style={st.champs}>
+          {rangs.map((s) => (
+            <NomDeMode
+              key={s} rang={s} valeur={libelles[s - 1] || ''}
+              onRenommer={(nom) => ecrireModes({ libelles: rangs.map((r) => (r === s ? nom : libelles[r - 1] || '')) })}
             />
-            <Btn
-              variant={change ? 'primary' : 'ghost'}
-              disabled={!change}
-              onClick={() => { const suite = rangs.map((r) => (noms[r - 1] || '').trim()); ecrireModes({ libelles: suite }); }}
-              style={st.btn44}
-            >
-              Renommer
-            </Btn>
-          </div>
-        );
-      })}
-      <p style={st.aide}>Un nom vide reprend le nom proposé. Les modes ne changent rien en cuisine : le bon part quand on l'envoie ou qu'on réclame la suite.</p>
+          ))}
+        </div>
+      </Ligne>
     </div>
   );
 }
 
-// ── Liste de textes (cuissons, « sans » rapides) ─────────────────────────────
-function SectionListe({ titre, aide, valeurs, perso, videPermis = false, placeholder, onChange, onDefaut }) {
-  const [nouveau, setNouveau] = React.useState('');
-  function ajouter() {
-    const v = nouveau.trim().slice(0, 30);
-    if (!v || valeurs.includes(v)) { setNouveau(''); return; }
-    onChange([...valeurs, v]);
-    setNouveau('');
-  }
+// Le nom s'enregistre quand on quitte le champ, ou à Entrée.
+function NomDeMode({ rang, valeur, onRenommer }) {
+  const [nom, setNom] = React.useState(valeur);
+  React.useEffect(() => { setNom(valeur); }, [valeur]);
+  const garder = () => { const n = nom.trim(); setNom(n); if (n !== valeur) onRenommer(n); };
   return (
-    <div style={st.bloc}>
-      <div style={st.sousTitre}>{titre}</div>
-      {!valeurs.length && <p style={st.aide}>Aucun pour l'instant.</p>}
-      <div style={st.listeSimple}>
-        {valeurs.map((v) => (
-          <div key={v} style={st.rangSimple}>
-            <span style={st.produitNom}>{perso ? <span data-no-translate>{v}</span> : v}</span>
-            <Btn
-              variant="ghost"
-              disabled={!videPermis && valeurs.length <= 1}
-              onClick={() => onChange(valeurs.filter((x) => x !== v))}
-              style={st.btn44}
-            >
-              Retirer
-            </Btn>
-          </div>
-        ))}
-      </div>
-      <div style={st.rang}>
-        <Input value={nouveau} onChange={(e) => setNouveau(e.target.value)} placeholder={placeholder} style={st.champ} />
-        <Btn variant="primary" onClick={ajouter} style={st.btn44}>Ajouter</Btn>
-      </div>
-      {aide && <p style={st.aide}>{aide}</p>}
-      {onDefaut && perso && (
-        <div><Btn variant="ghost" onClick={onDefaut} style={st.btn44}>Revenir à la liste proposée</Btn></div>
-      )}
+    <label style={fst.section}>
+      <span style={fst.label}>{libelleModeDefaut(rang)}</span>
+      <input
+        type="text" value={nom} maxLength={24} placeholder={libelleModeDefaut(rang)}
+        onChange={(e) => setNom(e.target.value)} onBlur={garder}
+        onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} style={fst.champ}
+      />
+    </label>
+  );
+}
+
+// ── Liste de textes (cuissons, « sans » rapides) ─────────────────────────────
+function SectionListe({ titre, aide, label, valeurs, perso, min = 0, onChange, onDefaut }) {
+  return (
+    <div style={ui.liste}>
+      <Ligne colonne titre={titre} aide={aide}>
+        <ListeTextes
+          label={label} placeholder={label} valeurs={valeurs} propres={Boolean(perso)} min={min} max={24} maxLen={30}
+          vide="Aucun pour l'instant." onChange={onChange}
+        />
+        {onDefaut && perso && <div className="regl-gestes"><Btn onClick={onDefaut}>Revenir à la liste proposée</Btn></div>}
+      </Ligne>
     </div>
   );
 }
@@ -668,41 +695,35 @@ function SectionCartes({ cartes, reglages, regler }) {
   // Les cartes des boissons (Carte des boissons, cartes.genre) dans leur
   // groupe, sous les cartes de mets ; un seul réglage pour les deux.
   const groupes = [
-    { titre: null, liste: cartes.filter((c) => c.genre !== 'boissons') },
-    { titre: 'Cartes des boissons', liste: cartes.filter((c) => c.genre === 'boissons') },
+    { titre: 'Cartes des plats', liste: cartes.filter((c) => c.genre !== 'boissons') },
+    { titre: 'Cartes des boissons', boissons: true, liste: cartes.filter((c) => c.genre === 'boissons') },
   ].filter((g) => g.liste.length);
 
   return (
-    <div style={st.bloc}>
-      <div style={st.sousTitre}>Cartes qui alimentent la caisse</div>
-      {!cartes.length && <p style={st.aide}>Aucune carte active dans cette maison : tous les plats actifs sont en vente.</p>}
-      {groupes.map((g) => (
-        <React.Fragment key={g.titre || 'mets'}>
-          {g.titre && <div style={st.sousTitre} data-caisse-cartes-boissons="">{g.titre}</div>}
-          <div style={st.listeSimple}>
+    <div style={ui.liste}>
+      {!cartes.length && <p className="phrase">Aucune carte active dans cette maison : tous les plats actifs sont en vente.</p>}
+      {groupes.map((g, i) => (
+        <Ligne
+          key={g.titre} colonne titre={g.titre}
+          aide={i > 0 ? null : (restreint
+            ? "Une nouvelle carte se vend une fois cochée ici. Les tickets ouverts ne changent pas."
+            : 'Toutes les cartes actives sont en vente. Décochez une carte pour la retirer.')}
+        >
+          <div className="cases" data-caisse-cartes-boissons={g.boissons ? '' : undefined}>
             {g.liste.map((c) => (
-              <div key={c.id} style={st.rangSimple}>
-                <label style={st.produit}>
-                  <input type="checkbox" checked={cochee(c.id)} onChange={() => basculer(c.id)} style={st.case} />
-                  <span style={st.produitNom} data-no-translate>{c.nom}</span>
-                </label>
-              </div>
+              <label key={c.id}>
+                <input type="checkbox" checked={cochee(c.id)} onChange={() => basculer(c.id)} />
+                <span data-no-translate="">{c.nom}</span>
+              </label>
             ))}
           </div>
-        </React.Fragment>
+        </Ligne>
       ))}
       {restreint && !choisies.length && cartes.length > 0 && (
-        <p style={st.aide}>Les cartes choisies ne sont plus actives : rien n'est en vente tant qu'aucune carte n'est cochée.</p>
+        <p className="phrase" data-ton="warning">Les cartes choisies ne sont plus actives. Cochez une carte pour vendre.</p>
       )}
-      <p style={st.aide}>
-        {restreint
-          ? 'Une carte créée plus tard ne vendra qu\'une fois cochée ici. Les tickets ouverts gardent leurs lignes.'
-          : 'Toutes les cartes actives vendent, celles créées plus tard aussi. Décochez une carte pour la retirer de la caisse.'}
-      </p>
-      <p style={st.aide}>Une carte archivée ou cachée ne vend jamais.</p>
-      {restreint && (
-        <div><Btn variant="ghost" onClick={() => regler({ cartes_ids: null })} style={st.btn44}>Remettre toutes les cartes en vente</Btn></div>
-      )}
+      <p className="phrase">Une carte archivée ou cachée ne vend jamais.</p>
+      {restreint && <div className="regl-gestes"><Btn onClick={() => regler({ cartes_ids: null })}>Remettre toutes les cartes en vente</Btn></div>}
     </div>
   );
 }
@@ -797,46 +818,39 @@ function SectionDetail({ etablissementId, plats, tous, boutons, reglages, regler
   }
 
   return (
-    <div style={st.bloc}>
-      <div style={st.sousTitre}>Plats vendus recette par recette</div>
-      <p style={st.aide}>
-        La caisse montre un produit par recette à la place du plat entier. La carte ne change pas.
+    <>
+      <p className="phrase">
+        <span>Activez un plat pour vendre ses recettes séparément en caisse.</span>{' '}
+        <span>Les produits sont créés sans prix. Ajoutez-le ensuite.</span>
       </p>
-      {lecture === 'echec' && <p style={st.aide}>Les recettes n'ont pas pu être lues. Rouvrez cette section pour réessayer.</p>}
-      {!plats.length && <p style={st.aide}>Aucun plat en vente ne regroupe plusieurs recettes.</p>}
-      <div style={st.listeSimple}>
+      {lecture === 'echec' && <p className="phrase" data-ton="danger">Les recettes n'ont pas pu être lues. Rouvrez cette section pour réessayer.</p>}
+      <GroupeListe titre="Plats vendus recette par recette">
+        {!plats.length && <p>Aucun plat en vente ne regroupe plusieurs recettes.</p>}
         {plats.map((p) => {
           const detaille = Boolean(regle[p.id]);
           const recettes = recettesDuPlat(p);
           const manquantes = detaille ? recettesSansPlat(p, regle[p.id], tous).length : 0;
           const liste = noms ? recettes.map((rid) => noms.get(rid)).filter(Boolean).join(', ') : '';
           return (
-            <div key={p.id} style={st.rangSimple} data-caisse-detail={p.id}>
-              <label style={st.produit}>
-                <input
-                  type="checkbox" checked={detaille} disabled={Boolean(enCours) || (!detaille && lecture !== 'lue')}
-                  onChange={() => (detaille ? remettreEntier(p) : detailler(p))} style={st.case}
-                />
-                <span style={st.detailTexte}>
-                  <span style={st.produitNom} data-no-translate>{p.nom}</span>
-                  <span style={st.detailRecettes}>
-                    <span style={st.num}>{recettes.length}</span> <span>recettes</span>
-                    {liste && <>{' · '}<span data-no-translate>{liste}</span></>}
-                  </span>
+            <Rangee
+              key={p.id} brut titre={p.nom} data-caisse-detail={p.id}
+              detail={<>{nombre(recettes.length)} <span>recettes</span>{liste && <> <span>:</span> <span data-no-translate="">{liste}</span></>}</>}
+              geste={(
+                <span className="rangee-gestes">
+                  {detaille && manquantes > 0 && <Btn onClick={() => detailler(p)} disabled={Boolean(enCours) || lecture !== 'lue'}>Compléter</Btn>}
+                  <Interrupteur
+                    checked={detaille} label="Vendre recette par recette"
+                    disabled={Boolean(enCours) || (!detaille && lecture !== 'lue')}
+                    onChange={() => (detaille ? remettreEntier(p) : detailler(p))}
+                  />
                 </span>
-              </label>
-              {detaille && manquantes > 0 && (
-                <Btn variant="ghost" onClick={() => detailler(p)} disabled={Boolean(enCours) || lecture !== 'lue'} style={st.btn44}>
-                  Compléter
-                </Btn>
               )}
-            </div>
+            />
           );
         })}
-      </div>
-      {enCours && <p style={st.aide} role="status">Création des produits…</p>}
-      <p style={st.aide}>Chaque produit est créé sans prix, avec sa seule recette : la cuisine, la mise en place et les rapports le lisent comme un plat.</p>
-    </div>
+      </GroupeListe>
+      {enCours && <p className="phrase" role="status">Création des produits…</p>}
+    </>
   );
 }
 
@@ -893,33 +907,25 @@ function BlocFormation({ etablissementId, role, onChange }) {
   }
 
   const depuis = formation ? zurichDateHeure(formation.depuis) : null;
+  const aide = erreur || (formation === undefined ? 'Chargement…' : formation ? (
+    <>
+      <span>La maison est en formation depuis le</span> {nombre(depuis.date)}
+      {formation.par_nom && <>{' '}<span>(</span><span data-no-translate="">{formation.par_nom}</span><span>)</span></>}.
+      {' '}<span>Exercice sur tous les postes. Les tickets ne comptent pas et s&apos;effacent en 24 heures.</span>
+      {' '}<span>Numéro de TVA, coordonnées et clôture ne sont pas demandés.</span>
+    </>
+  ) : "Pour apprendre la caisse à côté de l'ancien système, avant le vrai démarrage : tous les postes vendent pour s'exercer et rien ne compte dans les chiffres.");
   return (
-    <div style={st.bloc} data-caisse-formation={formation ? 'oui' : 'non'}>
-      <div style={st.sousTitre}>Formation de la maison</div>
-      {erreur && <p style={st.aide}>{erreur}</p>}
-      {formation === undefined && !erreur && <p style={st.aide}>Chargement…</p>}
-      {formation && (
-        <p style={st.aide}>
-          <span>La maison est en formation depuis le</span> <span style={st.num}>{depuis.date}</span>
-          {formation.par_nom && <>{' '}<span>(</span><span data-no-translate>{formation.par_nom}</span><span>)</span></>}.
-          {' '}<span>Sur tous les postes, chaque ticket est un exercice : il ne compte dans aucun chiffre et s'efface au bout de 24 heures.</span>
-          {' '}<span>Ni le numéro de TVA ni les coordonnées de la maison ne sont demandés, et le rappel de clôture ne s'affiche pas.</span>
-        </p>
-      )}
-      {formation === null && (
-        <p style={st.aide}>
-          Pour apprendre la caisse à côté de l'ancien système, avant le vrai démarrage : tous les postes vendent pour s'exercer et rien ne compte dans les chiffres.
-        </p>
-      )}
-      {formation !== undefined && !erreur && (peutRegler ? (
-        <div>
-          {formation
-            ? <Btn variant="danger" disabled={enCours} onClick={() => regler(false)} style={st.btn44}>Terminer la formation</Btn>
-            : <Btn variant="primary" disabled={enCours} onClick={() => regler(true)} style={st.btn44}>Mettre la maison en formation</Btn>}
-        </div>
-      ) : (
-        <p style={st.aide}>Le consultant ouvre et termine la formation.</p>
-      ))}
+    <div data-caisse-formation={formation ? 'oui' : 'non'}>
+      <Ligne titre="Formation de la maison" aide={aide}>
+        {formation !== undefined && !erreur && (peutRegler ? (
+          formation
+            ? <Btn variant="danger" disabled={enCours} onClick={() => regler(false)}>Terminer la formation</Btn>
+            : <Btn disabled={enCours} onClick={() => regler(true)}>Commencer la formation</Btn>
+        ) : (
+          <span style={st.texteDoux}>Réservé au consultant</span>
+        ))}
+      </Ligne>
     </div>
   );
 }
@@ -954,56 +960,54 @@ function SectionTest({ etablissementId, reglages, regler, poste, peutLireJournal
   }
 
   return (
-    <div style={st.bloc}>
-      <BlocFormation etablissementId={etablissementId} role={role} onChange={() => { onTestsVides?.(); lireJournal(); }} />
-      <div style={st.sousTitre}>Mode test d'un poste</div>
-      <p style={st.aide}>Un poste passe en mode test depuis la caisse, par le menu « Plus ».</p>
-      <div style={st.sousTitre}>Envoyer les tests en cuisine</div>
-      <div style={st.rang}>
-        <Btn variant={reglages.tests_en_cuisine ? 'ghost' : 'primary'} onClick={() => regler({ tests_en_cuisine: null })} style={st.btnChoix}>Non, rien en cuisine</Btn>
-        <Btn variant={reglages.tests_en_cuisine ? 'primary' : 'ghost'} onClick={() => regler({ tests_en_cuisine: true })} style={st.btnChoix}>Oui, avec TEST en tête du bon</Btn>
+    <>
+      <div style={ui.liste}>
+        <BlocFormation etablissementId={etablissementId} role={role} onChange={() => { onTestsVides?.(); lireJournal(); }} />
+        <Ligne
+          titre="Envoyer les tests en cuisine"
+          aide="Les bons portent la mention TEST. Un poste passe en mode test depuis la caisse, menu « Plus »."
+        >
+          <Interrupteur
+            checked={Boolean(reglages.tests_en_cuisine)} label="Envoyer les tests en cuisine"
+            onChange={() => regler({ tests_en_cuisine: reglages.tests_en_cuisine ? null : true })}
+          />
+        </Ligne>
+        <Ligne
+          titre="Tickets de test"
+          aide="Supprime les tickets de test de tous les postes. Les vrais tickets sont gardés."
+        >
+          <Btn variant="danger" disabled={enCours} onClick={vider}>Vider les tickets de test</Btn>
+        </Ligne>
       </div>
-      <p style={st.aide}>
-        Par défaut, un ticket de test ne part pas en cuisine. Activez l'envoi pour former aussi la cuisine : chaque bon porte alors TEST devant le nom de la table.
-      </p>
-
-      <div style={st.sousTitre}>Tickets de test</div>
-      <p style={st.aide}>
-        Les tickets de test ne comptent dans aucun chiffre et s'effacent seuls au bout de 24 heures. Les vider ici supprime ceux de toute la maison, sur tous les postes ; les vrais tickets ne sont jamais touchés.
-      </p>
-      <div><Btn variant="danger" disabled={enCours} onClick={vider} style={st.btn44}>Vider les tickets de test</Btn></div>
 
       {peutLireJournal && (
-        <>
-          <div style={st.sousTitre}>Journal du mode test</div>
-          {journal && !journal.length && <p style={st.aide}>Le mode test n'a pas encore servi dans cette maison.</p>}
-          <div style={st.listeSimple} data-caisse-journal-tests="">
-            {(journal || []).map((j) => {
-              const quand = zurichDateHeure(j.created_at);
-              const nomPoste = libellePoste(j.poste);
-              return (
-                <div key={j.id} style={st.rangJournal}>
-                  <span style={st.journalQuand}><span style={st.num}>{quand.date}</span> <span style={st.num}>{quand.heure}</span></span>
-                  <span style={st.journalCorps}>
-                    <span style={st.journalAction}>{ACTIONS_JOURNAL[j.action] || j.action}</span>
-                    <span style={st.journalDetail}>
-                      {j.auteur_nom ? <span data-no-translate>{j.auteur_nom}</span> : <span>Purge automatique</span>}
-                      {nomPoste && <span><span>poste</span> <span style={st.num} data-no-translate>{nomPoste}</span></span>}
-                      {!String(j.action).startsWith('formation') && (
-                        <>
-                          <span><span style={st.num}>{j.nombre}</span> <span>{Number(j.nombre) > 1 ? 'tickets de test' : 'ticket de test'}</span></span>
-                          <span><span style={st.num}>{chf(j.montant)}</span> <span>CHF</span></span>
-                        </>
-                      )}
-                    </span>
-                  </span>
-                </div>
-              );
-            })}
-          </div>
-        </>
+        <GroupeListe titre="Journal du mode test" data-caisse-journal-tests="">
+          {journal && !journal.length && <p>Le mode test n'a pas encore servi dans cette maison.</p>}
+          {(journal || []).map((j) => {
+            const quand = zurichDateHeure(j.created_at);
+            const nomPoste = libellePoste(j.poste);
+            return (
+              <Rangee
+                key={j.id} titre={ACTIONS_JOURNAL[j.action] || j.action}
+                detail={(
+                  <>
+                    {j.auteur_nom ? <span data-no-translate="">{j.auteur_nom}</span> : <span>Purge automatique</span>}
+                    {nomPoste && <>, <span>poste</span> <span data-no-translate="">{nomPoste}</span></>}
+                    {!String(j.action).startsWith('formation') && (
+                      <>
+                        , {nombre(j.nombre)} <span>{Number(j.nombre) > 1 ? 'tickets de test' : 'ticket de test'}</span>
+                        , {nombre(chf(j.montant))} <span>CHF</span>
+                      </>
+                    )}
+                  </>
+                )}
+                droite={nombre(`${quand.date} ${quand.heure}`)}
+              />
+            );
+          })}
+        </GroupeListe>
       )}
-    </div>
+    </>
   );
 }
 
@@ -1017,51 +1021,42 @@ function SectionPaiement({ reglages, regler }) {
 
   function ajouter() {
     const l = libelle.trim().slice(0, 40);
-    if (!l || moyens.some((m) => m.libelle === l)) return;
+    if (!l) return;
+    if (moyens.some((m) => m.libelle === l)) { notify('Ce moyen est déjà dans la liste.', 'warning'); return; }
+    if (moyens.length >= 8) { notify('Huit moyens de paiement au plus.', 'warning'); return; }
     ecrireMoyens([...moyens, { cle: famille, libelle: l }]);
     setLibelle('');
   }
 
   return (
-    <div style={st.bloc}>
-      <div style={st.sousTitre}>Boutons proposés à l'encaissement, dans cet ordre</div>
+    <>
+      <p className="phrase">Boutons de l&apos;encaissement. Glissez la poignée pour changer l&apos;ordre.</p>
       <ListeTriable
         items={moyens}
         cle={(m) => m.libelle}
         onOrdonner={(libelles) => ecrireMoyens(libelles.map((l) => moyens.find((m) => m.libelle === l)).filter(Boolean))}
         rendu={(m) => (
-          <div style={st.ligneCat}>
-            <span style={st.nomCat}>
-              {perso ? <span data-no-translate>{m.libelle}</span> : <span>{m.libelle}</span>}
-              <span style={st.compte}><span>Compté en :</span> <span>{LIBELLES_FAMILLES[m.cle]}</span></span>
+          <div className="rangee" style={st.ligne}>
+            <span className="rangee-corps">
+              <span className="rangee-titre" data-no-translate={perso ? '' : undefined}>{m.libelle}</span>
+              {LIBELLES_FAMILLES[m.cle] !== m.libelle && <span className="rangee-detail"><span>Compté en :</span> <span>{LIBELLES_FAMILLES[m.cle]}</span></span>}
             </span>
-            <Btn
-              variant="ghost"
-              disabled={moyens.length <= 1}
-              onClick={() => ecrireMoyens(moyens.filter((x) => x.libelle !== m.libelle))}
-              style={st.btn44}
-            >
-              Retirer
-            </Btn>
+            <Btn disabled={moyens.length <= 1} onClick={() => ecrireMoyens(moyens.filter((x) => x.libelle !== m.libelle))}>Retirer</Btn>
           </div>
         )}
       />
-      <div style={st.sousTitre}>Ajouter un moyen</div>
-      <div style={st.rang}>
-        <Input value={libelle} onChange={(e) => setLibelle(e.target.value)} placeholder="TWINT, bon cadeau, chambre..." style={st.champ} />
+      <div style={{ ...ui.liste, paddingTop: 10 }}>
+        <Ligne colonne titre="Ajouter un moyen" aide="TWINT, bon cadeau, chambre. Choisissez son classement dans la clôture.">
+          <ChoixPilules label="Compté en :" valeur={famille} options={FAMILLES_PAIEMENT.map((f) => ({ id: f, label: LIBELLES_FAMILLES[f] }))} onChange={setFamille} />
+          <Ajout label="Nom du moyen" valeur={libelle} onValeur={setLibelle} onAjouter={ajouter} />
+        </Ligne>
+        {perso && (
+          <Ligne titre="Liste proposée" aide={<span>{REGLAGES_DEFAUT.moyens_paiement.map((m) => m.libelle).join(', ')}</span>}>
+            <Btn onClick={() => regler({ moyens_paiement: null })}>Revenir à la liste proposée</Btn>
+          </Ligne>
+        )}
       </div>
-      <div style={st.rang}>
-        <span style={st.aide}>Compté en :</span>
-        {FAMILLES_PAIEMENT.map((f) => (
-          <Btn key={f} variant={famille === f ? 'primary' : 'ghost'} onClick={() => setFamille(f)} style={st.btn44}>{LIBELLES_FAMILLES[f]}</Btn>
-        ))}
-        <Btn variant="primary" onClick={ajouter} style={st.btn44}>Ajouter</Btn>
-      </div>
-      {perso && (
-        <div><Btn variant="ghost" onClick={() => regler({ moyens_paiement: null })} style={st.btn44}>Revenir à la liste proposée</Btn></div>
-      )}
-      <p style={st.aide}>{`Liste proposée : ${REGLAGES_DEFAUT.moyens_paiement.map((m) => m.libelle).join(', ')}.`}</p>
-    </div>
+    </>
   );
 }
 
@@ -1071,6 +1066,13 @@ function SectionPaiement({ reglages, regler }) {
 // chaque ligne), arrondi des espèces, fin de la journée, bascule midi et
 // soir, coordonnées imprimées sur la quittance. Rien n'est inventé : un champ
 // vide n'est pas imprimé.
+const CHAMPS_LEGAUX = [
+  { cle: 'raison_sociale', label: 'Raison sociale' },
+  { cle: 'numero_tva', label: 'Numéro de TVA', exemple: 'CHE-123.456.789 TVA' },
+  { cle: 'adresse', label: 'Rue et numéro' },
+  { cle: 'localite', label: 'Code postal et localité' },
+];
+
 function SectionTva({ rangement, reglages, regler, ecrire, idReel, role = null }) {
   const categories = rangement.categories.filter((c) => !estCategorieVirtuelle(c.id));
   const [legal, setLegal] = React.useState(reglages.legal);
@@ -1086,171 +1088,130 @@ function SectionTva({ rangement, reglages, regler, ecrire, idReel, role = null }
   });
 
   return (
-    <div style={st.bloc} data-reglages-tva="">
-      <div style={st.sousTitre}>Taux de TVA par catégorie</div>
-      <p style={st.aide}>
-        Sur place, le taux de la catégorie s'applique. Quand un ticket est marqué à emporter, seules les catégories cochées passent au taux réduit ; l'alcool reste toujours au taux normal. Le taux est figé sur chaque ligne à l'encaissement.
-      </p>
-      <div style={st.listeSimple}>
-        {categories.map((c) => (
-          <div key={c.id} style={st.rangTva} data-tva-categorie="">
-            <span style={st.produitNom} data-no-translate>{c.nom}</span>
-            <span style={st.rang}>
-              {TAUX_CATEGORIE.map((t) => (
-                <Btn
-                  key={t}
-                  variant={Number(c.taux_tva ?? 8.1) === t ? 'primary' : 'ghost'}
-                  onClick={() => majCategorie(c, { tauxTva: t })}
-                  style={st.btn44}
-                >
-                  <span style={st.num}>{String(t).replace('.', ',')}</span> <span>%</span>
-                </Btn>
-              ))}
-              <label style={st.produit}>
-                <input
-                  type="checkbox"
-                  checked={Boolean(c.emporter_reduit)}
-                  onChange={(e) => majCategorie(c, { emporterReduit: e.target.checked })}
-                  style={st.case}
-                />
-                <span style={st.aide}>Taux réduit à emporter</span>
+    <div data-reglages-tva="">
+      <div style={ui.liste}>
+        <Ligne
+          colonne titre="Coordonnées imprimées sur la quittance"
+          aide={manquesEnregistres.length > 0 ? null : 'Un champ vide ne s\'imprime pas.'}
+        >
+          {manquesEnregistres.length > 0 && (
+            <p style={{ ...encadreStyle('alerte'), margin: '0 0 16px' }} data-legal-manquant="">
+              <span>Coordonnées obligatoires pour encaisser. Il manque :</span>
+              {' '}<ListeManques manques={manquesEnregistres} />.
+            </p>
+          )}
+          <div style={st.champs}>
+            {CHAMPS_LEGAUX.map((c) => (
+              <label key={c.cle} style={fst.section}>
+                <span style={fst.label}>{c.label}</span>
+                <input type="text" value={legal[c.cle]} placeholder={c.exemple} onChange={(e) => setLegal({ ...legal, [c.cle]: e.target.value })} style={fst.champ} />
               </label>
-            </span>
+            ))}
+          </div>
+          {numeroDouteux && <p className="phrase" data-ton="danger">Numéro de TVA non valable. Format : CHE-123.456.789 TVA.</p>}
+          <div style={{ paddingTop: 14 }}>
+            <Btn
+              variant="primary"
+              disabled={!modifie}
+              onClick={() => regler({
+                legal: Object.values(legal).some((v) => String(v).trim())
+                  ? Object.fromEntries(Object.entries(legal).map(([k, v]) => [k, k === 'numero_tva' ? (normaliserNumeroTva(v) || String(v).trim()) : String(v).trim()]))
+                  : null,
+              })}
+            >
+              Enregistrer les coordonnées
+            </Btn>
+          </div>
+        </Ligne>
+      </div>
+
+      <GroupeListe titre="Taux de TVA par catégorie">
+        {categories.map((c) => (
+          <div key={c.id} className="caisse-tva" data-tva-categorie="">
+            <span className="rangee-titre" data-no-translate="">{c.nom}</span>
+            <ChoixPilules
+              label="Taux de TVA" valeur={Number(c.taux_tva ?? 8.1)}
+              options={TAUX_CATEGORIE.map((t) => ({ id: t, label: <>{nombre(String(t).replace('.', ','))} <span>%</span></> }))}
+              onChange={(t) => majCategorie(c, { tauxTva: t })}
+            />
+            <label>
+              <input type="checkbox" checked={Boolean(c.emporter_reduit)} onChange={(e) => majCategorie(c, { emporterReduit: e.target.checked })} style={st.case} />
+              <span>Taux réduit à emporter</span>
+            </label>
           </div>
         ))}
-      </div>
-      <p style={st.aide}>Un article libre, ou un produit hors de ces catégories, reste au taux normal, à emporter compris.</p>
+      </GroupeListe>
+      <p className="phrase">
+        <span>À emporter, les catégories cochées passent au taux réduit. L&apos;alcool reste au taux normal.</span>{' '}
+        <span>Les autres produits et les articles libres restent au taux normal.</span>
+      </p>
 
-      <div style={st.sousTitre}>Espèces</div>
-      <div style={st.rang}>
-        <Btn variant={reglages.arrondi_especes ? 'primary' : 'ghost'} onClick={() => regler({ arrondi_especes: null })} style={st.btnChoix}>Arrondir aux 5 centimes</Btn>
-        <Btn variant={reglages.arrondi_especes ? 'ghost' : 'primary'} onClick={() => regler({ arrondi_especes: false })} style={st.btnChoix}>Au centime</Btn>
-      </div>
-      <p style={st.aide}>L'arrondi ne porte que sur la part payée en espèces. L'écart est enregistré à part sur chaque ticket et repris dans la clôture.</p>
-
-      <div style={st.sousTitre} data-reglage-ancre="especes-sans-reseau">Encaisser en espèces sans réseau</div>
-      <div style={st.rang} data-reglage-especes-hors-ligne="">
-        <Btn variant={reglages.especes_hors_ligne ? 'ghost' : 'primary'} onClick={() => regler({ especes_hors_ligne: null })} style={st.btnChoix}>Non</Btn>
-        <Btn variant={reglages.especes_hors_ligne ? 'primary' : 'ghost'} onClick={() => regler({ especes_hors_ligne: true })} style={st.btnChoix}>Oui</Btn>
-      </div>
-      <p style={st.aide}>Sans réseau, une vente payée en espèces est gardée sur l'appareil. Elle reçoit son numéro quand le réseau revient. La carte et le bon cadeau restent refusés.</p>
-
-      <div style={st.sousTitre}>La journée de caisse finit à</div>
-      <div style={st.rang}>
-        {HEURES_FIN_JOURNEE.map((h) => (
-          <Btn key={h} variant={reglages.fin_journee === h ? 'primary' : 'ghost'} onClick={() => regler({ fin_journee: h === REGLAGES_DEFAUT.fin_journee ? null : h })} style={st.btn44}>
-            <span style={st.num}>{h}</span>
-          </Btn>
-        ))}
-      </div>
-      <p style={st.aide}>Un ticket encaissé après minuit reste sur le jour du service, jusqu'à cette heure.</p>
-
-      <div style={st.sousTitre}>Le service passe de midi à soir à</div>
-      <div style={st.rang}>
-        {HEURES_BASCULE.map((h) => (
-          <Btn key={h} variant={reglages.bascule_service === h ? 'primary' : 'ghost'} onClick={() => regler({ bascule_service: h === REGLAGES_DEFAUT.bascule_service ? null : h })} style={st.btn44}>
-            <span style={st.num}>{h}</span>
-          </Btn>
-        ))}
-      </div>
-
-      {/* All-inclusive (03.12.2026) : la maison ne remet aucune quittance,
-          l'encaissement ne demande pas les coordonnées légales. Une
-          déclaration sur la maison : le consultant seul la change. */}
-      <div style={st.sousTitre}>All-inclusive</div>
-      {role === 'consultant' ? (
-        <div style={st.rang} data-reglage-all-inclusive="">
-          <Btn variant={reglages.all_inclusive ? 'ghost' : 'primary'} onClick={() => regler({ all_inclusive: null })} style={st.btnChoix}>Non</Btn>
-          <Btn variant={reglages.all_inclusive ? 'primary' : 'ghost'} onClick={() => regler({ all_inclusive: true })} style={st.btnChoix}>Oui</Btn>
+      <div style={{ ...ui.liste, paddingTop: 10 }}>
+        <Ligne titre="Arrondir les espèces aux 5 centimes" aide="S'applique à la part payée en espèces. L'écart est repris dans la clôture.">
+          <Interrupteur
+            checked={Boolean(reglages.arrondi_especes)} label="Arrondir les espèces aux 5 centimes"
+            onChange={() => regler({ arrondi_especes: reglages.arrondi_especes ? false : null })}
+          />
+        </Ligne>
+        <div data-reglage-especes-hors-ligne="">
+          <Ligne
+            ancre="especes-sans-reseau" titre="Encaisser en espèces sans réseau"
+            aide="Sans réseau, seules les espèces sont acceptées. Le ticket reçoit son numéro au retour de la connexion."
+          >
+            <Interrupteur
+              checked={Boolean(reglages.especes_hors_ligne)} label="Encaisser en espèces sans réseau"
+              onChange={() => regler({ especes_hors_ligne: reglages.especes_hors_ligne ? null : true })}
+            />
+          </Ligne>
         </div>
-      ) : (
-        <p style={st.aide} data-reglage-all-inclusive={reglages.all_inclusive ? 'oui' : 'non'}>
-          {reglages.all_inclusive ? <span>Oui, la maison est en all-inclusive.</span> : <span>Non.</span>}
-          {' '}<span>Le consultant change ce réglage.</span>
-        </p>
-      )}
-      <p style={st.aide}>Les clients ont tout compris dans leur séjour. La caisse ne leur remet pas de quittance et ne demande pas les coordonnées légales pour encaisser.</p>
-
-      <div style={st.sousTitre}>Coordonnées imprimées sur la quittance</div>
-      <Input value={legal.raison_sociale} onChange={(e) => setLegal({ ...legal, raison_sociale: e.target.value })} placeholder="Raison sociale" style={st.champ} />
-      <Input value={legal.adresse} onChange={(e) => setLegal({ ...legal, adresse: e.target.value })} placeholder="Rue et numéro" style={st.champ} />
-      <Input value={legal.localite} onChange={(e) => setLegal({ ...legal, localite: e.target.value })} placeholder="Code postal et localité" style={st.champ} />
-      <Input value={legal.numero_tva} onChange={(e) => setLegal({ ...legal, numero_tva: e.target.value })} placeholder="CHE-123.456.789 TVA" style={st.champ} />
-      {numeroDouteux && <p style={st.aide}>Ce numéro de TVA n'est pas valable. Il s'écrit CHE-123.456.789 TVA, et son dernier chiffre contrôle les autres. Recopiez-le depuis le registre des assujettis ou une facture de la maison.</p>}
-      {manquesEnregistres.length > 0 && (
-        <p style={st.aide} data-legal-manquant="">
-          <span>La caisse n'encaisse que des tickets de test tant que la quittance n'a pas ces coordonnées. Il manque :</span>
-          {' '}<ListeManques manques={manquesEnregistres} />.
-        </p>
-      )}
-      <div>
-        <Btn
-          variant="primary"
-          disabled={!modifie}
-          onClick={() => regler({
-            legal: Object.values(legal).some((v) => String(v).trim())
-              ? Object.fromEntries(Object.entries(legal).map(([k, v]) => [k, k === 'numero_tva' ? (normaliserNumeroTva(v) || String(v).trim()) : String(v).trim()]))
-              : null,
-          })}
-          style={st.btn44}
-        >
-          Enregistrer les coordonnées
-        </Btn>
+        <Ligne colonne titre="La journée de caisse finit à" aide="Après minuit, les tickets comptent sur la veille jusqu'à cette heure.">
+          <ChoixPilules
+            label="La journée de caisse finit à" valeur={reglages.fin_journee}
+            options={HEURES_FIN_JOURNEE.map((h) => ({ id: h, label: nombre(h) }))}
+            onChange={(h) => regler({ fin_journee: h === REGLAGES_DEFAUT.fin_journee ? null : h })}
+          />
+        </Ligne>
+        <Ligne colonne titre="Le service passe de midi à soir à">
+          <ChoixPilules
+            label="Le service passe de midi à soir à" valeur={reglages.bascule_service}
+            options={HEURES_BASCULE.map((h) => ({ id: h, label: nombre(h) }))}
+            onChange={(h) => regler({ bascule_service: h === REGLAGES_DEFAUT.bascule_service ? null : h })}
+          />
+        </Ligne>
+        {/* All-inclusive (03.12.2026) : la maison ne remet aucune quittance,
+            l'encaissement ne demande pas les coordonnées légales. Une
+            déclaration sur la maison : le consultant seul la change. */}
+        <div data-reglage-all-inclusive={reglages.all_inclusive ? 'oui' : 'non'}>
+          <Ligne
+            titre="All-inclusive"
+            aide={(
+              <>
+                <span>Tout est compris dans le séjour : pas de quittance ni de coordonnées légales.</span>
+                {role !== 'consultant' && <>{' '}<span>Le consultant change ce réglage.</span></>}
+              </>
+            )}
+          >
+            <Interrupteur
+              checked={Boolean(reglages.all_inclusive)} disabled={role !== 'consultant'} label="All-inclusive"
+              onChange={() => regler({ all_inclusive: reglages.all_inclusive ? null : true })}
+            />
+          </Ligne>
+        </div>
       </div>
     </div>
   );
 }
 
 const st = {
-  rangTva: {
-    display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 8, minHeight: 56, padding: '6px 0',
-    borderBottomWidth: 1, borderBottomStyle: 'solid', borderBottomColor: 'var(--border)',
-  },
-  // La colonne de l'ancienne feuille (même écart entre les onglets et le
-  // corps), sans son cadre : la page des réglages porte le titre.
-  section: { display: 'flex', flexDirection: 'column', gap: 10, width: '100%', maxWidth: 760, minWidth: 0 },
-  corps: { minWidth: 0, paddingBottom: 8 },
-  bloc: { display: 'flex', flexDirection: 'column', gap: 10, minWidth: 0 },
-  sousTitre: { fontSize: 13, fontWeight: 600, color: 'var(--text2)', marginTop: 6 },
-  aide: { fontSize: 13, color: 'var(--text2)', margin: 0, lineHeight: 1.4 },
-  rang: { display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' },
-  champ: { flex: 1, minWidth: 160, minHeight: 44 },
-  btn44: { minHeight: 44, flexShrink: 0 },
-  btnChoix: { minHeight: 56, flex: '1 1 160px', fontSize: 15 },
-  grandNombre: { fontFamily: 'var(--font-num)', fontSize: 22, fontWeight: 600, minWidth: 40, textAlign: 'center' },
-  num: { fontFamily: 'var(--font-num)' },
-  // Journal du mode test : une ligne par geste, l'heure à gauche.
-  rangJournal: {
-    display: 'flex', alignItems: 'baseline', flexWrap: 'wrap', gap: '2px 12px', padding: '8px 0', minWidth: 0,
-    borderBottomWidth: 1, borderBottomStyle: 'solid', borderBottomColor: 'var(--border)',
-  },
-  journalQuand: { fontSize: 13, color: 'var(--text2)', flexShrink: 0, minWidth: 124 },
-  journalCorps: { display: 'flex', flexDirection: 'column', gap: 2, flex: '1 1 220px', minWidth: 0 },
-  journalAction: { fontSize: 15, fontWeight: 600, color: 'var(--text)' },
-  journalDetail: { display: 'flex', flexWrap: 'wrap', gap: '2px 12px', fontSize: 13, color: 'var(--text2)' },
-  ligneCat: { display: 'flex', alignItems: 'center', gap: 10, minWidth: 0, padding: '4px 0' },
+  ligne: { columnGap: 14 },
   pastilleCat: {
-    width: 32, height: 32, borderRadius: '50%', flexShrink: 0, display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-    background: 'var(--surface2)', color: 'var(--text)',
+    width: 32, height: 32, flexShrink: 0, borderRadius: 'var(--r)',
+    display: 'inline-flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text)',
   },
-  nomCat: { display: 'flex', flexDirection: 'column', gap: 1, flex: 1, minWidth: 0, fontSize: 15, fontWeight: 500, color: 'var(--text)' },
   masquee: { color: 'var(--text2)', textDecoration: 'line-through' },
-  compte: { fontSize: 12, fontWeight: 400, color: 'var(--text2)' },
-  editeur: { display: 'flex', flexDirection: 'column', gap: 8, padding: '8px 0 12px', minWidth: 0 },
-  // Pastille de couleur : cible 44 px, anneau accent quand elle est choisie.
-  pastille: { width: 44, height: 44, borderRadius: '50%', cursor: 'pointer', padding: 0, borderStyle: 'solid' },
-  barreRanger: {
-    display: 'flex', flexDirection: 'column', gap: 8, padding: '10px 12px', borderRadius: 'var(--r-lg)',
-    background: 'var(--surface2)', position: 'sticky', top: 0, zIndex: 3,
-  },
-  listeSimple: { display: 'flex', flexDirection: 'column' },
-  rangSimple: {
-    display: 'flex', alignItems: 'center', gap: 8, minHeight: 52,
-    borderBottomWidth: 1, borderBottomStyle: 'solid', borderBottomColor: 'var(--border)',
-  },
-  produit: { display: 'flex', alignItems: 'center', gap: 12, minHeight: 48, flex: 1, minWidth: 0, cursor: 'pointer' },
-  case: { width: 24, height: 24, flexShrink: 0, accentColor: 'var(--accent)' },
-  produitNom: { flex: 1, minWidth: 0, fontSize: 15, color: 'var(--text)', overflowWrap: 'anywhere' },
-  detailTexte: { display: 'flex', flexDirection: 'column', gap: 2, flex: 1, minWidth: 0, padding: '6px 0' },
-  detailRecettes: { fontSize: 13, color: 'var(--text2)', lineHeight: 1.4, overflowWrap: 'anywhere' },
+  ajout: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px 14px', maxWidth: 520, paddingTop: 14 },
+  champs: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 200px), 1fr))', gap: '14px 20px', minWidth: 0 },
+  produit: { display: 'flex', alignItems: 'center', gap: 12, minHeight: 52, minWidth: 0, fontSize: 'var(--t2)', color: 'var(--text)', overflowWrap: 'anywhere', cursor: 'pointer' },
+  case: { width: 20, height: 20, margin: 0, flexShrink: 0, accentColor: 'var(--accent)', cursor: 'inherit' },
+  texteDoux: { fontSize: 'var(--t2)', color: 'var(--text2)' },
 };

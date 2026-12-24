@@ -77,7 +77,7 @@ export default function SectionConditionsPaiement({ user, etablissement, signale
     setEnCours(false);
     if (error) {
       console.error('[conditions de paiement] fournisseur', error);
-      notify(String(error.code) === '42501' ? 'Le délai d\'un fournisseur se règle par la direction de la maison.' : "Le délai n'a pas pu être enregistré. Réessayez.", 'error');
+      notify(String(error.code) === '42501' ? 'Délai réglé par la direction.' : "Le délai n'a pas pu être enregistré. Réessayez.", 'error');
       return;
     }
     relire();
@@ -85,13 +85,13 @@ export default function SectionConditionsPaiement({ user, etablissement, signale
 
   return (
     <div style={ui.liste} data-section-reglages="achats_paiement">
-      <Ligne titre="Délai de paiement par défaut" aide="Une facture sans échéance est due ce nombre de jours après sa date.">
+      <Ligne titre="Délai de paiement par défaut" aide="Délai appliqué aux factures sans échéance.">
         <ChampEntier label="Délai de paiement par défaut en jours" valeur={etat.delai} min={0} max={180} unite="jours" desactive={enCours}
           onValider={ecrireDelaiMaison} />
       </Ligne>
-      <Ligne colonne derniere titre="Délai par fournisseur" aide="Laissez vide pour reprendre le délai de la maison.">
+      <Ligne colonne titre="Délai par fournisseur" aide="Laissez vide pour reprendre le délai de la maison.">
         {etat.fournisseurs.length === 0 && <p style={stm.vide}>Aucun fournisseur pour le moment.</p>}
-        <div style={stm.liste}>
+        <div style={st.fournisseurs}>
           {etat.fournisseurs.map((f) => (
             <div key={f.id} style={stm.ligne} data-fournisseur-delai="">
               <span style={stm.texte} data-no-translate="">{f.nom}</span>
@@ -104,7 +104,7 @@ export default function SectionConditionsPaiement({ user, etablissement, signale
             </div>
           ))}
         </div>
-        {!direction && <p style={stm.note}>Le délai d'un fournisseur se règle par la direction de la maison.</p>}
+        {!direction && <p style={stm.note}>Délai réglé par la direction.</p>}
       </Ligne>
     </div>
   );
@@ -133,3 +133,8 @@ function DelaiFournisseur({ valeur, desactive, onValider, placeholder }) {
     </span>
   );
 }
+
+const st = {
+  // Un fournisseur et son délai par ligne, deux de front quand ils tiennent.
+  fournisseurs: { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 280px), 1fr))', gap: '8px 40px', minWidth: 0 },
+};

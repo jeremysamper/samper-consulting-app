@@ -1,0 +1,67 @@
+/* ─────────────────────────────────────────────────────────────────────────────
+   Chiffrage : les plats d'une carte dans une liste blanche, avec leur food
+   cost ; le plat choisi à côté, sur le gris de la page. La ligne ouverte prend
+   ce gris et se prolonge dans son chiffrage, comme dans Rôles et la messagerie.
+   ───────────────────────────────────────────────────────────────────────────── */
+.chf-page { container-type: inline-size; container-name: chf; display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; min-width: 0; }
+.chf-page > .bandeau-alerte { margin-bottom: -16px; }
+.chf-corps { display: grid; grid-template-columns: calc(var(--debord, 0px) + clamp(240px, 28%, 360px)) minmax(0, 1fr); min-width: 0; margin-inline: calc(-1 * var(--debord, 0px)); }
+.chf-liste { min-width: 0; padding-bottom: 12px; background: var(--zone); }
+/* Seule à l'écran (téléphone, sélection), la liste finit à la marge de la page. */
+.pile > .chf-liste { --fin: max(14px, var(--debord, 14px)); margin-inline: calc(-1 * var(--debord, 0px)); }
+.chf-liste-tete { display: flex; align-items: center; justify-content: space-between; gap: 0 12px; min-width: 0; padding: 12px var(--fin, 14px) 8px max(14px, var(--debord, 14px)); }
+.chf-liste-tete > .choix-filtre { flex: 0 1 auto; }
+.chf-liste > .phrase, .chf-rubrique { padding-inline: max(14px, var(--debord, 14px)) var(--fin, 14px); }
+.chf-rubrique { margin: 0; padding-block: 14px 4px; color: var(--text2); font-size: var(--t2); font-weight: var(--g2); }
+
+.chf-ligne { display: flex; align-items: center; gap: 4px 14px; width: 100%; min-height: 56px; margin: 0; padding: 8px var(--fin, 14px) 8px max(14px, var(--debord, 14px)); border-width: 0; border-radius: 0; background: transparent; box-sizing: border-box; color: var(--text); font: inherit; font-size: var(--t2); line-height: 1.35; text-align: left; cursor: pointer; }
+.chf-ligne > input { flex: none; width: 22px; height: 22px; margin: 0; accent-color: var(--accent); cursor: inherit; }
+.chf-nom { display: inline-block; padding-bottom: 4px; margin-bottom: -1px; }
+.chf-corps .chf-ligne[aria-pressed="true"] { background: var(--bg); }
+.chf-corps .chf-ligne[aria-pressed="true"] .chf-nom { box-shadow: inset 0 -3px 0 var(--accent-encre); }
+.chf-ligne:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -3px; }
+@media (hover: hover) { .chf-ligne:hover { background: var(--zone-demi); } .chf-corps .chf-ligne[aria-pressed="true"]:hover { background: var(--bg); } }
+
+.chf-fiche { min-width: 0; padding-bottom: 8px; }
+.chf-corps > .chf-fiche { --debord: 28px; padding: 18px 28px 8px; }
+.chf-tete { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 4px 20px; min-width: 0; padding-bottom: 16px; }
+.chf-tete > div:first-child { flex: 1 1 240px; min-width: 0; }
+.chf-tete-nom { margin: 0 0 4px; color: var(--text); font-size: var(--t5); font-weight: var(--g2); line-height: 1.2; overflow-wrap: anywhere; }
+.chf-tete-ligne { margin: 0; color: var(--text2); font-size: var(--t2); line-height: 1.5; }
+.chf-gestes { display: flex; flex-wrap: wrap; align-items: center; gap: 0 14px; }
+
+/* Le bandeau de chiffres : quatre de front, deux au téléphone. Les valeurs se
+   lisent sur une même ligne, le champ du prix compris. */
+.chf-chiffres { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 20px; padding-block: 16px; font-size: var(--t2); line-height: 1.35; }
+.chf-chiffres > * { display: flex; flex-direction: column; min-width: 0; }
+.chf-valeur { display: flex; align-items: center; gap: 10px; min-height: 48px; }
+.chf-nombre { font-family: var(--font-num); font-size: var(--t5); font-weight: var(--g-chiffre); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.chf-valeur > input { width: 104px !important; min-width: 0; font-size: var(--t4) !important; font-variant-numeric: tabular-nums; }
+@container chf (min-width: 900px) { .chf-chiffres { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+
+/* Une recette du plat : son nom, ce qu'elle coûte, et ses ingrédients dessous.
+   Repliée, c'est une ligne blanche ; ouverte, l'en-tête de ses ingrédients. */
+.chf-pli { display: flex; align-items: center; gap: 4px 14px; width: calc(100% + 2 * var(--debord, 0px)); min-height: 60px; margin: 0 calc(-1 * var(--debord, 0px)); padding: 8px var(--debord, 0px); border-width: 0; border-radius: 0; box-sizing: border-box; background: var(--zone); color: var(--text); font: inherit; font-size: var(--t2); line-height: 1.35; text-align: left; cursor: pointer; }
+.chf-pli > svg { flex: none; color: var(--text2); transition: transform var(--mvt-2) var(--courbe); }
+.chf-pli[aria-expanded="true"] { background: transparent; }
+.chf-pli[aria-expanded="true"] > svg { transform: rotate(180deg); }
+.chf-pli:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -3px; }
+@media (hover: hover) { .chf-pli[aria-expanded="false"]:hover { background: var(--zone-demi); } }
+.chf-pli .rangee-titre { font-size: var(--t3); }
+.chf-pli-pied { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0 14px; padding-block: 4px 8px; }
+
+.chf-ing { display: grid; grid-template-columns: minmax(0, 1fr) 104px 176px 92px; align-items: center; gap: 2px 16px; min-height: 54px; padding-block: 6px; box-sizing: border-box; color: var(--text); font-size: var(--t2); line-height: 1.35; }
+.chf-quantite, .chf-cout { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.chf-cout { font-weight: var(--g3); }
+.chf-prix { color: var(--text2); text-align: right; font-variant-numeric: tabular-nums; }
+.chf-main { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
+.chf-main > input { width: 86px !important; min-height: 40px !important; padding: 6px 10px !important; }
+.chf-total .chf-cout { font-size: var(--t3); }
+@container chf (max-width: 900px) {
+  .chf-ing { grid-template-columns: minmax(0, 1fr) auto; }
+  .chf-ing > .rangee-corps { grid-column: 1; grid-row: 1; }
+  .chf-ing > .chf-cout { grid-column: 2; grid-row: 1; }
+  .chf-ing > .chf-quantite { grid-column: 1; grid-row: 2; color: var(--text2); text-align: left; }
+  .chf-ing > .chf-prix { grid-column: 2; grid-row: 2; }
+  .chf-ing > .chf-prix:empty { display: none; }
+}

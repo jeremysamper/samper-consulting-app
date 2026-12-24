@@ -40,12 +40,12 @@ export const CATALOGUE = [
   },
   {
     id: 'repere-groupes', nom: 'Groupes du jour', description: 'Les groupes attendus aujourd\'hui.',
-    famille: 'aujourdhui', page: 'groupes', tailles: ['petit', 'moyen'], origine: partout('petit'),
+    famille: 'aujourdhui', page: 'groupes', tailles: ['petit', 'moyen'], origine: null,
     visible: (c) => c.reperes.includes('groupes'),
   },
   {
     id: 'repere-equipe', nom: 'Équipe du jour', description: 'Les personnes au planning aujourd\'hui et les absences.',
-    famille: 'aujourdhui', page: 'planning', tailles: ['petit', 'moyen'], origine: partout('petit'),
+    famille: 'aujourdhui', page: 'planning', tailles: ['petit', 'moyen'], origine: null,
     visible: (c) => c.reperes.includes('equipe'),
   },
   // Mise en route d'un établissement neuf (lot A1) : consultant et patron,
@@ -58,38 +58,45 @@ export const CATALOGUE = [
   // Briefing du service (lot C3) : qui ouvre les réservations ou le planning.
   // Posé à l'origine seulement quand des couverts sont réservés aujourd'hui.
   {
-    id: 'briefing', nom: 'Briefing du service', description: "Les réservations, l'équipe et ce qu'il faut surveiller avant le service.",
+    id: 'briefing', nom: 'Briefing du service', description: "Réservations, équipe et points à surveiller.",
     famille: 'aujourdhui', page: 'briefing', tailles: ['moyen', 'pleine'], origine: partout('pleine'),
     visible: (c) => Boolean(c.avecBriefing),
   },
   {
-    id: 'pointage', nom: 'Votre service', description: 'Pointer votre arrivée et votre départ.',
-    famille: 'aujourdhui', page: 'planning', tailles: ['grand', 'pleine'], origine: { ordinateur: 'grand', tablette: 'grand', telephone: 'pleine' },
+    id: 'pointage', nom: 'Mon service du jour', description: 'Pointer votre arrivée et votre départ.',
+    famille: 'aujourdhui', page: 'planning', tailles: ['grand', 'pleine'], origine: partout('pleine'),
     visible: (c) => c.montrerPointage,
   },
+  // Les sept prochains jours de la personne (22.12.2026, demandé par Jérémy),
+  // sur les horaires que le tableau de bord lit déjà.
   {
-    id: 'a-faire', nom: 'À faire maintenant', description: 'Ce qui attend quelqu\'un, du plus urgent au moins urgent.',
-    famille: 'aujourdhui', page: null, tailles: ['moyen', 'grand', 'pleine'], origine: { ordinateur: 'grand', tablette: 'grand', telephone: 'pleine' },
-    visible: () => true,
+    id: 'mes-horaires', nom: 'Mes horaires', description: 'Vos services des sept prochains jours.',
+    famille: 'aujourdhui', page: 'planning', ecran: 'horaires', tailles: ['moyen', 'pleine'], origine: partout('pleine'),
+    visible: (c) => c.avecPlanning,
   },
   {
-    id: 'equipe', nom: 'L\'équipe aujourd\'hui', description: 'L\'équipe du jour par état de pointage, en tuiles.',
-    famille: 'equipe', page: 'planning', tailles: ['moyen', 'grand', 'pleine'], origine: { ordinateur: 'grand', tablette: 'grand', telephone: 'pleine' },
-    visible: (c) => c.carteEquipe, avant: true,
+    id: 'a-faire', nom: 'À faire maintenant', description: 'Tâches du jour, les plus urgentes en premier.',
+    famille: 'aujourdhui', page: null, tailles: ['moyen', 'grand', 'pleine'], origine: partout('pleine'),
+    visible: () => true, avant: true,
+  },
+  {
+    id: 'equipe', nom: 'Équipe du jour', description: 'Arrivés, attendus et absents du jour.',
+    famille: 'equipe', page: 'planning', tailles: ['moyen', 'grand', 'pleine'], origine: partout('pleine'),
+    visible: (c) => c.carteEquipe,
   },
   {
     id: 'semaine', nom: 'Couverts de la semaine', description: 'Les couverts réservés des sept prochains jours.',
-    famille: 'salle', page: 'previsions', tailles: ['petit', 'moyen', 'grand'], origine: { ordinateur: 'moyen', tablette: 'moyen', telephone: 'moyen' },
+    famille: 'salle', page: 'previsions', tailles: ['petit', 'moyen', 'grand'], origine: { ordinateur: 'petit', tablette: 'petit', telephone: 'moyen' },
     visible: (c) => c.cartesCouverts, avant: true,
   },
   {
     id: 'reservations', nom: 'Réservations du jour', description: 'Les couverts du jour par service.',
-    famille: 'salle', page: 'previsions', tailles: ['petit', 'moyen', 'grand'], origine: { ordinateur: 'moyen', tablette: 'moyen', telephone: 'moyen' },
+    famille: 'salle', page: 'previsions', tailles: ['petit', 'moyen', 'grand'], origine: { ordinateur: 'petit', tablette: 'petit', telephone: 'moyen' },
     visible: (c) => c.cartesCouverts, avant: true,
   },
   {
-    id: 'qui-travaille', nom: 'Qui travaille aujourd\'hui', description: 'L\'équipe du jour rangée par service, avec les absences.',
-    famille: 'equipe', page: 'planning', tailles: ['grand', 'pleine'], origine: { ordinateur: 'pleine', tablette: 'pleine', telephone: null },
+    id: 'qui-travaille', nom: 'Équipe du jour', description: 'Équipe du jour par service, avec les absences.',
+    famille: 'equipe', page: 'planning', tailles: ['grand', 'pleine'], origine: partout('pleine'),
     visible: (c) => c.equipeAPart,
   },
   {
@@ -98,17 +105,17 @@ export const CATALOGUE = [
     visible: (c) => c.avecHotel,
   },
   {
-    id: 'mot-consultant', nom: 'Le mot du consultant', description: 'Le message du consultant à toute l\'équipe.',
+    id: 'mot-consultant', nom: 'Mot du consultant', description: 'Le message du consultant à toute l\'équipe.',
     famille: 'aujourdhui', page: null, tailles: ['moyen', 'pleine'], origine: partout('pleine'),
     visible: (c) => c.motVisible,
   },
   {
-    id: 'a-venir', nom: 'Ce qui vous attend', description: 'Aujourd\'hui, demain et cette semaine.',
+    id: 'a-venir', nom: 'Récapitulatif', description: 'Aujourd\'hui, demain et cette semaine.',
     famille: 'aujourdhui', page: null, tailles: ['pleine'], origine: partout('pleine'),
     visible: () => true,
   },
   {
-    id: 'chiffre-couverts', nom: 'Couverts réservés', description: 'Les couverts des sept prochains jours, en un chiffre.',
+    id: 'chiffre-couverts', nom: 'Couverts réservés', description: 'Total des sept prochains jours.',
     famille: 'gestion', page: 'previsions', tailles: ['petit', 'moyen'], origine: partout('petit'),
     visible: (c) => c.direction && c.avecCouvertsLus,
   },
@@ -131,7 +138,7 @@ export const CATALOGUE = [
   // consultant et patron, lecture de temps_gagne aboutie. Posé à l'origine,
   // dans le groupe des chiffres, seulement quand la semaine a déjà un gain.
   {
-    id: 'temps-gagne', nom: 'Temps gagné', description: 'Le temps que l\'app vous a fait gagner cette semaine, geste par geste.',
+    id: 'temps-gagne', nom: 'Temps gagné', description: 'Temps gagné cette semaine, par tâche.',
     famille: 'gestion', page: null, tailles: ['petit', 'moyen', 'grand'], origine: partout('petit'),
     visible: (c) => c.direction && Boolean(c.avecTempsGagne),
   },
@@ -146,7 +153,7 @@ export const CATALOGUE = [
   // ouvre leur écran. Posé à l'origine seulement quand une hausse est à dire.
   // L'id reste celui du 18.11.2026 : les dispositions enregistrées le gardent.
   {
-    id: 'hausses-prix', nom: 'Hausses de prix', description: 'Les hausses de prix des factures et des bons, à voir, et leur effet sur le coût des fiches.',
+    id: 'hausses-prix', nom: 'Hausses de prix', description: 'Hausses des prix d\'achat et effet sur le coût des fiches.',
     famille: 'gestion', page: 'achats', ecran: 'hausses', tailles: ['moyen', 'grand', 'pleine'], origine: partout('pleine'),
     visible: (c) => c.direction && Boolean(c.avecHaussesPrix),
   },
@@ -162,8 +169,8 @@ export const CATALOGUE = [
     visible: (c) => c.direction && c.avecPertesLues,
   },
   {
-    id: 'groupes', nom: 'Groupes à venir', description: 'Les groupes des quatorze prochains jours.',
-    famille: 'salle', page: 'groupes', tailles: ['moyen', 'grand', 'pleine'], origine: null,
+    id: 'groupes', nom: 'Groupes à venir', description: 'Les groupes des quatre prochaines semaines.',
+    famille: 'salle', page: 'groupes', tailles: ['petit', 'moyen', 'grand', 'pleine'], origine: partout('petit'),
     visible: (c) => c.avecGroupesListe,
   },
   {
@@ -172,7 +179,7 @@ export const CATALOGUE = [
     visible: (c) => c.avecAbsences,
   },
   {
-    id: 'messages', nom: 'Messages non lus', description: 'Les messages qui vous attendent dans la messagerie.',
+    id: 'messages', nom: 'Messages non lus', description: 'Messages non lus de la messagerie.',
     famille: 'equipe', page: 'messages', tailles: ['petit', 'moyen'], origine: null,
     visible: (c) => c.avecMessages,
   },
@@ -180,12 +187,12 @@ export const CATALOGUE = [
   // participe et que son solde est lu. Posé à l'origine avec les repères du
   // jour (la direction ne participe jamais).
   {
-    id: 'mes-points', nom: 'Mes points', description: 'Votre solde de points et le prochain cadeau à portée.',
+    id: 'mes-points', nom: 'Mes points', description: 'Solde de points et prochain cadeau.',
     famille: 'equipe', page: 'points', tailles: ['petit', 'moyen', 'grand'], origine: partout('petit'),
     visible: (c) => Boolean(c.avecPoints),
   },
   {
-    id: 'raccourcis', nom: 'Raccourcis', description: 'Les modules que vous ouvrez le plus, d\'un geste.',
+    id: 'raccourcis', nom: 'Raccourcis', description: 'Vos modules les plus ouverts.',
     famille: 'raccourcis', page: null, tailles: ['petit', 'moyen', 'grand', 'pleine'], origine: null,
     visible: (c) => c.modulesDuMenu.length > 0,
   },

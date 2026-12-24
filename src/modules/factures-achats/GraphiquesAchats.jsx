@@ -134,27 +134,6 @@ export function BarresComparees({ points, series, hauteur = 140, unite = 'CHF' }
 // montant sur une ligne, barre pleine largeur dessous (relative au plus
 // grand). Sur deux lignes plutôt qu'en colonnes : un montant long ne réduit
 // jamais la barre à rien sur un téléphone.
-export function BarresListe({ lignes, couleur = 'var(--accent)', vide = 'Rien à afficher' }) {
-  const max = Math.max(0, ...lignes.map((l) => l.valeur || 0));
-  if (!lignes.length) return <div style={detailStyle}>{vide}</div>;
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 10, minWidth: 0 }}>
-      {lignes.map((l) => (
-        <div key={l.cle} style={{ minWidth: 0 }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 10, fontSize: 13 }}>
-            <span style={{ color: 'var(--text)', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{l.label}</span>
-            <span style={{ color: 'var(--text2)', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap', flexShrink: 0 }}>{l.texte}</span>
-          </div>
-          {l.sousTexte ? <div style={{ fontSize: 12, color: 'var(--text3)' }}>{l.sousTexte}</div> : null}
-          <svg viewBox="0 0 100 4" preserveAspectRatio="none" width="100%" height="8" style={{ display: 'block', marginTop: 3 }} aria-hidden="true">
-            {max > 0 && l.valeur > 0 ? <rect width={Math.max(0.6, (l.valeur / max) * 100)} height={4} style={{ fill: l.couleur || couleur }} /> : null}
-          </svg>
-        </div>
-      ))}
-    </div>
-  );
-}
-
 const jourMs = (iso) => Date.parse(`${iso}T12:00:00Z`);
 
 // points : [{ cle, date (ISO), valeur, detail }] dans l'ordre des dates ; la

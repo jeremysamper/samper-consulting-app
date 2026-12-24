@@ -20,7 +20,7 @@ import { Champ, sf } from './ui.jsx';
 const MODES = [
   { v: 'une_fois', label: 'En une fois', detail: 'Une facture du montant du devis.' },
   { v: 'acompte_solde', label: 'Acompte puis solde', detail: "Un acompte maintenant, le solde après l'événement." },
-  { v: 'echeances', label: 'En plusieurs échéances', detail: 'Montants ou pourcentages au choix, la dernière prend le reste.' },
+  { v: 'echeances', label: 'En plusieurs échéances', detail: 'Montants ou pourcentages. La dernière échéance prend le reste.' },
 ];
 
 const copieLignes = (lignes) => (lignes || []).map((l) => ({ ...l, id: nouvelId() }));
@@ -119,12 +119,11 @@ export default function PlanFacturation({ devis, ctx, onClose, onCree }) {
       <div className="fac-fenetre">
         {soldeSeul && soldePrevu ? (
           <div style={sf.encart('info')}>
-            Le solde est déjà prévu. Cet acompte couvre le reste à facturer ; le solde déduira les acomptes du moment à son émission.
+            Solde déjà prévu. Cet acompte en sera déduit.
           </div>
         ) : soldeSeul ? (
           <div style={sf.encart('info')}>
-            Déjà facturé <span data-no-translate>CHF {chf(suivi.facture + suivi.prevu)}</span>. La facture de solde reprend les lignes du devis moins les acomptes ;
-            elle s'ajuste ensuite (nombre définitif de personnes, boissons du jour) avant d'être émise.
+            Déjà facturé <span data-no-translate>CHF {chf(suivi.facture + suivi.prevu)}</span>. La facture de solde reprend le devis moins les acomptes. Vous pouvez l&apos;ajuster avant de l&apos;émettre.
           </div>
         ) : (
           <Options nom="mode-facturation" valeur={mode} onChange={setMode} options={MODES} />
@@ -132,7 +131,7 @@ export default function PlanFacturation({ devis, ctx, onClose, onCree }) {
 
         {modePrix(devis.prixMode) === 'ht' && (
           <div style={sf.remarque}>
-            Prix hors taxes : chaque montant ci-dessous est un montant TTC. Ses lignes sont exprimées hors taxe, taux par taux ; le total de chaque facture peut s'en écarter d'un centime par taux.
+            Montants TVA comprise. Arrondi possible d&apos;un centime par taux.
           </div>
         )}
 

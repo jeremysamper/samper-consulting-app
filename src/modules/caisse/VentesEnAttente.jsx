@@ -1,5 +1,5 @@
 import React from 'react';
-import { Btn, Panneau, ligneStyle } from '../../components/ui/index.jsx';
+import { Btn, GroupeListe, ligneStyle } from '../../components/ui/index.jsx';
 import { useOnlineStatus } from '../../hooks/useOnlineStatus.js';
 import { zurichDateHeure } from '../../utils/zurichTime.js';
 import { messageRefus } from '../../services/caisseService.js';
@@ -46,12 +46,10 @@ export default function VentesEnAttente({ file, peutEcarter = false, nomTable = 
   }
 
   return (
-    <Panneau style={st.carte}>
-      <div style={st.enTete}>
-        <span style={st.titre}>Ventes en attente d'envoi</span>
-        <Btn variant="ghost" disabled={enCours || !enLigne || attentes === 0} onClick={envoyer} style={st.btn44}>Envoyer maintenant</Btn>
-      </div>
-      <div data-caisse-ventes-attente="">
+    <GroupeListe
+      titre="Ventes en attente d'envoi" data-caisse-ventes-attente=""
+      outils={<Btn variant="ghost" disabled={enCours || !enLigne || attentes === 0} onClick={envoyer} style={st.btn44}>Envoyer maintenant</Btn>}
+    >
         {file.map((e, i) => {
           const table = e.apercu?.tableId ? nomTable?.(e.apercu.tableId) : null;
           return (
@@ -87,15 +85,11 @@ export default function VentesEnAttente({ file, peutEcarter = false, nomTable = 
             </div>
           );
         })}
-      </div>
-    </Panneau>
+    </GroupeListe>
   );
 }
 
 const st = {
-  carte: { marginTop: 12, marginBottom: 12, maxWidth: 640, minWidth: 0, boxSizing: 'border-box', padding: '12px 18px 4px' },
-  enTete: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', marginBottom: 4 },
-  titre: { fontSize: 'var(--t3)', fontWeight: 'var(--g3)', color: 'var(--text)' },
   ligne: { ...ligneStyle(), display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', padding: '8px 0', minWidth: 0, color: 'var(--text)', fontSize: 'var(--t2)' },
   derniere: { borderBottomWidth: 0 },
   infos: { display: 'flex', flexDirection: 'column', gap: 2, flex: '1 1 200px', minWidth: 0 },

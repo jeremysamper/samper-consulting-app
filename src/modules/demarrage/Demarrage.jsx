@@ -10,6 +10,9 @@ import { etabToggleableModules, isModuleActiveForEtab, isPageActiveForEtab, navI
 import { EVENEMENT_DEMARRAGE } from './CarteDemarrage.jsx';
 import { lireMiseEnRoute, marquerEtapes } from './demarrageService.js';
 import { chargerExemple, effacerExemple, telechargerModele } from './exempleService.js';
+import { prendreDemandeParcours } from './configurationService.js';
+import PremiereConfiguration from './PremiereConfiguration.jsx';
+import { useMenuConfig } from '../../hooks/useMenuConfig.js';
 
 // L'importeur de recettes lit aussi les photos par l'IA : ouvert au patron
 // depuis le 18.11.2026 (décision de Jérémy, lot A1), comme au consultant.
@@ -17,7 +20,9 @@ import { chargerExemple, effacerExemple, telechargerModele } from './exempleServ
 const ImportLauncher = React.lazy(() => import('../recettes/import/ImportLauncher.jsx'));
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Page « Mise en route » (hors menu, consultant et patron) : cinq étapes, une
+// Page « Mise en route » (hors menu, consultant et patron) : d'abord la
+// première configuration (PremiereConfiguration, quatre étapes), que l'on passe
+// ou reprend quand on veut, puis les premiers contenus, cinq étapes, une
 // action en deux gestes au plus pour chacune. On y arrive par la carte du
 // tableau de bord. Les étapes 2 à 4 se constatent dans les données
 // (demarrageService) ; l'étape 1 se confirme ; « Terminer la mise en route »
@@ -34,6 +39,11 @@ export default function Demarrage({ user, etablissement, setPage }) {
   const [etat, setEtat] = React.useState({ status: 'loading' });
   const [enCours, setEnCours] = React.useState(null);
   const [importOuvert, setImportOuvert] = React.useState(false);
+  const { maisonBrut, lu } = useMenuConfig({ etabId, userId: user?.id });
+  const configuree = Boolean(maisonBrut?.configuration?.le);
+  const [parcours, setParcours] = React.useState(false);
+  // La page reste montée : la demande des réglages se lit à chaque affichage.
+  React.useEffect(() => { if (prendreDemandeParcours()) setParcours(true); });
 
   const relire = React.useCallback(async () => {
     if (!etabId) return;
@@ -96,16 +106,37 @@ export default function Demarrage({ user, etablissement, setPage }) {
   const pret = etat.status === 'ready' || (etat.status === 'error' && etat.faites);
   const faites = etat.faites || new Set();
   // Règle S1 : une seule action principale, celle de la prochaine étape à faire.
-  const principale = ['etablissement', 'recettes', 'catalogue', 'planning', 'exemple'].find((e) => !faites.has(e)) || null;
+  // Tant que la configuration n'est pas faite, c'est elle.
+  const principale = lu && !configuree ? null : ['etablissement', 'recettes', 'catalogue', 'planning', 'exemple'].find((e) => !faites.has(e)) || null;
   const modules = etabToggleableModules.filter((item) => isModuleActiveForEtab(etablissement, item.permKey));
+
+  if (parcours && etat.status !== 'loading') {
+    return (
+      <PremiereConfiguration
+        user={user} etablissement={etablissement} neuf={!etat.termine && !configuree}
+        onFermer={() => setParcours(false)}
+        onFini={(page) => { setParcours(false); relire(); signaler(); if (typeof setPage === 'function') setPage(page); }}
+      />
+    );
+  }
 
   return (
     <div style={s.page}>
       <header>
         <div style={s.numero} data-no-translate>{etablissement?.nom || ''}</div>
         <h2 style={s.titre}>Mise en route</h2>
-        <p style={s.intro}>Cinq étapes pour que l'équipe trouve l'app prête. Chacune se fait en un ou deux gestes.</p>
+        <p style={s.intro}>Cinq étapes, un ou deux gestes chacune.</p>
       </header>
+
+      {lu && (
+        <section style={s.configuration} aria-labelledby="demarrage-configuration">
+          <div style={{ minWidth: 0, flex: '1 1 280px' }}>
+            <h3 id="demarrage-configuration" style={s.etapeTitre}>Configurer l'établissement</h3>
+            <p style={s.texte}>{configuree ? 'Configuration faite, modifiable à tout moment.' : "Priorités, modules et espaces, en moins de cinq minutes. Vous pouvez reprendre plus tard."}</p>
+          </div>
+          <Btn variant={configuree ? undefined : 'primary'} onClick={() => setParcours(true)}>{configuree ? 'Revoir' : 'Commencer ou reprendre'}</Btn>
+        </section>
+      )}
 
       {etat.status === 'loading' && <p style={s.info} aria-live="polite">Chargement de la mise en route…</p>}
       {etat.status === 'error' && (
@@ -135,27 +166,27 @@ export default function Demarrage({ user, etablissement, setPage }) {
             </p>
             {!consultant && <p style={s.texte}>Réglé par votre consultant.</p>}
             <div style={s.actions}>
-              {consultant && <Btn onClick={() => ouvrirCompte('parametres')}>Ouvrir les paramètres</Btn>}
+              {consultant && <Btn onClick={() => ouvrirCompte('parametres')}>Ouvrir les réglages</Btn>}
               {!faites.has('etablissement') && (
                 <Btn variant={principale === 'etablissement' ? 'primary' : undefined} disabled={enCours === 'etablissement'} onClick={() => agir('etablissement', () => marquerEtapes(etabId, ['etablissement']))}>
-                  C'est bon
+                  Valider
                 </Btn>
               )}
             </div>
           </Etape>
 
           <Etape numero={2} titre="Recettes" fait={faites.has('recettes')}>
-            <p style={s.texte}>Photographiez vos fiches, ou importez-les depuis un fichier Excel ou PDF. L'app les lit, puis vous relisez avant d'enregistrer.</p>
+            <p style={s.texte}>Photographiez vos fiches ou importez un fichier Excel ou PDF. Vous relisez avant d&apos;enregistrer.</p>
             <p style={s.texte}>Une fiche suffit pour cocher l'étape.</p>
             <div style={s.actions}>
-              <Btn variant={principale === 'recettes' ? 'primary' : undefined} onClick={() => setImportOuvert(true)}>Importer vos fiches</Btn>
+              <Btn variant={principale === 'recettes' ? 'primary' : undefined} onClick={() => setImportOuvert(true)}>Importer des fiches</Btn>
               {peutOuvrir('cartes') && <Btn onClick={() => setPage('cartes')}>Ouvrir Cartes & Recettes</Btn>}
               <Btn onClick={() => modele('modele-recettes.xlsx')}>Modèle Excel des recettes</Btn>
             </div>
           </Etape>
 
           <Etape numero={3} titre="Catalogue" fait={faites.has('catalogue')}>
-            <p style={s.texte}>Un produit suffit. Dans le catalogue : Importer, puis Fichier Excel, une ligne par produit.</p>
+            <p style={s.texte}>Un produit suffit. Dans le catalogue : Importer, puis Fichier Excel.</p>
             <div style={s.actions}>
               {peutOuvrir('catalogue')
                 ? <Btn variant={principale === 'catalogue' ? 'primary' : undefined} onClick={() => setPage('catalogue')}>Ouvrir le catalogue</Btn>
@@ -174,7 +205,7 @@ export default function Demarrage({ user, etablissement, setPage }) {
           </Etape>
 
           <Etape numero={5} titre="Données d'exemple" fait={faites.has('exemple')} dernier>
-            <p style={s.texte}>Douze recettes de bistrot, une carte et trente produits, pour voir l'app remplie. Un geste les efface, sans toucher à ce que vous avez saisi.</p>
+            <p style={s.texte}>Douze recettes, une carte et trente produits. Vous pouvez les effacer sans toucher à vos données.</p>
             <div style={s.actions}>
               {etat.registre?.length
                 ? <Btn variant="danger" disabled={enCours === 'exemple'} onClick={effacer}>Effacer l'exemple</Btn>
@@ -188,7 +219,7 @@ export default function Demarrage({ user, etablissement, setPage }) {
       {pret && !etat.termine && (
         <footer style={s.pied}>
           <Btn disabled={enCours === 'termine'} onClick={terminer}>Terminer la mise en route</Btn>
-          <span style={s.texte}>La carte du tableau de bord disparaît. Elle disparaît aussi d'elle-même quand les étapes 1 à 4 sont faites.</span>
+          <span style={s.texte}>Retire « Mise en route » du tableau de bord.</span>
         </footer>
       )}
 
@@ -233,6 +264,10 @@ const s = {
   liste: {
     listStyle: 'none', margin: 0, padding: '4px 24px', background: 'var(--zone)', borderRadius: 'var(--r-lg)',
     boxShadow: 'inset 0 0 0 1px var(--rule-soft), var(--sh)',
+  },
+  configuration: {
+    display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap', padding: '20px 24px',
+    background: 'var(--zone)', borderRadius: 'var(--r-lg)', boxShadow: 'inset 0 0 0 1px var(--rule-soft), var(--sh)',
   },
   etape: { padding: '20px 0', borderBottom: '1px solid var(--rule-soft)', display: 'flex', flexDirection: 'column', gap: 8, minWidth: 0 },
   etapeTete: { display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12 },

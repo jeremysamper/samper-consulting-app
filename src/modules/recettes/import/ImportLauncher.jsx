@@ -1,5 +1,5 @@
 import React from 'react';
-import { Btn } from '../../../components/ui/index.jsx';
+import { Anneau, Btn } from '../../../components/ui/index.jsx';
 import { Fenetre, st as fst } from '../../../components/ui/Fenetres.jsx';
 import { notify } from '../../../components/toast/index.js';
 import { parseWorkbook, buildFromMapping, FIELD_LABELS } from './ExcelImporter.js';
@@ -8,8 +8,17 @@ import { getUnrecognizedUnits, resetUnrecognizedUnits } from './UnitParser.js';
 import { messageErreur } from '../../../utils/messageErreur.js';
 import { CATEGORIES_PLAT, categorieDuPlat } from '../../../utils/categoriesPlat.js';
 import { inscrireGeste } from '../../../services/tempsGagne.js';
+import '../../catalogue/catalogue.css';
+import '../fenetres.css';
 
 const BATCH_SIZE = 5;
+
+const N = ({ children }) => <span data-no-translate="">{children}</span>;
+
+// Ce qui n'a pas pu être lu ou créé : son nom, puis pourquoi.
+const NonLus = ({ lignes, ton = 'warning' }) => lignes.map(({ nom, raison }, i) => (
+  <p key={i} className="phrase" data-ton={ton} role="alert" style={{ paddingBlock: 4 }}><N>{nom}</N> : <span>{raison}</span></p>
+));
 
 // Nettoie une recette importée -> payload accepté par upsertRecette.
 function toRecettePayload(recipe, etabId, userId) {
@@ -69,19 +78,23 @@ export default function ImportLauncher({
 }) {
   const [step, setStep] = React.useState('choose'); // choose | mapping | preview | importing | done
   const [parsing, setParsing] = React.useState(false);
-  const [parsingMsg, setParsingMsg] = React.useState('Lecture du fichier…');
+  const [lecture, setLecture] = React.useState({ fait: 0, total: 0, nom: '' });
   const [parseError, setParseError] = React.useState('');
   const [recipes, setRecipes] = React.useState([]);
   const [mappingData, setMappingData] = React.useState(null);
   const [mapping, setMapping] = React.useState({});
   const [progress, setProgress] = React.useState({ done: 0, total: 0, imported: 0, ranges: 0 });
   const [echecs, setEchecs] = React.useState([]); // [{ nom, raison }]
-  const [fileNotes, setFileNotes] = React.useState([]);
+  const [fileNotes, setFileNotes] = React.useState([]); // [{ nom, raison }]
   const [dragOver, setDragOver] = React.useState(false);
   const [carteId, setCarteId] = React.useState(() => (cartes.some(c => c.id === carteIdDefaut) ? carteIdDefaut : ''));
   const [rubrique, setRubrique] = React.useState(() => rubriqueDominante(plats, carteIdDefaut));
   const fileInputRef = React.useRef(null);
   const cancelRef = React.useRef(false);
+  // La fenêtre dit elle-même comment l'import s'est fini ; le message ne sert
+  // qu'à qui l'a refermée en route.
+  const ouvert = React.useRef(true);
+  React.useEffect(() => { ouvert.current = true; return () => { ouvert.current = false; }; }, []);
   const carte = cartes.find(c => c.id === carteId) || null;
 
   const choisirCarte = (id) => { setCarteId(id); setRubrique(rubriqueDominante(plats, id)); };
@@ -103,7 +116,7 @@ export default function ImportLauncher({
       const doublon = vus.has(cle);
       vus.add(cle);
       if (!doublon) return r;
-      return { ...r, _selected: false, _warnings: [...(r._warnings || []), 'Ce nom existe déjà dans l\'établissement : décochée'] };
+      return { ...r, _selected: false, _warnings: [...(r._warnings || []), 'Une fiche porte déjà ce nom'] };
     });
   };
 
@@ -122,7 +135,7 @@ export default function ImportLauncher({
   const handleFiles = async (fileList) => {
     const files = Array.from(fileList || []);
     if (!files.length) return;
-    setParsing(true); setParseError('');
+    setParsing(true); setParseError(''); setFileNotes([]);
     resetUnrecognizedUnits();
 
     const aggregated = [];
@@ -133,42 +146,41 @@ export default function ImportLauncher({
     for (let idx = 0; idx < files.length; idx += 1) {
       const file = files[idx];
       const kind = detectKind(file);
-      setParsingMsg(many ? `Lecture ${idx + 1}/${files.length} : ${file.name}…` : 'Lecture du fichier…');
+      const pasLu = (raison) => notes.push({ nom: file.name, raison });
+      setLecture({ fait: idx, total: files.length, nom: file.name });
       try {
         if (kind === 'excel') {
           const result = await parseWorkbook(await file.arrayBuffer());
           if (result.needsMapping) {
             if (!many) needsMappingResult = result;
-            else notes.push(`${file.name} : colonnes non reconnues. Importez-le seul pour choisir les colonnes.`);
+            else pasLu('colonnes non reconnues. Importez-le seul pour les choisir.');
           } else if (result.recipes && result.recipes.length) {
             aggregated.push(...result.recipes);
           } else {
-            notes.push(`${file.name} : aucune fiche trouvée.`);
+            pasLu('aucune fiche trouvée.');
           }
         } else if (kind === 'pdf') {
           const { parsePdf } = await import('./PdfImporter.js');
           const result = await parsePdf(await file.arrayBuffer());
-          if (result.scanned) notes.push(`${file.name} : PDF scanné, sans texte à lire.`);
+          if (result.scanned) pasLu('PDF scanné, sans texte à lire.');
           else if (result.recipes && result.recipes.length) aggregated.push(...result.recipes);
-          else notes.push(`${file.name} : aucune fiche trouvée.`);
+          else pasLu('aucune fiche trouvée.');
         } else if (kind === 'photo' && iaPermise) {
-          setParsingMsg('Lecture de la photo, quelques secondes…');
           const { ocrRecipe } = await import('../../../services/aiService.js');
           const result = await ocrRecipe(file);
           if (result.recipes && result.recipes.length) aggregated.push(...result.recipes);
-          else notes.push(`${file.name} : aucune fiche trouvée sur la photo.`);
+          else pasLu('aucune fiche trouvée sur la photo.');
         } else if (kind === 'photo') {
-          notes.push(`${file.name} : les photos ne sont pas lues ici. Remplissez le modèle Excel.`);
+          pasLu('les photos ne sont pas lues ici. Remplissez le modèle Excel.');
         } else {
-          notes.push(`${file.name} : format non pris en charge. Utilisez le modèle Excel.`);
+          pasLu('ce format ne se lit pas ici. Utilisez le modèle Excel.');
         }
       } catch (err) {
-        notes.push(`${file.name} : ${messageErreur(err, 'import des recettes', 'fichier illisible.')}`);
+        pasLu(messageErreur(err, 'import des recettes', 'fichier illisible.'));
       }
     }
 
     setParsing(false);
-    setParsingMsg('Lecture du fichier…');
 
     if (needsMappingResult && !aggregated.length) {
       setMappingData(needsMappingResult);
@@ -176,12 +188,12 @@ export default function ImportLauncher({
       setStep('mapping');
       return;
     }
+    setFileNotes(notes);
     if (aggregated.length) {
-      setFileNotes(notes);
       setRecipes(marquerDoublons(aggregated));
       setStep('preview');
     } else {
-      setParseError(notes.length ? notes.join('\n') : 'Aucune fiche trouvée.');
+      setParseError(notes.length ? '' : 'Aucune fiche trouvée.');
     }
   };
 
@@ -263,9 +275,9 @@ export default function ImportLauncher({
     setStep('done');
     if (imported > 0) {
       inscrireGeste(etabId, 'fiche_importee', imported);
-      notify(`${imported} fiche(s) importée(s).`, aReprendre.length ? 'warning' : 'success');
+      if (!ouvert.current) notify(imported > 1 ? `${imported} fiches importées.` : 'Une fiche importée.', aReprendre.length ? 'warning' : 'success');
       if (onImported) onImported();
-    } else {
+    } else if (!ouvert.current) {
       notify('Aucune fiche importée.', 'error');
     }
   };
@@ -287,51 +299,91 @@ export default function ImportLauncher({
 
   const formats = iaPermise ? 'Excel, CSV, PDF ou photos' : 'Excel, CSV ou PDF';
 
+  const choisirFichiers = () => fileInputRef.current?.click();
+  const nbALire = aImporter.length;
+  const pied = {
+    choose: (
+      <>
+        <Btn onClick={telechargerModele} style={{ marginRight: 'auto' }}>Télécharger le modèle Excel</Btn>
+        <Btn variant="primary" onClick={choisirFichiers} disabled={parsing}>{parsing ? 'Lecture…' : 'Choisir les fichiers'}</Btn>
+      </>
+    ),
+    mapping: (
+      <>
+        <Btn onClick={reset} style={{ marginRight: 'auto' }}>Autre fichier</Btn>
+        <Btn variant="primary" onClick={applyMapping}>Lire les fiches</Btn>
+      </>
+    ),
+    preview: (
+      <>
+        <Btn onClick={reset} style={{ marginRight: 'auto' }}>Autre fichier</Btn>
+        <Btn variant="primary" onClick={importAllValid} disabled={!nbALire}>
+          <span><span>Importer</span> <N>{nbALire}</N> <span>{nbALire > 1 ? 'fiches' : 'fiche'}</span></span>
+        </Btn>
+      </>
+    ),
+    importing: <Btn variant="danger" onClick={() => { cancelRef.current = true; }}>Arrêter après ce lot</Btn>,
+    done: (
+      <>
+        <Btn onClick={reset}>Importer d'autres fiches</Btn>
+        <Btn variant="primary" onClick={onClose}>Terminé</Btn>
+      </>
+    ),
+  }[step];
+
   return (
-    <Fenetre id="import-fiches" titre="Importer des fiches" onClose={onClose} largeur={860}>
+    <Fenetre
+      id="import-fiches"
+      titre={{ choose: 'Importer des fiches', mapping: 'Correspondance des colonnes', preview: 'Fiches lues', importing: 'Import des fiches', done: 'Import terminé' }[step]}
+      sousTitre={step === 'preview' ? <><N>{recipes.length}</N> <span>{recipes.length > 1 ? 'fiches trouvées' : 'fiche trouvée'}</span>, <N>{nbALire}</N> <span>{nbALire > 1 ? 'cochées et complètes' : 'cochée et complète'}</span></> : null}
+      onClose={onClose}
+      largeur={step === 'preview' ? 860 : step === 'mapping' ? 720 : 520}
+      pied={pied}
+    >
       {step === 'choose' && (
         <>
-          <div style={fst.remarque}>
-            Remplissez le modèle : le nom de la fiche une seule fois, puis une ligne par ingrédient
-            et une étape par ligne. Déposez ensuite le fichier ici, ou plusieurs à la fois.
-          </div>
-          <div>
-            <Btn variant="ghost" onClick={telechargerModele}>Télécharger le modèle Excel</Btn>
-          </div>
-          <div
-            role="button"
-            tabIndex={0}
-            onClick={() => fileInputRef.current && fileInputRef.current.click()}
-            onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fileInputRef.current && fileInputRef.current.click(); } }}
-            onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
-            onDragLeave={() => setDragOver(false)}
-            onDrop={onDrop}
-            style={{ ...dropZone, ...(dragOver ? dropZoneActive : {}) }}
-          >
-            <input
-              ref={fileInputRef}
-              type="file"
-              multiple
-              accept={iaPermise ? '.xlsx,.xls,.csv,.pdf,image/*' : '.xlsx,.xls,.csv,.pdf'}
-              style={{ display: 'none' }}
-              onChange={onInputChange}
-            />
-            <div style={{ fontSize: 'var(--t2)', fontWeight: 'var(--g3)', color: 'var(--text)' }}>
-              Déposez vos fichiers ici, ou touchez pour les choisir
+          <p className="phrase" style={{ paddingTop: 0 }}>
+            Dans le modèle : le nom de la fiche une seule fois, puis une ligne par ingrédient et par étape. Plusieurs fichiers possibles.
+          </p>
+          <input
+            ref={fileInputRef}
+            type="file"
+            multiple
+            accept={iaPermise ? '.xlsx,.xls,.csv,.pdf,image/*' : '.xlsx,.xls,.csv,.pdf'}
+            hidden
+            onChange={onInputChange}
+          />
+          {parsing ? (
+            <div className="imp-avance" role="status">
+              <Anneau part={lecture.total ? (lecture.fait + 0.5) / lecture.total : 0} taille={56} />
+              <span>
+                <span>Lecture en cours</span>
+                <span className="rangee-detail">
+                  {lecture.total > 1 && <><N>{lecture.fait + 1}</N> <span>sur</span> <N>{lecture.total}</N>, </>}<N>{lecture.nom}</N>
+                </span>
+              </span>
             </div>
-            <div style={{ fontSize: 'var(--t1)', color: 'var(--text2)' }}>{formats}</div>
-          </div>
-          {parsing && <div style={{ fontSize: 'var(--t2)', color: 'var(--lien)' }}>{parsingMsg}</div>}
-          {parseError && <div style={errBox}>{parseError}</div>}
+          ) : (
+            <div
+              className="dep-zone"
+              data-survol={dragOver ? '' : undefined}
+              onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
+              onDragLeave={() => setDragOver(false)}
+              onDrop={onDrop}
+            >
+              <strong>Déposez vos fichiers ici</strong>
+              <span>{formats}</span>
+            </div>
+          )}
+          {!parsing && <NonLus lignes={fileNotes} ton="danger" />}
+          {parseError && <p className="phrase" data-ton="danger" role="alert">{parseError}</p>}
         </>
       )}
 
       {step === 'mapping' && mappingData && (
         <>
-          <div style={fst.remarque}>
-            Les colonnes de ce fichier n'ont pas été reconnues. Indiquez la colonne de chaque information.
-          </div>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: 10 }}>
+          <p className="phrase" style={{ paddingTop: 0 }}>Colonnes non reconnues. Indiquez où se trouve chaque information.</p>
+          <div className="dep-colonnes">
             {Object.entries(FIELD_LABELS).map(([field, label]) => (
               <label key={field} style={fst.section}>
                 <span style={fst.label}>{label}{field === 'titre' ? ' (obligatoire)' : ''}</span>
@@ -340,119 +392,73 @@ export default function ImportLauncher({
                   onChange={e => setMapping(m => ({ ...m, [field]: e.target.value === '' ? null : Number(e.target.value) }))}
                   style={fst.champ}
                 >
-                  <option value="">Ignorer</option>
+                  <option value="">Pas dans le fichier</option>
                   {mappingData.headers.map(h => <option key={h.index} value={h.index}>{h.label}</option>)}
                 </select>
               </label>
             ))}
           </div>
-          {parseError && <div style={errBox}>{parseError}</div>}
-          <div style={fst.pied}>
-            <Btn variant="ghost" onClick={reset}>Retour</Btn>
-            <Btn variant="primary" onClick={applyMapping}>Continuer</Btn>
-          </div>
+          {parseError && <p className="phrase" data-ton="danger" role="alert">{parseError}</p>}
         </>
       )}
 
       {step === 'preview' && (
         <>
-          <div style={destination}>
-            <label style={{ ...fst.section, flex: '1 1 240px' }}>
-              <span style={fst.label}>Ranger les fiches dans</span>
-              <select value={carteId} onChange={e => choisirCarte(e.target.value)} style={fst.champ}>
-                <option value="">La bibliothèque seulement</option>
-                {cartes.map(c => <option key={c.id} value={c.id}>{c.nom}</option>)}
-              </select>
-            </label>
-            {carte && (
-              <label style={{ ...fst.section, flex: '1 1 200px' }}>
-                <span style={fst.label}>Rubrique sur la carte</span>
-                <select value={rubrique} onChange={e => setRubrique(e.target.value)} style={fst.champ}>
-                  <option value="">Celle de chaque fiche</option>
-                  {CATEGORIES_PLAT.map(c => <option key={c} value={c}>{c}</option>)}
+          <div>
+            <div className="dep-dest">
+              <label style={fst.section}>
+                <span style={fst.label}>Ranger les fiches dans</span>
+                <select value={carteId} onChange={e => choisirCarte(e.target.value)} style={fst.champ}>
+                  <option value="">Bibliothèque seulement</option>
+                  {cartes.map(c => <option key={c.id} value={c.id}>{c.nom}</option>)}
                 </select>
               </label>
-            )}
-            <div style={{ ...fst.remarque, flexBasis: '100%' }}>
+              {carte && (
+                <label style={fst.section}>
+                  <span style={fst.label}>Rubrique sur la carte</span>
+                  <select value={rubrique} onChange={e => setRubrique(e.target.value)} style={fst.champ}>
+                    <option value="">Celle de chaque fiche</option>
+                    {CATEGORIES_PLAT.map(c => <option key={c} value={c}>{c}</option>)}
+                  </select>
+                </label>
+              )}
+            </div>
+            <p className="phrase">
               {carte
-                ? <>Chaque fiche devient un plat de la carte <strong data-no-translate="">{carte.nom}</strong>, à son nom. Les fiches arrivent en brouillon.</>
-                : 'Les fiches arrivent en brouillon dans la bibliothèque. Vous pourrez les rattacher à des plats ensuite.'}
-            </div>
+                ? 'Chaque fiche arrive en brouillon et crée un plat sur cette carte.'
+                : 'Fiches importées en brouillon, à rattacher ensuite à des plats.'}
+            </p>
+            <NonLus lignes={fileNotes} />
           </div>
-          {fileNotes.length > 0 && (
-            <div style={warnBox}>
-              <strong>{fileNotes.length} fichier(s) non lu(s) :</strong>
-              <ul style={{ margin: '6px 0 0', paddingLeft: 18 }}>
-                {fileNotes.map((n, i) => <li key={i} style={{ marginBottom: 2 }}>{n}</li>)}
-              </ul>
-            </div>
-          )}
           <ImportPreview recipes={recipes} onChange={setRecipes} unrecognizedUnits={getUnrecognizedUnits()} />
-          <div style={fst.pied}>
-            <Btn variant="ghost" onClick={reset}>Autre fichier</Btn>
-            <div style={{ flex: 1 }} />
-            <Btn variant="primary" onClick={importAllValid} disabled={!aImporter.length}>
-              Importer <span data-no-translate="">{aImporter.length}</span> {aImporter.length > 1 ? 'fiches' : 'fiche'}
-            </Btn>
-          </div>
         </>
       )}
 
       {step === 'importing' && (
-        <div style={{ textAlign: 'center', padding: '20px 0' }}>
-          <div style={{ fontSize: 'var(--t2)', fontWeight: 'var(--g3)', color: 'var(--text)' }}>
-            Import en cours : {progress.done} sur {progress.total}
-          </div>
-          <div style={{ height: 10, background: 'var(--piste)', borderRadius: 'var(--r-full)', margin: '14px 0', overflow: 'hidden' }}>
-            <div style={{ height: '100%', width: `${progress.total ? (progress.done / progress.total) * 100 : 0}%`, background: 'var(--accent)', transition: 'width 0.2s' }} />
-          </div>
-          <Btn variant="ghost" onClick={() => { cancelRef.current = true; }}>Arrêter après ce lot</Btn>
+        <div className="imp-avance" role="status">
+          <Anneau part={progress.total ? progress.done / progress.total : 0} taille={56} />
+          <span>
+            <N>{progress.done}</N> <span>sur</span> <N>{progress.total}</N> <span>{progress.total > 1 ? 'fiches' : 'fiche'}</span>
+            <span className="rangee-detail">Vous pouvez fermer cette fenêtre : l'import continue.</span>
+          </span>
         </div>
       )}
 
       {step === 'done' && (
-        <div style={{ padding: '8px 0' }}>
-          <div style={{ fontSize: 'var(--t3)', fontWeight: 'var(--g3)', color: 'var(--text)' }}>Import terminé</div>
-          <div style={{ fontSize: 'var(--t2)', color: 'var(--text2)', marginTop: 6, lineHeight: 1.5 }}>
-            {progress.imported} fiche(s) importée(s)
-            {carte && progress.ranges > 0 ? <>, {progress.ranges} rangée(s) dans <span data-no-translate="">{carte.nom}</span></> : ''}
-            {cancelRef.current ? ', import arrêté' : ''}.
-          </div>
+        <>
+          <p className="phrase" role="status" style={{ paddingTop: 0 }}>
+            <N>{progress.imported}</N> <span>{progress.imported > 1 ? 'fiches importées' : 'fiche importée'}</span>
+            {carte && progress.ranges > 0 && <>, <span>dont</span> <N>{progress.ranges}</N> <span>{progress.ranges > 1 ? 'rangées dans' : 'rangée dans'}</span> <N>{carte.nom}</N></>}.
+            {cancelRef.current && <> <span>Vous avez arrêté l'import en route.</span></>}
+          </p>
           {echecs.length > 0 && (
-            <div style={{ ...errBox, marginTop: 12 }}>
-              <strong>À reprendre :</strong>
-              <ul style={{ margin: '6px 0 0', paddingLeft: 18 }}>
-                {echecs.map((e, i) => <li key={i}><span data-no-translate="">{e.nom}</span> : {e.raison}</li>)}
-              </ul>
+            <div>
+              <p style={fst.label}>À reprendre</p>
+              <NonLus lignes={echecs} ton="danger" />
             </div>
           )}
-          <div style={fst.pied}>
-            <Btn variant="ghost" onClick={reset}>Importer d'autres fiches</Btn>
-            <Btn variant="primary" onClick={onClose}>Fermer</Btn>
-          </div>
-        </div>
+        </>
       )}
     </Fenetre>
   );
 }
-
-const destination = {
-  display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'flex-end',
-  padding: 14, borderRadius: 'var(--r)', background: 'var(--piste)',
-};
-// Zone de dépôt : une tuile intérieure (pas de cadre en pointillés, Galet).
-const dropZone = {
-  display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 8,
-  cursor: 'pointer', textAlign: 'center', padding: '34px 18px',
-  borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--rule-soft)', borderRadius: 'var(--r-lg)', background: 'var(--piste)',
-  transition: 'border-color 0.15s, background 0.15s',
-};
-const dropZoneActive = {
-  borderColor: 'var(--onglet)', background: 'var(--selection)',
-};
-const errBox = {
-  padding: '8px 0 8px 12px', fontSize: 'var(--t1)', borderLeft: '2px solid var(--danger-bd)', color: 'var(--danger-text)', whiteSpace: 'pre-line',
-};
-const warnBox = {
-  padding: '8px 0 8px 12px', fontSize: 'var(--t1)', borderLeft: '2px solid var(--warning-bd)', color: 'var(--warning-text)',
-};

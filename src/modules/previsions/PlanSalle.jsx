@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
-import { Ellipsis, LayoutGrid, Maximize2, Minimize2, Minus, PanelRightClose, PanelRightOpen, Plus, Undo2, X } from 'lucide-react';
-import { Btn } from '../../components/ui/index.jsx';
+import { Ellipsis, Maximize2, Minimize2, Minus, PanelRightClose, PanelRightOpen, Plus, Undo2, X } from 'lucide-react';
+import { Btn, Rangee } from '../../components/ui/index.jsx';
 import { BoutonActions, Fenetre, st as stF } from '../../components/ui/Fenetres.jsx';
 import { readJson, writeJson } from '../../utils/storage.js';
 import { useVuePlan } from '../salle/useVuePlan.js';
@@ -31,8 +31,11 @@ import {
 import TableServiceSheet from './TableServiceSheet.jsx';
 import ReservationForm from './ReservationForm.jsx';
 import { useReservations } from '../../hooks/useReservations.js';
+import { fenetreOuverte } from '../../components/ui/fenetreOuverte.js';
+import { usePageActive } from '../../components/parcours/pageActive.js';
 import { zurichClock, zurichNowMinutes, zurichToday } from '../../utils/zurichTime.js';
 import { serviceAffiche } from './statutsReservation.js';
+import './planSalle.css';
 
 // ═══════════════════════════════════════════════════════════════════════════
 // Plan de salle - placement des réservations du service sélectionné
@@ -48,7 +51,7 @@ import { serviceAffiche } from './statutsReservation.js';
 // plan de base (salles, tables, décor, places de bar, rotation) se dessine
 // dans la page des réglages, section 'plan_salle' (SectionPlanSalle.jsx), où
 // ce composant est monté en variante 'dessin'. « Dessiner la salle » y mène,
-// par-dessus le service et sur la même salle ; « J'ai fini » ramène au
+// par-dessus le service et sur la même salle ; « Terminé » ramène au
 // service, resté sur son jour, son service et sa salle. Les écarts datés
 // (« Déplacer des tables ») restent ici, dans le service.
 //
@@ -182,6 +185,10 @@ function trancherTablee(membres) {
 }
 const snap  = (v) => Math.round(v / PLAN_GRID) * PLAN_GRID;
 
+// Sous cette largeur, le plan et ses réservations ne tiennent plus dans le même
+// écran : une bascule passe de l'un à l'autre (ici, ou dans la barre du parent).
+export const VOLETS_SOUS = 640;
+
 // Repli de la colonne des réservations à la tablette, gardé sur l'appareil.
 const CLE_LISTE_REPLIEE = 'sc_plan_liste_repliee';
 // Pile d'annulation du dessin : les derniers gestes, pas l'historique entier.
@@ -196,48 +203,7 @@ const MODELES_TABLE = [
   { cle: 'r8', label: 'Ronde de 8', forme: 'ronde', nb_places: 8 },
 ];
 
-// Styles de l'écran, par les jetons : carte blanche, sol de la salle en
-// tuile intérieure, pilules et cercles des contrôles.
-const ui = {
-  racine: { display: 'flex', flexDirection: 'column', gap: 12, minWidth: 0 },
-  barre: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10, minWidth: 0 },
-  corps: { display: 'flex', gap: 16, alignItems: 'flex-start', minWidth: 0 },
-  carte: {
-    position: 'relative', flex: '1 1 0', minWidth: 0, boxSizing: 'border-box',
-    background: 'var(--zone)', borderRadius: 'var(--r-lg)', boxShadow: 'var(--sh)',
-    borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--rule-soft)', padding: 14,
-    display: 'flex', flexDirection: 'column', gap: 10,
-  },
-  liste: {
-    flexShrink: 0, boxSizing: 'border-box', background: 'var(--zone)', borderRadius: 'var(--r-lg)', boxShadow: 'var(--sh)',
-    borderWidth: 1, borderStyle: 'solid', padding: '6px 16px 10px', overflowY: 'auto',
-  },
-  // L'en-tête du plan et le bandeau d'une réservation choisie ont la même
-  // hauteur : choisir ne fait pas sauter le plan sous le doigt.
-  enteteCarte: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px 14px', minWidth: 0, minHeight: 54 },
-  compteurs: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '6px 14px', flex: '1 1 auto', minWidth: 0 },
-  sol: { position: 'relative', overflow: 'hidden', background: 'var(--piste)', borderRadius: 'var(--r)', userSelect: 'none', WebkitUserSelect: 'none' },
-  fenetreTel: {
-    position: 'relative', overflow: 'auto', background: 'var(--piste)', borderRadius: 'var(--r)',
-    userSelect: 'none', WebkitUserSelect: 'none', touchAction: 'pan-x pan-y', WebkitOverflowScrolling: 'touch', scrollbarWidth: 'none',
-  },
-  rond: {
-    width: 40, height: 40, minHeight: 0, borderRadius: '50%', display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-    background: 'var(--btn-fond)', color: 'var(--btn-texte)', cursor: 'pointer', padding: 0, flexShrink: 0,
-    borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--btn-bord)', boxShadow: 'var(--sh)',
-  },
-  puce: {
-    flexShrink: 0, minHeight: 40, padding: '8px 14px', borderRadius: 'var(--r-full)',
-    borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--btn-bord)',
-    background: 'var(--btn-fond)', color: 'var(--btn-texte)',
-    fontSize: 'var(--t1)', fontWeight: 'var(--g2)', cursor: 'pointer', fontFamily: 'var(--font)', whiteSpace: 'nowrap',
-  },
-  bandeauChoix: {
-    display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, padding: '6px 6px 6px 14px', minHeight: 54, boxSizing: 'border-box', borderRadius: 'var(--r)',
-    background: 'var(--info-bg-soft)', color: 'var(--info-text)', borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--info-bd)',
-  },
-  bandeauTexte: { flex: '1 1 220px', minWidth: 0, fontSize: 'var(--t2)', lineHeight: 1.4 },
-};
+const N = ({ children }) => <span data-no-translate="">{children}</span>;
 
 // Un état et son nombre, comme les compteurs de la caisse : un point de
 // couleur, le chiffre, le mot.
@@ -251,17 +217,9 @@ function Compteur({ couleur, n, un, plusieurs }) {
   );
 }
 
-function BoutonRond({ label, onClick, disabled = false, actif = false, children }) {
+function BoutonPicto({ label, onClick, disabled = false, children }) {
   return (
-    <button
-      type="button"
-      aria-label={label}
-      title={label}
-      aria-pressed={actif || undefined}
-      onClick={onClick}
-      disabled={disabled}
-      style={{ ...ui.rond, ...(actif ? { background: 'var(--accent)', color: 'var(--on-accent)', borderColor: 'var(--accent)' } : null), opacity: disabled ? 0.65 : 1, cursor: disabled ? 'default' : 'pointer' }}
-    >
+    <button type="button" className="picto" aria-label={label} title={label} onClick={onClick} disabled={disabled}>
       {children}
     </button>
   );
@@ -279,9 +237,10 @@ export default function PlanSalle({
   // Une réservation créée depuis le plan (client de passage, « Réserver la
   // table ») : le parent relit ses réservations (et sa semaine).
   onResasModifiees,
-  // Écran Le plan de salle : service et salle sur la même ligne que les
-  // boutons, pour que le plan se voie sans descendre la page.
-  compact = false,
+  // Écran étroit : le parent porte lui-même la bascule Plan, Liste dans sa
+  // barre (volet, onVolet) ; onInfo lui dit si la salle est vide et combien de
+  // réservations restent à placer.
+  volet = 'plan', onVolet = null, onInfo = null,
   // Variante 'dessin' (page des réglages) : la salle ouverte à l'arrivée, la
   // première table à poser d'office (venu d'un plan vide), et le retour au
   // service quand on vient de lui.
@@ -346,7 +305,9 @@ export default function PlanSalle({
   // Heure montrée par le plan, en minutes. null : maintenant le jour même,
   // sinon le début du service.
   const [heureVue,  setHeureVue]  = useState(null);
-  const [vueTel,    setVueTel]    = useState('plan');   // téléphone : 'plan' | 'liste'
+  const [voletIci,  setVoletIci]  = useState('plan');   // écran étroit : 'plan' | 'liste'
+  const vueTel = onVolet ? volet : voletIci;
+  const setVueTel = onVolet || setVoletIci;
   const [listeRepliee, setListeRepliee] = useState(() => readJson(CLE_LISTE_REPLIEE, false) === true);
   const [tableChoisie, setTableChoisie] = useState(null);   // dessin : table choisie
   const [guides,       setGuides]       = useState([]);     // dessin : lignes d'alignement
@@ -616,6 +577,7 @@ export default function PlanSalle({
   // plus côte à côte et passent l'un sous l'autre (bascule Plan, Réservations).
   const [racineEl, setRacineEl] = useState(null);
   const racineW = useLargeur(useMemo(() => ({ current: racineEl }), [racineEl]));
+  const salleVide = tables !== null && tablesSalle.length === 0 && elementsSalle.length === 0;
 
   // Changer de salle ou quitter le dessin désélectionne : la barre d'actions
   // parlerait d'un élément qu'on ne voit plus.
@@ -751,14 +713,13 @@ export default function PlanSalle({
     const rang = (r) => ((tablesParResa.get(r.id) || []).length ? 1 : 0);
     return [...resasService].sort((a, b) => rang(a) - rang(b));
   }, [resasService, tablesParResa]);
-
-  // Une tablée partie ou un no-show n'est plus « à placer » : les compter
-  // annonçait du travail qui n'existe pas.
-  const nbAPlacer = useMemo(
-    () => resasService.filter((r) => r.statut !== 'parti' && r.statut !== 'no_show'
-      && !(tablesParResa.get(r.id) || []).length).length,
-    [resasService, tablesParResa],
-  );
+  // À placer : ni partie, ni no-show, ni demande à confirmer, sans table. Une
+  // tablée partie ou un no-show compté ici annoncerait du travail qui n'existe
+  // pas.
+  const aPlacer = resasService.filter((r) => r.statut !== 'parti' && r.statut !== 'no_show'
+    && r.statut !== 'demande' && !(tablesParResa.get(r.id) || []).length);
+  const nbAPlacer = tables === null ? 0 : aPlacer.length;
+  useEffect(() => { onInfo?.({ vide: salleVide, aPlacer: nbAPlacer }); }, [onInfo, salleVide, nbAPlacer]);
 
   // ── Glisser-déposer ─────────────────────────────────────────────────
   const majDrag = (patch) => {
@@ -1105,7 +1066,7 @@ export default function PlanSalle({
     }
     if (nouveaux.length) setLiens((prev) => [...(prev || []), ...nouveaux]);
     if (!silencieux && nouveaux.length) {
-      notify(`${resa.nom} (${resa.nb_couverts} pax) à la ${nomTablee(tableId)}`, 'success');
+      notify(`${resa.nom} (${resa.nb_couverts} couverts) à la ${nomTablee(tableId)}`, 'success');
     }
     return true;
   }
@@ -1139,7 +1100,7 @@ export default function PlanSalle({
     const posee = await poserSurTablee(resa, tableId, { silencieux: true });
     if (!posee) return;
     if (!(await retirerLiens(ailleurs))) return;
-    notify(`${resa.nom} (${resa.nb_couverts} pax) à la ${nomTablee(tableId)}`, 'success');
+    notify(`${resa.nom} (${resa.nb_couverts} couverts) à la ${nomTablee(tableId)}`, 'success');
   }
 
   const relireResas = () => (onResasModifiees || onRelireResas)?.();
@@ -1732,11 +1693,13 @@ export default function PlanSalle({
   // Clavier : au dessin, annuler, pousser, lâcher ; au service, Échap
   // lâche la réservation choisie. Rien quand on tape dans un champ ou qu'une
   // fenêtre est ouverte.
+  const pageActive = usePageActive();
   useEffect(() => {
+    if (!pageActive) return undefined;
     const surTouche = (e) => {
       const cible = e.target;
       if (cible && (cible.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(cible.tagName || ''))) return;
-      if (document.querySelector('[data-fenetre]')) return;
+      if (fenetreOuverte('[data-fenetre]')) return;
       if (dessinBase) {
         if ((e.ctrlKey || e.metaKey) && !e.shiftKey && String(e.key).toLowerCase() === 'z') {
           e.preventDefault();
@@ -1775,13 +1738,11 @@ export default function PlanSalle({
 
   // Réordonner réécrit l'ordre de TOUTES les salles : renuméroter la liste
   // entière évite les collisions d'index après plusieurs déplacements.
-  async function reordonnerSalles(from, to) {
-    const liste = [...(salles || [])];
-    if (to < 0 || to >= liste.length) return;
-    const [deplacee] = liste.splice(from, 1);
-    liste.splice(to, 0, deplacee);
-    const renumerotees = liste.map((s, i) => ({ ...s, ordre: i }));
-    setSalles(renumerotees);   // optimiste : la liste doit suivre le tap
+  async function reordonnerSalles(ids) {
+    const parId = new Map((salles || []).map((s) => [s.id, s]));
+    const renumerotees = ids.filter((id) => parId.has(id)).map((id, i) => ({ ...parId.get(id), ordre: i }));
+    if (renumerotees.length !== parId.size) return;
+    setSalles(renumerotees);   // optimiste : la liste doit suivre le geste
     for (const s of renumerotees) {
       const { error: e } = await plan.updateSalle(s.id, { ordre: s.ordre });
       if (e) { notify(e, 'error'); load(); return; }
@@ -1871,29 +1832,15 @@ export default function PlanSalle({
   // d'un canevas déjà à sa place.
   if ((loading || enDessin) && tables === null && !error) {
     return (
-      <div style={{ textAlign: 'center', padding: '32px 0', color: 'var(--text3)', fontSize: 'var(--t2)' }}>
-        Chargement du plan…
-      </div>
+      <p className="phrase">Chargement du plan…</p>
     );
   }
 
   if (error) {
     return (
-      <div style={{
-        padding: '10px 14px', borderRadius: 'var(--r)', background: 'var(--danger-bg-soft)',
-        borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--danger-bd)',
-        color: 'var(--danger-text)', fontSize: 'var(--t2)',
-        display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12,
-      }}>
+      <div className="bandeau-alerte" role="alert">
         <span>{error}</span>
-        <button type="button" onClick={load} style={{
-          padding: '6px 12px', borderRadius: 'var(--r)', borderWidth: 1, borderStyle: 'solid',
-          borderColor: 'var(--danger-bd)', background: 'transparent',
-          color: 'var(--danger-text)', fontSize: 'var(--t1)', fontWeight: 'var(--g3)',
-          cursor: 'pointer', fontFamily: 'var(--font)',
-        }}>
-          Réessayer
-        </button>
+        <Btn onClick={load}>Réessayer</Btn>
       </div>
     );
   }
@@ -1904,7 +1851,7 @@ export default function PlanSalle({
   const modePlan    = dessinBase;
   // « Dessiner la salle » : la section 'plan_salle' de la page des réglages,
   // ouverte par-dessus le service avec ce qu'il montre (salle, jour, service,
-  // clients placés). Le geste retour et « J'ai fini » ramènent ici.
+  // clients placés). Le geste retour et « Terminé » ramènent ici.
   const ouvrirDessin = (ajouterTableAuDepart = false) => {
     setAjuster(false);
     demanderDessin({
@@ -1915,7 +1862,7 @@ export default function PlanSalle({
   };
   // Salle sans rien à montrer. En dessin, le canevas reste affiché même vide :
   // c'est là qu'on pose le premier mur.
-  const aucuneTable = tablesSalle.length === 0 && elementsSalle.length === 0 && !modePlan;
+  const aucuneTable = salleVide && !modePlan;
   // Distinguer « la maison n'a pas de plan » de « cette salle-ci est vide » :
   // le message et l'action ne sont pas les mêmes.
   const autresSallesGarnies = (tables || []).length > 0;
@@ -2071,9 +2018,6 @@ export default function PlanSalle({
   etats.forEach((e) => { compte[e.etat] += 1; });
   const nbRetard = resasService.filter((r) => enRetard(r, maintenant)).length;
 
-  // À placer : ni partie, ni no-show, ni demande à confirmer, sans table.
-  const aPlacer = resasService.filter((r) => r.statut !== 'parti' && r.statut !== 'no_show'
-    && r.statut !== 'demande' && !(tablesParResa.get(r.id) || []).length);
   const optsProp = { maintenant, salleId };
   const propositions = new Map();
   if (canEdit && !modePlan) {
@@ -2099,8 +2043,10 @@ export default function PlanSalle({
   const tel = vuePlan.tel;
   const k = vuePlan.k;
   // Sous 900 px d'écran, plan et réservations passent l'un sous l'autre :
-  // l'iPad en portrait garde ainsi toute la largeur pour la salle.
+  // l'iPad en portrait garde ainsi toute la largeur pour la salle. Sous 640 px
+  // (téléphone), on bascule de l'un à l'autre.
   const empile = racineW > 0 && racineW < 900;
+  const bascule = racineW > 0 && racineW < VOLETS_SOUS;
   const nomService = SERVICES.find((x) => x.id === serviceActif)?.label || '';
 
   // ── Gestes du service ───────────────────────────────────────────────
@@ -2118,7 +2064,8 @@ export default function PlanSalle({
     const termine = resa.statut === 'parti' || resa.statut === 'no_show';
     setChoisieId(resa.id);
     setArmee(canEdit && !placee && !termine && resa.statut !== 'demande' ? 'placer' : null);
-    if (empile) setVueTel('plan');
+    if (bascule) setVueTel('plan');
+    else if (empile && racineEl?.getBoundingClientRect().top < 0) racineEl.scrollIntoView({ block: 'start', behavior: 'smooth' });
     const lien = (liens || []).find((l) => l.reservation_id === resa.id);
     if (lien) montrerTable(lien.table_id);
     else {
@@ -2196,22 +2143,14 @@ export default function PlanSalle({
 
   // ── Plan vide ───────────────────────────────────────────────────────
   const planVide = (
-    <div data-cadre="" style={{ ...ui.carte, alignItems: 'center', textAlign: 'center', padding: '44px 24px' }}>
-      <span aria-hidden="true" style={{
-        width: 56, height: 56, borderRadius: '50%', background: 'var(--piste)', color: 'var(--text2)',
-        display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-      }}>
-        <LayoutGrid size={24} strokeWidth={1.75} />
-      </span>
-      <div style={{ fontSize: 'var(--t3)', fontWeight: 'var(--g3)', color: 'var(--text)' }}>
-        {autresSallesGarnies ? 'Cette salle n’a pas encore de table' : 'Le plan de salle n’est pas encore dessiné'}
-      </div>
-      <div style={{ fontSize: 'var(--t2)', color: 'var(--text2)', maxWidth: 420, lineHeight: 1.5 }}>
+    <div className="plan-vide">
+      <h3>{autresSallesGarnies ? 'Aucune table dans cette salle' : 'Aucun plan de salle'}</h3>
+      <p>
         {canEdit
-          ? 'Posez les tables, placez-les au doigt, puis touchez une réservation et sa table pour l’y asseoir.'
+          ? 'Posez les tables, puis touchez une réservation et sa table.'
           : 'Un responsable doit le dessiner depuis « Dessiner la salle ».'}
-      </div>
-      {canEdit && <Btn variant="ghost" onClick={() => ouvrirDessin(true)} style={{ minHeight: 44 }}>Ajouter une table</Btn>}
+      </p>
+      {canEdit && <Btn variant="primary" onClick={() => ouvrirDessin(true)}>Ajouter une table</Btn>}
     </div>
   );
 
@@ -2243,8 +2182,9 @@ export default function PlanSalle({
     <BoutonActions
       id="plan-salle-plus"
       titre="Plan de salle"
-      label={<Ellipsis size={18} strokeWidth={2} aria-hidden="true" />}
-      style={{ ...ui.rond, boxShadow: 'none' }}
+      ariaLabel="Plus d'actions"
+      label={<Ellipsis size={20} strokeWidth={2} aria-hidden="true" />}
+      className="picto"
       sections={[{
         items: [
           canEdit && !ajustIndispo && (tel || empile) && { titre: 'Déplacer des tables', detail: 'Pour ce service seulement : rapprocher, séparer, tourner.', onClick: () => setAjuster(true) },
@@ -2259,33 +2199,33 @@ export default function PlanSalle({
     if (modePlan) {
       return (
         <>
-          <Btn variant="ghost" onClick={annulerDernier} disabled={!annulations.length} title="Annuler le dernier geste (Ctrl + Z)" style={{ minHeight: 44 }}>
-            <Undo2 size={16} strokeWidth={2} aria-hidden="true" /> Annuler
+          <Btn onClick={annulerDernier} disabled={!annulations.length} title="Annuler le dernier geste (Ctrl + Z)">
+            <Undo2 size={18} strokeWidth={1.75} aria-hidden="true" /> <span>Annuler</span>
           </Btn>
-          <Btn variant="ghost" onClick={() => setGestionSalles(true)} style={{ minHeight: 44 }}>Salles</Btn>
-          {onFini && <Btn variant="primary" onClick={() => onFini()} style={{ minHeight: 44 }}>J’ai fini</Btn>}
+          <Btn onClick={() => setGestionSalles(true)}>Salles</Btn>
+          {onFini && <Btn variant="primary" onClick={() => onFini()}>J’ai fini</Btn>}
         </>
       );
     }
     if (ajusterActif) {
       return (
         <>
-          {ajustParTable.size > 0 && <Btn variant="ghost" onClick={revenirAuPlanDeBase} style={{ minHeight: 44 }}>Tout remettre en place</Btn>}
-          <Btn variant="primary" onClick={() => setAjuster(false)} style={{ minHeight: 44 }}>J’ai fini</Btn>
+          {ajustParTable.size > 0 && <Btn onClick={revenirAuPlanDeBase}>Tout remettre en place</Btn>}
+          <Btn variant="primary" onClick={() => setAjuster(false)}>J’ai fini</Btn>
         </>
       );
     }
     return (
       <>
         {canEdit && !ajustIndispo && !tel && !empile && (
-          <Btn variant="ghost" onClick={() => { setAjuster(true); setChoisieId(null); setArmee(null); }} style={{ minHeight: 44 }}>Déplacer des tables</Btn>
+          <Btn onClick={() => { setAjuster(true); setChoisieId(null); setArmee(null); }}>Déplacer des tables</Btn>
         )}
         {menuService}
         {canEdit && propositions.size > 0 && (
-          <Btn variant="primary" onClick={() => setPlanTous(planifier(aPlacer, groupes, occupations, optsProp))} style={{ minHeight: 44 }}>
+          <Btn variant="primary" onClick={() => setPlanTous(planifier(aPlacer, groupes, occupations, optsProp))}>
             {empile || aPlacer.length < 2
-              ? <><span>Placer</span> <span data-no-translate="">{aPlacer.length}</span></>
-              : <><span>Placer les</span> <span data-no-translate="">{aPlacer.length}</span> <span>restants</span></>}
+              ? <span><span>Placer</span> <N>{aPlacer.length}</N></span>
+              : <span><span>Placer les</span> <N>{aPlacer.length}</N> <span>restants</span></span>}
           </Btn>
         )}
       </>
@@ -2294,11 +2234,11 @@ export default function PlanSalle({
 
   // ── Curseur horaire ─────────────────────────────────────────────────
   const curseur = bornes && !ajusterActif ? (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 10, flex: '1 1 260px', minWidth: 0, maxWidth: 460 }}>
-      <span style={{ fontSize: 'var(--t2)', color: 'var(--text2)', whiteSpace: 'nowrap' }}>
+    <div className="plan-heure">
+      <span>
         {heureEffective == null
           ? 'Tout le service'
-          : <><span>Salle à</span> <span data-no-translate="" style={{ fontFamily: 'var(--font-num)', color: 'var(--text)' }}>{hhmm(heureEffective)}</span></>}
+          : <><span>Salle à</span> <strong data-no-translate="">{hhmm(heureEffective)}</strong></>}
       </span>
       <input
         type="range"
@@ -2308,13 +2248,8 @@ export default function PlanSalle({
         value={clamp(heureEffective ?? bornes.min, bornes.min, bornes.max)}
         onChange={(e) => setHeureVue(Number(e.target.value))}
         aria-label="Heure montrée par le plan"
-        style={{ flex: 1, minWidth: 80, accentColor: 'var(--accent)', minHeight: 32 }}
       />
-      {heureVue != null && (
-        <button type="button" style={ui.puce} onClick={() => setHeureVue(null)}>
-          {heureAuto != null ? 'Maintenant' : 'Tout le service'}
-        </button>
-      )}
+      {heureVue != null && <Btn onClick={() => setHeureVue(null)}>{heureAuto != null ? 'Maintenant' : 'Tout le service'}</Btn>}
     </div>
   ) : null;
 
@@ -2323,33 +2258,33 @@ export default function PlanSalle({
     const heure = hhmm(minutesDe(resaChoisie.heure_arrivee) ?? 0);
     const nomsTables = tablesParResa.get(resaChoisie.id) || [];
     const fermer = () => { setChoisieId(null); setArmee(null); };
-    const fiche = onOpenResa ? <Btn variant="ghost" onClick={() => { fermer(); onOpenResa(resaChoisie); }} style={{ minHeight: 40 }}>Détails</Btn> : null;
+    const fiche = onOpenResa ? <Btn onClick={() => { fermer(); onOpenResa(resaChoisie); }}>Détails</Btn> : null;
     let texte;
     let boutons;
     if (armeeActive === 'placer') {
       texte = (
         <>
           <span>Touchez une table pour placer</span>{' '}
-          <span data-no-translate="" style={{ fontWeight: 'var(--g3)' }}>{resaChoisie.nom}</span>
-          <span>, </span><span data-no-translate="">{resaChoisie.nb_couverts}</span><span> couv. à </span><span data-no-translate="">{heure}</span><span>.</span>
-          {proposeeChoisie && <><span> Table proposée : </span><span data-no-translate="" style={{ fontWeight: 'var(--g3)' }}>{proposeeChoisie.nom}</span><span>.</span></>}
-          {!proposeeChoisie && <span> Aucune table libre n’a assez de places : rapprochez des tables ou choisissez-en une.</span>}
+          <strong data-no-translate="">{resaChoisie.nom}</strong>
+          <span>, </span><N>{resaChoisie.nb_couverts}</N><span> couv. à </span><N>{heure}</N><span>.</span>
+          {proposeeChoisie && <><span> Table proposée : </span><strong data-no-translate="">{proposeeChoisie.nom}</strong><span>.</span></>}
+          {!proposeeChoisie && <span> Aucune table libre assez grande. Rapprochez des tables ou choisissez-en une.</span>}
         </>
       );
-      boutons = <>{proposeeChoisie && <Btn variant="ghost" onClick={() => placerProposee(resaChoisie)} style={{ minHeight: 40 }}><span>Table</span> <span data-no-translate="">{proposeeChoisie.nom}</span></Btn>}{fiche}</>;
+      boutons = <>{proposeeChoisie && <Btn variant="success" onClick={() => placerProposee(resaChoisie)}><span><span>Placer en</span> <N>{proposeeChoisie.nom}</N></span></Btn>}{fiche}</>;
     } else if (armeeActive === 'deplacer' || armeeActive === 'ajouter') {
       texte = (
         <>
           <span>{armeeActive === 'deplacer' ? 'Touchez la nouvelle table de' : 'Touchez la table à ajouter pour'}</span>{' '}
-          <span data-no-translate="" style={{ fontWeight: 'var(--g3)' }}>{resaChoisie.nom}</span><span>.</span>
+          <strong data-no-translate="">{resaChoisie.nom}</strong><span>.</span>
         </>
       );
-      boutons = <Btn variant="ghost" onClick={() => setArmee(null)} style={{ minHeight: 40 }}>Annuler</Btn>;
+      boutons = <Btn onClick={() => setArmee(null)}>Annuler</Btn>;
     } else {
       const termine = resaChoisie.statut === 'parti' || resaChoisie.statut === 'no_show';
       texte = (
         <>
-          <span data-no-translate="" style={{ fontWeight: 'var(--g3)' }}>{resaChoisie.nom}</span>
+          <strong data-no-translate="">{resaChoisie.nom}</strong>
           <span>, </span><span data-no-translate="">{resaChoisie.nb_couverts}</span><span> couv. à </span><span data-no-translate="">{heure}</span>
           {nomsTables.length > 0 && <><span>, table </span><span data-no-translate="">{nomsTables.join(' + ')}</span></>}
           <span>.</span>
@@ -2358,15 +2293,16 @@ export default function PlanSalle({
       boutons = (
         <>
           {canEdit && !termine && nomsTables.length > 0 && (
-            <Btn variant="ghost" onClick={() => setArmee('deplacer')} style={{ minHeight: 40 }}>Changer de table</Btn>
+            <Btn onClick={() => setArmee('deplacer')}>Changer de table</Btn>
           )}
           {fiche}
           {canEdit && !termine && nomsTables.length > 0 && (
             <BoutonActions
               id="plan-salle-resa"
+              brut
               titre={resaChoisie.nom}
               label="Plus"
-              style={{ ...ui.puce, minHeight: 40 }}
+              style={stF.secondaire}
               sections={[{
                 items: [
                   { titre: 'Ajouter une table', detail: 'La tablée s’étend sur une table de plus.', onClick: () => setArmee('ajouter') },
@@ -2390,100 +2326,80 @@ export default function PlanSalle({
       );
     }
     return (
-      <div style={ui.bandeauChoix} data-plan-choix="">
-        <span style={ui.bandeauTexte}>{texte}</span>
-        <span style={{ display: 'inline-flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
+      <div className="plan-choix" data-plan-choix="">
+        <span>{texte}</span>
+        <div className="module-actions">
           {boutons}
-          <button type="button" aria-label="Lâcher la réservation" title="Lâcher (Échap)" onClick={fermer} style={{ ...ui.rond, boxShadow: 'none' }}>
-            <X size={18} strokeWidth={2} aria-hidden="true" />
-          </button>
-        </span>
+          <BoutonPicto label="Lâcher la réservation (Échap)" onClick={fermer}><X size={20} strokeWidth={1.75} aria-hidden="true" /></BoutonPicto>
+        </div>
       </div>
     );
   })() : null;
 
   // ── Rangées du dessin ───────────────────────────────────────────────
-  const supprimerStyle = {
-    ...ui.puce,
-    borderColor: supprEnAttente ? 'var(--danger-fill)' : 'var(--btn-bord)',
-    background: supprEnAttente ? 'var(--danger-fill)' : 'var(--btn-fond)',
-    color: supprEnAttente ? 'var(--on-danger)' : 'var(--danger-text)',
-  };
+  const supprimer = (geste) => (
+    <Btn variant="danger" onClick={geste}>{supprEnAttente ? 'Confirmer la suppression' : 'Supprimer'}</Btn>
+  );
   const rangeeDessin = modePlan ? (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 8, minHeight: 44, overflowX: 'auto', WebkitOverflowScrolling: 'touch', paddingBottom: 2 }}>
+    <div className="plan-outils">
       {apercuTaille ? (
         <>
-          <span style={{ flexShrink: 0, fontSize: 'var(--t2)', fontWeight: 'var(--g3)', color: 'var(--text)', whiteSpace: 'nowrap' }}>
-            Taille des tables
-          </span>
-          <input
-            type="range"
-            min={ECHELLE_MIN * 100}
-            max={ECHELLE_MAX * 100}
-            step={PAS_ECHELLE * 100}
-            value={enPourcent(apercuTaille.echelle)}
-            onChange={(e) => {
-              const v = bornerEchelle(Number(e.target.value) / 100);
-              setApercuTaille((a) => (a ? { ...a, echelle: v } : a));
-            }}
-            aria-label="Taille des tables"
-            aria-valuetext={`${enPourcent(apercuTaille.echelle)} %`}
-            style={{ flex: '1 1 160px', minWidth: 120, maxWidth: 320, accentColor: 'var(--accent)', minHeight: 32 }}
-          />
-          <span data-no-translate="" style={{ flexShrink: 0, minWidth: 48, fontFamily: 'var(--font-num)', fontSize: 'var(--t3)', color: 'var(--text)', whiteSpace: 'nowrap' }}>
-            {enPourcent(apercuTaille.echelle)} %
-          </span>
-          <button type="button" style={ui.puce} onClick={validerTaille}>Valider</button>
-          <button type="button" style={ui.puce} onClick={() => setApercuTaille(null)}>Annuler</button>
+          <strong>Taille des tables</strong>
+          <div className="plan-heure">
+            <input
+              type="range"
+              min={ECHELLE_MIN * 100}
+              max={ECHELLE_MAX * 100}
+              step={PAS_ECHELLE * 100}
+              value={enPourcent(apercuTaille.echelle)}
+              onChange={(e) => {
+                const v = bornerEchelle(Number(e.target.value) / 100);
+                setApercuTaille((a) => (a ? { ...a, echelle: v } : a));
+              }}
+              aria-label="Taille des tables"
+              aria-valuetext={`${enPourcent(apercuTaille.echelle)} %`}
+            />
+            <strong data-no-translate="">{enPourcent(apercuTaille.echelle)} %</strong>
+          </div>
+          <Btn className="plan-outils-fin" onClick={() => setApercuTaille(null)}>Annuler</Btn>
+          <Btn variant="success" onClick={validerTaille}>Valider</Btn>
         </>
       ) : elementChoisi ? (
         <>
-          <span style={{ flexShrink: 0, fontSize: 'var(--t2)', fontWeight: 'var(--g3)', color: 'var(--text)', marginRight: 4, whiteSpace: 'nowrap' }}>
-            {defChoisi?.label}
-            {defChoisi?.nomme && elementChoisi.libelle ? ` « ${elementChoisi.libelle} »` : ''}
-          </span>
+          <strong>
+            <span>{defChoisi?.label}</span>
+            {defChoisi?.nomme && elementChoisi.libelle ? <> <small data-no-translate="">{elementChoisi.libelle}</small></> : null}
+          </strong>
           {(elementChoisi.type === 'porte' || Number(elementChoisi.largeur) !== Number(elementChoisi.hauteur)) && (
-            <button type="button" style={ui.puce} onClick={() => tournerElement(elementChoisi)}>Tourner</button>
+            <Btn onClick={() => tournerElement(elementChoisi)}>Tourner</Btn>
           )}
-          {defChoisi?.nomme && <button type="button" style={ui.puce} onClick={() => setNommer(elementChoisi)}>Nommer</button>}
-          <button type="button" style={ui.puce} onClick={() => dupliquerElement(elementChoisi)}>Dupliquer</button>
-          <button type="button" onClick={() => supprimerElement(elementChoisi)} style={supprimerStyle}>
-            {supprEnAttente ? 'Confirmer la suppression' : 'Supprimer'}
-          </button>
-          <button type="button" style={{ ...ui.puce, marginLeft: 'auto' }} onClick={() => { setSelection(null); setSupprEnAttente(false); }}>Fermer</button>
+          {defChoisi?.nomme && <Btn onClick={() => setNommer(elementChoisi)}>Nommer</Btn>}
+          <Btn onClick={() => dupliquerElement(elementChoisi)}>Dupliquer</Btn>
+          {supprimer(() => supprimerElement(elementChoisi))}
+          <Btn className="plan-outils-fin" onClick={() => { setSelection(null); setSupprEnAttente(false); }}>Fermer</Btn>
         </>
       ) : tableDessinChoisie ? (
         <>
-          <span style={{ flexShrink: 0, fontSize: 'var(--t2)', fontWeight: 'var(--g3)', color: 'var(--text)', marginRight: 4, whiteSpace: 'nowrap' }}>
+          <strong>
             <span>{estTabouret(tableDessinChoisie) ? 'Place de bar' : 'Table'}</span>{' '}
-            <span data-no-translate="">{tableDessinChoisie.nom}</span>
-            {!estTabouret(tableDessinChoisie) && (
-              <span style={{ fontWeight: 'var(--g1)', color: 'var(--text2)' }}>
-                <span>, </span><span data-no-translate="">{tableDessinChoisie.nb_places || 0}</span> <span>places</span>
-              </span>
-            )}
-          </span>
-          <button type="button" style={ui.puce} onClick={() => setEditTable(tableDessinChoisie)}>Régler</button>
-          {nonCarree(tableDessinChoisie) && <button type="button" style={ui.puce} onClick={() => tournerTableBase(tableDessinChoisie.id)}>Tourner</button>}
-          <button type="button" style={ui.puce} onClick={() => dupliquerTable(tableDessinChoisie)}>Dupliquer</button>
-          <button type="button" onClick={supprimerTableChoisie} style={supprimerStyle}>
-            {supprEnAttente ? 'Confirmer la suppression' : 'Supprimer'}
-          </button>
-          <button type="button" style={{ ...ui.puce, marginLeft: 'auto' }} onClick={() => { setTableChoisie(null); setSupprEnAttente(false); }}>Fermer</button>
+            <N>{tableDessinChoisie.nom}</N>
+            {!estTabouret(tableDessinChoisie) && <small>, <N>{tableDessinChoisie.nb_places || 0}</N> <span>places</span></small>}
+          </strong>
+          <Btn onClick={() => setEditTable(tableDessinChoisie)}>Régler</Btn>
+          {nonCarree(tableDessinChoisie) && <Btn onClick={() => tournerTableBase(tableDessinChoisie.id)}>Tourner</Btn>}
+          <Btn onClick={() => dupliquerTable(tableDessinChoisie)}>Dupliquer</Btn>
+          {supprimer(supprimerTableChoisie)}
+          <Btn className="plan-outils-fin" onClick={() => { setTableChoisie(null); setSupprEnAttente(false); }}>Fermer</Btn>
         </>
       ) : (
         <>
-          <span style={{ flexShrink: 0, fontSize: 'var(--t2)', fontWeight: 'var(--g3)', color: 'var(--text2)', marginRight: 2, whiteSpace: 'nowrap' }}>Ajouter</span>
-          {MODELES_TABLE.map((m) => (
-            <button key={m.cle} type="button" style={ui.puce} onClick={() => ajouterTable(m)}>{m.label}</button>
-          ))}
-          <button type="button" style={ui.puce} onClick={() => ajouterTable()}>Autre table</button>
+          <strong>Ajouter</strong>
+          {MODELES_TABLE.map((m) => <Btn key={m.cle} onClick={() => ajouterTable(m)}>{m.label}</Btn>)}
+          <Btn onClick={() => ajouterTable()}>Autre table</Btn>
           {!elementsIndispo && (
             <>
-              <button type="button" style={ui.puce} onClick={ajouterTabouret}>Place de bar</button>
-              {ELEMENTS.map((def) => (
-                <button key={def.type} type="button" style={ui.puce} onClick={() => ajouterElement(def.type)}>{def.label}</button>
-              ))}
+              <Btn onClick={ajouterTabouret}>Place de bar</Btn>
+              {ELEMENTS.map((def) => <Btn key={def.type} onClick={() => ajouterElement(def.type)}>{def.label}</Btn>)}
             </>
           )}
         </>
@@ -2588,24 +2504,25 @@ export default function PlanSalle({
   );
 
   const zoomTel = tel ? (
-    <div style={{ position: 'absolute', right: 24, bottom: 24, zIndex: 3, display: 'flex', gap: 8 }}>
+    <div className="plan-zoom">
       {vuePlan.zoom > 1.001 ? (
-        <BoutonRond label="Voir toute la salle" onClick={() => vuePlan.zoomer(1)}><Minimize2 size={18} strokeWidth={2} aria-hidden="true" /></BoutonRond>
+        <BoutonPicto label="Voir toute la salle" onClick={() => vuePlan.zoomer(1)}><Minimize2 size={18} strokeWidth={2} aria-hidden="true" /></BoutonPicto>
       ) : (
-        <BoutonRond label="Agrandir le plan" onClick={() => vuePlan.zoomer(vuePlan.zoomLisible > 1.001 ? vuePlan.zoomLisible : vuePlan.zoomMax)} disabled={vuePlan.zoomMax <= 1.001}>
+        <BoutonPicto label="Agrandir le plan" onClick={() => vuePlan.zoomer(vuePlan.zoomLisible > 1.001 ? vuePlan.zoomLisible : vuePlan.zoomMax)} disabled={vuePlan.zoomMax <= 1.001}>
           <Maximize2 size={18} strokeWidth={2} aria-hidden="true" />
-        </BoutonRond>
+        </BoutonPicto>
       )}
-      <BoutonRond label="Zoom arrière" onClick={() => vuePlan.zoomer(vuePlan.zoom / 1.4)} disabled={vuePlan.zoom <= 1.001}><Minus size={18} strokeWidth={2} aria-hidden="true" /></BoutonRond>
-      <BoutonRond label="Zoom avant" onClick={() => vuePlan.zoomer(vuePlan.zoom * 1.4)} disabled={vuePlan.zoom >= vuePlan.zoomMax - 0.001}><Plus size={18} strokeWidth={2} aria-hidden="true" /></BoutonRond>
+      <BoutonPicto label="Zoom arrière" onClick={() => vuePlan.zoomer(vuePlan.zoom / 1.4)} disabled={vuePlan.zoom <= 1.001}><Minus size={18} strokeWidth={2} aria-hidden="true" /></BoutonPicto>
+      <BoutonPicto label="Zoom avant" onClick={() => vuePlan.zoomer(vuePlan.zoom * 1.4)} disabled={vuePlan.zoom >= vuePlan.zoomMax - 0.001}><Plus size={18} strokeWidth={2} aria-hidden="true" /></BoutonPicto>
     </div>
   ) : null;
 
   const cartePlan = (
-    <div style={ui.carte} data-cadre="" data-plan-carte="">
+    <div className="plan-sol" data-plan-carte="">
       {!modePlan && !ajusterActif && !bandeauChoix && (
-        <div style={ui.enteteCarte}>
-          <div style={tel ? { ...ui.compteurs, flexWrap: 'nowrap', overflowX: 'auto', flex: '1 1 100%', scrollbarWidth: 'none' } : ui.compteurs} aria-live="polite">
+        <div className="plan-tete">
+          {ongletsSalles}
+          <div className="plan-comptes" aria-live="polite">
             <Compteur couleur={COULEUR_ETAT.libre} n={compte.libre} un="libre" plusieurs="libres" />
             <Compteur couleur={COULEUR_ETAT.reservee} n={compte.reservee} un="réservée" plusieurs="réservées" />
             <Compteur couleur={COULEUR_ETAT.atable} n={compte.atable} un="à table" plusieurs="à table" />
@@ -2613,54 +2530,53 @@ export default function PlanSalle({
           </div>
           {curseur}
           {!empile && (
-            <BoutonRond
+            <BoutonPicto
               label={listeRepliee ? 'Afficher les réservations' : 'Masquer les réservations'}
               onClick={() => setListeRepliee((v) => { writeJson(CLE_LISTE_REPLIEE, !v); return !v; })}
             >
-              {listeRepliee ? <PanelRightOpen size={18} strokeWidth={2} aria-hidden="true" /> : <PanelRightClose size={18} strokeWidth={2} aria-hidden="true" />}
-            </BoutonRond>
+              {listeRepliee ? <PanelRightOpen size={20} strokeWidth={1.75} aria-hidden="true" /> : <PanelRightClose size={20} strokeWidth={1.75} aria-hidden="true" />}
+            </BoutonPicto>
           )}
         </div>
       )}
       {ajusterActif && (
-        <div style={ui.bandeauChoix}>
-          <span style={ui.bandeauTexte}>
-            <span style={{ fontWeight: 'var(--g3)' }}>Vous déplacez des tables pour ce service seulement.</span>{' '}
-            <span>Glissez une table pour la déplacer, lâchez-la sur une autre pour les rapprocher, touchez-la pour la séparer ou la tourner.</span>
+        <div className="plan-choix">
+          <span>
+            <strong>Tables déplacées pour ce service seulement.</strong>{' '}
+            <span>Glissez une table pour la déplacer ou la coller à une autre. Touchez-la pour la séparer ou la tourner.</span>
           </span>
         </div>
       )}
       {bandeauChoix}
       {rangeeDessin}
-      <div ref={vuePlan.colRef} style={{ width: '100%', minWidth: 0 }}>
+      <div ref={vuePlan.colRef} className="plan-mesure">
         {vuePlan.pret && (tel ? (
-          <div ref={vuePlan.fenetreRef} data-plan-fenetre="" style={{ ...ui.fenetreTel, width: vuePlan.largeur, height: vuePlan.fenetreH }}>
+          <div ref={vuePlan.fenetreRef} className="plan-fenetre" data-plan-fenetre="" style={{ width: vuePlan.largeur, height: vuePlan.fenetreH }}>
             <div style={{ position: 'relative', width: vuePlan.surfaceW, height: vuePlan.surfaceH }}>{salle}</div>
           </div>
         ) : (
-          <div data-plan-sol="" style={{ ...ui.sol, width: vuePlan.largeur, height: vuePlan.hauteur }}>{salle}</div>
+          <div className="plan-fenetre" data-plan-sol="" style={{ width: vuePlan.largeur, height: vuePlan.hauteur }}>{salle}</div>
         ))}
       </div>
       {modePlan && !tel && (
-        <div style={{ fontSize: 'var(--t1)', color: 'var(--text3)', lineHeight: 1.5 }}>
-          Touchez une table ou un élément pour le choisir, glissez pour le déplacer. Flèches du clavier pour l’ajuster, Ctrl + Z pour annuler.
-        </div>
+        <p className="plan-aide">
+          Touchez un élément pour le choisir, glissez-le pour le déplacer. Flèches pour ajuster, Ctrl + Z pour annuler.
+        </p>
       )}
       {zoomTel}
     </div>
   );
 
-  const listeVisible = !modePlan && (empile ? vueTel === 'liste' : !listeRepliee);
+  const listeVisible = !modePlan && (bascule ? vueTel === 'liste' : empile || !listeRepliee);
   const liste = listeVisible ? (() => {
-    const survolRetrait = drag?.demarre && drag?.kind === 'lien' && drag?.over?.liste;
     const contenu = (
-      <>
+      <div data-plan-liste="1" className="plan-liste">
         <PlanListe
           resas={resasService}
           tablesParResa={tablesParResa}
           minute={maintenant}
           canEdit={canEdit}
-          glisser={!tel && !empile}
+          glisser={!tel && !bascule}
           choisieId={choisieId}
           dragResaId={drag?.demarre && drag?.kind === 'resa' ? drag.resaId : null}
           retraitPossible={!!(drag?.demarre && drag?.kind === 'lien')}
@@ -2671,87 +2587,54 @@ export default function PlanSalle({
           onStatut={onStatut}
           onTraiter={onTraiter}
         />
-        <div style={{
-          marginTop: 8, paddingTop: 10, borderTopWidth: 1, borderTopStyle: 'solid', borderTopColor: 'var(--rule-soft)',
-          fontSize: 'var(--t1)', color: 'var(--text3)', lineHeight: 1.5,
-        }}>
-          <span data-no-translate="">{totalService}</span> <span>{totalService > 1 ? 'couverts' : 'couvert'}</span>
-          <span>, </span><span data-no-translate="">{placesTotales}</span> <span>{placesTotales > 1 ? 'places en salle' : 'place en salle'}</span>
-        </div>
-      </>
-    );
-    if (empile) {
-      return (
-        <div data-plan-liste="1" data-cadre="" style={{ ...ui.liste, width: '100%', borderColor: 'var(--rule-soft)' }}>
-          {contenu}
-        </div>
-      );
-    }
-    return (
-      <div style={{ position: 'relative', alignSelf: 'stretch', width: 'clamp(280px, 30%, 360px)', flexShrink: 0, minHeight: 320 }}>
-        <div
-          data-plan-liste="1"
-          data-cadre=""
-          style={{ ...ui.liste, position: 'absolute', inset: 0, borderColor: survolRetrait ? 'var(--accent)' : 'var(--rule-soft)' }}
-        >
-          {contenu}
-        </div>
+        <p className="plan-bilan">
+          <N>{totalService}</N> <span>{totalService > 1 ? 'couverts' : 'couvert'}</span>
+          <span>, </span><N>{placesTotales}</N> <span>{placesTotales > 1 ? 'places en salle' : 'place en salle'}</span>
+        </p>
       </div>
     );
+    return empile ? contenu : <div className="plan-cote">{contenu}</div>;
   })() : null;
 
   return (
-    <div ref={setRacineEl} style={ui.racine} data-plan-salle="">
+    <div ref={setRacineEl} className="plan-page" data-plan-salle="">
       {(nonActualise || resasNonActualisees) && (
         <BandeauNonActualise onRetry={() => Promise.all([onRelireResas?.(), load()])} />
       )}
 
-      <div style={ui.barre}>
+      {/* Une seule barre : le service, puis les gestes du plan. Les salles se
+          choisissent en tête du plan, qui porte leur nom ; en dessin, ici. */}
+      <div className="plan-barre">
         {ongletsService}
-        {ongletsSalles}
-        <div style={{ flex: 1 }} />
-        {!(empile && !modePlan && !aucuneTable) && (
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>{actions}</div>
-        )}
-      </div>
-
-      {empile && !modePlan && !aucuneTable && (
-        <div style={ui.barre}>
+        {bascule && !modePlan && !aucuneTable && !onVolet && (
           <SegmentedTabs
             tabs={[
               { id: 'plan', label: 'Plan' },
-              { id: 'liste', label: aPlacer.length ? <><span>Réservations</span> <span data-no-translate="">{`(${aPlacer.length})`}</span></> : 'Réservations' },
+              { id: 'liste', label: aPlacer.length ? <><span>Réservations</span> <N>{`(${aPlacer.length})`}</N></> : 'Réservations' },
             ]}
             active={vueTel}
             onChange={setVueTel}
             size="sm"
+            deroulant={false}
           />
-          <div style={{ flex: 1 }} />
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>{actions}</div>
-        </div>
-      )}
+        )}
+        {(modePlan || ajusterActif || aucuneTable) && ongletsSalles}
+        <div className="module-actions">{actions}</div>
+      </div>
 
       {aucuneTable && !enService && planVide}
 
       {(!aucuneTable || enService) && (
-        <div style={ui.corps}>
-          {aucuneTable ? <div style={{ flex: 1, minWidth: 0 }}>{planVide}</div> : (!empile || vueTel === 'plan' || modePlan) && cartePlan}
+        <div className="plan-corps" data-colonnes={liste && !empile ? '2' : '1'}>
+          {aucuneTable ? planVide : (!bascule || vueTel === 'plan' || modePlan) && cartePlan}
           {liste}
         </div>
       )}
 
-      {/* ── Fantôme qui suit le doigt ── */}
+      {/* ── Le nom qui suit le doigt ── */}
       {drag?.demarre && (drag.kind === 'resa' || drag.kind === 'lien') && (
-        <div style={{
-          position: 'fixed', left: drag.x, top: drag.y,
-          transform: 'translate(-50%, -140%)',
-          pointerEvents: 'none', zIndex: 2000,
-          padding: '6px 12px', borderRadius: 'var(--r-full)',
-          background: 'var(--accent)', color: 'var(--on-accent)',
-          fontSize: 'var(--t2)', fontWeight: 'var(--g2)', fontFamily: 'var(--font)',
-          boxShadow: 'var(--sh-lg)', whiteSpace: 'nowrap',
-        }} data-no-translate>
-          {drag.resa?.nom}, {drag.resa?.nb_couverts} pax
+        <div className="plan-fantome" style={{ left: drag.x, top: drag.y }} data-no-translate="">
+          {drag.resa?.nom}, {drag.resa?.nb_couverts} couverts
         </div>
       )}
 
@@ -2764,29 +2647,26 @@ export default function PlanSalle({
           onClose={() => setPlanTous(null)}
           pied={(
             <>
-              <button type="button" style={stF.secondaire} onClick={() => setPlanTous(null)}>Annuler</button>
+              <Btn onClick={() => setPlanTous(null)}>Annuler</Btn>
               {planTous.some((p) => p.tablee) && (
-                <button type="button" style={stF.primaire} onClick={confirmerTous}>
-                  <span>Placer</span> <span data-no-translate="">{planTous.filter((p) => p.tablee).length}</span>
-                </button>
+                <Btn variant="primary" onClick={confirmerTous}>
+                  <span><span>Placer</span> <N>{planTous.filter((p) => p.tablee).length}</N></span>
+                </Btn>
               )}
             </>
           )}
         >
-          <div style={{ display: 'flex', flexDirection: 'column' }}>
-            {planTous.map(({ resa, tablee }) => (
-              <div key={resa.id} style={{
-                display: 'flex', alignItems: 'baseline', gap: 10, minHeight: 44, padding: '8px 0',
-                borderBottomWidth: 1, borderBottomStyle: 'solid', borderBottomColor: 'var(--rule-soft)',
-              }}>
-                <span data-no-translate="" style={{ fontFamily: 'var(--font-num)', color: 'var(--text2)', flexShrink: 0 }}>{hhmm(minutesDe(resa.heure_arrivee) ?? 0)}</span>
-                <span data-no-translate="" style={{ fontWeight: 'var(--g2)', minWidth: 0, flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{resa.nom}</span>
-                <span style={{ color: 'var(--text2)', flexShrink: 0 }}><span data-no-translate="">{resa.nb_couverts}</span> <span>couv.</span></span>
-                <span style={{ flexShrink: 0, fontWeight: 'var(--g2)', color: tablee ? 'var(--text)' : 'var(--warning-text)' }}>
-                  {tablee ? <><span>Table</span> <span data-no-translate="">{tablee.nom}</span></> : 'Aucune table libre'}
-                </span>
-              </div>
-            ))}
+          <div className="fenetre-bandes">
+            <div className="bandes">
+              {planTous.map(({ resa, tablee }) => (
+                <Rangee
+                  key={resa.id}
+                  avant={<span className="resa-heure" data-no-translate="">{hhmm(minutesDe(resa.heure_arrivee) ?? 0)}</span>}
+                  titre={<><N>{resa.nom}</N> <span className="resa-nb"><N>{resa.nb_couverts}</N> <span>couv.</span></span></>}
+                  droite={tablee ? <><span>Table</span> <N>{tablee.nom}</N></> : <span className="resa-serre">Aucune table libre</span>}
+                />
+              ))}
+            </div>
           </div>
         </Fenetre>
       )}
@@ -2825,8 +2705,8 @@ export default function PlanSalle({
       {tableOuverte && ficheTablee.length > 0 && !modePlan && (
         <TableServiceSheet
           key={tableOuverte}
-          titre={`${estTabouret(fichePrincipale) ? 'Place de bar' : 'Table'} ${fichePrincipale?.nom ?? ''}`}
-          composition={ficheTriee.length > 1 ? `Tables ${ficheTriee.map((t) => t.nom).join(' + ')} rapprochées` : ''}
+          titre={<><span>{estTabouret(fichePrincipale) ? 'Place de bar' : 'Table'}</span> <N>{fichePrincipale?.nom ?? ''}</N></>}
+          composition={ficheTriee.length > 1 ? <><span>tables</span> <N>{ficheTriee.map((t) => t.nom).join(' + ')}</N> <span>rapprochées</span></> : null}
           numeros={ficheTriee.length > 1 ? ficheTriee.map((t) => ({ id: t.id, nom: t.nom })) : []}
           numeroActuel={fichePrincipale?.id}
           onChoisirNumero={canEdit && !ajustIndispo ? (id) => choisirNumero(tableOuverte, id) : undefined}

@@ -1,0 +1,159 @@
+/* Carte interactive (/carte/<adresse>) : la carte de la maison en images, les
+   zones posées sur ses plats, et la feuille qui monte du bas. Le reste vient de
+   la feuille commune des pages publiques (src/publique/pagesPubliques.css).
+
+   Marque blanche : la carte est le visuel, la page reste neutre autour. Des
+   gris sans teinte à la place du bleu pétrole, en clair seulement (la carte
+   imprimée est claire). */
+html:root {
+  --bg: #eceef1;
+  --zone-demi: #f3f4f6;
+  --ton-doux: #e1e4e9;
+  --selection: #e1e4e9;
+  --damier: #e3e6ea;
+  --piste: #f1f3f5;
+  --text: #1b1e23;
+  --text2: #4d545f;
+  --text3: #5a616d;
+  --accent: #1b1e23;
+  --accent-encre: #1b1e23;
+  --on-accent: #ffffff;
+  --focus-ring: #1b1e23;
+  --danger-text: #8a3b12;
+  --danger-strong: #b4531f;
+  --danger-bg: #fbeee4;
+  --voile: rgba(20, 22, 26, 0.5);
+  /* Le voile clair d'un plat épuisé, le doigt ou la souris sur un plat. */
+  --voile-epuise: rgba(255, 255, 255, 0.5);
+  --zone-touchee: rgba(27, 30, 35, 0.07);
+}
+.carte { --colonne: 920px; }
+/* Posée dans une page du site : son fond reste visible autour de la carte, les
+   mots gardent le leur pour se lire sur n'importe quelle couleur. */
+.carte[data-mode="integre"] { background: transparent; }
+.carte[data-mode="integre"] :is(.carte-tete, .carte-cartes, .carte-indice, .carte-mentions) { background: var(--surface); }
+
+/* ── En-tête : la maison, la carte et la table ; les langues ; les cartes ── */
+.carte-tete { display: flex; align-items: center; gap: 16px; padding-block: max(12px, env(safe-area-inset-top)) 6px; }
+.carte-noms { flex: 1 0 130px; min-width: 0; padding-block: 4px 6px; }
+.carte-noms h1 { font-size: var(--t4); font-weight: var(--g2); line-height: 1.2; letter-spacing: -0.01em; overflow-wrap: anywhere; }
+.carte-noms p { margin-top: 2px; color: var(--text2); font-size: var(--t2); overflow-wrap: anywhere; }
+/* Au téléphone, les langues tiennent en deux lettres à côté du nom. */
+.carte-langues { flex: 0 1 auto; }
+.carte-code { display: none; }
+@media (max-width: 699.98px) {
+  .carte-langues { gap: 0; margin-right: -11px; }
+  .carte-langues > .pub-mot { min-width: 40px; justify-content: center; }
+  .carte-langues > .pub-mot::after { inset: 0; }
+  .carte-code { display: inline; }
+  .carte-langue { display: none; }
+}
+/* Dans la fenêtre d'un site, l'en-tête et sa croix restent en vue. */
+.carte-fermer { flex: none; margin-right: -10px; }
+.carte[data-mode="modal"] .carte-tete { position: sticky; top: 0; z-index: 5; background: var(--bg); }
+.carte[data-mode="modal"] .carte-langues { margin-right: 0; }
+/* Les cartes de la maison : une ligne de mots qui reste en haut. */
+.carte-cartes { position: sticky; top: 0; z-index: 4; background: var(--bg); }
+.carte[data-mode="modal"] .carte-cartes { position: static; }
+.carte-cartes > .pub-mots { padding-inline: var(--bord); }
+.carte .pub-mot:disabled { opacity: 0.65; cursor: default; }
+
+/* ── La carte, d'un bord à l'autre au téléphone : ses lettres sont petites,
+      chaque pixel compte ── */
+.carte > main { gap: 8px; }
+.carte-indice { padding-block: 8px 4px; color: var(--text2); font-size: var(--t2); }
+.carte-mentions { padding-block: 12px 28px; }
+.carte-page { position: relative; overflow: hidden; background: var(--surface); transition: opacity var(--mvt-2) ease; }
+.carte-page > img { display: block; width: 100%; height: auto; }
+main[aria-busy="true"] > .carte-page { opacity: 0.65; }
+@media (min-width: 700px) {
+  .carte > main { gap: 20px; }
+  .carte-page { width: min(920px, 100% - 2 * var(--marge)); margin-inline: auto; }
+}
+
+/* ── Zones : invisibles, elles suivent la page et son zoom ── */
+.carte-zone {
+  position: absolute;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: transparent;
+  cursor: pointer;
+  -webkit-tap-highlight-color: var(--zone-touchee);
+}
+@media (hover: hover) {
+  .carte-zone:hover { background: var(--zone-touchee); }
+}
+/* Épuisé : un voile clair (le nom reste lisible) et la mention au coin bas
+   droit, le plus souvent vide sur une ligne de carte. Au téléphone la ligne est
+   basse : la mention prend sa hauteur et couvre le prix, jamais à moitié. */
+.carte-zone[data-epuise] { background: var(--voile-epuise); }
+.carte-epuise { position: absolute; right: 2px; bottom: 2px; gap: 5px; min-height: min(100% - 4px, 24px); padding: 1px 8px; border-radius: var(--r-sm); background: var(--surface); color: var(--danger-text); font-size: var(--t1); line-height: 1.4; white-space: nowrap; pointer-events: none; }
+.carte-epuise::before { width: 7px; height: 7px; }
+/* Dans la commande : sa quantité, dans la marge à gauche de la ligne, où elle
+   ne couvre ni le nom ni le prix imprimés. */
+.carte-nombre { position: absolute; top: 50%; left: -1px; min-width: 20px; height: 20px; padding-inline: 5px; border-radius: var(--r-sm); background: var(--accent); color: var(--on-accent); font-size: var(--t1); font-weight: var(--g3); line-height: 20px; text-align: center; translate: -100% -50%; pointer-events: none; }
+
+/* ── Barre du bas ── */
+.carte-commander:only-child { margin-left: auto; }
+.pub-barre > .carte-large { flex: 1; }
+@media (min-width: 700px) {
+  .pub-barre > .carte-large { flex: none; margin-left: auto; }
+}
+@keyframes carte-battement { 40% { scale: 1.05; } }
+.carte-battement { animation: carte-battement var(--mvt-2) var(--courbe-ressort) backwards; }
+
+/* ── Feuille : elle monte du bas, son titre et son geste restent en vue ── */
+/* Bords écrits un à un : le cadre d'un écran zoomé (cadreVueZoomee) les
+   remplace, posé en ligne. */
+.carte-voile { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 20; display: flex; align-items: flex-end; justify-content: center; background: var(--voile); overscroll-behavior: contain; animation: carte-voile var(--mvt-2) ease backwards; }
+.carte-feuille {
+  position: relative;
+  width: 100%;
+  max-width: 560px;
+  max-height: 88vh;
+  max-height: 88dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-radius: var(--r-xl) var(--r-xl) 0 0;
+  background: var(--surface);
+  box-shadow: var(--sh-lg);
+  animation: carte-feuille var(--mvt-3) var(--courbe) backwards;
+}
+/* Sur un grand écran, au milieu ; posée dans la page d'un site, toujours en
+   bas de son cadre, que le visiteur a sous les yeux. */
+@media (min-width: 700px) {
+  .carte:not([data-mode="integre"]) > .carte-voile { align-items: center; padding: 20px; }
+  .carte:not([data-mode="integre"]) .carte-feuille { border-radius: var(--r-xl); }
+}
+@keyframes carte-voile { from { opacity: 0; } }
+@keyframes carte-feuille { from { opacity: 0; translate: 0 32px; } }
+.carte-feuille-tete { position: sticky; top: 0; z-index: 2; display: flex; align-items: flex-start; gap: 12px; padding: 18px var(--marge) 12px; background: var(--surface); }
+.carte-feuille-tete > div { flex: 1; min-width: 0; }
+.carte-feuille-tete h2 { font-size: var(--t4); font-weight: var(--g3); line-height: 1.25; overflow-wrap: anywhere; }
+.carte-feuille-tete p { margin-top: 2px; color: var(--text2); font-size: var(--t3); font-variant-numeric: tabular-nums; }
+.carte-feuille-tete > .pub-picto { margin: -8px -12px -8px 0; color: var(--text); }
+.carte-bloc { padding: 4px var(--marge) 20px; }
+.carte-bloc > * + * { margin-top: 8px; }
+[role="group"] + .carte-bloc { padding-top: 18px; }
+.carte-bloc h3, .carte-bloc--titre { font-size: var(--t2); font-weight: var(--g3); }
+.carte-bloc--titre { padding-bottom: 10px; }
+.carte-bloc--doux { padding-block: 18px 20px; background: var(--ton-doux); }
+.carte-bloc > .pub-gestes { margin-top: 16px; }
+/* « Sans alcool » reste sur une ligne, le nom du vin prend la suite. */
+.carte-feuille dt { flex: none; max-width: 45%; }
+.carte-feuille > :last-child:not(.pub-barre) { padding-bottom: calc(20px + env(safe-area-inset-bottom, 0px)); }
+.carte-feuille > dl:last-child { padding-bottom: env(safe-area-inset-bottom, 0px); }
+.carte-total { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; padding-block: 14px 18px; font-weight: var(--g3); font-variant-numeric: tabular-nums; }
+.carte-total > strong { font-size: var(--t4); font-weight: var(--g3); }
+
+/* Les allergènes du plat, en damier : deux de front, trois sur grand écran. */
+.carte-damier { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); overflow: hidden; border-radius: var(--r); }
+.carte-damier > li { display: flex; align-items: center; gap: 9px; min-width: 0; min-height: 44px; padding: 6px 12px; background: var(--zone-demi); font-weight: var(--g2); line-height: 1.2; overflow-wrap: anywhere; }
+.carte-damier > li:is(:nth-child(4n + 2), :nth-child(4n + 3)) { background: var(--damier); }
+.carte-damier svg { flex: none; }
+@media (min-width: 560px) {
+  .carte-damier { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .carte-damier > li:nth-child(n) { background: var(--zone-demi); }
+  .carte-damier > li:nth-child(2n) { background: var(--damier); }
+}

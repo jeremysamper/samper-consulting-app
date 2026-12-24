@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Btn, Input } from '../../../components/ui/index.jsx';
 import { changerMonPin } from '../../../services/postePartage.js';
 import { messageChangerPin } from '../../auth/messagesPin.js';
-import { Ligne, ui } from './reglagesUi.jsx';
+import { Ligne } from './reglagesUi.jsx';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Réglages > Mon compte : le code PIN des tablettes partagées (mode PIN,
@@ -42,8 +42,8 @@ export default function CodePinPersonnel() {
   };
 
   return (
-    <div style={ui.liste} data-reglage-ancre="code-pin">
-      <Ligne colonne derniere titre="Code PIN" aide="Votre code à 4 chiffres pour entrer sur les tablettes partagées de la maison. Il ne sert pas à la borne de pointage.">
+    <div>
+      <Ligne colonne ancre="code-pin" titre="Code PIN" aide="Code à 4 chiffres pour les tablettes partagées. Il est différent du code de pointage.">
         {ouvert ? (
           <div style={st.formulaire}>
             <Input
@@ -80,6 +80,6 @@ const champStyle = (valeur) => (valeur
 
 const st = {
   formulaire: { display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center', marginTop: 8 },
-  actions: { display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 8 },
+  actions: { display: 'flex', gap: '4px 18px', flexWrap: 'wrap' },
   message: { margin: '8px 0 0', fontSize: 'var(--t2)' },
 };

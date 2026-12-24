@@ -24,13 +24,28 @@ export default function Interrupteur({ checked, disabled = false, onChange, labe
   );
 }
 
+// Une phrase et son interrupteur, sur une ligne : le oui ou non d'un
+// formulaire ou d'un réglage. detail : ce que cela change, dessous.
+export function LigneInterrupteur({ children, detail = null, checked, disabled = false, onChange, label }) {
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16, minWidth: 0 }}>
+      <span style={{ minWidth: 0, fontSize: 'var(--t2)', color: 'var(--text)', lineHeight: 1.45 }}>
+        {children}
+        {detail && <span style={{ display: 'block', color: 'var(--text2)' }}>{detail}</span>}
+      </span>
+      <Interrupteur checked={Boolean(checked)} disabled={disabled} onChange={onChange} label={label} />
+    </div>
+  );
+}
+
 const st = {
+  // Le retrait de droite aligne le rail, pas la cible, sur le bord du texte.
   cible: {
-    width: 56, height: 44, flexShrink: 0, padding: 0, margin: 0,
+    width: 56, height: 44, flexShrink: 0, padding: 0, margin: '0 -8px 0 0',
     display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
     background: 'transparent', border: 'none',
   },
-  rail: { position: 'relative', display: 'block', width: 40, height: 24, borderRadius: 'var(--r-full)', transition: 'background-color var(--mvt-2) var(--courbe)' },
+  rail: { position: 'relative', display: 'block', width: 40, height: 24, borderRadius: 'var(--r-rond)', transition: 'background-color var(--mvt-2) var(--courbe)' },
   bouton: {
     // Le bouton rond glisse par une translation, avec le ressort du socle.
     position: 'absolute', top: 3, left: 3, width: 18, height: 18, borderRadius: '50%',

@@ -1,17 +1,20 @@
 import React from 'react';
-import { CalendarDays, Plus, ScanLine, Users } from 'lucide-react';
+import { CalendarDays, Plus, ScanLine, Trash2, X } from 'lucide-react';
 import AccueilModule from '../../components/parcours/AccueilModule.jsx';
 import EcranTache from '../../components/parcours/EcranTache.jsx';
 import OngletsHotel from '../hebergement/OngletsHotel.jsx';
 import { ECRAN_ACCUEIL, useEcranModule } from '../../components/parcours/useEcranModule.js';
-import { Btn } from '../../components/ui/index.jsx';
+import { Btn, Compte, GroupeListe, NavPeriode, Rangee } from '../../components/ui/index.jsx';
+import ChampRecherche from '../../components/ui/ChampRecherche.jsx';
+import { BandeCouleurs, CarteCouleur } from '../../components/ui/Couleurs.jsx';
 import { Fenetre, st } from '../../components/ui/Fenetres.jsx';
 import SearchToggle from '../../components/ui/SearchToggle.jsx';
+import { useIsMobile } from '../../hooks/useIsMobile.js';
 import { notify } from '../../components/toast/index.js';
 import { canManageModule } from '../../data/demoData.js';
-import { zurichAjouterJours, zurichToday } from '../../utils/zurichTime.js';
-import { Puce } from '../dashboard/tableauUi.jsx';
-import { Champ, Liste, PageHotel, ReperesHotel, Vide, h } from '../hebergement/hotelUi.jsx';
+import { formatDateLongue } from '../../utils/dateHelpers.js';
+import { jourAbrege, zurichAjouterJours, zurichToday } from '../../utils/zurichTime.js';
+import { Case, Champ, DuAu, Liste, PageHotel, Puce, Vide, enNombre, h } from '../hebergement/hotelUi.jsx';
 import {
   CATEGORIES_DROIT, STATUTS_INSCRIPTION, activitesDuJour, chf, dateCourte, droitsRestants, equipeDe, heureZurich, inscriptionsActives,
   isoZurich, jourZurich, libelleDe, nomPersonne, placesPrises, placesRestantes, sejoursActifs, tonDe, trouverSejour,
@@ -31,7 +34,7 @@ import InscriptionsSejour from './InscriptionsSejour.jsx';
 // demandent la case Modifier d'Activités ; les forfaits sont à la direction.
 // ─────────────────────────────────────────────────────────────────────────────
 
-const TITRES = { programme: 'Le programme', pointage: 'Séjour et consommations', forfaits: 'Les forfaits' };
+const TITRES = { programme: 'Programme', pointage: 'Séjour et consommations', forfaits: 'Forfaits' };
 
 function useAujourdhui() {
   const [jour, setJour] = React.useState(() => zurichToday());
@@ -113,22 +116,16 @@ function ActiviteForm({ activite, equipe, activites, aujourdhui, onClose }) {
           </Champ>
         )}
         <Champ label="Responsable">
-          <select style={h.saisie} value={f.responsable} onChange={champ('responsable')} data-no-translate>
+          <select style={h.saisie} value={f.responsable} onChange={champ('responsable')}>
             <option value="">{'Personne'}</option>
-            {equipe.map((u) => <option key={u.id} value={u.id}>{u.nom}</option>)}
+            {equipe.map((u) => <option data-no-translate="" key={u.id} value={u.id}>{u.nom}</option>)}
           </select>
         </Champ>
         <Champ label="Description" large><textarea style={{ ...h.saisie, minHeight: 56 }} value={f.description} onChange={champ('description')} /></Champ>
       </div>
-      <label style={{ display: 'flex', alignItems: 'center', gap: 10, minHeight: 44, cursor: 'pointer' }}>
-        <input type="checkbox" checked={!!f.inclusForfait} onChange={(ev) => setF((p) => ({ ...p, inclusForfait: ev.target.checked }))} style={{ width: 18, height: 18, accentColor: 'var(--accent)' }} />
-        <span style={{ fontSize: 14, color: 'var(--text)' }}>Incluse dans les forfaits</span>
-      </label>
+      <Case checked={!!f.inclusForfait} onChange={(ev) => setF((p) => ({ ...p, inclusForfait: ev.target.checked }))}>Incluse dans les forfaits</Case>
       {activite && (
-        <label style={{ display: 'flex', alignItems: 'center', gap: 10, minHeight: 44, cursor: 'pointer' }}>
-          <input type="checkbox" checked={!!f.annulee} onChange={(ev) => setF((p) => ({ ...p, annulee: ev.target.checked }))} style={{ width: 18, height: 18, accentColor: 'var(--accent)' }} />
-          <span style={{ fontSize: 14, color: 'var(--text)' }}>Activité annulée</span>
-        </label>
+        <Case checked={!!f.annulee} onChange={(ev) => setF((p) => ({ ...p, annulee: ev.target.checked }))}>Activité annulée</Case>
       )}
       {erreur && <div style={h.erreur} role="alert">{erreur}</div>}
     </Fenetre>
@@ -155,7 +152,7 @@ function ActiviteFiche({ activite: a, sejours, inscriptions, chambres, peutGerer
     if (r?.error) setErreur(r.error); else if (message) notify(message, 'success');
   };
   const inscrire = () => lancer(async () => {
-    if (!sejourId) return { error: 'Choisis un séjour.' };
+    if (!sejourId) return { error: 'Choisissez un séjour.' };
     const existante = mesInscriptions.find((i) => i.sejourId === sejourId);
     const r = existante
       ? await inscriptions.modifier(existante.id, { nb_personnes: nb, statut: 'inscrit' })
@@ -168,12 +165,12 @@ function ActiviteFiche({ activite: a, sejours, inscriptions, chambres, peutGerer
     <Fenetre
       id="activite-fiche"
       titre={<span data-no-translate>{a.titre}</span>}
-      sousTitre={<><span data-no-translate>{dateCourte(jourZurich(a.debut))}, {heureZurich(a.debut)} - {heureZurich(a.fin)}</span>{a.lieu && <>, <span data-no-translate>{a.lieu}</span></>}{a.annulee && <> <Puce ton="danger">Annulée</Puce></>}</>}
+      sousTitre={<><span data-no-translate>{dateCourte(jourZurich(a.debut))}</span>, <span>de</span> <span data-no-translate>{heureZurich(a.debut)}</span> <span>à</span> <span data-no-translate>{heureZurich(a.fin)}</span>{a.lieu && <>, <span data-no-translate>{a.lieu}</span></>}{a.annulee && <> <Puce ton="danger">Annulée</Puce></>}</>}
       onClose={onClose}
       largeur={620}
       pied={peutGerer ? <button type="button" style={st.primaire} onClick={() => onModifier(a)}>Modifier</button> : null}
     >
-      <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
+      <div style={{ display: 'flex', gap: '4px 16px', flexWrap: 'wrap', alignItems: 'center' }}>
         <Puce ton={a.prix ? 'neutre' : 'success'}>{a.prix ? <><span data-no-translate>CHF {chf(a.prix)}</span> <span>par personne</span></> : 'Incluse'}</Puce>
         {a.places != null
           ? <Puce ton={restantes === 0 ? 'danger' : 'info'}><span data-no-translate>{placesPrises(a, inscriptions.rows)} / {a.places}</span> <span>places</span></Puce>
@@ -182,30 +179,41 @@ function ActiviteFiche({ activite: a, sejours, inscriptions, chambres, peutGerer
       </div>
       {a.description && <div style={{ fontSize: 14, color: 'var(--text)', lineHeight: 1.45 }} data-no-translate>{a.description}</div>}
 
-      <div>
-        <div style={h.sousTitre}>Inscrits</div>
-        {!mesInscriptions.length && <div style={h.detail}>Personne n'est encore inscrit.</div>}
-        {mesInscriptions.map((i) => (
-          <div key={i.id} style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', padding: '6px 0', borderBottomWidth: 1, borderBottomStyle: 'solid', borderBottomColor: 'var(--border)' }}>
-            <span style={{ flex: '1 1 160px', minWidth: 0 }}>
-              <span style={{ fontSize: 14, color: 'var(--text)' }} data-no-translate>{nomSejour(i.sejourId)}</span>
-              <span style={h.detail}> {numero(i.sejourId) && <><span>ch.</span> <span data-no-translate>{numero(i.sejourId)}</span>, </>}<span data-no-translate>{i.nbPersonnes}</span> <span>{i.nbPersonnes > 1 ? 'personnes' : 'personne'}</span></span>
-            </span>
-            <Puce ton={tonDe(STATUTS_INSCRIPTION, i.statut)}>{libelleDe(STATUTS_INSCRIPTION, i.statut)}</Puce>
-            {i.statut === 'inscrit' && <Btn small onClick={() => lancer(() => inscriptions.modifier(i.id, { statut: 'present' }), 'Présence notée.')} disabled={enCours}>Présent</Btn>}
-            {i.statut !== 'annule' && <Btn small onClick={() => lancer(() => inscriptions.modifier(i.id, { statut: 'annule' }), 'Inscription annulée.')} disabled={enCours}>Annuler</Btn>}
-            {i.statut === 'annule' && peutGerer && <Btn small onClick={() => lancer(() => inscriptions.supprimer(i.id), 'Inscription supprimée.')} disabled={enCours}>Supprimer</Btn>}
-          </div>
-        ))}
-      </div>
+      {!mesInscriptions.length && <p className="phrase">Personne n'est encore inscrit.</p>}
+      {mesInscriptions.length > 0 && (
+        <GroupeListe className="fenetre-bandes" titre="Inscrits">
+          {mesInscriptions.map((i) => (
+            <Rangee
+              key={i.id} brut titre={nomSejour(i.sejourId)} data-inscription={i.id}
+              detail={<>{numero(i.sejourId) && <><span>chambre</span> <span data-no-translate>{numero(i.sejourId)}</span>, </>}<span data-no-translate>{i.nbPersonnes}</span> <span>{i.nbPersonnes > 1 ? 'personnes' : 'personne'}</span></>}
+              droite={i.statut === 'inscrit' ? null : <Puce ton={tonDe(STATUTS_INSCRIPTION, i.statut)}>{libelleDe(STATUTS_INSCRIPTION, i.statut)}</Puce>}
+              geste={(
+                <>
+                  {i.statut === 'inscrit' && <Btn variant="success" onClick={() => lancer(() => inscriptions.modifier(i.id, { statut: 'present' }), 'Présence notée.')} disabled={enCours}>Présent</Btn>}
+                  {i.statut !== 'annule' && (
+                    <button type="button" className="picto" aria-label="Annuler l'inscription" title="Annuler l'inscription" disabled={enCours} onClick={() => lancer(() => inscriptions.modifier(i.id, { statut: 'annule' }), 'Inscription annulée.')}>
+                      <X size={18} strokeWidth={1.75} aria-hidden="true" />
+                    </button>
+                  )}
+                  {i.statut === 'annule' && peutGerer && (
+                    <button type="button" className="picto picto--danger" aria-label="Supprimer l'inscription" title="Supprimer l'inscription" disabled={enCours} onClick={() => lancer(() => inscriptions.supprimer(i.id), 'Inscription supprimée.')}>
+                      <Trash2 size={18} strokeWidth={1.75} aria-hidden="true" />
+                    </button>
+                  )}
+                </>
+              )}
+            />
+          ))}
+        </GroupeListe>
+      )}
 
       {!a.annulee && (
         <div style={{ display: 'flex', gap: 8, alignItems: 'flex-end', flexWrap: 'wrap' }}>
           <div style={{ flex: '1 1 200px', minWidth: 0 }}>
             <Champ label="Inscrire un séjour">
-              <select style={h.saisie} value={sejourId} onChange={(ev) => setSejourId(ev.target.value)} data-no-translate>
+              <select style={h.saisie} value={sejourId} onChange={(ev) => setSejourId(ev.target.value)}>
                 <option value="">{'Choisir…'}</option>
-                {candidats.map((s) => <option key={s.id} value={s.id}>{s.nomHote}{s.identifiant ? ` (${s.identifiant})` : ''}</option>)}
+                {candidats.map((s) => <option data-no-translate="" key={s.id} value={s.id}>{s.nomHote}{s.identifiant ? ` (${s.identifiant})` : ''}</option>)}
               </select>
             </Champ>
           </div>
@@ -244,83 +252,103 @@ function Pointage({ sejours, chambres, forfaits, droits, consommations, activite
     setLibre('');
   };
 
+  // Sans rien écrire, les séjours en maison sont là : toucher le nom suffit.
+  const proposes = texte ? resultats : sejours.filter((s) => s.statut === 'en_maison').sort((x, y) => x.nomHote.localeCompare(y.nomHote, 'fr'));
+
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-      <div className="module-actions">
-        <input style={{ ...h.saisie, maxWidth: 360 }} value={texte} onChange={(ev) => { setTexte(ev.target.value); setSejourId(null); }} placeholder="Numéro de bracelet ou nom de l'hôte" autoFocus />
+    <div className="pile" data-pointage-activites="">
+      <div className="pile-tete">
+        <ChampRecherche
+          value={texte} onChange={(v) => { setTexte(v); setSejourId(null); }} placeholder="Numéro de bracelet ou nom de l'hôte" autoFocus
+          style={{ flex: '1 1 260px', maxWidth: 440 }}
+        />
       </div>
-      {!sejour && texte && !resultats.length && <Vide>Aucun séjour actif ne correspond.</Vide>}
-      {!sejour && resultats.length > 1 && (
-        <Liste>
-          {resultats.slice(0, 20).map((s) => (
-            <button key={s.id} type="button" className="tdb-lien" style={h.ligne} onClick={() => setSejourId(s.id)}>
-              <span style={h.nomHote} data-no-translate>{s.nomHote}</span>
-              <span style={h.detail}>{s.identifiant && <span data-no-translate>{s.identifiant}</span>}{numero(s) && <> <span>ch.</span> <span data-no-translate>{numero(s)}</span></>}</span>
-            </button>
+      {!sejour && !proposes.length && <Vide>{texte ? 'Aucun séjour actif ne correspond.' : 'Aucun séjour en cours. Cherchez par bracelet ou par nom.'}</Vide>}
+      {!sejour && proposes.length > 0 && (
+        <GroupeListe titre={<Compte titre={texte ? 'Séjours trouvés' : 'En maison'} n={proposes.length} />}>
+          {proposes.slice(0, 60).map((s) => (
+            <Rangee
+              key={s.id} brut titre={s.nomHote} data-pointage-sejour={s.id} onClick={() => setSejourId(s.id)}
+              detail={<>{numero(s) ? <><span>chambre</span> <span data-no-translate>{numero(s)}</span></> : <span>sans chambre</span>}{s.identifiant && <>, <span>bracelet</span> <span data-no-translate>{s.identifiant}</span></>}</>}
+              droite={<span data-no-translate>{forfaits.find((x) => x.id === s.forfaitId)?.nom || ''}</span>}
+            />
           ))}
-        </Liste>
+        </GroupeListe>
       )}
       {sejour && (
         <>
-          <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
-            <span style={{ fontSize: 'var(--t3)', fontWeight: 'var(--g3)', color: 'var(--text)', fontFamily: 'var(--font)' }} data-no-translate>{sejour.nomHote}</span>
-            {sejour.identifiant && <Puce ton="info"><span data-no-translate>{sejour.identifiant}</span></Puce>}
-            {numero(sejour) && <span style={h.detail}><span>Chambre</span> <span data-no-translate>{numero(sejour)}</span></span>}
-            <span style={h.detail} data-no-translate>{dateCourte(sejour.arrivee)} - {dateCourte(sejour.depart)}</span>
-            {forfait ? <Puce ton="success"><span data-no-translate>{forfait.nom}</span></Puce> : <Puce ton="neutre">Sans forfait</Puce>}
-          </div>
-          {forfait && (
-            <div>
-              <div style={h.sousTitre}>Droits du forfait</div>
-              {!etats.length && <div style={h.detail}>Ce forfait n'a pas encore de droits.</div>}
+          <section className="bandeau hotel-bloc">
+            <div className="hotel-bloc-tete" style={{ flexWrap: 'nowrap' }}>
+              <div style={{ minWidth: 0 }}>
+                <h2 className="groupe-titre" data-no-translate>{sejour.nomHote}</h2>
+                <div style={h.detail}>
+                  {numero(sejour) && <><span>chambre</span> <span data-no-translate>{numero(sejour)}</span>, </>}<DuAu du={sejour.arrivee} au={sejour.depart} />
+                  {sejour.identifiant && <>, <span>bracelet</span> <span data-no-translate>{sejour.identifiant}</span></>}
+                  , {forfait ? <><span>forfait</span> <span data-no-translate>{forfait.nom}</span></> : <span>sans forfait</span>}
+                </div>
+              </div>
+              <button type="button" className="picto" aria-label="Changer de séjour" title="Changer de séjour" style={{ alignSelf: 'flex-start', margin: '-8px -10px 0 auto' }} onClick={() => { setTexte(''); setSejourId(null); }}>
+                <X size={20} strokeWidth={1.75} aria-hidden="true" />
+              </button>
+            </div>
+            <div style={{ display: 'flex', gap: 8, alignItems: 'flex-end', flexWrap: 'wrap' }}>
+              <div style={{ flex: '1 1 220px', minWidth: 0, maxWidth: 520 }}>
+                <Champ label="Autre consommation"><input style={h.saisie} value={libre} onChange={(ev) => setLibre(ev.target.value)} placeholder="Serviette de piscine, location de vélo…" /></Champ>
+              </div>
+              <button type="button" style={st.secondaire} onClick={() => libre.trim() && pointer(null, libre.trim())} disabled={enCours || !libre.trim()}>Pointer</button>
+            </div>
+            {erreur && <p className="phrase" data-ton="danger" role="alert">{erreur}</p>}
+          </section>
+          {forfait && !etats.length && <Vide>Ce forfait n'a pas encore de droits.</Vide>}
+          {forfait && etats.length > 0 && (
+            <GroupeListe titre="Droits du forfait">
               {etats.map((e) => (
-                <div key={e.droit.id} style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', padding: '8px 0', borderBottomWidth: 1, borderBottomStyle: 'solid', borderBottomColor: 'var(--border)' }}>
-                  <span style={{ flex: '1 1 200px', minWidth: 0 }}>
-                    <span style={{ fontSize: 14, color: 'var(--text)' }} data-no-translate>{e.droit.libelle}</span>
-                    <span style={{ ...h.detail, display: 'block' }}>
+                <Rangee
+                  key={e.droit.id} brut titre={e.droit.libelle} data-droit={e.droit.id}
+                  detail={(
+                    <>
                       <span>{libelleDe(CATEGORIES_DROIT, e.droit.categorie)}</span>
                       {e.droit.quantiteParSejour != null && <>, <span data-no-translate>{e.surSejour} / {e.droit.quantiteParSejour}</span> <span>sur le séjour</span></>}
                       {e.droit.quantiteParJour != null && <>, <span data-no-translate>{e.surJour} / {e.droit.quantiteParJour}</span> <span>aujourd'hui</span></>}
                       {e.droit.quantiteParSejour == null && e.droit.quantiteParJour == null && <>, <span>sans limite</span>{e.surJour ? <>, <span data-no-translate>{e.surJour}</span> <span>aujourd'hui</span></> : null}</>}
-                    </span>
-                  </span>
-                  {e.epuise ? <Puce ton="danger">Épuisé</Puce> : <Btn onClick={() => pointer(e)} disabled={enCours}>Pointer</Btn>}
-                </div>
+                    </>
+                  )}
+                  droite={e.epuise ? <Puce ton="danger">Épuisé</Puce> : null}
+                  geste={e.epuise ? null : <Btn variant="success" onClick={() => pointer(e)} disabled={enCours}>Pointer</Btn>}
+                />
               ))}
-            </div>
+            </GroupeListe>
           )}
-          <div style={{ display: 'flex', gap: 8, alignItems: 'flex-end', flexWrap: 'wrap' }}>
-            <div style={{ flex: '1 1 220px', minWidth: 0 }}>
-              <Champ label="Autre consommation"><input style={h.saisie} value={libre} onChange={(ev) => setLibre(ev.target.value)} placeholder="Serviette de piscine, location de vélo…" /></Champ>
-            </div>
-            <button type="button" style={st.secondaire} onClick={() => libre.trim() && pointer(null, libre.trim())} disabled={enCours || !libre.trim()}>Pointer</button>
-          </div>
-          <InscriptionsSejour sejour={sejour} activites={activites} inscriptions={inscriptions} aujourdhui={aujourdhui} />
+          <InscriptionsSejour sejour={sejour} activites={activites} inscriptions={inscriptions} aujourdhui={aujourdhui} fenetre={false} />
           {mesActivites.length > 0 && (
-            <div>
-              <div style={h.sousTitre}>Itinéraire</div>
+            <GroupeListe titre="Itinéraire">
               {mesActivites.map(({ i, a }) => (
-                <div key={i.id} style={{ ...h.detail, padding: '4px 0', fontSize: 14, color: 'var(--text)' }}>
-                  <span data-no-translate>{dateCourte(jourZurich(a.debut))} {heureZurich(a.debut)}</span> <span data-no-translate>{a.titre}</span>{a.lieu && <>, <span data-no-translate>{a.lieu}</span></>} <span style={h.detail}>(<span data-no-translate>{i.nbPersonnes}</span> <span>{i.nbPersonnes > 1 ? 'personnes' : 'personne'}</span>)</span>
-                </div>
+                <Rangee
+                  key={i.id} brut titre={a.titre}
+                  detail={<><span data-no-translate>{dateCourte(jourZurich(a.debut))} {heureZurich(a.debut)}</span>{a.lieu && <>, <span data-no-translate>{a.lieu}</span></>}</>}
+                  droite={<><span data-no-translate>{i.nbPersonnes}</span> <span>{i.nbPersonnes > 1 ? 'personnes' : 'personne'}</span></>}
+                />
               ))}
-            </div>
+            </GroupeListe>
           )}
-          <div>
-            <div style={h.sousTitre}>Pointé aujourd'hui</div>
-            {!miennes.length && <div style={h.detail}>Rien de pointé aujourd'hui.</div>}
-            {miennes.map((c) => (
-              <div key={c.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '4px 0', fontSize: 14, color: 'var(--text)' }}>
-                <span style={h.detail} data-no-translate>{heureZurich(c.at)}</span>
-                <span style={{ flex: '1 1 120px' }} data-no-translate>{c.libelle}{c.quantite !== 1 ? ` x ${c.quantite}` : ''}</span>
-                <span style={h.detail} data-no-translate>{nomPersonne(c.par)}</span>
-                {peutGerer && <Btn small onClick={async () => { const r = await consommations.supprimer(c.id); if (r.error) setErreur(r.error); else notify('Consommation retirée.', 'success'); }}>Retirer</Btn>}
-              </div>
-            ))}
-          </div>
+          {!miennes.length && <Vide>Aucune activité pointée aujourd&apos;hui.</Vide>}
+          {miennes.length > 0 && (
+            <GroupeListe titre={<Compte titre="Pointé aujourd'hui" n={miennes.length} />}>
+              {miennes.map((c) => (
+                <Rangee
+                  key={c.id} brut titre={`${c.libelle}${c.quantite !== 1 ? ` x ${c.quantite}` : ''}`} data-consommation={c.id}
+                  detail={<span data-no-translate>{[heureZurich(c.at), nomPersonne(c.par)].filter(Boolean).join(', ')}</span>}
+                  geste={peutGerer ? (
+                    <button type="button" className="picto picto--danger" aria-label="Retirer ce pointage" title="Retirer ce pointage" onClick={async () => { const r = await consommations.supprimer(c.id); if (r.error) setErreur(r.error); else notify('Consommation retirée.', 'success'); }}>
+                      <Trash2 size={18} strokeWidth={1.75} aria-hidden="true" />
+                    </button>
+                  ) : null}
+                />
+              ))}
+            </GroupeListe>
+          )}
         </>
       )}
-      {erreur && <div style={h.erreur} role="alert">{erreur}</div>}
     </div>
   );
 }
@@ -356,21 +384,32 @@ export default function Activites({ user, etablissement }) {
   const fiche = ficheId ? activites.rows.find((a) => a.id === ficheId) || null : null;
   const inscritsDuJour = duJour.reduce((n, a) => n + placesPrises(a, inscriptions.rows), 0);
   const pointagesDuJour = consommations.rows.filter((c) => c.jour === aujourdhui).length;
+  // La rangée de couleur : les inscrits des sept jours, le programme du jour,
+  // les places prises de ce jour (les activités sans limite n'y comptent pas).
+  const semaine = Array.from({ length: 7 }, (_, i) => zurichAjouterJours(aujourdhui, i));
+  const inscritsParJour = semaine.map((d) => activitesDuJour(activites.rows, d).filter((a) => !a.annulee).reduce((n, a) => n + placesPrises(a, inscriptions.rows), 0));
+  const inscritsSemaine = inscritsParJour.reduce((n, x) => n + x, 0);
+  const limitees = duJour.filter((a) => a.places != null);
+  const placesDuJour = limitees.reduce((n, a) => n + a.places, 0);
+  const prisesDuJour = Math.min(placesDuJour, limitees.reduce((n, a) => n + placesPrises(a, inscriptions.rows), 0));
 
-  const etat = (n, un, plusieurs) => <><span>{n}</span> <span>{n === 1 ? un : plusieurs}</span></>;
+  // Au téléphone, la loupe se tient dans la tête : le jour garde sa ligne.
+  const telephone = useIsMobile();
+  const loupe = <SearchToggle value={recherche} onChange={setRecherche} placeholder="Titre, lieu…" />;
+
   const tuiles = [
-    { id: 'programme', libelle: 'Programme', Icone: CalendarDays, etat: <>{etat(duJour.length, 'activité aujourd\'hui', 'activités aujourd\'hui')}<span aria-hidden="true"> </span>{etat(inscritsDuJour, 'inscrit', 'inscrits')}</>, onClick: () => { setJour(aujourdhui); setEcran('programme'); } },
+    { id: 'programme', libelle: 'Programme', Icone: CalendarDays, etat: <>{enNombre(duJour.length, 'activité aujourd\'hui', 'activités aujourd\'hui', 'Aucune activité aujourd\'hui')}{duJour.length > 0 && <>, {enNombre(inscritsDuJour, 'inscrit', 'inscrits', 'aucun inscrit')}</>}</>, onClick: () => { setJour(aujourdhui); setEcran('programme'); } },
     { id: 'nouvelle', libelle: 'Nouvelle activité', Icone: Plus, visible: peutGerer, onClick: () => setForm({ activite: null }) },
-    { id: 'pointage', libelle: 'Pointer une consommation', Icone: ScanLine, etat: etat(pointagesDuJour, 'pointage aujourd\'hui', 'pointages aujourd\'hui'), onClick: () => setEcran('pointage') },
+    { id: 'pointage', libelle: 'Pointer une consommation', Icone: ScanLine, etat: enNombre(pointagesDuJour, 'pointage aujourd\'hui', 'pointages aujourd\'hui', 'Aucun pointage aujourd\'hui'), onClick: () => setEcran('pointage') },
   ];
 
-  const ligneActivite = (a) => {
+  const ligneActivite = (a, quand = null) => {
     const restantes = placesRestantes(a, inscriptions.rows);
     return (
-      <button key={a.id} type="button" className="tdb-lien" style={h.ligne} onClick={() => setFicheId(a.id)} data-activite={a.id}>
+      <button key={a.id} type="button" className="hotel-ligne" style={h.ligne} onClick={() => setFicheId(a.id)} data-activite={a.id}>
         <span style={h.ligneGauche}>
           <span style={h.nomHote} data-no-translate>{a.titre}</span>
-          <span style={h.detail}><span data-no-translate>{heureZurich(a.debut)} - {heureZurich(a.fin)}</span>{a.lieu && <>, <span data-no-translate>{a.lieu}</span></>}{a.responsable && <>, <span data-no-translate>{nomPersonne(a.responsable)}</span></>}</span>
+          <span style={h.detail}>{quand && <><span data-no-translate>{quand}</span>, </>}<span>de</span> <span data-no-translate>{heureZurich(a.debut)}</span> <span>à</span> <span data-no-translate>{heureZurich(a.fin)}</span>{a.lieu && <>, <span data-no-translate>{a.lieu}</span></>}{a.responsable && <>, <span data-no-translate>{nomPersonne(a.responsable)}</span></>}</span>
         </span>
         <span style={h.ligneDroite}>
           {a.annulee && <Puce ton="danger">Annulée</Puce>}
@@ -391,51 +430,72 @@ export default function Activites({ user, etablissement }) {
       {!etabId && <Vide>Aucun établissement sélectionné.</Vide>}
       {etabId && ecran === ECRAN_ACCUEIL && (
         <PageHotel>
-          <OngletsHotel page="activites" user={user} etablissement={etablissement} />
-          <AccueilModule tuiles={tuiles} />
+          <div className="pile-tete"><OngletsHotel page="activites" user={user} etablissement={etablissement} /></div>
           {activites.status === 'ready' && (
-            <ReperesHotel reperes={[
-              { id: 'activites', Icone: CalendarDays, valeur: duJour.length, libelle: duJour.length === 1 ? 'activité aujourd\'hui' : 'activités aujourd\'hui', detail: 'Programme' },
-              { id: 'inscrits', Icone: Users, valeur: inscritsDuJour, libelle: inscritsDuJour === 1 ? 'inscrit' : 'inscrits', detail: 'Programme' },
-              { id: 'pointages', Icone: ScanLine, valeur: pointagesDuJour, libelle: pointagesDuJour === 1 ? 'pointage aujourd\'hui' : 'pointages aujourd\'hui', detail: 'Pointer une consommation' },
-            ]} />
+            <BandeCouleurs data-hotel-couleurs="">
+              <CarteCouleur
+                ton="soleil" titre="Inscrits" sous="Sept prochains jours" valeur={inscritsSemaine} unite={inscritsSemaine > 1 ? 'inscrits' : 'inscrit'}
+                vide={inscritsSemaine ? null : 'Aucun inscrit dans les sept prochains jours.'}
+                barres={{ valeurs: inscritsParJour, libelles: semaine.map((d) => jourAbrege(d, aujourdhui)), fort: 0 }}
+                onOuvrir={() => setEcran('programme')} libelleOuvrir="Ouvrir le programme"
+              />
+              <CarteCouleur
+                titre="Aujourd'hui" vide={duJour.length ? null : 'Aucune activité aujourd\'hui.'} onOuvrir={() => setEcran('programme')} libelleOuvrir="Ouvrir le programme"
+                lignes={duJour.slice(0, 4).map((a) => ({
+                  id: a.id, titre: <span data-no-translate>{a.titre}</span>,
+                  detail: <span data-no-translate>{heureZurich(a.debut)}{a.lieu ? `, ${a.lieu}` : ''}</span>,
+                  droite: <span data-no-translate>{placesPrises(a, inscriptions.rows)}{a.places != null ? ` / ${a.places}` : ''}</span>,
+                }))}
+              />
+              {placesDuJour > 0 && (
+                <CarteCouleur
+                  ton="ciel" titre="Places du jour" valeur={`${prisesDuJour} / ${placesDuJour}`} unite={prisesDuJour > 1 ? 'places prises' : 'place prise'}
+                  arc={{ total: placesDuJour, parts: [
+                    { id: 'prises', valeur: prisesDuJour, mot: prisesDuJour > 1 ? 'prises' : 'prise', couleur: 'var(--serie-1)' },
+                    { id: 'libres', valeur: placesDuJour - prisesDuJour, mot: placesDuJour - prisesDuJour > 1 ? 'libres' : 'libre', couleur: 'var(--arc-libre)' },
+                  ] }}
+                />
+              )}
+            </BandeCouleurs>
           )}
           {etatLecture && <Vide>{etatLecture}</Vide>}
+          <AccueilModule tuiles={tuiles} />
         </PageHotel>
       )}
       {etabId && ecran !== ECRAN_ACCUEIL && (
         <EcranTache
           titre={TITRES[ecran] || ''}
           onRetour={retourAccueil}
-          actions={peutGerer && ecran === 'programme' ? (
-            <Btn variant="primary" onClick={() => setForm({ activite: null })} style={{ minHeight: 48, padding: '10px 16px', fontSize: 14 }}>
-              <Plus size={18} strokeWidth={1.75} aria-hidden="true" />
-              <span>Nouvelle activité</span>
-            </Btn>
+          actions={ecran === 'programme' && (telephone || peutGerer) ? (
+            <>
+              {telephone && loupe}
+              {peutGerer && (
+                <Btn variant="primary" onClick={() => setForm({ activite: null })} style={{ minHeight: 48, padding: '10px 16px', fontSize: 14 }}>
+                  <Plus size={18} strokeWidth={1.75} aria-hidden="true" />
+                  <span>Nouvelle activité</span>
+                </Btn>
+              )}
+            </>
           ) : null}
         />
       )}
 
       {etabId && ecran === 'programme' && (
         <>
-          <div className="module-actions">
-            <label style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 13, color: 'var(--text2)' }}>
-              <span>Jour</span>
-              <input type="date" data-saisie-libre="" style={{ ...h.saisie, width: 'auto' }} value={jour} onChange={(ev) => ev.target.value && setJour(ev.target.value)} />
-            </label>
-            <Btn onClick={() => setJour(aujourdhui)}>Aujourd'hui</Btn>
-            <SearchToggle value={recherche} onChange={setRecherche} placeholder="Titre, lieu…" />
-          </div>
-          {choisies.length ? <Liste>{choisies.map(ligneActivite)}</Liste> : <Vide>Aucune activité ce jour.</Vide>}
+          <NavPeriode
+            titre={<span data-no-translate>{formatDateLongue(jour)}</span>}
+            precedent="Jour précédent" suivant="Jour suivant"
+            onPrecedent={() => setJour((d) => zurichAjouterJours(d, -1))} onSuivant={() => setJour((d) => zurichAjouterJours(d, 1))}
+            date={jour} onDate={(d) => d && setJour(d)} libelleDate="Choisir un jour"
+            onAujourdhui={jour !== aujourdhui ? () => setJour(aujourdhui) : undefined}
+          >
+            {!telephone && loupe}
+          </NavPeriode>
+          {choisies.length ? <Liste>{choisies.map((a) => ligneActivite(a))}</Liste> : <Vide>Aucune activité ce jour.</Vide>}
           {aVenir.length > 0 && (
             <>
-              <div style={h.sousTitre}>Les sept prochains jours</div>
-              <Liste>{aVenir.slice(0, 50).map((a) => (
-                <div key={a.id} style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-                  <span style={{ ...h.detail, flex: '0 0 80px' }} data-no-translate>{dateCourte(jourZurich(a.debut))}</span>
-                  <div style={{ flex: 1, minWidth: 0 }}>{ligneActivite(a)}</div>
-                </div>
-              ))}</Liste>
+              <div style={h.sousTitre}>Sept prochains jours</div>
+              <Liste>{aVenir.slice(0, 50).map((a) => ligneActivite(a, dateCourte(jourZurich(a.debut))))}</Liste>
             </>
           )}
         </>

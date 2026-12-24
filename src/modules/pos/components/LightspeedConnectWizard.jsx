@@ -1,7 +1,7 @@
 // ================================================================
 // LightspeedConnectWizard - Assistant de connexion Lightspeed
 //
-// Modal pas-à-pas ouvert depuis Réglages, rubrique Connexions (BlocLightspeed
+// Fenêtre pas à pas ouverte depuis Réglages, rubrique Connexions (BlocLightspeed
 // de SectionConnexions). Le module Ventes POS est retiré depuis le 16.12.2026 :
 // ce dossier ne garde que la liaison Lightspeed, lue par le KDS et les Réglages.
 // Trois étapes + écran de confirmation :
@@ -20,8 +20,9 @@
 // monté ; la rubrique Connexions n'écoute pas le popup et recharge le statut
 // à la fermeture (onClose({ imported })).
 // ================================================================
-import { Fragment, useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { Btn } from '../../../components/ui/index.jsx';
+import { Fenetre, fen } from '../../../components/ui/Fenetres.jsx';
 import { messageErreur } from '../../../utils/messageErreur.js';
 import {
   callPosEdge, POS_OAUTH_FN, POS_BACKFILL_FN, OAUTH_ERRORS,
@@ -29,114 +30,43 @@ import {
 
 const HISTORY_DAYS = 14;
 
-const STEPS = [
-  { id: 'authorize', label: 'Autoriser' },
-  { id: 'location',  label: 'Restaurant' },
-  { id: 'import',    label: 'Historique' },
-];
-const STEP_INDEX = { authorize: 0, location: 1, import: 2, done: 3 };
+// Rang de chaque étape, dit sous le titre (« étape 2 sur 3 »).
+const RANG = { authorize: 1, location: 2, import: 3 };
 
 const MODE_COPY = {
   connect: {
     title: 'Connecter Lightspeed',
-    intro: 'Reliez votre caisse en 3 étapes, environ 2 minutes. Lecture seule : rien n\'est modifié sur la caisse.',
+    intro: "Trois étapes, environ deux minutes. Rien ne change dans votre caisse.",
     cta:   'Ouvrir Lightspeed',
   },
   reconnect: {
     title: 'Reconnecter Lightspeed',
-    intro: "L'autorisation précédente n'est plus valide. Refaites l'autorisation ci-dessous : les ventes déjà importées sont conservées.",
+    intro: "Autorisation expirée. Les ventes déjà importées sont gardées.",
     cta:   'Rouvrir Lightspeed',
   },
   location: {
-    title: 'Choisir votre restaurant',
-    intro: "Votre compte Lightspeed gère plusieurs restaurants. Une fenêtre s'ouvre quelques secondes pour récupérer la liste, puis vous choisissez le bon.",
-    cta:   'Récupérer mes restaurants',
+    title: 'Choix du restaurant',
+    intro: "Compte avec plusieurs restaurants. Une fenêtre s'ouvre pour lire leur liste, puis vous choisissez le vôtre.",
+    cta:   'Lire la liste des restaurants',
   },
 };
 
-function IconLS({ size = 30 }) {
+function IconLS({ size = 26 }) {
   // Logo Lightspeed (marque tierce) - orange conservé volontairement.
   return (
-    <svg width={size} height={size} viewBox="0 0 32 32" fill="none" style={{ flexShrink: 0 }}>
+    <svg width={size} height={size} viewBox="0 0 32 32" fill="none" style={{ flexShrink: 0 }} aria-hidden="true">
       <rect width="32" height="32" rx="7" fill="#FF6B35" />
       <path d="M10 22L16 10L22 22H18L16 17L14 22H10Z" fill="white" />
     </svg>
   );
 }
 
-const S = {
-  overlay: {
-    position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.45)',
-    display: 'flex', alignItems: 'center', justifyContent: 'center',
-    zIndex: 1100, padding: 16,
-  },
-  sheet: {
-    background: 'var(--surface)', borderRadius: 'var(--r-lg)', width: 520,
-    maxWidth: '100%', maxHeight: '85vh', overflowY: 'auto',
-    boxShadow: '0 20px 60px rgba(0,0,0,0.25)',
-  },
-  header: {
-    padding: '16px 20px', borderBottom: '1px solid var(--border)',
-    display: 'flex', alignItems: 'center', gap: 12,
-  },
-  title:  { fontWeight: 700, fontSize: 16, color: 'var(--text)', fontFamily: 'var(--font-serif)', lineHeight: 1.3 },
-  etab:   { fontSize: 12, color: 'var(--text3)', marginTop: 1 },
-  close:  { marginLeft: 'auto', background: 'none', border: 'none', fontSize: 22, cursor: 'pointer', color: 'var(--text2)', lineHeight: 1, padding: 4, minHeight: 0, flexShrink: 0 },
-  body:   { padding: '16px 20px 20px', display: 'flex', flexDirection: 'column', gap: 14 },
-  intro:  { fontSize: 13, color: 'var(--text2)', lineHeight: 1.55, margin: 0 },
-  // Étapes numérotées (langage visuel de l'onboarding KDS)
-  stepRow:  { display: 'flex', alignItems: 'flex-start', gap: 11 },
-  stepNum:  { flex: '0 0 auto', width: 24, height: 24, borderRadius: '50%', background: 'var(--accent-light)', border: '1px solid var(--accent-bd)', color: 'var(--accent)', fontWeight: 700, fontSize: 12, display: 'flex', alignItems: 'center', justifyContent: 'center' },
-  stepText: { fontSize: 14, color: 'var(--text)', lineHeight: 1.45 },
-  stepHint: { fontSize: 12, color: 'var(--text3)', marginTop: 2, lineHeight: 1.45 },
-  box:      { background: 'var(--bg)', border: '1px solid var(--border)', borderRadius: 10, padding: '13px 15px', display: 'flex', flexDirection: 'column', gap: 11 },
-  infoBox:  { fontSize: 12, color: 'var(--info-text)',  borderLeft: '2px solid var(--info-bd)',  padding: '9px 0 9px 12px', lineHeight: 1.5 },
-  errorBox: { fontSize: 12, color: 'var(--danger-text)',  borderLeft: '2px solid var(--danger-bd)',  padding: '9px 0 9px 12px', lineHeight: 1.5 },
-  waitBox:  { display: 'flex', alignItems: 'center', gap: 12, background: 'var(--bg)', border: '1px solid var(--border)', borderRadius: 10, padding: '13px 15px' },
-  spinner:  { width: 18, height: 18, borderRadius: '50%', border: '2px solid var(--border)', borderTopColor: 'var(--accent)', animation: 'spin 0.9s linear infinite', flexShrink: 0 },
-  actions:  { display: 'flex', gap: 8, flexWrap: 'wrap' },
-  locRow: (selected) => ({
-    display: 'flex', alignItems: 'center', gap: 10, padding: '10px 13px',
-    borderRadius: 8, cursor: 'pointer',
-    border: '2px solid transparent',
-    background: selected ? 'var(--accent-light)' : 'var(--bg)',
-  }),
+const s = {
+  titre: { display: 'inline-flex', alignItems: 'center', gap: 12 },
+  etapes: { margin: 0, paddingLeft: 20, display: 'grid', gap: 12, fontSize: 'var(--t2)', lineHeight: 1.5, color: 'var(--text)' },
+  aide: { display: 'block', color: 'var(--text2)' },
+  phrase: { paddingBlock: 0 },
 };
-
-// Fil d'Ariane 1-2-3 en tête du wizard. current = index de l'étape
-// active (3 = terminé, tout est coché).
-function Stepper({ current }) {
-  return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '14px 20px 0' }}>
-      {STEPS.map((s, i) => {
-        const done   = i < current;
-        const active = i === current;
-        const filled = done || active;
-        return (
-          <Fragment key={s.id}>
-            {i > 0 && (
-              <div style={{ flex: 1, height: 2, minWidth: 10, borderRadius: 1, background: i <= current ? 'var(--accent)' : 'var(--border)' }} />
-            )}
-            <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
-              <span style={{
-                width: 24, height: 24, borderRadius: '50%', fontSize: 12, fontWeight: 700,
-                display: 'flex', alignItems: 'center', justifyContent: 'center',
-                background: filled ? 'var(--accent)' : 'var(--accent-light)',
-                color: filled ? 'var(--on-accent)' : 'var(--accent)',
-                border: `1px solid ${filled ? 'var(--accent)' : 'var(--accent-bd)'}`,
-              }}>
-                {done ? '✓' : i + 1}
-              </span>
-              <span style={{ fontSize: 12, fontWeight: active ? 700 : 500, color: active ? 'var(--text)' : 'var(--text3)' }}>
-                {s.label}
-              </span>
-            </div>
-          </Fragment>
-        );
-      })}
-    </div>
-  );
-}
 
 export default function LightspeedConnectWizard({ etablissement, provider, mode = 'connect', onClose }) {
   const etablissementId = etablissement?.id;
@@ -197,7 +127,7 @@ export default function LightspeedConnectWizard({ etablissement, provider, mode 
       const popup = window.open(url, 'lightspeed_oauth', 'width=600,height=720,left=200,top=80');
       if (!popup) {
         setWaiting(false);
-        setAuthError('Popup bloqué : autorisez les fenêtres popup pour ce site, puis réessayez.');
+        setAuthError('Le navigateur a bloqué la fenêtre. Autorisez les fenêtres de ce site, puis réessayez.');
       }
     } catch (err) {
       setWaiting(false);
@@ -249,194 +179,118 @@ export default function LightspeedConnectWizard({ etablissement, provider, mode 
     onClose?.({ imported: !!importResult });
   }
 
-  // ── Écran 1 : autoriser l'accès ──
-  const renderAuthorize = () => (
-    <>
-      <p style={S.intro}>{copy.intro}</p>
-      <div style={S.box}>
-        <div style={S.stepRow}>
-          <span style={S.stepNum}>1</span>
-          <div>
-            <div style={S.stepText}>Une fenêtre Lightspeed s'ouvre</div>
-            <div style={S.stepHint}>Si rien ne s'ouvre, autorisez les popups pour ce site puis réessayez.</div>
+  const ecrans = {
+    // ── Étape 1 : autoriser l'accès ──
+    authorize: {
+      titre: copy.title,
+      corps: (
+        <>
+          <p className="phrase" style={s.phrase}>{copy.intro}</p>
+          <ol style={s.etapes}>
+            <li>Une fenêtre Lightspeed s&apos;ouvre. <span style={s.aide}>Si rien ne s&apos;ouvre, autorisez les fenêtres de ce site, puis réessayez.</span></li>
+            <li>Connectez-vous avec vos identifiants Lightspeed. <span style={s.aide}>Ce sont ceux de votre caisse, pas ceux de l&apos;app.</span></li>
+            <li>Acceptez les droits demandés. <span style={s.aide}>L&apos;app lit les ventes et les commandes en cours. La fenêtre se ferme toute seule.</span></li>
+          </ol>
+          {waiting && <p className="phrase" role="status" style={s.phrase}>Terminez dans la fenêtre Lightspeed. Si vous l&apos;avez fermée, rouvrez-la.</p>}
+          {authError && <p className="phrase" data-ton="danger" role="alert" style={s.phrase}>{authError}</p>}
+        </>
+      ),
+      pied: (
+        <>
+          <Btn onClick={close}>Plus tard</Btn>
+          {waiting
+            ? <Btn variant="primary" onClick={openOAuth}>Rouvrir la fenêtre</Btn>
+            : <Btn variant="primary" onClick={openOAuth}>{authError ? 'Réessayer' : copy.cta}</Btn>}
+        </>
+      ),
+    },
+    // ── Étape 2 : choix du restaurant (multi-location) ──
+    location: {
+      titre: 'Choix du restaurant',
+      corps: (
+        <>
+          <p className="phrase" style={s.phrase}>
+            <span>Choisissez le restaurant Lightspeed à relier à</span>{' '}
+            <span data-no-translate>{etabNom}</span>.
+          </p>
+          <div className="cases cases--une" role="radiogroup" aria-label="Restaurant">
+            {locations.map((loc) => (
+              <label key={loc.locationId}>
+                <input
+                  type="radio"
+                  name="ls_location"
+                  value={loc.locationId}
+                  checked={selectedLoc?.locationId === loc.locationId}
+                  onChange={() => setSelectedLoc(loc)}
+                />
+                <span data-no-translate>
+                  <strong>{loc.locationName}</strong>
+                  <span className="cases-aide">{loc.businessName ? `${loc.businessName}, ` : ''}{loc.locationId}</span>
+                </span>
+              </label>
+            ))}
           </div>
-        </div>
-        <div style={S.stepRow}>
-          <span style={S.stepNum}>2</span>
-          <div>
-            <div style={S.stepText}>Connectez-vous avec vos identifiants Lightspeed</div>
-            <div style={S.stepHint}>Ceux de votre caisse, pas ceux de l'application Samper.</div>
-          </div>
-        </div>
-        <div style={S.stepRow}>
-          <span style={S.stepNum}>3</span>
-          <div>
-            <div style={S.stepText}>Acceptez les droits demandés</div>
-            <div style={S.stepHint}>Lecture des ventes et des commandes en cours : la fenêtre se ferme toute seule.</div>
-          </div>
-        </div>
-      </div>
-
-      {authError && <div style={S.errorBox}>{authError}</div>}
-
-      {waiting ? (
-        <div style={S.waitBox}>
-          <span style={S.spinner} />
-          <div style={{ minWidth: 0 }}>
-            <div style={{ fontSize: 13, fontWeight: 500, color: 'var(--text)' }}>
-              En attente de l'autorisation...
-            </div>
-            <div style={{ fontSize: 12, color: 'var(--text3)', marginTop: 2 }}>
-              Terminez dans la fenêtre Lightspeed. Fenêtre fermée par erreur ?{' '}
-              <button
-                type="button"
-                onClick={openOAuth}
-                style={{ background: 'none', border: 'none', padding: 0, minHeight: 0, color: 'var(--accent)', fontWeight: 700, fontSize: 12, cursor: 'pointer', textDecoration: 'underline' }}
-              >
-                Rouvrir
-              </button>
-            </div>
-          </div>
-        </div>
-      ) : (
-        <div style={S.actions}>
-          <Btn variant="primary" onClick={openOAuth}>
-            {authError ? 'Réessayer' : copy.cta}
-          </Btn>
-          <Btn variant="ghost" onClick={close}>Plus tard</Btn>
-        </div>
-      )}
-    </>
-  );
-
-  // ── Écran 2 : choix du restaurant (multi-location) ──
-  const renderLocation = () => (
-    <>
-      <p style={S.intro}>
-        Votre compte Lightspeed gère {locations.length} restaurants. Choisissez celui qui correspond
-        à « {etabNom} » : ses ventes alimenteront les vues cuisine.
-      </p>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-        {locations.map((loc) => {
-          const selected = selectedLoc?.locationId === loc.locationId;
-          return (
-            <label key={loc.locationId} style={S.locRow(selected)}>
-              <input
-                type="radio"
-                name="ls_location"
-                value={loc.locationId}
-                checked={selected}
-                onChange={() => setSelectedLoc(loc)}
-                style={{ accentColor: 'var(--accent)' }}
-              />
-              <div style={{ minWidth: 0 }}>
-                <div style={{ fontWeight: 500, fontSize: 13, color: 'var(--text)' }}>{loc.locationName}</div>
-                <div style={{ fontSize: 11, color: 'var(--text3)' }}>
-                  {loc.businessName ? `${loc.businessName}, ` : ''}{loc.locationId}
-                </div>
-              </div>
-            </label>
-          );
-        })}
-      </div>
-
-      {locError && <div style={S.errorBox}>{locError}</div>}
-
-      <div style={S.actions}>
+          {locError && <p className="phrase" data-ton="danger" role="alert" style={s.phrase}>{locError}</p>}
+        </>
+      ),
+      pied: (
         <Btn variant="primary" onClick={confirmLocation} disabled={!selectedLoc || savingLoc}>
-          {savingLoc ? 'Enregistrement...' : 'Confirmer ce restaurant'}
+          {savingLoc ? 'Enregistrement…' : 'Choisir ce restaurant'}
         </Btn>
-      </div>
-    </>
-  );
-
-  // ── Écran 3 : import de l'historique ──
-  const renderImport = () => (
-    <>
-      <p style={S.intro}>
-        {locationName ? `Caisse connectée : ${locationName}. ` : 'Caisse connectée. '}
-        Importez maintenant les {HISTORY_DAYS} derniers jours de ventes pour activer les vues
-        cuisine (mise en place, meilleures ventes et ventes faibles, conso ingrédients).
-      </p>
-      <div style={S.infoBox}>
-        Ensuite, plus rien à faire : la synchronisation tourne automatiquement chaque nuit.
-      </div>
-
-      {importError && <div style={S.errorBox}>Import échoué : {importError}</div>}
-
-      {importing ? (
-        <div style={S.waitBox}>
-          <span style={S.spinner} />
-          <div>
-            <div style={{ fontSize: 13, fontWeight: 500, color: 'var(--text)' }}>Import en cours...</div>
-            <div style={{ fontSize: 12, color: 'var(--text3)', marginTop: 2 }}>
-              Jusqu'à une minute selon le volume de ventes.
-            </div>
-          </div>
-        </div>
-      ) : (
-        <div style={S.actions}>
-          <Btn variant="primary" onClick={runImport}>
-            {importError ? 'Réessayer l\'import' : `Importer les ${HISTORY_DAYS} derniers jours`}
+      ),
+    },
+    // ── Étape 3 : import de l'historique ──
+    import: {
+      titre: 'Importer les ventes',
+      corps: (
+        <>
+          {locationName && <p className="phrase" style={s.phrase}><span>Votre caisse est reliée :</span> <span data-no-translate>{locationName}</span>.</p>}
+          <p className="phrase" style={s.phrase}>
+            Importez les ventes des <span data-no-translate>{HISTORY_DAYS}</span> derniers jours, pour la mise en place et la comptabilité.
+          </p>
+          <p className="phrase" style={s.phrase}>Ensuite, tout se met à jour seul chaque nuit.</p>
+          {importing && <p className="phrase" role="status" style={s.phrase}>L&apos;import est en cours. Il peut prendre une minute.</p>}
+          {importError && <p className="phrase" data-ton="danger" role="alert" style={s.phrase}>L&apos;import n&apos;est pas passé. {importError}</p>}
+        </>
+      ),
+      pied: (
+        <>
+          <Btn onClick={() => setStep('done')} disabled={importing}>Plus tard</Btn>
+          <Btn variant="primary" onClick={runImport} disabled={importing}>
+            {importing ? 'Import en cours…' : importError ? "Réessayer l'import" : 'Importer les ventes'}
           </Btn>
-          <Btn variant="ghost" onClick={() => setStep('done')}>Plus tard</Btn>
-        </div>
-      )}
-    </>
-  );
-
-  // ── Écran final : confirmation ──
-  const renderDone = () => (
-    <>
-      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8, padding: '6px 0 2px', textAlign: 'center' }}>
-        <span style={{
-          width: 44, height: 44, borderRadius: '50%', fontSize: 22,
-          display: 'flex', alignItems: 'center', justifyContent: 'center',
-          background: 'var(--success-bg-soft)', border: '1px solid var(--success-bd)', color: 'var(--success-text)',
-        }}>
-          ✓
-        </span>
-        <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--text)', fontFamily: 'var(--font-serif)' }}>
-          Lightspeed est connecté
-        </div>
-        <div style={{ fontSize: 13, color: 'var(--text2)', lineHeight: 1.5 }}>
-          {locationName ? <>Restaurant : {locationName}.<br /></> : null}
+        </>
+      ),
+    },
+    // ── Confirmation ──
+    done: {
+      titre: 'Lightspeed relié',
+      corps: (
+        <p className="phrase" style={s.phrase}>
           {importResult
-            ? `${importResult.salesTotal} vente(s) importée(s) sur ${importResult.daysProcessed} jour(s).`
-            : 'Vous pourrez importer l\'historique à tout moment depuis la barre Lightspeed du module.'}
-        </div>
-      </div>
-      <div style={S.infoBox}>
-        Prochaine étape : associez vos plats aux recettes dans l'onglet « Correspondance des plats » pour
-        alimenter la mise en place et la conso ingrédients.
-      </div>
-      <div style={{ ...S.actions, justifyContent: 'center' }}>
-        <Btn variant="primary" onClick={close} style={{ minWidth: 160 }}>Terminer</Btn>
-      </div>
-    </>
-  );
-
+            ? <><span>Ventes importées :</span> <span data-no-translate>{importResult.salesTotal}</span>. <span>Jours lus :</span> <span data-no-translate>{importResult.daysProcessed}</span>.</>
+            : <>Import possible plus tard : Réglages, Connexions, « Synchroniser ».</>}
+        </p>
+      ),
+      pied: <Btn variant="primary" onClick={close}>Terminer</Btn>,
+    },
+  };
+  const ecran = ecrans[step];
   return (
-    <div className="modal-sheet-overlay" style={S.overlay} onClick={close}>
-      <div className="modal-sheet" style={S.sheet} onClick={(e) => e.stopPropagation()}>
-        <div style={S.header}>
-          <IconLS />
-          <div style={{ minWidth: 0 }}>
-            <div style={S.title}>{copy.title}</div>
-            <div style={S.etab}>{etabNom}</div>
-          </div>
-          <button type="button" onClick={close} aria-label="Fermer" className="ui-fermer" style={S.close}>×</button>
-        </div>
-
-        <Stepper current={STEP_INDEX[step] ?? 0} />
-
-        <div style={S.body}>
-          {step === 'authorize' && renderAuthorize()}
-          {step === 'location'  && renderLocation()}
-          {step === 'import'    && renderImport()}
-          {step === 'done'      && renderDone()}
-        </div>
-      </div>
-    </div>
+    <Fenetre
+      id="lightspeed"
+      titre={<span style={s.titre}><IconLS /><span>{ecran.titre}</span></span>}
+      sousTitre={(
+        <>
+          <span data-no-translate>{etabNom}</span>
+          {RANG[step] && <>, <span>étape</span> <span data-no-translate>{RANG[step]}</span> <span>sur</span> <span data-no-translate>3</span></>}
+        </>
+      )}
+      onClose={close}
+      largeur={500}
+      pied={ecran.pied}
+    >
+      <div style={fen.colonne}>{ecran.corps}</div>
+    </Fenetre>
   );
 }

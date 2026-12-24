@@ -84,7 +84,7 @@ export function semaineIso(iso) {
   return { annee, semaine };
 }
 
-const dateCh = (iso) => `${iso.slice(8, 10)}.${iso.slice(5, 7)}.${iso.slice(0, 4)}`;
+export const dateCh = (iso) => `${iso.slice(8, 10)}.${iso.slice(5, 7)}.${iso.slice(0, 4)}`;
 
 // Libellés chiffrés, les mêmes dans les trois langues : « 11.11.2026 »,
 // « S46 2026 », « 11.2026 ». `court` pour l'axe : « 11.11 », « S46 », « 11.26 ».
@@ -98,7 +98,7 @@ export function libelleTranche(t, { court = false } = {}) {
     return court ? `S${pad(semaine)}` : `S${pad(semaine)} ${annee}`;
   }
   if (t.pas === 'mois') return court ? `${t.cle.slice(5, 7)}.${t.cle.slice(2, 4)}` : `${t.cle.slice(5, 7)}.${t.cle.slice(0, 4)}`;
-  if (t.pas === 'periode') return t.debut === t.fin ? dateCh(t.debut) : `${dateCh(t.debut)} → ${dateCh(t.fin)}`;
+  if (t.pas === 'periode') return t.debut === t.fin ? dateCh(t.debut) : `${dateCh(t.debut)} - ${dateCh(t.fin)}`;
   return court ? `${t.debut.slice(8, 10)}.${t.debut.slice(5, 7)}` : dateCh(t.debut);
 }
 
@@ -106,7 +106,7 @@ export function libelleTranche(t, { court = false } = {}) {
 export function bornesTranche(t) {
   if (!t) return '';
   if (t.pas === 'categorie') return t.libelle;
-  return t.debut === t.fin ? dateCh(t.debut) : `${dateCh(t.debut)} → ${dateCh(t.fin)}`;
+  return t.debut === t.fin ? dateCh(t.debut) : `${dateCh(t.debut)} - ${dateCh(t.fin)}`;
 }
 
 const estNombre = (v) => typeof v === 'number' && Number.isFinite(v);

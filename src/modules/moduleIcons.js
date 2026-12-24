@@ -5,9 +5,8 @@ import {
   Coffee, Star, Sparkles, Folder, CalendarDays, Calculator, TicketPercent,
 } from 'lucide-react';
 
-// Pictogramme au trait (lucide) de chaque module, pour les gros boutons de la
-// page d'accueil tactile. Jamais d'emoji. Le champ `icon` de tousLesNavItems
-// (symboles texte) reste celui de la palette de commandes.
+// Pictogramme au trait (lucide) de chaque module : menu, barres, grille des
+// modules et palette « Aller à ». Jamais d'emoji.
 const ICONES = {
   // Le compteur d'un tableau de bord (05.12.2026, à la demande de Jérémy, à
   // la place de la grille de blocs).
@@ -27,12 +26,13 @@ const ICONES = {
   fiches_salle: Utensils,
   documents: FolderOpen,
   catalogue: Tags,
-  consultant_tools: Wrench,
+  consultant_tools: Briefcase,
   previsions: CalendarCheck,
   groupes: Users,
   commande: ShoppingCart,
   mep: CookingPot,
   pos: Receipt,
+  caisse: Calculator,
   boissons: Wine,
   kds: Monitor,
   spa: Flower2,

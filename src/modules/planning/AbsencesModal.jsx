@@ -1,7 +1,8 @@
 import React from 'react';
 import { Trash2 } from 'lucide-react';
 import { pls } from './Planning.styles.js';
-import { ligneStyle } from '../../components/ui/index.jsx';
+import { Btn, encadreStyle } from '../../components/ui/index.jsx';
+import { fen } from '../../components/ui/fenetreStyles.js';
 import { notifyLegacy, confirmLegacy } from '../../legacy/legacyApi.js';
 import { useBackLayer } from '../../hooks/useBackLayer.js';
 import { userDisplayName } from '../../utils/userDisplay.js';
@@ -60,12 +61,12 @@ export default function AbsencesModal({ onClose, employees, absences, status, ca
       <div className="modal-full" style={{ ...pls.modal, width: 520 }} onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" aria-label="Absences de l'équipe">
         <div style={pls.modalHeader}>
           <div style={pls.modalTitle}>Absences de l'équipe</div>
-          <button type="button" style={{ ...pls.closeBtn, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', minWidth: 44, minHeight: 44 }} onClick={onClose} aria-label="Fermer" className="ui-fermer">
+          <button type="button" style={pls.closeBtn} onClick={onClose} aria-label="Fermer" className="ui-fermer">
             <span aria-hidden="true">×</span>
           </button>
         </div>
 
-        <div style={{ padding: 18, display: 'flex', flexDirection: 'column', gap: 18 }}>
+        <div style={{ ...fen.corpsSuivi, display: 'flex', flexDirection: 'column', gap: 22 }}>
           {status === 'absent' && (
             <div style={s.info}>Les absences ne sont pas encore activées sur la base de données.</div>
           )}
@@ -76,32 +77,20 @@ export default function AbsencesModal({ onClose, employees, absences, status, ca
                 <label style={pls.fieldLabel} htmlFor="absence-equipier">Équipier</label>
                 <select id="absence-equipier" style={pls.fieldInput} value={form.userId} onChange={(e) => set('userId', e.target.value)}>
                   <option value="">Sélectionner…</option>
-                  {employees.map((emp) => <option key={emp.id} value={emp.id}>{emp.prenom} {emp.nom}</option>)}
+                  {employees.map((emp) => <option data-no-translate="" key={emp.id} value={emp.id}>{emp.prenom} {emp.nom}</option>)}
                 </select>
               </div>
               <div>
                 <span style={pls.fieldLabel}>Motif</span>
-                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }} role="radiogroup" aria-label="Motif">
-                  {MOTIFS_ABSENCE.map((m) => {
-                    const actif = form.motif === m.id;
-                    return (
-                      <button
-                        key={m.id}
-                        type="button"
-                        role="radio"
-                        aria-checked={actif}
-                        onClick={() => set('motif', m.id)}
-                        style={{
-                          ...s.choix,
-                          ...(actif ? { background: m.fond, color: m.texte, borderColor: m.bordure } : null),
-                        }}
-                      >
-                        {m.label}
-                      </button>
-                    );
-                  })}
+                <div className="mots" role="radiogroup" aria-label="Motif">
+                  {MOTIFS_ABSENCE.map((m) => (
+                    <button key={m.id} type="button" role="radio" aria-checked={form.motif === m.id} onClick={() => set('motif', m.id)}>
+                      <span aria-hidden="true" style={{ ...s.point, background: m.texte }} />
+                      <span>{m.label}</span>
+                    </button>
+                  ))}
                 </div>
-                <div style={s.aide}>« Absence » : maladie ou raison personnelle, sans la préciser.</div>
+                <div style={s.aide}>« Absence » : maladie ou raison personnelle.</div>
               </div>
               <div style={s.dates}>
                 <div>
@@ -114,32 +103,32 @@ export default function AbsencesModal({ onClose, employees, absences, status, ca
                 </div>
               </div>
               <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-                <button type="submit" disabled={enCours} style={{ ...pls.addBtn, minHeight: 44, opacity: enCours ? 0.6 : 1 }}>
-                  {enCours ? 'Enregistrement…' : 'Ajouter l\'absence'}
-                </button>
+                <Btn type="submit" variant="primary" disabled={enCours}>{enCours ? 'Enregistrement…' : 'Ajouter l\'absence'}</Btn>
               </div>
             </form>
           )}
 
           {status !== 'absent' && (
             <div>
-              <div style={s.titreListe}>En cours et à venir</div>
+              <h3 style={fen.rubrique}>En cours et à venir</h3>
               {status === 'loading' && !aVenir.length && <div style={s.vide}>Chargement…</div>}
               {status !== 'loading' && !aVenir.length && <div style={s.vide}>Aucune absence prévue.</div>}
-              <div style={{ display: 'flex', flexDirection: 'column' }}>
+              <div>
                 {aVenir.map((a) => {
                   const m = metaMotif(a.motif);
                   const enCoursAbs = a.dateDebut <= aujourdhui;
                   return (
-                    <div key={a.id} style={s.ligne}>
-                      <span style={{ ...s.puce, background: m.fond, color: m.texte, borderColor: m.bordure }}>{m.label}</span>
-                      <span style={{ flex: '1 1 auto', minWidth: 0 }}>
-                        <span style={s.nom} data-no-translate>{userDisplayName(a.userId)}</span>
-                        <span style={s.periode}>{periodeAbsence(a)}{enCoursAbs ? ', en cours' : ''}</span>
+                    <div key={a.id} className="rangee">
+                      <span className="rangee-corps">
+                        <span className="rangee-titre" data-no-translate>{userDisplayName(a.userId)}</span>
+                        <span className="rangee-detail">
+                          <span aria-hidden="true" style={{ ...s.point, display: 'inline-block', marginRight: 7, background: m.texte }} />
+                          <span>{m.label}</span>, <span>{periodeAbsence(a)}</span>{enCoursAbs && <>, <span>en cours</span></>}
+                        </span>
                       </span>
                       {canWrite && (
-                        <button type="button" onClick={() => retirer(a)} style={s.retirer} aria-label={`Retirer l'absence de ${userDisplayName(a.userId)}`}>
-                          <Trash2 size={16} strokeWidth={1.8} aria-hidden="true" />
+                        <button type="button" className="picto picto--danger" onClick={() => retirer(a)} aria-label={`Retirer l'absence de ${userDisplayName(a.userId)}`}>
+                          <Trash2 size={18} strokeWidth={1.75} aria-hidden="true" />
                         </button>
                       )}
                     </div>
@@ -155,28 +144,11 @@ export default function AbsencesModal({ onClose, employees, absences, status, ca
 }
 
 const s = {
-  // Le groupe de saisie se pose dans la fenêtre sans cadre, comme la règle
-  // « Plus de carrés » le rendait.
-  formulaire: { display: 'flex', flexDirection: 'column', gap: 14, padding: '14px 0' },
+  formulaire: { display: 'flex', flexDirection: 'column', gap: 16 },
   dates: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 10 },
-  choix: {
-    minHeight: 40, padding: '8px 14px', borderRadius: 'var(--r-full)', cursor: 'pointer', fontFamily: 'var(--font)', fontSize: 'var(--t2)', fontWeight: 'var(--g2)',
-    background: 'var(--surface)', color: 'var(--text2)', borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--border)',
-  },
-  aide: { fontSize: 'var(--t1)', color: 'var(--text2)', marginTop: 6 },
-  titreListe: { fontSize: 'var(--t1)', fontWeight: 'var(--g3)', color: 'var(--text2)', marginBottom: 8 },
+  aide: { fontSize: 'var(--t2)', color: 'var(--text2)', marginTop: 6, lineHeight: 1.45 },
+  // Le point de couleur d'un motif : le même que dans la grille.
+  point: { width: 10, height: 10, borderRadius: '50%', flexShrink: 0 },
   vide: { fontSize: 'var(--t2)', color: 'var(--text2)', padding: '6px 0' },
-  // Une absence par ligne de liste (ligneStyle, 48 px, filet doux).
-  ligne: { ...ligneStyle(), gap: 10, padding: '4px 0' },
-  puce: {
-    flexShrink: 0, fontSize: 'var(--t1)', fontWeight: 'var(--g3)', padding: '3px 9px', borderRadius: 'var(--r-full)',
-    borderWidth: 1, borderStyle: 'solid',
-  },
-  nom: { display: 'block', fontSize: 'var(--t2)', fontWeight: 'var(--g2)', color: 'var(--text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
-  periode: { display: 'block', fontSize: 'var(--t1)', color: 'var(--text2)' },
-  retirer: {
-    flexShrink: 0, width: 44, height: 44, display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-    background: 'none', border: 'none', borderRadius: 'var(--r)', color: 'var(--danger-text)', cursor: 'pointer',
-  },
-  info: { fontSize: 'var(--t2)', padding: '10px 0 10px 12px',   color: 'var(--info-text)', borderLeft: '2px solid var(--info-bd)' },
+  info: encadreStyle('info'),
 };

@@ -32,6 +32,7 @@ const st = {
   liste: { display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 },
   rang: { display: 'flex', flexWrap: 'wrap', alignItems: 'baseline', columnGap: 8, rowGap: 0, fontSize: 'var(--t1)', color: 'var(--text2)', minWidth: 0 },
   mode: { color: 'var(--text)', fontWeight: 'var(--g2)' },
-  article: { whiteSpace: 'nowrap' },
+  // Un nom long passe à la ligne dans sa colonne : sur une seule ligne, il sortait de la liste.
+  article: { minWidth: 0 },
   num: { fontFamily: 'var(--font-num)' },
 };

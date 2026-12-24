@@ -151,7 +151,7 @@ test('serveur et cuisinier : seulement leurs réglages personnels', () => {
 test('Apparence : trois portées, de la plus proche à la plus large', () => {
   const nav = navigationVisible(ctxDe('consultant'));
   const ap = nav.sujets.find((s) => s.id === 'apparence');
-  assert.deepEqual(ap.groupes.map((g) => g.portee), ['appareil', 'personne', 'maison']);
+  assert.deepEqual(ap.groupes.map((g) => g.portee), ['appareil', 'appareil', 'personne', 'maison']);
   const serveur = navigationVisible(ctxDe('serveur')).sujets.find((s) => s.id === 'apparence');
   assert.ok(!serveur.groupes.some((g) => g.portee === 'maison'), "le serveur ne règle rien pour toute l'équipe");
 });
@@ -318,12 +318,12 @@ test('recherche : hors ligne mène aux espèces sans réseau, plus à la réserv
   assert.ok(trouves(consultant, 'en ligne').includes('spa_en_ligne'));
 });
 
-test('recherche : imprimante, aucun réglage ne porte ce nom et la phrase le dit', () => {
+test('recherche : imprimante, aucun réglage ne porte ce nom et la phrase dit où la choisir', () => {
   for (const role of ROLES) {
     const nav = navigationVisible(ctxDe(role));
     for (const q of ['imprimante', 'Imprimantes', 'impression']) {
       assert.deepEqual(chercher(nav.index, q), [], `${role} : ${q}`);
-      assert.match(nav.sansReglage(q), /^Jouanet n'a pas de réglage d'imprimante\. /, `${role} : ${q}`);
+      assert.match(nav.sansReglage(q), /^L'imprimante se choisit dans la fenêtre d'impression/, `${role} : ${q}`);
     }
     // Un mot ordinaire garde le refus habituel.
     for (const q of ['xyz', '', 'pourboires']) assert.equal(nav.sansReglage(q), null, `${role} : ${q}`);
@@ -338,7 +338,7 @@ test("recherche : étiquette, la phrase ne nomme l'écran qu'à qui y imprime", 
     for (const q of ['étiquette', 'Étiquettes', 'etiquette']) assert.deepEqual(chercher(nav.index, q), [], `${role} : ${q}`);
     if (ROLES_SAISIE_HACCP.includes(role)) {
       // Le nom de l'écran est celui que HACCP affiche : s'il change, la phrase suit.
-      assert.ok(phrase(role).startsWith(`${COURTE} `) && phrase(role).includes(`« ${ECRANS_HACCP.etiquettes} »`), role);
+      assert.ok(phrase(role).includes(`« ${ECRANS_HACCP.etiquettes} »`), role);
     } else {
       assert.equal(phrase(role), COURTE, role);
     }

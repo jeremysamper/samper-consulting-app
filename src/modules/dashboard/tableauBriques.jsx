@@ -11,8 +11,9 @@ import { duree } from './tableauLogique.js';
 // ─────────────────────────────────────────────────────────────────────────────
 // Briques du tableau de bord v3 : section titrée, sous-section, lien vers un
 // module, repère de l'en-tête, ligne d'action, personne, état d'un équipier,
-// chiffre de gestion. Aucune boîte : les blocs se posent sur la page,
-// séparés par l'espace et leur titre, les lignes par un filet (.tdb-filet).
+// chiffre de gestion. Aucune boîte ni filet : chaque section se pose dans sa
+// case de bandeau (tableau.css), dont le fond dit la limite ; les lignes sont
+// séparées par l'espace.
 // Les tailles qui suivent la largeur (titres, chiffres) sont dans tableau.css.
 //
 // Traduction : chaque nombre, heure et nom dans son propre nœud (en
@@ -22,43 +23,41 @@ import { duree } from './tableauLogique.js';
 // ─────────────────────────────────────────────────────────────────────────────
 
 // Section de premier niveau : `id` sur le <section>, `${id}-titre` sur son h2.
-// Avec un sous-titre, le lien se range au bout de la ligne du sous-titre :
-// le titre garde sa ligne, sans pousser le lien sur une ligne de plus.
-// `panneau` (par défaut) : la section se pose sur un fond à elle, ses limites
-// se voient d'un coup d'œil (tableau.css, .tdb-panneau). Sans panneau, seul
-// le titre la porte : « Ce qui vous attend », dont chaque colonne est un
-// panneau.
-// vide : rien à montrer aujourd'hui ; le widget qui la porte se compacte à
-// une demi-rangée de la grille (data-vide, tableau.css).
-export function Section({ id, titre, sousTitre, action, panneau = true, vide = false, children, style }) {
+// Avec un sous-titre, le lien se range à droite des deux lignes
+// (.tdb-tete--double), sans en ajouter une.
+// `panneau` (par défaut) : en bandeau large, le titre se range à gauche et le
+// contenu à droite (tableau.css, .tdb-panneau). Sans panneau, le titre reste
+// au-dessus : le récapitulatif, dont chaque colonne est une case.
+// vide : rien à montrer aujourd'hui (data-vide).
+// nuit : la section s'écrit à l'encre claire de la bande sombre (.tdb-nuit).
+export function Section({ id, titre, sousTitre, action, panneau = true, vide = false, nuit = false, children, style }) {
   const h2 = <h2 id={`${id}-titre`} className="tdb-titre" style={b.titre}>{titre}</h2>;
   return (
-    <section id={id} aria-labelledby={`${id}-titre`} className={panneau ? 'tdb-panneau' : undefined} data-vide={vide ? '' : undefined} style={{ ...b.section, ...style }}>
+    <section id={id} aria-labelledby={`${id}-titre`} className={`tdb-section${panneau ? ' tdb-panneau' : ''}${nuit ? ' tdb-nuit' : ''}`} data-vide={vide ? '' : undefined} style={{ ...b.section, ...style }}>
       {sousTitre ? (
-        <div className="tdb-tete" style={b.tete}>
+        <div className="tdb-tete tdb-tete--double" style={b.tete}>
           {h2}
-          <div style={b.teteLigne}>
-            <p style={b.sousTitre}>{sousTitre}</p>
-            {action}
-          </div>
+          <p style={b.sousTitre}>{sousTitre}</p>
+          {action}
         </div>
       ) : (
-        <div className="tdb-tete" style={{ ...b.tete, ...b.teteLigne }}>
+        <div className="tdb-tete tdb-tete--simple" style={b.tete}>
           {h2}
           {action}
         </div>
       )}
-      {children}
+      <div className="tdb-corps">{children}</div>
     </section>
   );
 }
 
 // Sous-section : titre court (« Midi », « Réservations »), son compte, un lien.
-// Le titre se pose sur un bandeau teinté (tableau.css, .tdb-sous-tete) pour
-// que Midi et Soir, ou Réservations et Groupes, se distinguent d'un regard.
+// Le titre est plus petit et plus doux que celui de la section
+// (tableau.css, .tdb-sous-tete) : Midi et Soir, ou Réservations et Groupes, se
+// distinguent par lui et par l'espace.
 // `bandeau={false}` : un titre de niveau au-dessus, sans bandeau (« Qui
 // travaille aujourd'hui » dans l'onglet du téléphone, au-dessus de Midi).
-// teteHaute : la bande garde la hauteur d'une bande à lien (44 px) même sans
+// teteHaute (colonne sans lien, à côté d'une colonne à liens) : la bande garde la hauteur d'une bande à lien (44 px) même sans
 // lien, pour que deux colonnes voisines restent alignées.
 export function SousSection({ titre, icone: Icone, compte, sousTitre, action, niveau = 3, bandeau = true, teteHaute = false, children, style, className }) {
   const Titre = `h${niveau}`;
@@ -103,14 +102,6 @@ export function Parties({ parties }) {
       </React.Fragment>
     );
   });
-}
-
-// Une phrase mot à mot (« Vendredi 30 octobre ») : chaque mot dans son nœud,
-// donc trouvé au glossaire, au lieu d'une date entière envoyée au traducteur.
-export function Mots({ texte }) {
-  return String(texte || '').split(' ').map((mot, i) => (
-    <React.Fragment key={i}>{i ? ' ' : ''}<span>{mot}</span></React.Fragment>
-  ));
 }
 
 // « 1 h 50 », « 9 min » : une durée ne se traduit pas.
@@ -189,7 +180,7 @@ export function Personne({ userId, detail, tel, droite, compact = false, classNa
   }
   return (
     <div className={`tdb-filet ${className}`} style={b.personne}>
-      <Avatar userId={userId} taille={32} />
+      <span className="tdb-personne-avatar" style={{ display: 'inline-flex', flexShrink: 0 }}><Avatar userId={userId} taille={32} /></span>
       <span style={{ flex: '1 1 auto', minWidth: 0 }}>
         <span style={b.personneTete}>
           <span style={b.nom} data-no-translate>{u.name}</span>
@@ -275,9 +266,8 @@ export function Vide({ children, style }) {
 }
 
 export const b = {
-  section: { minWidth: 0, display: 'flex', flexDirection: 'column' },
-  tete: { marginBottom: 8, minWidth: 0 },
-  teteLigne: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0 16px', flexWrap: 'wrap', minWidth: 0 },
+  section: { minWidth: 0 },
+  tete: { minWidth: 0 },
   titre: { margin: 0, fontFamily: 'var(--font)', fontWeight: 'var(--g3)', lineHeight: 1.2, color: 'var(--text)', flex: '1 1 auto', minWidth: 0 },
   sousTitre: { margin: '2px 0 0', fontSize: 'var(--t2)', lineHeight: 1.45, color: 'var(--text2)', flex: '1 1 auto', minWidth: 0 },
   sousTete: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0 12px', flexWrap: 'wrap', minWidth: 0, minHeight: 28 },

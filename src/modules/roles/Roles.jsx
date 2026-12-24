@@ -10,12 +10,18 @@ import { useModuleLabels } from '../../hooks/useModuleLabels.js';
 import { useIsMobile } from '../../hooks/useIsMobile.js';
 import { makeSearchMatcher } from '../../utils/searchText.js';
 import PhoneLink from '../../components/PhoneLink.jsx';
-import { BoutonActions, st as stFenetre } from '../../components/ui/Fenetres.jsx';
+import { ArrowLeft, Plus } from 'lucide-react';
+import { Btn, Compte, Etat, GroupeListe, Precisions, encadreStyle } from '../../components/ui/index.jsx';
+import ChampRecherche from '../../components/ui/ChampRecherche.jsx';
+import { BoutonActions, fen, st as stFenetre } from '../../components/ui/Fenetres.jsx';
+import Portail from '../../components/ui/Portail.jsx';
+import { ESPACES, MODULES_GLOBAUX, espacesDuModule } from '../../utils/espaces.js';
 import { messageErreur } from '../../utils/messageErreur.js';
-import Interrupteur from './Interrupteur.jsx';
+import Interrupteur, { LigneInterrupteur } from './Interrupteur.jsx';
 import FenetreCodePin from '../auth/FenetreCodePin.jsx';
 import { gestesPermis, niveauSession, personnesPinMaison } from '../../services/postePartage.js';
 import { estSessionPin } from '../../services/sessionAppareil.js';
+import './roles.css';
 
 // ═══════════════════════════════════════════════════════════════════════════
 // RÔLES & ACCÈS : les comptes et leurs droits, personne par personne.
@@ -34,9 +40,8 @@ import { estSessionPin } from '../../services/sessionAppareil.js';
 // `permissions_utilisateurs`) ; « Revenir aux droits du rôle » efface ses
 // écarts. Le consultant voit et gère tout, il n'a rien à régler.
 //
-// Direction Galet (lot 6) : une carte blanche par personne (initiales en
-// cercle, rôle, sites), la personne choisie en carte à droite, boutons en
-// pilules.
+// L'équipe tient dans une liste blanche ; la personne choisie se lit à côté,
+// ses modules rangés dans les quatre espaces de l'app.
 // ═══════════════════════════════════════════════════════════════════════════
 
 // Modules réglables : ceux du menu. Les outils du consultant (et ses pages
@@ -45,6 +50,15 @@ import { estSessionPin } from '../../services/sessionAppareil.js';
 // Une entrée rattachée (Factures & achats) suit la ligne de son module.
 const MODULES = navItems.filter((n) => n.permKey !== 'consultant_tools' && !n.rattacheA);
 const GERABLES = new Set(manageableModules.map((m) => m.id));
+
+// Les modules rangés comme dans le menu : ce qui sert partout, puis les quatre
+// espaces. Un module partagé se règle une fois, dans son premier espace.
+const RANGS = [
+  { id: 'partout', label: 'Dans toute l\'app', modules: MODULES.filter((m) => MODULES_GLOBAUX.includes(m.id)) },
+  ...ESPACES.map((e) => ({
+    ...e, modules: MODULES.filter((m) => !MODULES_GLOBAUX.includes(m.id) && espacesDuModule(m)[0] === e.id),
+  })),
+].filter((r) => r.modules.length);
 
 // Droits d'action (moduleConfig.droitsAction), rangés sous leur module : une
 // case de plus sous la ligne du module, réglée comme « Modifier » (clé
@@ -114,26 +128,13 @@ function etatDroitAction(rolePerms, personne, ecarts, droitId, accesModule) {
   return { duRole, actif: accesModule && brut, ajuste: aCle(ecarts, cle) };
 }
 
-// Case à cocher avec une cible de 44 px : une case nue de 16 px se rate au
-// doigt sur l'iPad, et le tap raté passe pour un bug.
-// Avec `texte`, le libellé est écrit à gauche de la case, dans la même cible.
+// Une case et son nom, dans la même cible de 44 px : une case nue se rate au
+// doigt sur l'iPad, et le toucher raté passe pour un défaut.
 function Case({ checked, disabled, onChange, label, texte, titre }) {
   return (
-    <label title={titre} style={{
-      minWidth: 44, height: 44, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 6,
-      padding: texte ? '0 4px 0 8px' : 0, boxSizing: 'border-box',
-      fontSize: 'var(--t1)', color: disabled ? 'var(--text3)' : 'var(--text2)', whiteSpace: 'nowrap',
-      cursor: disabled ? 'default' : 'pointer', flexShrink: 0,
-    }}>
-      {texte && <span>{texte}</span>}
-      <input
-        type="checkbox"
-        checked={checked}
-        disabled={disabled}
-        onChange={onChange}
-        aria-label={label}
-        style={{ width: 18, height: 18, accentColor: 'var(--accent)', cursor: disabled ? 'default' : 'pointer' }}
-      />
+    <label title={titre} className="roles-case" data-eteinte={disabled ? '' : undefined}>
+      <input type="checkbox" checked={checked} disabled={disabled} onChange={onChange} aria-label={label} />
+      <span>{texte}</span>
     </label>
   );
 }
@@ -355,7 +356,7 @@ const Roles = ({ user, etablissement }) => {
           const parts = [];
           if (emailChanged) parts.push('Email : ' + newEmail);
           if (wantsPassword) parts.push('Mot de passe : ' + u.password);
-          alertLegacy(`Identifiants de ${u.prenom} ${u.nom} mis à jour.\n\nTransmettez-lui :\n• ${parts.join('\n• ')}`);
+          alertLegacy(`Identifiants de ${u.prenom} ${u.nom} mis à jour.\n\nTransmettez-lui :\n${parts.join('\n')}`);
         }
       } else {
         // Nouveau compte : créer via Edge Function
@@ -371,7 +372,7 @@ const Roles = ({ user, etablissement }) => {
             role: u.role, poste: u.poste || null,
             etablissement_ids: u.etablissementIds,
           });
-          alertLegacy(`Utilisateur ${u.prenom} ${u.nom} créé avec succès.\n\nTransmettez-lui :\n• Email : ${u.email}\n• Mot de passe : ${u.password}\n\nIl pourra se connecter immédiatement.`);
+          alertLegacy(`Utilisateur ${u.prenom} ${u.nom} créé avec succès.\n\nTransmettez-lui :\nEmail : ${u.email}\nMot de passe : ${u.password}\n\nIl pourra se connecter immédiatement.`);
         } catch (err) {
           notifyLegacy('Compte non créé. ' + messageErreur(err, 'rôles'), 'error');
           return;
@@ -440,57 +441,29 @@ const Roles = ({ user, etablissement }) => {
   // Sur grand écran, la première personne est ouverte d'office : un panneau
   // vide à droite ne dit pas quoi faire.
   const affichee = choisie || (!isMobile ? personnes[0] || null : null);
-
   const listePersonnes = (
-    <div style={ros.peopleCol}>
-      <div>
-        <input
-          type="search"
-          value={recherche}
-          onChange={(e) => setRecherche(e.target.value)}
-          placeholder="Chercher une personne…"
-          aria-label="Chercher une personne"
-          style={ros.fieldInput}
-        />
-      </div>
-      {personnes.length === 0 && (
-        <div style={{ padding: 16, fontSize: 'var(--t2)', color: 'var(--text3)' }}>Aucune personne trouvée.</div>
-      )}
+    <div className="roles-equipe">
+      <h2 className="roles-equipe-titre"><Compte titre="Équipe" n={personnes.length} /></h2>
+      {personnes.length === 0 && <p className="phrase">Aucune personne trouvée.</p>}
       {personnes.map((u) => {
         const role = getRoleInfo(u.role);
         const ajustee = !!(ecartsParId && ecartsParId[u.id] && Object.keys(ecartsParId[u.id]).length);
         const active = affichee?.id === u.id;
-        const etabsNoms = (demoData.etablissements || []).filter((e) => u.etablissementIds?.includes(e.id)).map((e) => e.nom).join(', ');
         // Modules ouverts : ceux dont l'accès est ouvert, rôle et écarts compris
         // (rien tant que les écarts ne sont pas lus).
         const ouverts = u.role === 'consultant' || ecartsParId === null ? null
           : MODULES.filter((m) => etatModule(rolePerms, u, ecartsParId[u.id] || {}, m.permKey).acces).length;
         return (
-          <button
-            key={u.id}
-            type="button"
-            onClick={() => setSelectedId(u.id)}
-            aria-pressed={active}
-            style={{ ...ros.personCard, ...(active ? ros.personActive : {}) }}
-          >
-            <div style={{ ...ros.userAvatar, width: 34, height: 34, fontSize: 'var(--t1)', background: role.couleur || '#888' }} data-no-translate>{u.avatar}</div>
-            <div style={{ flex: 1, minWidth: 0, textAlign: 'left' }}>
-              <div style={ros.personNom} data-no-translate>
-                {u.prenom} {u.nom}
-              </div>
-              {/* Rôle, modules ouverts, établissements : une seule ligne, la carte
-                  garde la hauteur de l'ancienne ligne de liste (aucun défilement
-                  de plus pour atteindre une personne). Le détail est à droite. */}
-              <div style={ros.personLigne}>
+          <button key={u.id} type="button" className="roles-personne" onClick={() => setSelectedId(u.id)} aria-pressed={active} data-inactif={u.actif === false ? '' : undefined}>
+            <span className="rangee-corps">
+              <span className="rangee-titre"><span className="roles-nom" data-no-translate>{u.prenom} {u.nom}</span></span>
+              <span className="rangee-detail">
                 <span>{role.label}</span>
-                {u.poste && <><span>, </span><span>{u.poste}</span></>}
-                {u.role === 'consultant' ? <><span>, </span><span>tous les modules</span></>
-                  : ouverts !== null && <><span>, </span><span>{ouverts}</span> <span>{ouverts > 1 ? 'modules ouverts' : 'module ouvert'}</span></>}
-                {etabsNoms && <><span>, </span><span data-no-translate>{etabsNoms}</span></>}
-              </div>
-            </div>
-            {u.actif === false && <span style={{ ...ros.permBadge, background: 'var(--selection)', color: 'var(--text2)' }}>Inactif</span>}
-            {ajustee && <span style={{ ...ros.permBadge, background: 'var(--selection)', color: 'var(--text)' }}>Ajusté</span>}
+                {u.role === 'consultant' ? <>, <span>tous les modules</span></>
+                  : ouverts !== null && <>, <span data-no-translate>{ouverts}</span> <span>{ouverts > 1 ? 'modules ouverts' : 'module ouvert'}</span></>}
+              </span>
+            </span>
+            {u.actif === false ? <Etat>Inactif</Etat> : ajustee && <span className="rangee-detail">ajusté</span>}
           </button>
         );
       })}
@@ -507,34 +480,97 @@ const Roles = ({ user, etablissement }) => {
     const estConsultant = u.role === 'consultant';
     const casesActives = canEdit && ecartsParId !== null && !estConsultant;
 
+    const ligneModule = (m) => {
+      const e = etatModule(rolePerms, u, ecarts, m.permKey);
+      const label = getLabelForModule(m.id, m.label);
+      const notes = [];
+      if (e.accesVerrouille) notes.push(`Réservé aux rôles ${listeRoles(e.reserveA)}`);
+      else {
+        if (e.ajuste) {
+          const roleGere = GERABLES.has(m.permKey) && e.duRole.acces ? (e.duRole.gerer ? ', modifie' : ', consulte') : '';
+          notes.push(`Ajusté pour ${u.prenom} (rôle : ${e.duRole.acces ? 'accès' : 'pas d’accès'}${roleGere})`);
+        }
+        // Case « Modifier » grisée : dire pourquoi, sinon elle passe
+        // pour un bug.
+        if (e.acces && GERABLES.has(m.permKey) && e.ecriture && !e.ecriture.includes(u.role)) {
+          notes.push(`Consultation seule. Rôles qui peuvent modifier : ${listeRoles(e.ecriture)}`);
+        }
+      }
+      // Sur la ligne du module, quand il est ouvert : « Modifier » et ses
+      // droits d'action, chacun une case nommée, puis l'interrupteur. Fermé,
+      // ils ne s'appliquent pas : rendus (grisés) seulement s'ils portent un
+      // écart.
+      const montrerGerer = (e.acces || aCle(ecarts, cleGerer(m.permKey))) && GERABLES.has(m.permKey);
+      const droits = (DROITS_PAR_MODULE[m.permKey] || []).map((d) => {
+        const da = etatDroitAction(rolePerms, u, ecarts, d.id, e.acces);
+        // Droit qui demande aussi « Modifier » (fiches) : sans lui, la case est
+        // vide et inactive, la valeur stockée reste.
+        const sansGerer = d.requiertGerer && !e.gerer;
+        if (da.ajuste) notes.push(`${d.label} : ajusté pour ${u.prenom} (rôle : ${da.duRole ? 'autorisé' : 'non autorisé'})`);
+        return { d, da, sansGerer };
+      }).filter(({ da }) => e.acces || da.ajuste);
+      const cases = (montrerGerer ? 1 : 0) + droits.length;
+      return (
+        <div key={m.permKey} className="roles-module" data-cases={cases > 1 ? 'plusieurs' : undefined} data-eteint={e.accesVerrouille ? '' : undefined}>
+          <span className="rangee-corps">
+            <span className="rangee-titre">{label}</span>
+            {notes.length > 0 && <span className="rangee-detail">{notes.join('. ')}</span>}
+          </span>
+          {cases > 0 && (
+            <span className="roles-cases">
+              {montrerGerer && (
+                <Case
+                  texte="Modifier"
+                  checked={e.gerer}
+                  disabled={!casesActives || e.gererVerrouille || !e.acces}
+                  label={`Modifier dans ${label} pour ${u.prenom}`}
+                  onChange={() => basculer(u, cleGerer(m.permKey), e.duRole.gerer, e.gerer)}
+                />
+              )}
+              {droits.map(({ d, da, sansGerer }) => (
+                <Case
+                  key={d.id}
+                  texte={d.label}
+                  titre={sansGerer ? 'Demande le droit Modifier' : undefined}
+                  checked={da.actif && !sansGerer}
+                  disabled={!casesActives || !e.acces || sansGerer}
+                  label={`${d.label} dans ${label} pour ${u.prenom}`}
+                  onChange={() => basculer(u, cleGerer(d.id), da.duRole, da.actif)}
+                />
+              ))}
+            </span>
+          )}
+          <Interrupteur
+            checked={e.acces}
+            disabled={!casesActives || e.accesVerrouille}
+            label={`Accès à ${label} pour ${u.prenom}`}
+            onChange={() => basculer(u, m.permKey, e.duRole.acces, e.acces)}
+          />
+        </div>
+      );
+    };
+
     panneau = (
-      <div style={ros.modulesCol}>
+      <div className="roles-fiche">
         {/* ── La personne ── */}
-        <div style={{ ...ros.modulesHeader, alignItems: 'flex-start' }}>
-          <div style={{ display: 'flex', gap: 12, minWidth: 0, flex: '1 1 260px' }}>
-            <div style={{ ...ros.userAvatar, background: role.couleur || '#888' }}>{u.avatar}</div>
-            <div style={{ minWidth: 0 }}>
-              <div style={{ fontSize: 'var(--t2)', fontWeight: 'var(--g3)', fontFamily: 'var(--font)' }}>
-                <span data-no-translate>{u.prenom} {u.nom}</span>
-                {u.actif === false && <span style={{ ...ros.permBadge, background: 'var(--selection)', color: 'var(--text2)', marginLeft: 8 }}>Inactif</span>}
-              </div>
-              <div style={{ fontSize: 'var(--t1)', color: 'var(--text2)', marginTop: 2, overflowWrap: 'anywhere' }}>
-                <span data-no-translate>{u.email}</span>
-                {phones[u.id] && (<>{', '}<PhoneLink tel={phones[u.id]} /></>)}
-              </div>
-              <div style={{ fontSize: 'var(--t1)', color: 'var(--text2)', marginTop: 2 }}>
-                {role.label}{u.poste ? `, ${u.poste}` : ''}
-              </div>
-              <div style={{ fontSize: 'var(--t1)', color: 'var(--text2)', marginTop: 2 }}>
-                {etabs.length ? <span data-no-translate>{etabs.map(e => e.nom).join(', ')}</span> : 'Aucun établissement'}
-              </div>
-            </div>
+        <div className="roles-tete">
+          <div style={{ minWidth: 0 }}>
+            <h2 className="roles-tete-nom" data-no-translate>{u.prenom} {u.nom}</h2>
+            <p className="roles-tete-ligne">
+              <span>{role.label}</span>{u.poste && <>, <span>{u.poste}</span></>}
+              {etabs.length ? <>, <span data-no-translate>{etabs.map(e => e.nom).join(', ')}</span></> : <>, <span>aucun établissement</span></>}
+            </p>
+            <p className="roles-tete-ligne roles-tete-contact">
+              <span data-no-translate>{u.email}</span>
+              {phones[u.id] && <PhoneLink tel={phones[u.id]} />}
+            </p>
+            {u.actif === false && <Etat ton="danger">Compte inactif</Etat>}
           </div>
           {canEdit && (
             <BoutonActions
               id={`roles-compte-${u.id}`}
               label="Gérer le compte"
-              style={ros.smallGhost}
+              style={stFenetre.secondaire}
               titre={`${u.prenom} ${u.nom}`}
               sousTitre={u.email}
               sections={[
@@ -545,7 +581,7 @@ const Roles = ({ user, etablissement }) => {
                       ? { titre: 'Activer', detail: "La personne retrouve son accès à l'app.", onClick: () => toggleUserActif(u) }
                       : { titre: 'Désactiver', detail: 'La personne ne peut plus se connecter. Son historique reste.', onClick: () => toggleUserActif(u) },
                     !estConsultant && u.actif !== false && peutInviterPin(u.id)
-                      && { titre: 'Code PIN', detail: "Un code d'invitation pour entrer sur les tablettes partagées de la maison ouverte.", onClick: () => ouvrirCodePin(u) },
+                      && { titre: 'Code PIN', detail: "Code d'invitation pour les tablettes partagées", onClick: () => ouvrirCodePin(u) },
                   ],
                 },
                 {
@@ -560,103 +596,34 @@ const Roles = ({ user, etablissement }) => {
 
         {/* ── Ses droits ── */}
         {estConsultant ? (
-          <div style={{ padding: '16px 18px', fontSize: 'var(--t2)', color: 'var(--text2)', lineHeight: 1.5 }}>
-            Accès complet : le rôle Consultant voit et gère tous les modules, il n'y a rien à régler.
-          </div>
+          <p className="phrase">Accès complet à tous les modules.</p>
         ) : (
           <>
-            <div style={{ padding: '10px 18px', fontSize: 'var(--t1)', color: 'var(--text2)', borderBottom: '1px solid var(--rule-soft)', background: 'var(--bg)', display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-              <span style={{ flex: 1, minWidth: 200, lineHeight: 1.5 }}>
-                Les droits partent de ceux du rôle <strong>{role.label}</strong>. Ce que vous changez ne concerne que {u.prenom}.
-                {' '}L'interrupteur ouvre le module dans son menu. « Modifier » : il peut y créer, modifier et supprimer.
-              </span>
+            <div className="roles-depart">
+              <p className="phrase">Les droits partent du rôle <strong>{role.label}</strong>. Ce que vous changez ici ne vaut que pour <span data-no-translate>{u.prenom}</span>.</p>
               {canEdit && ajustee && (
-                <button style={ros.smallGhost} onClick={() => revenirAuRole(u)} disabled={ecartsParId === null}>
-                  Revenir aux droits du rôle
-                </button>
+                <Btn onClick={() => revenirAuRole(u)} disabled={ecartsParId === null}>Revenir aux droits du rôle</Btn>
               )}
             </div>
             {erreurEcarts && (
-              <div style={{ padding: '10px 18px', fontSize: 'var(--t1)', color: 'var(--danger-text)', background: 'var(--danger-bg-soft)', borderBottom: '1px solid var(--danger-bd)', display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
-                <span style={{ flex: 1 }}>
-                  Les droits personnels n'ont pas pu être lus. Les cases sont bloquées pour ne pas écraser des réglages existants.
-                </span>
-                <button style={ros.smallGhost} onClick={() => reloadRef.current?.()}>Réessayer</button>
+              <div role="alert" className="bandeau-alerte" style={encadreStyle('erreur')}>
+                <span>Droits personnels non lus. Modification bloquée.</span>
+                <Btn onClick={() => reloadRef.current?.()}>Réessayer</Btn>
               </div>
             )}
-            <div style={ros.moduleList}>
-              {MODULES.map((m) => {
-                const e = etatModule(rolePerms, u, ecarts, m.permKey);
-                const label = getLabelForModule(m.id, m.label);
-                const notes = [];
-                if (e.accesVerrouille) notes.push(`Réservé aux rôles ${listeRoles(e.reserveA)}`);
-                else {
-                  if (e.ajuste) {
-                    const roleGere = GERABLES.has(m.permKey) && e.duRole.acces ? (e.duRole.gerer ? ', modifie' : ', consulte') : '';
-                    notes.push(`Ajusté pour ${u.prenom} (rôle : ${e.duRole.acces ? 'accès' : 'pas d’accès'}${roleGere})`);
-                  }
-                  // Case « Modifier » grisée : dire pourquoi, sinon elle passe
-                  // pour un bug.
-                  if (e.acces && GERABLES.has(m.permKey) && e.ecriture && !e.ecriture.includes(u.role)) {
-                    notes.push(`Consultation seule : la base réserve l’écriture aux rôles ${listeRoles(e.ecriture)}`);
-                  }
-                }
-                // Sur la ligne du module, quand il est ouvert : « Modifier » et
-                // ses droits d'action, chacun une case nommée, puis
-                // l'interrupteur. Fermé, ils ne s'appliquent pas : rendus
-                // (grisés) seulement s'ils portent un écart.
-                const montrerGerer = (e.acces || aCle(ecarts, cleGerer(m.permKey))) && GERABLES.has(m.permKey);
-                const droits = (DROITS_PAR_MODULE[m.permKey] || []).map((d) => {
-                  const da = etatDroitAction(rolePerms, u, ecarts, d.id, e.acces);
-                  // Droit qui demande aussi « Modifier » (fiches) : sans lui,
-                  // la case est vide et inactive, la valeur stockée reste.
-                  const sansGerer = d.requiertGerer && !e.gerer;
-                  if (da.ajuste) notes.push(`${d.label} : ajusté pour ${u.prenom} (rôle : ${da.duRole ? 'autorisé' : 'non autorisé'})`);
-                  return { d, da, sansGerer };
-                }).filter(({ da }) => e.acces || da.ajuste);
-                const note = notes.length ? notes.join('. ') : null;
-                return (
-                  <div key={m.permKey} style={{ ...ros.moduleBloc, opacity: e.accesVerrouille ? 0.6 : 1 }}>
-                    <div style={ros.moduleRow}>
-                      <div style={{ flex: '1 1 160px', minWidth: 0, padding: '8px 0' }}>
-                        <div style={{ fontSize: 'var(--t2)', fontWeight: 'var(--g2)', color: 'var(--text)' }}>{label}</div>
-                        {note && (
-                          <div style={{ fontSize: 'var(--t1)', marginTop: 2, color: e.ajuste ? 'var(--accent)' : 'var(--text3)' }}>{note}</div>
-                        )}
-                      </div>
-                      <div style={ros.moduleCommandes}>
-                        {montrerGerer && (
-                          <Case
-                            texte="Modifier"
-                            checked={e.gerer}
-                            disabled={!casesActives || e.gererVerrouille || !e.acces}
-                            label={`Modifier dans ${label} pour ${u.prenom}`}
-                            onChange={() => basculer(u, cleGerer(m.permKey), e.duRole.gerer, e.gerer)}
-                          />
-                        )}
-                        {droits.map(({ d, da, sansGerer }) => (
-                          <Case
-                            key={d.id}
-                            texte={d.label}
-                            titre={sansGerer ? 'Demande le droit Modifier' : undefined}
-                            checked={da.actif && !sansGerer}
-                            disabled={!casesActives || !e.acces || sansGerer}
-                            label={`${d.label} dans ${label} pour ${u.prenom}`}
-                            onChange={() => basculer(u, cleGerer(d.id), da.duRole, da.actif)}
-                          />
-                        ))}
-                        <Interrupteur
-                          checked={e.acces}
-                          disabled={!casesActives || e.accesVerrouille}
-                          label={`Accès à ${label} pour ${u.prenom}`}
-                          onChange={() => basculer(u, m.permKey, e.duRole.acces, e.acces)}
-                        />
-                      </div>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
+            {RANGS.map((r) => (
+              <GroupeListe
+                key={r.id}
+                titre={<Compte titre={r.label} n={ecartsParId === null ? '' : r.modules.filter((m) => etatModule(rolePerms, u, ecarts, m.permKey).acces).length} />}
+              >
+                {r.modules.map(ligneModule)}
+              </GroupeListe>
+            ))}
+            <Precisions titre="Droits des modules">
+              <p>L'interrupteur ouvre ou ferme le module dans le menu de la personne.</p>
+              <p>« Modifier » permet de créer, de changer et de supprimer. Sans cette case, la personne consulte seulement.</p>
+              <p>Enregistrement automatique. Le chiffre à côté d&apos;un espace indique les modules ouverts.</p>
+            </Precisions>
           </>
         )}
       </div>
@@ -664,122 +631,105 @@ const Roles = ({ user, etablissement }) => {
   }
 
   return (
-    <div style={ros.root}>
-      <div style={ros.tabs} className="no-print">
-        <div style={{ flex: '1 1 260px', minWidth: 0 }}>
-          <div style={ros.titre}>Qui fait quoi</div>
-          <div style={{ fontSize: 'var(--t2)', color: 'var(--text2)', marginTop: 2 }}>
-            {utilisateurs.length} compte{utilisateurs.length > 1 ? 's' : ''}, les droits se règlent personne par personne
+    <div className="roles-page">
+      <div className="pile">
+        {!(isMobile && affichee) && (
+          <div className="pile-tete no-print tete-courte">
+            <ChampRecherche value={recherche} onChange={setRecherche} placeholder="Chercher une personne" />
+            {canEdit && <Btn variant="primary" onClick={openNewUser}><Plus size={18} strokeWidth={1.75} aria-hidden="true" /><span>Ajouter une personne</span></Btn>}
           </div>
-        </div>
-        {canEdit && <button style={ros.addBtn} onClick={openNewUser}>Ajouter une personne</button>}
+        )}
+        {isMobile ? (
+          affichee ? (
+            <>
+              <Btn style={{ alignSelf: 'flex-start', marginLeft: -8 }} onClick={() => setSelectedId(null)}>
+                <ArrowLeft size={18} strokeWidth={1.75} aria-hidden="true" /><span>Toute l'équipe</span>
+              </Btn>
+              {panneau}
+            </>
+          ) : listePersonnes
+        ) : (
+          <div className="roles-corps">
+            {listePersonnes}
+            {panneau || <div className="roles-fiche"><p className="phrase">Choisissez une personne.</p></div>}
+          </div>
+        )}
       </div>
 
-      {isMobile ? (
-        affichee ? (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-            <button style={{ ...ros.ghostBtn, alignSelf: 'flex-start', minHeight: 44 }} onClick={() => setSelectedId(null)}>Toute l'équipe</button>
-            {panneau}
-          </div>
-        ) : listePersonnes
-      ) : (
-        <div style={ros.permLayout}>
-          {listePersonnes}
-          {panneau || (
-            <div style={{ ...ros.modulesCol, padding: 24, fontSize: 'var(--t2)', color: 'var(--text3)' }}>Choisissez une personne.</div>
-          )}
-        </div>
-      )}
-
+      {/* La page est un conteneur de requêtes : une fenêtre fixe s'y calerait sur
+          la page, pas sur l'écran. Elle se rend au bout du document. */}
       {showUserForm && editingUser && (
-        <div className="modal-full-overlay" style={ros.overlay} onClick={() => setShowUserForm(false)}>
-          <div className="modal-full" style={ros.modal} onClick={e => e.stopPropagation()}>
-            <div style={ros.modalHeader}>
-              <div style={{ fontWeight: 'var(--g3)', fontSize: 'var(--t3)', fontFamily: 'var(--font)' }}>{editingUser.id ? 'Modifier utilisateur' : 'Ajouter une personne'}</div>
-              <button type="button" className="ui-fermer" aria-label="Fermer" style={ros.closeBtn} onClick={() => setShowUserForm(false)}>×</button>
+        <Portail><div className="modal-full-overlay" style={ros.overlay} onClick={() => setShowUserForm(false)}>
+          <div className="modal-full" style={ros.modal} onClick={e => e.stopPropagation()} role="dialog" aria-modal="true" aria-labelledby="roles-fenetre-titre">
+            <div style={fen.enteteColle}>
+              <div id="roles-fenetre-titre" style={fen.titre} data-no-translate={editingUser.id ? '' : undefined}>{editingUser.id ? `${editingUser.prenom} ${editingUser.nom}` : 'Ajouter une personne'}</div>
+              <button type="button" className="ui-fermer" aria-label="Fermer" style={fen.fermer} onClick={() => setShowUserForm(false)}>×</button>
             </div>
-            <div style={{ padding: 20, display: 'flex', flexDirection: 'column', gap: 12 }}>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-                <div><label style={ros.fieldLabel}>Prénom</label><input type="text" style={ros.fieldInput} value={editingUser.prenom} onChange={e => setEditingUser({ ...editingUser, prenom: e.target.value })} /></div>
-                <div><label style={ros.fieldLabel}>Nom</label><input type="text" style={ros.fieldInput} value={editingUser.nom} onChange={e => setEditingUser({ ...editingUser, nom: e.target.value })} /></div>
-              </div>
-              {/* Poste à côté de l'e-mail : les tuiles de rôle prennent plus de
-                  place que l'ancienne liste, la fenêtre garde sa hauteur. */}
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 10 }}>
+            <div style={{ ...fen.corpsSuivi, display: 'flex', flexDirection: 'column', gap: 16 }}>
+              <div className="roles-champs">
+                <div><label style={stFenetre.label} htmlFor="roles-prenom">Prénom</label><input id="roles-prenom" type="text" style={stFenetre.champ} value={editingUser.prenom} onChange={e => setEditingUser({ ...editingUser, prenom: e.target.value })} /></div>
+                <div><label style={stFenetre.label} htmlFor="roles-nom">Nom</label><input id="roles-nom" type="text" style={stFenetre.champ} value={editingUser.nom} onChange={e => setEditingUser({ ...editingUser, nom: e.target.value })} /></div>
                 <div>
-                  <label style={ros.fieldLabel}>E-mail</label>
-                  <input type="email" style={ros.fieldInput} value={editingUser.email} onChange={e => setEditingUser({ ...editingUser, email: e.target.value })} />
-                  {editingUser.id && (
-                    <div style={{fontSize: 'var(--t1)', color:'var(--text2)', marginTop:4}}>Modifier l'e-mail change aussi l'identifiant de connexion de l'utilisateur.</div>
-                  )}
+                  <label style={stFenetre.label} htmlFor="roles-email">E-mail</label>
+                  <input id="roles-email" type="email" style={stFenetre.champ} value={editingUser.email} onChange={e => setEditingUser({ ...editingUser, email: e.target.value })} />
                 </div>
-                <div><label style={ros.fieldLabel}>Poste / Fonction</label><input type="text" style={ros.fieldInput} value={editingUser.poste} placeholder="Ex: Cheffe de partie" onChange={e => setEditingUser({ ...editingUser, poste: e.target.value })} /></div>
+                <div><label style={stFenetre.label} htmlFor="roles-poste">Poste</label><input id="roles-poste" type="text" style={stFenetre.champ} value={editingUser.poste} placeholder="Cheffe de partie" onChange={e => setEditingUser({ ...editingUser, poste: e.target.value })} /></div>
               </div>
+              {editingUser.id && <p className="phrase" style={{ paddingBlock: 0 }}>L&apos;e-mail sert aussi à se connecter.</p>}
               <div>
-                <label style={ros.fieldLabel}>{editingUser.id ? 'Nouveau mot de passe' : 'Mot de passe temporaire *'}</label>
-                <div style={{display:'flex', gap:8}}>
-                  <input type="text" style={{...ros.fieldInput, flex:1, fontFamily:'var(--font)'}} value={editingUser.password || ''} placeholder={editingUser.id ? 'Laisser vide pour ne pas changer' : 'Min. 6 caractères'}
-                    onChange={e => setEditingUser({ ...editingUser, password: e.target.value })}/>
-                  <button type="button" style={{...ros.smallGhost, whiteSpace:'nowrap'}} onClick={() => {
+                <label style={{ ...stFenetre.label, display: 'block', marginBottom: 6 }} htmlFor="roles-passe">{editingUser.id ? 'Nouveau mot de passe' : 'Mot de passe temporaire'}</label>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
+                  <input id="roles-passe" type="text" style={{ ...stFenetre.champ, flex: 1, minWidth: 0 }} value={editingUser.password || ''} placeholder={editingUser.id ? 'Laisser vide pour ne pas changer' : '6 caractères au moins'}
+                    onChange={e => setEditingUser({ ...editingUser, password: e.target.value })} />
+                  <Btn onClick={() => {
                     const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789';
                     const pwd = Array.from({length:10}, () => chars[Math.floor(Math.random() * chars.length)]).join('');
                     setEditingUser({ ...editingUser, password: pwd });
-                  }}>Générer</button>
+                  }}>Générer</Btn>
                 </div>
-                <div style={{fontSize: 'var(--t1)', color:'var(--text2)', marginTop:4}}>
+                <p className="phrase" style={{ paddingBlock: '6px 0' }}>
                   {editingUser.id
-                    ? 'Renseignez un mot de passe uniquement pour le réinitialiser, puis transmettez-le à l\'utilisateur.'
-                    : 'Vous devrez transmettre ce mot de passe à l\'utilisateur. Il pourra le changer après sa première connexion.'}
-                </div>
+                    ? 'À remplir seulement pour le changer, puis à transmettre à la personne.'
+                    : 'Transmettez-le à la personne. Elle pourra le changer après sa première connexion.'}
+                </p>
               </div>
-              {/* Le rôle se choisit d'un toucher, une tuile par rôle (même
-                  valeur écrite que l'ancienne liste déroulante). */}
+              {/* Le rôle se choisit d'un toucher (même valeur écrite que
+                  l'ancienne liste déroulante). */}
               <div>
-                <div id="roles-choix-role" style={ros.fieldLabel}>Rôle</div>
-                <div role="radiogroup" aria-labelledby="roles-choix-role" style={ros.rolesGrille}>
-                  {Object.entries(demoData.roles).map(([k, v]) => {
-                    const choisi = editingUser.role === k;
-                    return (
-                      <button
-                        key={k}
-                        type="button"
-                        role="radio"
-                        aria-checked={choisi}
-                        data-role-choix={k}
-                        onClick={() => setEditingUser({ ...editingUser, role: k })}
-                        style={{ ...stFenetre.choix, ...ros.roleTuile, ...(choisi ? ros.roleTuileChoisie : null) }}
-                      >
-                        <span style={{ ...stFenetre.choixTitre, fontSize: 'var(--t2)', lineHeight: 1.25 }}>{v.label}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-              <div>
-                <label style={ros.fieldLabel}>Établissements attribués</label>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 150px), 1fr))', gap: 6, marginTop: 4 }}>
-                  {(demoData.etablissements || []).map(e => (
-                    <label key={e.id} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 10px', background: 'var(--bg)', border: '1px solid var(--border)', borderRadius: 'var(--r)', cursor: 'pointer' }}>
-                      <input type="checkbox" checked={editingUser.etablissementIds?.includes(e.id)} onChange={() => toggleEtabForUser(e.id)} style={{ accentColor: 'var(--accent)' }} />
-                      <span style={{ fontSize: 'var(--t2)' }} data-no-translate>{e.nom}</span>
-                      <span style={{ fontSize: 'var(--t1)', color: 'var(--text2)' }}>- {e.type}</span>
+                <h3 id="roles-choix-role" style={fen.rubrique}>Rôle</h3>
+                <div role="radiogroup" aria-labelledby="roles-choix-role" className="cases">
+                  {Object.entries(demoData.roles).map(([k, v]) => (
+                    <label key={k} data-role-choix={k}>
+                      <input type="radio" name="roles-role" checked={editingUser.role === k} onChange={() => setEditingUser({ ...editingUser, role: k })} />
+                      <span>{v.label}</span>
                     </label>
                   ))}
                 </div>
               </div>
-              {/* « Compte actif » sur la ligne des boutons : « Créer » reste à
-                  l'écran du téléphone malgré les tuiles de rôle. */}
-              <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', alignItems: 'center', flexWrap: 'wrap', marginTop: 6 }}>
-                <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 'var(--t2)', marginRight: 'auto', minHeight: 44 }}>
-                  <input type="checkbox" checked={editingUser.actif !== false} onChange={e => setEditingUser({ ...editingUser, actif: e.target.checked })} style={{ accentColor: 'var(--accent)' }} />
-                  Compte actif
-                </label>
-                <button style={ros.ghostBtn} onClick={() => setShowUserForm(false)}>Annuler</button>
-                <button style={ros.addBtn} onClick={saveUser}>{editingUser.id ? 'Enregistrer' : 'Créer'}</button>
+              <div>
+                <h3 style={fen.rubrique}>Établissements</h3>
+                <div className="cases">
+                  {(demoData.etablissements || []).map(e => (
+                    <label key={e.id}>
+                      <input type="checkbox" checked={Boolean(editingUser.etablissementIds?.includes(e.id))} onChange={() => toggleEtabForUser(e.id)} />
+                      <span><span data-no-translate>{e.nom}</span><span className="cases-aide">{e.type}</span></span>
+                    </label>
+                  ))}
+                </div>
+              </div>
+              <LigneInterrupteur
+                checked={editingUser.actif !== false}
+                onChange={() => setEditingUser({ ...editingUser, actif: editingUser.actif === false })}
+                label="Compte actif"
+                detail="La personne peut se connecter."
+              >Compte actif</LigneInterrupteur>
+              <div style={ros.pied}>
+                <Btn onClick={() => setShowUserForm(false)}>Annuler</Btn>
+                <Btn variant="primary" onClick={saveUser}>{editingUser.id ? 'Enregistrer' : 'Créer le compte'}</Btn>
               </div>
             </div>
           </div>
-        </div>
+        </div></Portail>
       )}
 
       {codePin && (
@@ -797,44 +747,9 @@ const Roles = ({ user, etablissement }) => {
 };
 
 const ros = {
-  root: { display: 'flex', flexDirection: 'column', gap: 14 },
-  tabs: { display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' },
-  addBtn: { padding: '8px 18px', background: 'var(--accent)', color: 'var(--on-accent)', border: 'none', borderRadius: 'var(--r-full)', fontSize: 'var(--t2)', fontWeight: 'var(--g3)', cursor: 'pointer', fontFamily: 'var(--font)', minHeight: 44 },
-  ghostBtn: { padding: '8px 14px', background: 'var(--btn-fond)', borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--btn-bord)', color: 'var(--btn-texte)', fontWeight: 'var(--g2)', borderRadius: 'var(--r-full)', fontSize: 'var(--t2)', cursor: 'pointer', fontFamily: 'var(--font)' },
-  smallGhost: { padding: '6px 10px', minHeight: 36, background: 'var(--btn-fond)', borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--btn-bord)', color: 'var(--btn-texte)', fontWeight: 'var(--g2)', borderRadius: 'var(--r-full)', fontSize: 'var(--t1)', cursor: 'pointer', fontFamily: 'var(--font)' },
-  titre: { fontSize: 'var(--t5)', fontWeight: 'var(--g2)', fontFamily: 'var(--font)', color: 'var(--text)', lineHeight: 1.2 },
-  permLayout: { display: 'grid', gridTemplateColumns: '300px minmax(0, 1fr)', gap: 24, alignItems: 'start' },
-  // Qui fait quoi : une carte blanche par personne (fond --zone, filet
-  // --rule-soft, rayon --r-lg, ombre --sh), empilées au même pas qu'avant.
-  peopleCol: { display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0 },
-  personCard: {
-    display: 'flex', alignItems: 'center', gap: 10, width: '100%', padding: '7px 12px', minHeight: 50, boxSizing: 'border-box',
-    background: 'var(--zone)', borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--rule-soft)', borderRadius: 'var(--r-lg)',
-    boxShadow: 'var(--sh)', cursor: 'pointer', fontFamily: 'var(--font)', textAlign: 'left',
-  },
-  personActive: { background: 'var(--selection)', borderColor: 'var(--onglet)' },
-  personNom: { fontSize: 'var(--t2)', fontWeight: 'var(--g2)', color: 'var(--text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
-  personLigne: { fontSize: 'var(--t1)', color: 'var(--text2)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', lineHeight: 1.4 },
-  // La personne choisie : une carte blanche, ses modules en lignes.
-  modulesCol: { background: 'var(--zone)', borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--rule-soft)', borderRadius: 'var(--r-lg)', boxShadow: 'var(--sh)', overflow: 'hidden', minWidth: 0 },
-  modulesHeader: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '16px 18px', borderBottom: '1px solid var(--rule-soft)', background: 'var(--zone)', flexWrap: 'wrap', gap: 10 },
-  moduleList: { display: 'flex', flexDirection: 'column' },
-  // Un module : une seule ligne (nom, puis ses cases et son interrupteur).
-  moduleBloc: { padding: '2px 12px 2px 18px', borderBottom: '1px solid var(--rule-soft)' },
-  moduleRow: { display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
-  moduleCommandes: { display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 4, flexWrap: 'wrap', marginLeft: 'auto' },
-  rolesGrille: { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 96px), 1fr))', gap: 6, marginTop: 2 },
-  // 44 px : la cible au doigt, pas plus, la fenêtre garde sa hauteur sur téléphone.
-  roleTuile: { minHeight: 44, padding: '6px 8px', justifyContent: 'center' },
-  roleTuileChoisie: { borderColor: 'var(--onglet)', background: 'var(--selection)' },
-  permBadge: { fontSize: 'var(--t1)', fontWeight: 'var(--g3)', padding: '3px 10px', borderRadius: 'var(--r-full)', whiteSpace: 'nowrap', flexShrink: 0 },
-  userAvatar: { width: 40, height: 40, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', fontWeight: 'var(--g3)', fontSize: 'var(--t2)', flexShrink: 0 },
   overlay: { position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.4)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, padding: 12 },
-  modal: { background: 'var(--surface)', borderRadius: 'var(--r-xl)', width: 640, maxWidth: '100%', maxHeight: '90vh', overflowY: 'auto', boxShadow: 'var(--sh-lg)' },
-  modalHeader: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '16px 20px', borderBottom: '1px solid var(--rule-soft)' },
-  closeBtn: { background: 'none', border: 'none', fontSize: 'var(--t3)', cursor: 'pointer', color: 'var(--text2)' },
-  fieldLabel: { display: 'block', fontSize: 'var(--t1)', fontWeight: 'var(--g2)', color: 'var(--text2)', marginBottom: 6 },
-  fieldInput: { width: '100%', padding: '9px 12px', borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--champ-bord)', borderRadius: 'var(--r)', fontSize: 'var(--t2)', color: 'var(--text)', background: 'var(--surface)', fontFamily: 'var(--font)', boxSizing: 'border-box' },
+  modal: { ...fen.cadreDefilant, width: 640 },
+  pied: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'flex-end', gap: '6px 18px', marginTop: 4 },
 };
 
 export default Roles;

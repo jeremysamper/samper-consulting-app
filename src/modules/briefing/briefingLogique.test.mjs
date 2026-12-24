@@ -36,10 +36,14 @@ test('briefing complet du soir', () => {
     'Chambre froide 2 était à 7,5 °C à 14 h 10. Vérifiez-le avant le service.',
     'Passation importante : Le lave-vaisselle fuit.',
   ]);
-  assert.ok(b.texte.startsWith('Les réservations. 16 couverts'));
+  assert.ok(b.texte.startsWith('Réservations. 16 couverts'));
+  // Chaque nom est seul dans son morceau, et les morceaux redonnent la phrase.
+  const morceaux = b.sections.flatMap((s) => s.morceaux);
+  assert.deepEqual(morceaux.flat().filter((m) => m.fige).map((m) => m.texte), ['Dupont', 'Martin', ', 19 h 30', 'Rita', 'Paul']);
+  assert.deepEqual(morceaux.map((l) => l.map((m) => m.texte).join('')), b.sections.flatMap((s) => s.lignes));
 });
 
 test('service sans réservation ni équipe : la phrase des réservations seule', () => {
   const b = briefingService({ service: 'midi' });
-  assert.deepEqual(b.sections, [{ id: 'reservations', titre: 'Les réservations', lignes: ['Aucune réservation pour ce service.'] }]);
+  assert.deepEqual(b.sections.map(({ id, titre, lignes }) => ({ id, titre, lignes })), [{ id: 'reservations', titre: 'Réservations', lignes: ['Aucune réservation pour ce service.'] }]);
 });

@@ -162,6 +162,17 @@ export function genererCaisse() {
   const plats = PLATS.filter((p) => p.categorie === 'Plats');
   const desserts = PLATS.filter((p) => p.categorie === 'Desserts');
   const pick = (liste) => liste[Math.floor(alea() * liste.length)];
+  // Une carte ne vend pas tous ses plats à égalité : un poids par plat, un pour
+  // les autres. Les Statistiques y trouvent leurs quatre animaux.
+  const POIDS = {
+    'pl-veloute': 1.5, 'pl-salade': 1.4, 'pl-tartare': 0.4,
+    'pl-burger': 2, 'pl-croute': 1.4, 'pl-volaille': 1.3, 'pl-risotto': 1.2, 'pl-boeuf': 0.45, 'pl-rosti': 0.4,
+    'pl-tarte': 1.6, 'pl-creme-brulee': 1.4, 'pl-meringues': 0.4,
+  };
+  const pickPese = (liste) => {
+    let reste = alea() * liste.reduce((s, p) => s + (POIDS[p.id] ?? 1), 0);
+    return liste.find((p) => { reste -= POIDS[p.id] ?? 1; return reste < 0; }) || liste[liste.length - 1];
+  };
 
   // Quatorze jours encaissés.
   for (let d = -14; d <= -1; d += 1) {
@@ -178,9 +189,9 @@ export function genererCaisse() {
       const couverts = 1 + Math.floor(alea() * 4);
       let total = 0;
       for (let c = 0; c < couverts; c += 1) {
-        if (alea() < 0.5) total += nouvelleLigne(id, pick(entrees), 1, 'servi', instant(date, heure));
-        total += nouvelleLigne(id, pick(plats), 1, 'servi', instant(date, heure));
-        if (alea() < 0.45) total += nouvelleLigne(id, pick(desserts), 1, 'servi', instant(date, heure));
+        if (alea() < 0.5) total += nouvelleLigne(id, pickPese(entrees), 1, 'servi', instant(date, heure));
+        total += nouvelleLigne(id, pickPese(plats), 1, 'servi', instant(date, heure));
+        if (alea() < 0.45) total += nouvelleLigne(id, pickPese(desserts), 1, 'servi', instant(date, heure));
         total += nouvelleLigne(id, pick(BOISSONS), 1 + Math.floor(alea() * 2), 'servi', instant(date, heure));
       }
       total = deuxDec(total);
@@ -298,12 +309,12 @@ export function genererCaisse() {
   //   tb-9 : tour prêt en partie à la réclamation : tout reste visible.
   const il = (min) => new Date(Date.now() - min * 60000).toISOString();
   const platDe = (id) => PLATS.find((p) => p.id === id) || plats[0];
-  const ouvrir = (table, couverts, ouvertLe) => {
+  const ouvrir = (table, couverts, ouvertLe, clientId = null) => {
     nt += 1;
     const id = uid('8003', nt);
     tickets.push({
       id, etablissement_id: ETAB, table_id: table, statut: 'ouvert', ouvert_par: 'demo-serveur', note: null,
-      created_at: ouvertLe, closed_at: null, updated_at: ouvertLe, reservation_id: null, client_id: null, couverts, qui: 'passage',
+      created_at: ouvertLe, closed_at: null, updated_at: ouvertLe, reservation_id: null, client_id: clientId, couverts, qui: clientId ? 'compte' : 'passage',
       test: false, numero: null, annee: null, service: 'soir', jour_exploitation: aujourdhui(), a_emporter: false, total_ttc: null,
       empreinte: null, empreinte_precedente: null, annule_motif: null, annule_par: null, annule_at: null, annule_jour: null,
     });
@@ -323,7 +334,8 @@ export function genererCaisse() {
     poser(t, desserts[1] || desserts[0], 2, 3, { cree, statut: 'envoye', annonce_at: il(t0), envoye_at: il(t0 - 62), reclame_at: il(t0 - 62), pret_at: il(t0 - 72) });
   }
   {
-    const t = ouvrir('tb-8', 2, il(45));
+    // Une cliente connue, allergique au gluten : le passe l'écrit sur son bon.
+    const t = ouvrir('tb-8', 2, il(45), 'cl-7');
     const cree = il(42);
     poser(t, entrees[0], 1, 1, { cree, statut: 'envoye', envoye_at: il(40), pret_at: il(30) });
     poser(t, entrees[1] || entrees[0], 1, 1, { cree, statut: 'envoye', envoye_at: il(40), pret_at: il(28) });

@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, Check, ChevronRight } from 'lucide-react';
+import { ArrowLeft, ChevronRight } from 'lucide-react';
 import { envoyerDemande, idAppareil, ouvrirChambre, suivreDemandes } from './api.js';
 import { LIMITES, estJetonDemo, jetonValide, notePropre } from './regles.js';
 import { LANGUES, NOMS_LANGUES, TEXTES, langueDe } from './textes.js';
+import { Champ, Coche, EnTete } from '../publique/pieces.jsx';
 import './chambre.css';
 
 // Demande de l'hôte par le QR de la chambre (lot 17 du panel, 25.11.2026).
@@ -12,11 +13,14 @@ import './chambre.css';
 // s'il le veut et envoie. La demande arrive dans Demandes au bon pôle ; l'hôte
 // suit ensuite son état (Reçue, Prise en charge, Faite).
 //
-// Page autonome, sans app.css ni session : jetons --h-* et mise en page dans
-// chambre.css. Thème du téléphone, ou ?theme=dark | light. Phrases fixes en
+// Page autonome, sans app.css ni session : apparence de l'app, en bandeaux, par
+// la feuille commune des pages publiques (src/publique/), en plus grand
+// (chambre.css). Thème du téléphone, ou ?theme=dark | light. Phrases fixes en
 // trois langues (textes.js) ; les libellés de la maison s'affichent tels quels.
 
 const RELEVE_MS = 20000;
+// Le point de couleur d'un état ; une demande reçue ou annulée garde le gris.
+const TON_ETAT = { prise: 'info', faite: 'success' };
 const ERREURS_ENVOI = ['reseau', 'trop_vite', 'en_attente', 'occupe', 'demande', 'hors_sejour'];
 
 function lireParametres() {
@@ -50,9 +54,7 @@ export default function DemandeChambre() {
 
   useEffect(() => { document.documentElement.lang = langue; }, [langue]);
   useEffect(() => { document.title = t.titre; }, [t]);
-  useEffect(() => {
-    document.documentElement.style.background = theme === 'dark' ? '#071319' : '#e8ebee';
-  }, [theme]);
+  useEffect(() => { document.documentElement.dataset.theme = theme; }, [theme]);
 
   const releverSuivi = useCallback(async () => {
     const r = await suivreDemandes({ jeton, appareil });
@@ -136,62 +138,50 @@ export default function DemandeChambre() {
 
   const demandes = chambre?.demandes || [];
   const nbSuivi = suivi?.length || 0;
-
   return (
-    <div className="ch-racine" data-theme={theme === 'dark' ? 'dark' : 'light'}>
-      <main className="ch-page">
-        <header className="ch-tete">
-          {chambre?.etablissement ? <p className="ch-sur">{chambre.etablissement}</p> : <p className="ch-sur">&nbsp;</p>}
-          <h1 className="ch-titre">
-            {chambre?.chambre ? `${t.chambre} ${chambre.chambre}` : t.titre}
-          </h1>
-        </header>
+    <div className="pub ch-page" data-theme={theme}>
+      <main>
+        <EnTete
+          titre={chambre?.chambre ? `${t.chambre} ${chambre.chambre}` : t.titre}
+          sous={chambre?.etablissement}
+        />
+        {/* Les trois langues en haut : l'hôte qui ne lit pas celle-ci les voit d'abord. */}
+        <div className="pub-rang">
+          <div className="pub-mots" role="group" aria-label={t.langue}>
+            {LANGUES.map((l) => (
+              <button key={l} type="button" lang={l} className="pub-mot" aria-pressed={l === langue} onClick={() => setLangue(l)}>
+                {NOMS_LANGUES[l]}
+              </button>
+            ))}
+          </div>
+        </div>
 
         {etat === 'chargement' && (
-          <section className="ch-carte ch-message" aria-busy="true">
-            <span className="ch-roue" aria-hidden="true" />
-            <p>{t.chargement}</p>
-          </section>
+          <div className="pub-bande ch-attente" aria-busy="true">
+            <span className="pub-roue" aria-hidden="true" />
+            <p className="pub-phrase">{t.chargement}</p>
+          </div>
         )}
 
-        {etat === 'introuvable' && (
-          <section className="ch-carte ch-message">
-            <p className="ch-fort">{t.introuvable}</p>
-            <p>{t.introuvableDetail}</p>
-          </section>
-        )}
-
+        {etat === 'introuvable' && <Message titre={t.introuvable} detail={t.introuvableDetail} />}
+        {etat === 'hors_sejour' && <Message titre={t.horsSejour} detail={t.horsSejourDetail} />}
         {etat === 'reseau' && (
-          <section className="ch-carte ch-message" role="alert">
-            <p className="ch-fort">{t.reseau}</p>
-            <p>{t.reseauDetail}</p>
-            <button type="button" className="ch-bouton ch-principal" onClick={charger}>{t.reessayer}</button>
-          </section>
-        )}
-
-        {etat === 'hors_sejour' && (
-          <section className="ch-carte ch-message">
-            <p className="ch-fort">{t.horsSejour}</p>
-            <p>{t.horsSejourDetail}</p>
-          </section>
+          <Message alerte titre={t.reseau} detail={t.reseauDetail}>
+            <button type="button" className="pub-plein" onClick={charger}>{t.reessayer}</button>
+          </Message>
         )}
 
         {etat === 'pret' && vue === 'liste' && (
-          <div className="ch-entree">
-            {demandes.length === 0 ? (
-              <section className="ch-carte ch-message">
-                <p className="ch-fort">{t.aucune}</p>
-                <p>{t.aucuneDetail}</p>
-              </section>
-            ) : (
+          <div key="liste" className="pub-entre">
+            {demandes.length === 0 ? <Message titre={t.aucune} detail={t.aucuneDetail} /> : (
               <>
-                <h2 className="ch-question">{t.choisir}</h2>
-                <ul className="ch-liste">
+                <h2 className="pub-rang pub-titre ch-question">{t.choisir}</h2>
+                <ul className="pub-liste">
                   {demandes.map((d) => (
-                    <li key={d.libelle}>
-                      <button type="button" className="ch-demande" onClick={() => choisir(d.libelle)}>
-                        <span>{d.libelle}</span>
-                        <ChevronRight size={22} aria-hidden="true" />
+                    <li key={d.libelle} className="pub-ouvre">
+                      <button type="button" className="pub-ligne ch-demande" onClick={() => choisir(d.libelle)}>
+                        <span className="pub-ligne-corps pub-ligne-titre">{d.libelle}</span>
+                        <ChevronRight size={22} strokeWidth={1.8} aria-hidden="true" />
                       </button>
                     </li>
                   ))}
@@ -199,92 +189,87 @@ export default function DemandeChambre() {
               </>
             )}
             {nbSuivi > 0 && (
-              <button type="button" className="ch-bouton ch-secondaire ch-voir" onClick={() => { setAnnonce(null); setVue('suivi'); }}>
-                {t.voirSuivi} ({nbSuivi})
-              </button>
+              <div className="pub-rang ch-voir">
+                <button type="button" className="pub-texte" onClick={() => { setAnnonce(null); setVue('suivi'); }}>
+                  {t.voirSuivi} ({nbSuivi})
+                </button>
+              </div>
             )}
           </div>
         )}
 
         {etat === 'pret' && vue === 'confirmer' && choix && (
-          <div className="ch-entree">
-            <button type="button" className="ch-bouton ch-lien" onClick={() => { setVue('liste'); setErreur(null); }}>
-              <ArrowLeft size={18} aria-hidden="true" />
-              <span>{t.retour}</span>
-            </button>
-            <section className="ch-carte ch-bloc">
-              <h2 className="ch-choix">{choix}</h2>
-              <label className="ch-champ-bloc">
-                <span className="ch-label">{t.mot}</span>
+          <div key="confirmer" className="pub-entre">
+            <div className="pub-rang">
+              <button type="button" className="pub-texte" onClick={() => { setVue('liste'); setErreur(null); }}>
+                <ArrowLeft size={18} strokeWidth={2} aria-hidden="true" />{t.retour}
+              </button>
+            </div>
+            <div className="pub-bande">
+              <h2 className="pub-titre ch-choix">{choix}</h2>
+              <Champ id="ch-mot" libelle={t.mot} aide={t.motAide}>
                 <textarea
-                  className="ch-champ"
+                  id="ch-mot"
+                  className="pub-champ"
                   value={note}
                   onChange={(e) => setNote(e.target.value.slice(0, LIMITES.note * 2))}
                   rows={3}
                   maxLength={LIMITES.note}
                   enterKeyHint="send"
                 />
-                <span className="ch-aide">{t.motAide}</span>
-              </label>
-            </section>
-            {erreur && <p className="ch-erreur" role="alert">{t[`err_${erreur}`]}</p>}
-            <button type="button" className="ch-bouton ch-principal ch-envoyer" onClick={envoyer} disabled={envoi}>
-              {envoi ? <span className="ch-roue ch-roue-claire" aria-hidden="true" /> : null}
-              <span>{envoi ? t.envoi : t.envoyer}</span>
-            </button>
+              </Champ>
+              {erreur && <p key={erreur} className="pub-refus pub-entre" role="alert">{t[`err_${erreur}`]}</p>}
+              <div className="pub-gestes">
+                <button type="button" className="pub-plein ch-envoyer" onClick={envoyer} disabled={envoi}>
+                  {envoi && <span className="pub-roue" aria-hidden="true" />}
+                  {envoi ? t.envoi : t.envoyer}
+                </button>
+              </div>
+            </div>
           </div>
         )}
 
         {etat === 'pret' && vue === 'suivi' && (
-          <div className="ch-entree">
+          <div key="suivi" className="pub-entre">
             {annonce && (
-              <section className="ch-carte ch-annonce" aria-live="polite">
-                <span className="ch-coche" aria-hidden="true"><Check size={22} /></span>
+              <div className="pub-bande ch-annonce" aria-live="polite">
+                <Coche />
                 <p>{annonce === 'deja' ? t.deja : t.envoyee}</p>
-              </section>
+              </div>
             )}
-            <section className="ch-carte ch-bloc">
-              <h2 className="ch-bloc-titre">{t.suivi}</h2>
-              {nbSuivi === 0 && !suiviEnEchec && <p className="ch-doux">{t.suiviVide}</p>}
-              {nbSuivi > 0 && (
-                <ul className="ch-suivi">
-                  {suivi.map((d) => (
-                    <li key={`${d.libelle}-${d.at}`} className="ch-suivi-ligne">
-                      <span className="ch-suivi-texte">
-                        <span className="ch-suivi-nom">{d.libelle}</span>
-                        <span className="ch-doux">{heure(d.at)}</span>
-                      </span>
-                      <span className="ch-etat" data-etat={d.etat}>{t[`etat_${d.etat}`] || d.etat}</span>
-                    </li>
-                  ))}
-                </ul>
-              )}
-              {suiviEnEchec && <p className="ch-discret" role="status">{t.suiviErreur}</p>}
-            </section>
-            <button type="button" className="ch-bouton ch-secondaire" onClick={() => { setAnnonce(null); setVue('liste'); }}>
-              {t.autre}
-            </button>
+            <h2 className="pub-rang pub-titre ch-question">{t.suivi}</h2>
+            {nbSuivi === 0 && !suiviEnEchec && <p className="pub-rang pub-phrase ch-suivi-vide">{t.suiviVide}</p>}
+            {nbSuivi > 0 && (
+              <ul className="pub-liste">
+                {suivi.map((d) => (
+                  <li key={`${d.libelle}-${d.at}`} className="pub-ligne ch-suivi-ligne">
+                    <div className="pub-ligne-corps">
+                      <span className="pub-ligne-titre">{d.libelle}</span>
+                      <span className="pub-ligne-detail">{heure(d.at)}</span>
+                    </div>
+                    <span className="pub-etat" data-ton={TON_ETAT[d.etat]}>{t[`etat_${d.etat}`] || d.etat}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {suiviEnEchec && <p className="pub-rang pub-note ch-voir" role="status">{t.suiviErreur}</p>}
+            <div className="pub-rang ch-voir">
+              <button type="button" className="pub-texte" onClick={() => { setAnnonce(null); setVue('liste'); }}>{t.autre}</button>
+            </div>
           </div>
         )}
-
-        <footer className="ch-pied">
-          <div className="ch-langues" role="group" aria-label={t.langue}>
-            {LANGUES.map((l) => (
-              <button
-                key={l}
-                type="button"
-                lang={l}
-                className="ch-pilule"
-                data-actif={l === langue ? '1' : undefined}
-                aria-pressed={l === langue}
-                onClick={() => setLangue(l)}
-              >
-                {NOMS_LANGUES[l]}
-              </button>
-            ))}
-          </div>
-        </footer>
       </main>
+    </div>
+  );
+}
+
+// Ce que la page répond quand il n'y a rien à toucher : la chose, puis quoi faire.
+function Message({ titre, detail, alerte = false, children }) {
+  return (
+    <div className="pub-bande pub-entre" role={alerte ? 'alert' : undefined}>
+      <h2 className="pub-titre pub-titre--serre">{titre}</h2>
+      <p className="pub-phrase">{detail}</p>
+      {children && <div className="pub-gestes">{children}</div>}
     </div>
   );
 }

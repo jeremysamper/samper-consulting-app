@@ -2,18 +2,20 @@ import React from 'react';
 import { dbService } from '../../services/dbService.js';
 import { notifyLegacy } from '../../legacy/legacyApi.js';
 import { pdfUtils } from '../../services/pdf.js';
-import { Anneau, Panneau } from '../../components/ui/index.jsx';
-import { s, formatDateService, formatFaitAt } from './MiseEnPlace.styles.js';
+import { Anneau, Btn, Etat, GroupeListe } from '../../components/ui/index.jsx';
+import { formatDateService, formatFaitAt } from './MiseEnPlace.styles.js';
 import { messageErreur } from '../../utils/messageErreur.js';
-import { BoutonActions } from '../../components/ui/Fenetres.jsx';
+import { BoutonActions, st } from '../../components/ui/Fenetres.jsx';
 import EcranTache from '../../components/parcours/EcranTache.jsx';
 import { avancementMep } from './serieMep.js';
 import { supabase } from '../../services/supabase.js';
 import { FenetreDeclaration } from '../pertes/DeclarationRapide.jsx';
+import './mep.css';
 
-// Detail d'une liste : deux sections (Urgent non congelable en premier, puis
-// Grosse production congelable), case a cocher en temps reel, barre d'avancement
-// par section, export PDF imprimable.
+const N = ({ children }) => <span data-no-translate="">{children}</span>;
+
+// Une liste : ce qui se fait au plus près du service, puis ce qui se produit en
+// avance. Toucher une ligne la coche, en temps réel pour toute la brigade.
 const MepDetail = ({ listeId, listeMeta, user, etablissement, canEdit, onBack, onEdit, onDelete }) => {
   const legacySB = dbService.getBridge();
   const [items, setItems] = React.useState([]);
@@ -82,67 +84,45 @@ const MepDetail = ({ listeId, listeMeta, user, etablissement, canEdit, onBack, o
       titre: listeMeta?.nom || 'Mise en place',
       sousTitre: formatDateService(listeMeta?.dateService),
       sections: [
-        { titre: 'Urgent, non congelable', hint: 'À produire au plus près du service (J-1 / J-0)', items: urgent.map(toPdfItem) },
-        { titre: 'Grosse production, congelable', hint: 'À batcher en avance les jours calmes', items: grosse.map(toPdfItem) },
+        { titre: 'Urgent, non congelable', hint: 'À faire la veille ou le jour même.', items: urgent.map(toPdfItem) },
+        { titre: 'Grosse production, congelable', hint: 'À faire en avance, les jours calmes.', items: grosse.map(toPdfItem) },
       ],
     };
     pdfUtils.exportMepPdf(payload, { etablissement, filename: `Mise_en_place_${(listeMeta?.nom || 'liste').replace(/[^a-z0-9]+/gi, '_')}.pdf` });
   };
 
-  const renderSection = (title, hint, list, variant) => {
+  const renderSection = (titre, consigne, list) => {
     // Avancement de la section : calcul partagé avec les Statistiques (D3).
-    const { preparations: total, faites: faits } = avancementMep(list);
-    const pct = total > 0 ? Math.round(faits / total * 100) : 0;
+    const { preparations: total, faites } = avancementMep(list);
     return (
-      <div data-cadre="" style={{ ...s.section, ...(variant === 'urgent' ? s.sectionUrgent : s.sectionGrosse) }}>
-        <div style={s.sectionHead}>
-          <div style={s.sectionTitleRow}>
-            <div style={{ minWidth: 0, flex: '1 1 200px' }}>
-              <span style={s.sectionTitle}>{title}</span>
-              <div style={s.sectionHint}>{hint}</div>
-            </div>
-            <span style={s.sectionCompte}>
-              <span style={s.progressLabel}>{faits} / {total}</span>
-              <Anneau part={pct / 100} taille={36} />
-            </span>
+      <GroupeListe
+        titre={<>{titre}<span className="mep-consigne">{consigne}</span></>}
+        outils={<span className="mep-compte"><N>{faites} / {total}</N><Anneau part={total > 0 ? faites / total : 0} taille={36} /></span>}
+      >
+        {list.map(i => (
+          <div key={i.id} className="mep-ligne" data-fait={i.fait ? '' : undefined}>
+            <label className="mep-case">
+              <input type="checkbox" checked={i.fait} disabled={!canEdit || busyId === i.id} onChange={() => toggleFait(i)} />
+              <span className="rangee-corps">
+                <span className="mep-nom" id={`mep-nom-${i.id}`}>{i.label}</span>
+                {i.fait && i.faitAt && <span className="rangee-detail"><span>fait le</span> <N>{formatFaitAt(i.faitAt)}</N></span>}
+                {i.congelable == null && <Etat ton="warning">congelable ou non, à préciser</Etat>}
+              </span>
+              {i.quantite != null && i.quantite !== '' && <strong className="mep-quantite" data-no-translate="">{i.quantite}{i.unite ? ` ${i.unite}` : ''}</strong>}
+            </label>
+            {/* Jeter : une perte reliée à la ligne, en deux touches (plan 15, lot 4).
+                Retirer une préparation passe par « Modifier » la liste. */}
+            {jetes.has(i.id)
+              ? <Etat>jeté</Etat>
+              : <Btn id={`mep-jeter-${i.id}`} aria-labelledby={`mep-jeter-${i.id} mep-nom-${i.id}`} style={{ color: 'var(--text2)' }} onClick={() => setAJeter(i)}>Jeter</Btn>}
           </div>
-        </div>
-        {total === 0 ? (
-          <div style={{ padding: '16px', color: 'var(--text2)', fontSize: 'var(--t2)' }}>Aucune préparation dans cette section.</div>
-        ) : (
-          list.map(i => (
-            <div key={i.id} style={s.itemRow}>
-              <input
-                type="checkbox"
-                style={s.checkbox}
-                checked={i.fait}
-                disabled={!canEdit || busyId === i.id}
-                onChange={() => toggleFait(i)}
-              />
-              <div style={s.itemBody}>
-                <div style={{ ...s.itemLabel, ...(i.fait ? s.itemLabelDone : null) }}>{i.label}</div>
-                <div style={s.itemMeta}>
-                  {i.congelable == null && <span style={s.aQualifier}>à qualifier</span>}
-                  {i.fait && i.faitAt && <span>fait le {formatFaitAt(i.faitAt)}</span>}
-                </div>
-              </div>
-              {i.quantite != null && i.quantite !== '' && (
-                <span style={s.qtyTag}>{i.quantite}{i.unite ? ` ${i.unite}` : ''}</span>
-              )}
-              {/* Jeté : une perte reliée à la ligne, en deux touches (plan 15, lot 4).
-                  Retirer une préparation passe par « Modifier » la liste. */}
-              {jetes.has(i.id)
-                ? <span style={s.jete}>jeté</span>
-                : <button type="button" style={s.jeteBtn} aria-label={`Jeté : ${i.label || ''}`} onClick={() => setAJeter(i)}>Jeté</button>}
-            </div>
-          ))
-        )}
-      </div>
+        ))}
+      </GroupeListe>
     );
   };
 
-  // Écran de tâche : Retour, le nom et la date de la liste, puis les deux
-  // boutons nommés d'avant, « Exporter » (le PDF) et « Gérer » (modifier, supprimer).
+  // Écran de tâche : Retour, le nom et la date de la liste, puis le PDF et
+  // « Gérer » (modifier, supprimer).
   const fenetreJete = aJeter && (
     <FenetreDeclaration
       etablissement={etablissement}
@@ -157,7 +137,7 @@ const MepDetail = ({ listeId, listeMeta, user, etablissement, canEdit, onBack, o
   );
 
   return (
-    <div style={s.root}>
+    <div className="mep-page">
       {fenetreJete}
       <EcranTache
         titre={listeMeta?.nom || 'Liste'}
@@ -165,20 +145,12 @@ const MepDetail = ({ listeId, listeMeta, user, etablissement, canEdit, onBack, o
         onRetour={onBack}
         actions={(
           <>
-            <BoutonActions
-              id="mep-exporter"
-              label="Exporter"
-              style={s.ghostBtn}
-              titre="Exporter la liste"
-              sections={[{ items: [
-                { titre: 'Télécharger le PDF', detail: 'La liste de mise en place, prête à imprimer.', onClick: exportPdf },
-              ] }]}
-            />
+            {items.length > 0 && <Btn onClick={exportPdf}>Télécharger le PDF</Btn>}
             {canEdit && (
               <BoutonActions
                 id="mep-gerer"
                 label="Gérer"
-                style={s.ghostBtn}
+                style={st.secondaire}
                 titre="Gérer la liste"
                 sections={[{ items: [
                   { titre: 'Modifier', detail: 'Le nom, la date, la carte et les préparations.', onClick: onEdit },
@@ -189,14 +161,18 @@ const MepDetail = ({ listeId, listeMeta, user, etablissement, canEdit, onBack, o
           </>
         )}
       >
-        {loading ? (
-          <Panneau style={s.empty}>Chargement des préparations…</Panneau>
-        ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-            {renderSection('Urgent, non congelable', 'À produire au plus près du service (J-1 / J-0).', urgent, 'urgent')}
-            {renderSection('Grosse production, congelable', 'À batcher en avance les jours calmes.', grosse, 'grosse')}
-          </div>
-        )}
+        {loading ? <p className="phrase">Chargement des préparations…</p>
+          : items.length === 0 ? (
+            <div className="pile-tete">
+              <p className="phrase">Cette liste est vide.</p>
+              {canEdit && <Btn variant="primary" onClick={onEdit}>Ajouter des préparations</Btn>}
+            </div>
+          ) : (
+            <div className="mep-deux" data-deux={urgent.length > 0 && grosse.length > 0 ? '' : undefined}>
+              {urgent.length > 0 && renderSection('Urgent, non congelable', 'À faire la veille ou le jour même.', urgent)}
+              {grosse.length > 0 && renderSection('Grosse production, congelable', 'À faire en avance, les jours calmes.', grosse)}
+            </div>
+          )}
       </EcranTache>
     </div>
   );

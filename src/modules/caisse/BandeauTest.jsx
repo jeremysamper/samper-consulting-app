@@ -30,14 +30,14 @@ export default function BandeauTest({ onQuitter, enCours = false }) {
 const st = {
   // Le rail porte le fond de la page : le bandeau reste lisible quand le
   // contenu défile dessous.
-  rail: { position: 'sticky', top: 0, zIndex: 6, background: 'var(--bg)', paddingBottom: 8, minWidth: 0 },
+  rail: { position: 'sticky', top: 'calc(-1 * var(--haut-page, 0px))', zIndex: 6, background: 'var(--bg)', paddingBottom: 8, minWidth: 0 },
   bandeau: {
-    display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '8px 12px', padding: '8px 10px 8px 14px', minWidth: 0,
-    background: 'var(--warning-bg-soft)', color: 'var(--warning-text)', borderRadius: 'var(--r-lg)',
-    borderWidth: 2, borderStyle: 'dashed', borderColor: 'var(--warning-strong)',
+    display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '8px 12px', paddingBlock: 8, minWidth: 0,
+    background: 'var(--warning-bg-soft)', color: 'var(--warning-text)',
+    marginInline: 'calc(-1 * var(--debord, 0px))', paddingInline: 'max(14px, var(--debord, 14px))',
   },
   texte: { display: 'flex', flexWrap: 'wrap', alignItems: 'baseline', gap: '2px 8px', flex: '1 1 220px', minWidth: 0 },
-  titre: { fontSize: 16, fontWeight: 700, letterSpacing: '0.04em' },
+  titre: { fontSize: 'var(--t3)', fontWeight: 'var(--g3)' },
   detail: { fontSize: 15, fontWeight: 500 },
   btn: { minHeight: 44, flexShrink: 0 },
 };

@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { History, Mail, MailCheck, Send, Users } from 'lucide-react';
+import { Mail, Send } from 'lucide-react';
+import { Btn, Etat, GroupeListe, SegmentedTabs } from '../../components/ui/index.jsx';
 import { notify } from '../../components/toast/index.js';
 import { zurichToday } from '../../utils/zurichTime.js';
 import { useReglageModifie } from '../../services/reglagesSignal.js';
 import { appelerMailer, useSpaParametres, useSpaTable } from './spaData.js';
 import {
-  Avatar, Champ, EtatVide, Puce, TitreSection, dateLongue, decalerJour, jourMois, nomClient,
-  prochainAnniversaire, st,
+  Champ, Encart, EtatVide, TitreSection, dateLongue, decalerJour, jourMois, nomClient, prochainAnniversaire, st,
 } from './spaUi.jsx';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -29,8 +29,8 @@ import {
 // ─────────────────────────────────────────────────────────────────────────────
 
 const SOUS_ONGLETS = [
-  { id: 'actualites', label: 'Actualités', icone: Send },
-  { id: 'historique', label: 'Historique', icone: History },
+  { id: 'actualites', label: 'Actualités' },
+  { id: 'historique', label: 'Historique' },
 ];
 
 // Textes par défaut : les mêmes que ceux du serveur (spa-mailer).
@@ -96,47 +96,27 @@ export default function MailingSpa({ etablissement, clients }) {
   const { configure, adresseEnvoi } = useEtatEnvoi(etablissementId);
   const actifs = clients.filter((c) => !c.archive);
   const destinataires = actifs.filter((c) => c.consentementMarketing && c.email);
-  const part = actifs.length ? Math.round((destinataires.length / actifs.length) * 100) : 0;
 
   return (
     <div>
-      {/* Boîte d'envoi et bons d'anniversaire : dans la page des réglages,
-          ouverte par l'onglet « Réglages e-mails ». Ici, l'adresse d'envoi seule. */}
-      {adresseEnvoi && (
-        <div style={s.raccourci} data-spa-raccourci-emails="">
-          <span style={{ flex: '1 1 220px', minWidth: 0, fontSize: 14 }}>
-            <span>Les e-mails partent de</span> <strong data-no-translate>{adresseEnvoi}</strong>
+      {/* Boîte d'envoi et bons d'anniversaire : dans la page des réglages.
+          Ici, l'adresse d'envoi seule. */}
+      <div className="pile-tete" style={{ paddingBottom: 10 }}>
+        <SegmentedTabs tabs={SOUS_ONGLETS} active={onglet} onChange={setOnglet} size="sm" titre="E-mails" />
+        {adresseEnvoi && (
+          <span className="spa-note" data-spa-raccourci-emails="">
+            <span>Les e-mails partent de</span> <b data-no-translate style={{ color: 'var(--text)', overflowWrap: 'anywhere' }}>{adresseEnvoi}</b>
           </span>
-        </div>
-      )}
-
-      {/* ── Audience ── */}
-      <div style={s.audience}>
-        <span aria-hidden="true" style={s.audienceIcone}><Users size={20} strokeWidth={1.8} /></span>
-        <div style={{ flex: '1 1 220px', minWidth: 0 }}>
-          <div style={{ fontSize: 15 }}>
-            <strong style={{ fontFamily: 'var(--font-serif)', fontSize: 22, fontWeight: 400 }}>{destinataires.length}</strong>
-            {' '}client{destinataires.length > 1 ? 's' : ''} sur {actifs.length} {destinataires.length > 1 ? 'acceptent' : 'accepte'} les e-mails
-          </div>
-          <div style={s.jauge} aria-hidden="true"><span style={{ ...s.jaugePlein, width: `${part}%` }} /></div>
-          <div style={{ fontSize: 12, color: 'var(--spa-ink2)', marginTop: 6 }}>Pour ajouter un client : ouvrez sa fiche et cochez « Le client accepte de recevoir nos e-mails », seulement s'il est d'accord.</div>
-        </div>
+        )}
       </div>
 
-      <div className="spa-defile" style={{ display: 'flex', gap: 8, paddingBottom: 4, margin: '16px 0' }}>
-        {SOUS_ONGLETS.map(({ id, label, icone: Icone }) => (
-          <button key={id} type="button" aria-pressed={onglet === id} onClick={() => setOnglet(id)} style={{ ...st.choix, flexShrink: 0, ...(onglet === id ? st.choixActif : null) }}>
-            <Icone size={15} strokeWidth={1.8} aria-hidden="true" /> {label}
-          </button>
-        ))}
-      </div>
-
-      {status === 'absent' && <div style={st.encartAttention}>Cette partie n'est pas encore activée.</div>}
+      {status === 'absent' && <Encart ton="alerte">Cette partie n'est pas encore activée.</Encart>}
       {status !== 'absent' && onglet === 'actualites' && (
         <Actualites
           etablissement={etablissement}
           parametres={parametres}
           nbDestinataires={destinataires.length}
+          nbClients={actifs.length}
           envoiPossible={configure === true}
           adresseEnvoi={adresseEnvoi}
         />
@@ -198,26 +178,19 @@ export function Anniversaires({ etablissement, parametres, enregistrer, clients,
   }
 
   return (
-    <div style={s.deuxColonnes}>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 16, minWidth: 0 }}>
-        <label
-          style={{
-            ...st.caseLabel, padding: 18, borderRadius: 'var(--spa-r)',
-            borderWidth: 1, borderStyle: 'solid',
-            borderColor: form.anniversaireActif ? 'var(--spa-matcha)' : 'var(--spa-line)',
-            background: form.anniversaireActif ? 'var(--spa-matcha-soft)' : 'var(--spa-surface)',
-          }}
-        >
+    <div className="spa-deux">
+      <div className="spa-colonne-champs">
+        <label style={st.caseLabel}>
           <input type="checkbox" checked={form.anniversaireActif} onChange={(e) => set('anniversaireActif', e.target.checked)} style={st.case} />
           <span>
-            <span style={{ display: 'block', fontFamily: 'var(--font-serif)', fontSize: 18 }}>Bon cadeau automatique le jour de l'anniversaire</span>
-            <span style={{ display: 'block', fontSize: 13, color: 'var(--spa-ink2)', marginTop: 4 }}>
-              Le matin, aux clients qui ont accepté les e-mails. Un seul par client et par an.
+            <b>Bon cadeau automatique le jour de l'anniversaire</b>
+            <span style={{ display: 'block', color: 'var(--text2)', marginTop: 2 }}>
+              Envoyé le matin aux clients qui acceptent les e-mails. Un bon par client et par an.
             </span>
           </span>
         </label>
 
-        <div style={{ ...st.carte, display: 'flex', flexDirection: 'column', gap: 16 }}>
+        <div className="spa-colonne-champs">
           <div style={st.grille2}>
             <Champ label="Le bon offre" htmlFor="anniv-valeur">
               <input id="anniv-valeur" style={st.champ} value={form.bonValeur} onChange={(e) => set('bonValeur', e.target.value)} />
@@ -229,7 +202,7 @@ export function Anniversaires({ etablissement, parametres, enregistrer, clients,
           <Champ label="Objet" htmlFor="anniv-sujet">
             <input id="anniv-sujet" style={st.champ} value={form.anniversaireSujet} placeholder={SUJET_DEFAUT} onChange={(e) => set('anniversaireSujet', e.target.value)} />
           </Champ>
-          <Champ label="Message" htmlFor="anniv-message" aide="Écrivez {prenom} là où doit apparaître le prénom du client. Laissez vide pour garder le message proposé.">
+          <Champ label="Message" htmlFor="anniv-message" aide="{prenom} affiche le prénom du client. Laissez vide pour garder le message proposé.">
             <textarea id="anniv-message" style={{ ...st.zone, minHeight: 150 }} value={form.anniversaireMessage} placeholder={MESSAGE_DEFAUT} onChange={(e) => set('anniversaireMessage', e.target.value)} />
           </Champ>
           <div style={st.grille2}>
@@ -243,42 +216,40 @@ export function Anniversaires({ etablissement, parametres, enregistrer, clients,
           <Champ label="Signature" htmlFor="anniv-signature" aide="Ajoutée à la fin de tous les e-mails du spa.">
             <textarea id="anniv-signature" style={{ ...st.zone, minHeight: 60 }} value={form.signature} placeholder={`L'équipe ${etablissement?.nom || ''}`} onChange={(e) => set('signature', e.target.value)} />
           </Champ>
-          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
-            <button type="button" onClick={envoyerEssai} disabled={!envoiPossible || essai} style={{ ...st.secondaire, opacity: envoiPossible && !essai ? 1 : 0.55 }}>
-              <Mail size={16} strokeWidth={1.8} aria-hidden="true" /> {essai ? 'Envoi…' : "M'envoyer un essai"}
-            </button>
-            <button type="button" onClick={sauver} disabled={enCours || !modifie} style={{ ...st.principal, opacity: enCours || !modifie ? 0.55 : 1 }}>
-              Enregistrer
-            </button>
+          <div className="spa-gestes-fin">
+            <Btn onClick={envoyerEssai} disabled={!envoiPossible || essai}>
+              <Mail size={17} strokeWidth={1.75} aria-hidden="true" /> <span>{essai ? 'Envoi…' : 'Recevoir un essai'}</span>
+            </Btn>
+            <Btn variant="primary" onClick={sauver} disabled={enCours || !modifie}>Enregistrer</Btn>
           </div>
         </div>
 
-        <div style={st.carte}>
+        <section>
           <TitreSection>Dans les 30 prochains jours</TitreSection>
-          {!prochains.length && <div style={{ fontSize: 14, color: 'var(--spa-ink2)' }}>Aucun anniversaire.</div>}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-            {prochains.map(({ c, anniv }) => {
-              const recevra = c.consentementMarketing && c.email;
-              return (
-                <div key={c.id} style={{ display: 'flex', alignItems: 'center', gap: 12, minWidth: 0 }}>
-                  <Avatar client={c} taille={36} />
-                  <span style={{ flex: '1 1 auto', minWidth: 0 }}>
-                    <span style={{ display: 'block', fontSize: 14, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} data-no-translate>{nomClient(c)}</span>
-                    <span style={{ display: 'block', fontSize: 12, color: 'var(--spa-ink2)' }}>{anniv.jours === 0 ? "Aujourd'hui" : `${jourMois(anniv.date)}, dans ${anniv.jours} jour${anniv.jours > 1 ? 's' : ''}`}</span>
-                  </span>
-                  {recevra
-                    ? <Puce icone={MailCheck} ton="matcha">Recevra le bon</Puce>
-                    : <Puce>{c.email ? "Pas d'accord" : "Pas d'e-mail"}</Puce>}
-                </div>
-              );
-            })}
-          </div>
-          {sansDate > 0 && (
-            <div style={{ ...st.aide, marginTop: 14 }}>
-              {sansDate} client{sansDate > 1 ? 's' : ''} sans date de naissance : à compléter sur leur fiche.
+          {!prochains.length && <p className="spa-note">Aucun anniversaire.</p>}
+          {prochains.map(({ c, anniv }) => (
+            <div key={c.id} className="spa-ligne spa-ligne--sans-repere" style={{ minHeight: 48 }}>
+              <span className="spa-ligne-corps">
+                <span className="spa-ligne-nom"><span data-no-translate>{nomClient(c)}</span></span>
+                <span className="spa-ligne-detail">
+                  {anniv.jours === 0 ? <span>Aujourd'hui</span> : (
+                    <><span data-no-translate>{jourMois(anniv.date)}</span><span>, dans </span><span data-no-translate>{anniv.jours}</span> <span>{anniv.jours > 1 ? 'jours' : 'jour'}</span></>
+                  )}
+                </span>
+              </span>
+              <span className="spa-ligne-fin">
+                {c.consentementMarketing && c.email
+                  ? <Etat ton="success">Recevra le bon</Etat>
+                  : <Etat>{c.email ? "N'accepte pas les e-mails" : "Pas d'adresse e-mail"}</Etat>}
+              </span>
             </div>
+          ))}
+          {sansDate > 0 && (
+            <p className="spa-note" style={{ marginTop: 8 }}>
+              <span data-no-translate>{sansDate}</span> <span>{sansDate > 1 ? "clients sans date de naissance. À compléter sur leur fiche." : "client sans date de naissance. À compléter sur sa fiche."}</span>
+            </p>
           )}
-        </div>
+        </section>
       </div>
 
       <ApercuEmail
@@ -294,25 +265,25 @@ export function Anniversaires({ etablissement, parametres, enregistrer, clients,
 }
 
 // ── Actualités ────────────────────────────────────────────────────────────
-function Actualites({ etablissement, parametres, nbDestinataires, envoiPossible, adresseEnvoi }) {
+function Actualites({ etablissement, parametres, nbDestinataires, nbClients, envoiPossible, adresseEnvoi }) {
   const [sujet, setSujet] = useState('');
   const [message, setMessage] = useState('');
   const [enCours, setEnCours] = useState(null); // 'essai' | 'envoi'
 
   async function essai() {
-    if (!sujet.trim() || !message.trim()) { notify('Écris l\'objet et le message.', 'error'); return; }
+    if (!sujet.trim() || !message.trim()) { notify('Écrivez l\'objet et le message.', 'error'); return; }
     setEnCours('essai');
     try {
       const { data, error } = await appelerMailer('test', { etablissementId: etablissement?.id, type: 'news', sujet, message });
       if (error) { notify(error, 'error'); return; }
-      notify(`Essai envoyé à ${data?.email}. Vérifie-le avant l'envoi à tous.`, 'success');
+      notify(`Essai envoyé à ${data?.email}. Vérifiez-le avant l'envoi à tous.`, 'success');
     } finally {
       setEnCours(null);
     }
   }
 
   async function envoyer() {
-    if (!sujet.trim() || !message.trim()) { notify('Écris l\'objet et le message.', 'error'); return; }
+    if (!sujet.trim() || !message.trim()) { notify('Écrivez l\'objet et le message.', 'error'); return; }
     if (!window.confirm(`Envoyer « ${sujet.trim()} » à ${nbDestinataires} client${nbDestinataires > 1 ? 's' : ''} ?\n\nUn e-mail envoyé ne peut pas être rappelé.`)) return;
     setEnCours('envoi');
     try {
@@ -332,22 +303,34 @@ function Actualites({ etablissement, parametres, nbDestinataires, envoiPossible,
   }
 
   return (
-    <div style={s.deuxColonnes}>
-      <div style={{ ...st.carte, display: 'flex', flexDirection: 'column', gap: 16, minWidth: 0 }}>
+    <div className="bandeaux">
+      {/* Qui recevra le message. */}
+      <section className="bandeau">
+        <p style={{ margin: 0, fontSize: 'var(--t3)', lineHeight: 1.35 }}>
+          <b data-no-translate>{nbDestinataires}</b> <span>{nbDestinataires > 1 ? 'clients acceptent les e-mails' : 'client accepte les e-mails'}</span><span>, sur </span><span data-no-translate>{nbClients}</span>
+        </p>
+        <div className="spa-jauge" aria-hidden="true"><span style={{ width: `${nbClients ? Math.round((nbDestinataires / nbClients) * 100) : 0}%` }} /></div>
+        <p className="spa-note" style={{ marginTop: 6 }}>Pour ajouter un client, cochez « Le client accepte de recevoir nos e-mails » sur sa fiche, avec son accord.</p>
+      </section>
+      <section className="bandeau">
+      <div className="spa-deux">
+      <div className="spa-colonne-champs">
         <Champ label="Objet" htmlFor="news-sujet">
           <input id="news-sujet" style={st.champ} value={sujet} onChange={(e) => setSujet(e.target.value)} placeholder="Ex. Nouveau rituel d'automne, {prenom}" />
         </Champ>
-        <Champ label="Message" htmlFor="news-message" aide="Sautez une ligne entre deux paragraphes. Écrivez {prenom} pour le prénom de chaque client. Le lien pour se désinscrire est ajouté tout seul.">
+        <Champ label="Message" htmlFor="news-message" aide="Sautez une ligne entre deux paragraphes. {prenom} affiche le prénom du client. Le lien de désinscription est ajouté automatiquement.">
           <textarea id="news-message" style={{ ...st.zone, minHeight: 240 }} value={message} onChange={(e) => setMessage(e.target.value)} placeholder={'Bonjour {prenom},\n\n…'} />
         </Champ>
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
-          <button type="button" onClick={essai} disabled={!envoiPossible || Boolean(enCours)} style={{ ...st.secondaire, opacity: envoiPossible && !enCours ? 1 : 0.55 }}>
-            <Mail size={16} strokeWidth={1.8} aria-hidden="true" /> {enCours === 'essai' ? 'Envoi…' : "M'envoyer un essai"}
-          </button>
-          <button type="button" onClick={envoyer} disabled={!envoiPossible || Boolean(enCours) || !nbDestinataires} style={{ ...st.principal, opacity: envoiPossible && !enCours && nbDestinataires ? 1 : 0.55 }}>
-            <Send size={16} strokeWidth={1.8} aria-hidden="true" />
-            {enCours === 'envoi' ? 'Envoi en cours…' : `Envoyer à ${nbDestinataires} client${nbDestinataires > 1 ? 's' : ''}`}
-          </button>
+        <div className="spa-gestes-fin">
+          <Btn onClick={essai} disabled={!envoiPossible || Boolean(enCours)}>
+            <Mail size={17} strokeWidth={1.75} aria-hidden="true" /> <span>{enCours === 'essai' ? 'Envoi…' : 'Recevoir un essai'}</span>
+          </Btn>
+          <Btn variant="primary" onClick={envoyer} disabled={!envoiPossible || Boolean(enCours) || !nbDestinataires}>
+            <Send size={17} strokeWidth={1.75} aria-hidden="true" />
+            {enCours === 'envoi' ? <span>Envoi en cours…</span> : (
+              <span><span>Envoyer à</span> <span data-no-translate>{nbDestinataires}</span> <span>{nbDestinataires > 1 ? 'clients' : 'client'}</span></span>
+            )}
+          </Btn>
         </div>
       </div>
       <ApercuEmail
@@ -357,6 +340,8 @@ function Actualites({ etablissement, parametres, nbDestinataires, envoiPossible,
         message={message || 'Bonjour {prenom},\n\nVotre message apparaît ici, paragraphe par paragraphe.'}
         adresseEnvoi={adresseEnvoi}
       />
+      </div>
+      </section>
     </div>
   );
 }
@@ -392,7 +377,7 @@ function ApercuEmail({ etablissement, parametres, sujet, message, bon = null, ad
               {bon && (
                 <div style={e.bon}>
                   <div style={e.bonSur}>Bon cadeau</div>
-                  <div style={e.bonValeur}>{bon.valeur || 'Ce que le bon offre'}</div>
+                  <div style={e.bonValeur}>{bon.valeur || 'Valeur du bon'}</div>
                   <div style={e.bonCode}>{prefixeCode(nom)}-XXXX-XXXX</div>
                   <div style={{ fontSize: 11, color: '#8a8a8a', marginTop: 10 }}>Valable jusqu'au {validite}</div>
                 </div>
@@ -417,77 +402,55 @@ function Historique({ etablissementId, clients }) {
   const parId = useMemo(() => new Map(clients.map((c) => [c.id, c])), [clients]);
 
   if (campagnes.status === 'ready' && envois.status === 'ready' && !campagnes.rows.length && !envois.rows.length) {
-    return <EtatVide icone={History} titre="Rien d'envoyé pour l'instant" texte="Les e-mails partis (anniversaires, actualités, bons, essais) s'afficheront ici." />;
+    return <EtatVide titre="Aucun envoi" texte="Anniversaires, actualités, bons et essais." />;
   }
 
   return (
-    <div style={s.deuxColonnes}>
-      <div style={st.carte}>
-        <TitreSection>Actualités envoyées</TitreSection>
-        {campagnes.status === 'ready' && !campagnes.rows.length && <div style={{ fontSize: 14, color: 'var(--spa-ink2)' }}>Aucune pour l'instant.</div>}
-        <div style={{ display: 'flex', flexDirection: 'column' }}>
-          {campagnes.rows.map((c) => (
-            <div key={c.id} style={s.ligneHisto}>
-              <div style={{ fontWeight: 600 }}>{c.sujet}</div>
-              <div style={{ color: 'var(--spa-ink2)', fontSize: 13 }}>
-                {dateHeure(c.createdAt)}, {c.nbEnvoyes}/{c.nbDestinataires} envoyés{c.nbEchecs ? `, ${c.nbEchecs} en échec` : ''}
-              </div>
+    <div>
+      <GroupeListe titre="Actualités envoyées">
+        {campagnes.status === 'ready' && !campagnes.rows.length && <p>Aucune pour l'instant.</p>}
+        {campagnes.rows.map((c) => (
+          <div key={c.id} className="spa-ligne spa-ligne--sans-repere">
+            <span className="spa-ligne-corps">
+              <span className="spa-ligne-nom"><span>{c.sujet}</span></span>
+              <span className="spa-ligne-detail" data-no-translate>{dateHeure(c.createdAt)}</span>
+            </span>
+            <span className="spa-ligne-fin">
+              <Etat ton={c.nbEchecs ? 'danger' : 'success'}>
+                <span data-no-translate>{c.nbEnvoyes}</span><span> sur </span><span data-no-translate>{c.nbDestinataires}</span> <span>{c.nbEnvoyes > 1 ? 'envoyés' : 'envoyé'}</span>
+              </Etat>
+            </span>
+          </div>
+        ))}
+      </GroupeListe>
+      <GroupeListe titre="Derniers e-mails">
+        {envois.status === 'ready' && !envois.rows.length && <p>Aucun e-mail envoyé.</p>}
+        {envois.rows.map((en) => {
+          const c = en.clientId ? parId.get(en.clientId) : null;
+          const echec = en.statut === 'echec';
+          return (
+            <div key={en.id} className="spa-ligne spa-ligne--sans-repere">
+              <span className="spa-ligne-corps">
+                <span className="spa-ligne-nom"><span data-no-translate>{c ? nomClient(c) : en.email}</span></span>
+                <span className="spa-ligne-detail">
+                  <span>{TYPES_ENVOI[en.type] || en.type}</span><span>, </span><span data-no-translate>{dateHeure(en.createdAt)}</span>
+                  {echec && en.erreur && <span data-no-translate>{`, ${en.erreur}`}</span>}
+                </span>
+              </span>
+              <span className="spa-ligne-fin">
+                <Etat ton={echec ? 'danger' : en.statut === 'en_cours' ? 'info' : 'success'}>{echec ? 'Échec' : en.statut === 'en_cours' ? 'En cours' : 'Envoyé'}</Etat>
+              </span>
             </div>
-          ))}
-        </div>
-      </div>
-      <div style={st.carte}>
-        <TitreSection>Derniers e-mails</TitreSection>
-        {envois.status === 'ready' && !envois.rows.length && <div style={{ fontSize: 14, color: 'var(--spa-ink2)' }}>Aucun e-mail envoyé.</div>}
-        <div style={{ display: 'flex', flexDirection: 'column' }}>
-          {envois.rows.map((en) => {
-            const c = en.clientId ? parId.get(en.clientId) : null;
-            const echec = en.statut === 'echec';
-            return (
-              <div key={en.id} style={s.ligneHisto}>
-                <div style={{ display: 'flex', gap: 8, alignItems: 'center', minWidth: 0 }}>
-                  <span style={{ fontWeight: 600 }}>{TYPES_ENVOI[en.type] || en.type}</span>
-                  <span style={{ flex: '1 1 auto', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: 'var(--spa-ink2)' }} data-no-translate>
-                    {c ? nomClient(c) : en.email}
-                  </span>
-                  <Puce ton={echec ? 'sakura' : 'matcha'}>{echec ? 'Échec' : en.statut === 'en_cours' ? 'En cours' : 'Envoyé'}</Puce>
-                </div>
-                <div style={{ color: 'var(--spa-ink3)', fontSize: 12 }}>{dateHeure(en.createdAt)}{echec && en.erreur ? ` : ${en.erreur}` : ''}</div>
-              </div>
-            );
-          })}
-        </div>
-      </div>
+          );
+        })}
+      </GroupeListe>
     </div>
   );
 }
 
-const s = {
-  raccourci: {
-    display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', padding: '12px 16px', marginBottom: 16,
-    borderRadius: 'var(--spa-r)', borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--spa-line)', background: 'var(--spa-surface)',
-  },
-  audience: {
-    display: 'flex', alignItems: 'center', gap: 16, flexWrap: 'wrap',
-    padding: '16px 18px', borderRadius: 'var(--spa-r)', background: 'var(--spa-surface)',
-    border: '1px solid var(--spa-line)', boxShadow: 'var(--spa-shadow)',
-  },
-  audienceIcone: {
-    width: 46, height: 46, borderRadius: 23, flexShrink: 0, display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-    background: 'var(--spa-matcha-soft)', color: 'var(--spa-matcha)',
-  },
-  jauge: { height: 6, borderRadius: 3, background: 'var(--spa-sunken)', marginTop: 8, overflow: 'hidden', maxWidth: 420 },
-  jaugePlein: { display: 'block', height: '100%', borderRadius: 3, background: 'var(--spa-matcha)' },
-  deuxColonnes: {
-    display: 'grid', gap: 20, alignItems: 'start',
-    gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 340px), 1fr))',
-  },
-  ligneHisto: { padding: '10px 0', borderBottom: '1px solid var(--spa-line)', fontSize: 14, lineHeight: 1.45 },
-};
-
 // Couleurs de l'e-mail réel (gabarit spa-mailer), volontairement fixes.
 const e = {
-  cadre: { borderRadius: 'var(--spa-r)', overflow: 'hidden', border: '1px solid var(--spa-line)', boxShadow: 'var(--spa-shadow)' },
+  cadre: { borderRadius: 'var(--r)', overflow: 'hidden' },
   enveloppe: { padding: '12px 16px', background: '#ffffff', borderBottom: '1px solid #ece6dc' },
   fond: { background: '#f3efe9', padding: '20px 14px' },
   carte: { background: '#ffffff', borderRadius: 14, overflow: 'hidden', maxWidth: 480, margin: '0 auto' },

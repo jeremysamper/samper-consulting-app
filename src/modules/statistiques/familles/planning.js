@@ -35,13 +35,13 @@ export const famillePlanning = {
       id: 'planning.heures_prevues', libelle: 'Heures planifiées', unite: 'h', nature: 'flux',
       valeur: (p) => sauf(p, (x) => x.prevues),
       ventilations: [parPersonne('prevues')],
-      phrase: 'Durée des horaires prévus, pause déduite, service coupé compté en deux créneaux, comme les totaux de la grille.',
+      phrase: 'Durée des horaires prévus, pauses déduites.',
     },
     {
       id: 'planning.heures_pointees', libelle: 'Heures pointées', unite: 'h', nature: 'flux',
       valeur: (p) => sauf(p, (x) => x.pointees),
       ventilations: [parPersonne('pointees')],
-      phrase: 'Durée entre l\'arrivée et le départ pointés, pause déduite ; un horaire sans départ pointé ne compte pas.',
+      phrase: 'Durée entre l\'arrivée et le départ pointés, pause déduite. Sans départ pointé, rien n\'est compté.',
     },
     {
       id: 'planning.retards', libelle: 'Arrivées en retard', unite: 'nombre', nature: 'flux',
@@ -51,7 +51,7 @@ export const famillePlanning = {
     {
       id: 'planning.minutes_retard', libelle: 'Minutes de retard', unite: 'min', nature: 'flux',
       valeur: (p) => sauf(p, (x) => x.retards.minutes),
-      phrase: 'Somme des minutes de retard au-delà de la tolérance de cinq minutes.',
+      phrase: 'Minutes de retard au-delà de cinq minutes de tolérance.',
     },
     {
       id: 'planning.solde', libelle: 'Solde d\'heures selon le contrat', unite: 'h', nature: 'flux', reserve: 'direction',
@@ -60,13 +60,13 @@ export const famillePlanning = {
         id: 'personne', libelle: 'Par personne',
         parts: (p) => Object.entries(p.soldes || {}).map(([userId, v]) => ({ cle: userId, libelle: p.noms?.[userId] || 'Personne inconnue', donnee: true, valeur: v })),
       }],
-      phrase: 'Heures pointées, plus les heures prévues des horaires passés non pointés, moins les heures dues selon le contrat, absences créditées déduites ; n/a sans contrat sur la période. Réservé à la direction.',
+      phrase: 'Heures faites moins heures dues par le contrat. Sans pointage, les heures prévues comptent. n/a sans contrat.',
     },
     {
       id: 'planning.absences', libelle: 'Jours d\'absence', unite: 'jour', nature: 'flux',
       valeur: (p) => (p.absences ? Object.values(p.absences).reduce((s, n) => s + n, 0) : null),
       ventilations: [{ id: 'motif', libelle: 'Par motif', parts: (p) => Object.entries(p.absences || {}).map(([m, n]) => ({ cle: m, libelle: libelleMotif(m), valeur: n })) }],
-      phrase: 'Jours couverts par une absence saisie au planning, par personne et par jour, tous motifs.',
+      phrase: 'Jours d\'absence saisis au planning, tous motifs.',
     },
   ],
 };

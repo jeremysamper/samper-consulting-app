@@ -174,6 +174,11 @@ function messageErreurDevis(error) {
   return messageErreur(error);
 }
 
+function messageConvives(error) {
+  console.error('[useGroupes] erreur Supabase', error);
+  return 'Végétariens et enfants ne peuvent pas dépasser le nombre de convives.';
+}
+
 const plancherParDefaut = () =>
   isoDate(addDays(parseLocalDate(zurichToday()), -JOURS_PASSES_PAR_DEFAUT));
 
@@ -268,26 +273,41 @@ export function useGroupes(etablissementId) {
     };
 
     // `devis` : champs écrits par un devis accepté (champsDevisVersDB).
+    // `groupe.id` : la clé posée par une demande de groupe. Recommencer une
+    // création dont la réponse s'est perdue retrouve le groupe, sans en faire
+    // un deuxième.
     async function creer(groupe, devis = null) {
       const { data, error } = await supabase
         .from(TABLE)
-        .insert({ ...contenuVersDB(groupe), ...(devis ? champsDevisVersDB(devis) : {}), etablissement_id: etablissementId })
+        .insert({ ...(groupe.id ? { id: groupe.id } : {}), ...contenuVersDB(groupe), ...(devis ? champsDevisVersDB(devis) : {}), etablissement_id: etablissementId })
         .select()
         .single();
+      if (error && groupe.id && error.code === '23505') {
+        const deja = await supabase.from(TABLE).select('*').eq('id', groupe.id).maybeSingle();
+        if (deja.data) { remplacer(deja.data); return { data: mapGroupeFromDB(deja.data), error: null }; }
+      }
       if (error) return { data: null, error: devis ? messageErreurDevis(error) : messageErreur(error) };
       remplacer(data);
       return { data: mapGroupeFromDB(data), error: null };
     }
 
-    // `oublierMenuAjuste` : le menu change, le menu ajusté au devis part.
+    // `oublierMenuAjuste` : le menu change, le menu ajusté au devis part. Les
+    // enfants et les végétariens partent avec le nombre, quand ils sont fournis :
+    // la base les refuse dès qu'ils le dépassent, même le temps d'un envoi.
     async function modifier(id, groupe) {
       const { data, error } = await supabase
         .from(TABLE)
-        .update({ ...contenuVersDB(groupe), ...(groupe.oublierMenuAjuste ? { menu_personnalise: null } : {}) })
+        .update({
+          ...contenuVersDB(groupe),
+          ...('nbEnfants' in groupe ? { nb_enfants: entierOuNull(groupe.nbEnfants) } : {}),
+          ...('nbVegetariens' in groupe ? { nb_vegetariens: entierOuNull(groupe.nbVegetariens) } : {}),
+          ...(groupe.oublierMenuAjuste ? { menu_personnalise: null } : {}),
+          ...('annule' in groupe ? { annule: Boolean(groupe.annule) } : {}),
+        })
         .eq('id', id)
         .select()
         .single();
-      if (error) return { data: null, error: messageErreur(error) };
+      if (error) return { data: null, error: String(error.code) === '23514' && 'nbEnfants' in groupe ? messageConvives(error) : messageErreur(error) };
       remplacer(data);
       return { data: mapGroupeFromDB(data), error: null };
     }
@@ -309,6 +329,14 @@ export function useGroupes(etablissementId) {
       }
       remplacer(data);
       return { data: mapGroupeFromDB(data), error: null };
+    }
+
+    // Des groupes que la liste ne porte plus (un report d'il y a six mois), dans
+    // l'ordre demandé. Un groupe supprimé depuis manque à la liste.
+    async function relire(ids) {
+      const { data, error } = await supabase.from(TABLE).select('*').in('id', ids);
+      if (error) return { data: null, error: messageErreur(error) };
+      return { data: ids.map((id) => (data || []).find((r) => r.id === id)).filter(Boolean).map(mapGroupeFromDB), error: null };
     }
 
     async function annuler(id, annule = true) {
@@ -388,10 +416,7 @@ export function useGroupes(etablissementId) {
         .select()
         .single();
       if (error) {
-        if (String(error.code) === '23514') {
-          return { data: null, error: 'Végétariens et enfants ne peuvent pas dépasser le nombre de convives.' };
-        }
-        return { data: null, error: messageErreur(error) };
+        return { data: null, error: String(error.code) === '23514' ? messageConvives(error) : messageErreur(error) };
       }
       remplacer(data);
       return { data: mapGroupeFromDB(data), error: null };
@@ -417,7 +442,7 @@ export function useGroupes(etablissementId) {
       return { data: mapGroupeFromDB(data), error: null };
     }
 
-    return { creer, modifier, changerStatut, annuler, supprimer, enregistrerChoix, appliquerDevis, revenirAuModele };
+    return { creer, modifier, relire, changerStatut, annuler, supprimer, enregistrerChoix, appliquerDevis, revenirAuModele };
   }, [etablissementId]);
 
   // luDepuis : premier jour que la liste couvre vraiment. Un écran qui

@@ -260,7 +260,7 @@ export async function traiterDemande(resa, evenement) {
     };
   }
   const base = evenement === 'confirmation' ? `Réservation de ${resa.nom} confirmée.` : `Demande de ${resa.nom} refusée.`;
-  if (!resa.email && !resa.telephone) return { error: null, message: `${base} Ni e-mail ni téléphone laissé : le client ne peut pas être prévenu.`, ton: 'warning' };
+  if (!resa.email && !resa.telephone) return { error: null, message: `${base} Sans e-mail ni téléphone, le client ne peut pas être prévenu.`, ton: 'warning' };
   const { data } = await appelerMailer('resa_statut', {
     etablissementId: resa.etablissement_id, reservationId: resa.id, evenement,
   });
@@ -270,12 +270,12 @@ export async function traiterDemande(resa, evenement) {
     return { error: null, message: `${base} Le client a reçu un ${b.partis}.${panne}`, ton: panne ? 'warning' : 'success' };
   }
   if (!resa.email && data?.sms?.raison === 'sans_mobile') {
-    return { error: null, message: `${base} Pas de numéro de portable laissé : pensez à appeler le client.`, ton: 'warning' };
+    return { error: null, message: `${base} Aucun numéro de portable. Appelez le client.`, ton: 'warning' };
   }
   if (b.mailNonBranche || (!resa.email && !b.smsEnPanne)) {
-    return { error: null, message: `${base} L'envoi d'e-mails et de SMS n'est pas encore branché : pensez à prévenir le client.`, ton: 'warning' };
+    return { error: null, message: `${base} E-mails et SMS non reliés. Prévenez le client.`, ton: 'warning' };
   }
-  return { error: null, message: `${base} Le message au client n'a pas pu partir : pensez à le prévenir.`, ton: 'warning' };
+  return { error: null, message: `${base} Message non envoyé. Prévenez le client.`, ton: 'warning' };
 }
 
 // Confirmation d'une réservation saisie par l'équipe (téléphone, sur place) :

@@ -31,7 +31,7 @@ export const HEURE_SERVICE = { midi: '12:30', soir: '19:30' };
 
 export const FORMULES = [
   { v: 'offerte', label: 'Offerte aux mariés', detail: 'Les deux mariés goûtent le menu, rien à payer.' },
-  { v: 'maries_offerts', label: 'Mariés offerts, convives payants', detail: 'Les mariés ne paient pas. Chaque personne en plus paie son couvert.' },
+  { v: 'maries_offerts', label: 'Mariés offerts, convives payants', detail: 'Les autres personnes paient leur couvert.' },
   { v: 'payante', label: 'Payante pour tous', detail: 'Chaque couvert se paie, mariés compris.' },
 ];
 

@@ -164,16 +164,16 @@ export function renderDossierControle(doc, d, options = {}) {
     // ─── Actions correctives ───
     section('actions', 'Actions correctives');
     if (!r.actions.length) {
-      paragraphe('Aucun relevé hors plage sur la période : aucune action corrective n\'était à faire.');
+      paragraphe('Aucun relevé hors plage sur la période.');
     } else {
-      paragraphe('Chaque relevé hors plage, avec ce que l\'équipe a noté avoir fait. « Aucune action notée » : rien n\'a été écrit dans l\'app au moment du relevé.');
+      paragraphe('Relevés hors plage et actions notées par l\'équipe.');
       tableau([
         { label: 'Date', x: x(2.5), w: 17, valeur: l => l.date },
         { label: 'Heure', x: x(21), w: 10, valeur: l => l.heure },
         { label: 'Appareil', x: x(32), w: 34, valeur: l => l.zone },
         { label: 'Valeur', x: x(67), w: 17, align: 'right', role: 'voice', taille: BRAND.size.amount, valeur: l => l.valeur, couleur: () => PDF.alert },
         { label: 'Résultat', x: x(88), w: 24, role: 'label', taille: BRAND.size.note, valeur: l => l.resultat, couleur: () => PDF.alert },
-        { label: 'Ce qui a été fait', x: x(114), w: reste(114), valeur: l => l.fait || 'Aucune action notée', couleur: l => (l.fait ? PDF.ink : PDF.alert) },
+        { label: 'Action corrective', x: x(114), w: reste(114), valeur: l => l.fait || 'Aucune action notée', couleur: l => (l.fait ? PDF.ink : PDF.alert) },
       ], r.actions);
     }
   }
@@ -209,7 +209,7 @@ export function renderDossierControle(doc, d, options = {}) {
     if (!c.signales.length) {
       paragraphe('Aucun problème signalé lors des contrôles de la période.');
     } else {
-      paragraphe('Les contrôles où l\'équipe a signalé un problème, avec sa note.');
+      paragraphe('Contrôles avec un problème signalé et la note de l\'équipe.');
       tableau([
         { label: 'Date', x: x(2.5), w: 17, valeur: l => l.date },
         { label: 'Heure', x: x(21), w: 10, valeur: l => l.heure },
@@ -223,7 +223,7 @@ export function renderDossierControle(doc, d, options = {}) {
   // ─── Traçabilité ───
   if (d.tracabilite.length) {
     section('tracabilite', 'Traçabilité des produits reçus');
-    paragraphe('Les photos des étiquettes des produits reçus ou ouverts, prises dans l\'app. Les photos elles-mêmes se montrent dans l\'app, module HACCP.');
+    paragraphe('Étiquettes photographiées à la réception ou à l\'ouverture des produits. Les photos sont dans l\'app, module HACCP.');
     tableau([
       { label: 'Date', x: x(2.5), w: 17, valeur: l => l.date },
       { label: 'Produit', x: x(21), w: 60, valeur: l => l.produit },
@@ -236,7 +236,7 @@ export function renderDossierControle(doc, d, options = {}) {
   if (d.dlc.lignes.length) {
     const dd = d.dlc.dureeDefaut || {};
     section('dlc', 'Étiquettes DLC : durées de vie');
-    paragraphe('Les durées de vie saisies dans l\'app. L\'app s\'en sert pour calculer la date limite imprimée sur chaque étiquette. Elle ne garde pas la liste des étiquettes imprimées. Un tiret : la préparation n\'est pas surgelée.');
+    paragraphe('Durées utilisées pour la date limite de chaque étiquette. Un tiret : la préparation n\'est pas surgelée.');
     if (d.dlc.parDefaut > 0) {
       const n = d.dlc.parDefaut;
       paragraphe(`${n} autre${n > 1 ? 's' : ''} fiche${n > 1 ? 's' : ''} n'${n > 1 ? 'ont' : 'a'} pas de durée saisie : l'app y applique ${jours(dd.frais)} au frais et ${jours(dd.decongele)} après décongélation.`);
@@ -252,7 +252,7 @@ export function renderDossierControle(doc, d, options = {}) {
 
   // ─── À fournir par l'établissement ───
   section('a_fournir', 'À fournir par l\'établissement');
-  paragraphe('L\'app ne contient pas les documents suivants. Joignez-les à ce dossier ou montrez-les à l\'inspecteur.');
+  paragraphe('Documents à joindre à ce dossier ou à montrer à l\'inspecteur.');
   y += 2;
   d.aFournir.forEach((item) => {
     police('data', BRAND.size.body, PDF.ink);
@@ -309,7 +309,7 @@ export function renderDossierControle(doc, d, options = {}) {
   });
   y += 6;
   police('data', BRAND.size.note, PDF.stone);
-  doc.splitTextToSize(texte('Ce dossier reprend les enregistrements faits dans l\'app pour cet établissement sur la période. Il ne contient que ce qui y a été saisi. La dernière rubrique liste ce que l\'établissement doit fournir à côté.'), contentW).forEach((l) => {
+  doc.splitTextToSize(texte('Ce dossier contient les enregistrements saisis dans l\'app sur la période. La dernière rubrique liste les documents à fournir en plus.'), contentW).forEach((l) => {
     doc.text(l, M, y);
     y += LIGNE_H;
   });

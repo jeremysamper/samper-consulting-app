@@ -1,4 +1,7 @@
 import { useMemo, useState } from 'react';
+import { Btn } from '../../components/ui/index.jsx';
+import { fen, st as stF } from '../../components/ui/Fenetres.jsx';
+import Portail from '../../components/ui/Portail.jsx';
 import { makeSearchMatcher } from '../../utils/searchText.js';
 import {
   labelRegime, libelleFenetre, ligneServieLe, metaSaison, saisonDeDate,
@@ -52,8 +55,10 @@ export default function EmpruntPlat({
     });
   }
 
+  // La page est un conteneur de requêtes : une fenêtre fixe s'y calerait sur la
+  // page, pas sur l'écran. Elle se rend au bout du document.
   return (
-    <div
+    <Portail><div
       className="modal-full-overlay"
       style={{
         position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.45)',
@@ -66,22 +71,22 @@ export default function EmpruntPlat({
         className="modal-full"
         style={{
           background: 'var(--surface)', width: 620, maxWidth: '100%', maxHeight: '90vh',
-          borderRadius: 14, display: 'flex', flexDirection: 'column',
-          boxShadow: '0 20px 60px rgba(0,0,0,0.2)', overflow: 'hidden',
+          borderRadius: 'var(--r-xl)', display: 'flex', flexDirection: 'column',
+          boxShadow: 'var(--sh-lg)', overflow: 'hidden',
         }}
         onClick={(e) => e.stopPropagation()}
       >
-        <div style={st.entete}>
+        <div style={fen.entete}>
           <div style={{ minWidth: 0 }}>
-            <div style={st.titre}>Prendre dans un autre menu</div>
-            <div style={st.sousTitre}>
+            <div style={fen.titre}>Prendre dans un autre menu</div>
+            <div style={fen.sousTitre}>
               {plurielSection(section)}, servis {saison ? `en ${metaSaison(saison).label.toLowerCase()}` : ''} à la date du groupe
             </div>
           </div>
-          <button type="button" onClick={onClose} aria-label="Fermer" className="ui-fermer" style={st.fermer}>×</button>
+          <button type="button" onClick={onClose} aria-label="Fermer" className="ui-fermer" style={fen.fermer}>×</button>
         </div>
 
-        <div style={st.corps}>
+        <div style={fen.corps}>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
             <input
               type="search" value={recherche} onChange={(e) => setRecherche(e.target.value)}
@@ -103,7 +108,7 @@ export default function EmpruntPlat({
                   {b.menu.nom ? `, ${b.menu.nom}` : ''}
                   {voirPrix && b.menu.prixPax != null ? `, ${b.menu.prixPax} CHF` : ''}
                 </div>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                <div style={{ display: 'flex', flexDirection: 'column' }}>
                   {b.lignes.map((l) => {
                     const actif = choisi?.ligne.id === l.id && choisi?.menu.id === b.menu.id;
                     const details = [
@@ -115,9 +120,9 @@ export default function EmpruntPlat({
                       <button
                         key={l.id} type="button" aria-pressed={actif}
                         onClick={() => setChoisi({ menu: b.menu, ligne: l })}
-                        style={{ ...st.option, ...(actif ? st.optionActive : null) }}
+                        style={st.option}
                       >
-                        <span style={{ display: 'block', fontFamily: 'var(--font-serif)', fontSize: 14, lineHeight: 1.35 }}>{l.libelle}</span>
+                        <span style={actif ? st.optionChoisie : undefined}>{l.libelle}</span>
                         {details && <span style={st.detail}>{details}</span>}
                       </button>
                     );
@@ -128,9 +133,9 @@ export default function EmpruntPlat({
           </div>
         </div>
 
-        <div style={st.pied}>
+        <div style={fen.pied}>
           {choisi && (
-            <div style={{ flex: '1 1 100%', fontSize: 13, color: 'var(--text2)' }}>
+            <div style={{ flex: '1 1 100%', fontSize: 'var(--t2)', color: 'var(--text2)' }}>
               Retenu : <span style={{ color: 'var(--text)' }}>{choisi.ligne.libelle}</span>
             </div>
           )}
@@ -145,62 +150,28 @@ export default function EmpruntPlat({
               />
             </label>
           ) : (
-            <div style={{ flex: '1 1 220px', fontSize: 12, color: 'var(--text2)' }}>
+            <div style={{ flex: '1 1 220px', fontSize: 'var(--t2)', color: 'var(--text2)' }}>
               Le supplément éventuel se règle avec le patron.
             </div>
           )}
-          <button type="button" onClick={onClose} style={st.bouton}>Annuler</button>
-          <button
-            type="button" onClick={valider} disabled={!choisi}
-            style={{ ...st.bouton, ...st.boutonPrincipal, opacity: choisi ? 1 : 0.5 }}
-          >
-            Ajouter ce plat
-          </button>
+          <Btn onClick={onClose}>Annuler</Btn>
+          <Btn variant="primary" onClick={valider} disabled={!choisi}>Ajouter ce plat</Btn>
         </div>
       </div>
-    </div>
+    </div></Portail>
   );
 }
-
 const st = {
-  entete: {
-    display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12,
-    padding: '14px 20px', borderBottom: '1px solid var(--border)', flexShrink: 0,
-  },
-  titre: { fontWeight: 700, fontSize: 16, fontFamily: 'var(--font-serif)', color: 'var(--text)' },
-  sousTitre: { fontSize: 12, color: 'var(--text2)', marginTop: 3 },
-  fermer: {
-    background: 'none', border: 'none', fontSize: 22, cursor: 'pointer', flexShrink: 0,
-    color: 'var(--text2)', padding: 4, lineHeight: 1, minWidth: 44,
-  },
-  corps: { flex: '1 1 auto', minHeight: 0, overflowY: 'auto', padding: '14px 20px' },
-  pied: {
-    display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10, flexShrink: 0,
-    padding: '12px 20px', borderTop: '1px solid var(--border)',
-  },
-  champ: {
-    width: '100%', padding: '9px 12px', boxSizing: 'border-box',
-    border: '1px solid var(--border)', borderRadius: 8,
-    background: 'var(--bg)', color: 'var(--text)', fontFamily: 'var(--font)', fontSize: 14,
-  },
-  bascule: { display: 'flex', alignItems: 'center', gap: 10, minHeight: 44, fontSize: 13, color: 'var(--text)', cursor: 'pointer' },
+  champ: stF.champ,
+  bascule: { display: 'flex', alignItems: 'center', gap: 10, minHeight: 44, fontSize: 'var(--t2)', color: 'var(--text)', cursor: 'pointer' },
   case: { width: 20, height: 20, flexShrink: 0, accentColor: 'var(--accent)' },
-  menuTitre: { fontSize: 12, fontWeight: 700, color: 'var(--text2)', margin: '6px 0 6px' },
-  // Base en borderWidth / borderStyle / borderColor : l'état actif surcharge
-  // borderColor.
+  menuTitre: { fontSize: 'var(--t2)', fontWeight: 'var(--g2)', color: 'var(--text2)', margin: '8px 0 2px' },
   option: {
-    display: 'block', width: '100%', textAlign: 'left', cursor: 'pointer', minHeight: 44,
-    padding: '9px 12px', borderRadius: 8, fontFamily: 'var(--font)', color: 'var(--text)',
-    background: 'var(--bg)', borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--border)',
+    display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'flex-start', width: '100%', minHeight: 44, padding: '7px 0', cursor: 'pointer', textAlign: 'left',
+    background: 'transparent', borderWidth: 0, borderRadius: 0, color: 'var(--text)', fontFamily: 'var(--font)', fontSize: 'var(--t2)', fontWeight: 'var(--g3)', lineHeight: 1.35,
   },
-  optionActive: { borderColor: 'var(--accent)', background: 'var(--accent-light)' },
-  detail: { display: 'block', fontSize: 12, color: 'var(--text2)', marginTop: 2 },
-  vide: { fontSize: 13, color: 'var(--text2)', fontStyle: 'italic' },
-  supplement: { display: 'flex', alignItems: 'center', gap: 10, fontSize: 13, color: 'var(--text2)' },
-  bouton: {
-    minHeight: 44, padding: '9px 14px', borderRadius: 8, cursor: 'pointer',
-    fontSize: 13, fontWeight: 500, fontFamily: 'var(--font)',
-    background: 'var(--surface)', color: 'var(--text)', border: '1px solid var(--border)',
-  },
-  boutonPrincipal: { background: 'var(--accent)', color: 'var(--on-accent)', border: '1px solid var(--accent)' },
+  optionChoisie: { boxShadow: 'inset 0 -3px 0 var(--accent-encre)', paddingBottom: 4 },
+  detail: { display: 'block', fontSize: 'var(--t1)', fontWeight: 'var(--g1)', color: 'var(--text2)', marginTop: 2 },
+  vide: { fontSize: 'var(--t2)', color: 'var(--text2)' },
+  supplement: { display: 'flex', alignItems: 'center', gap: 10, fontSize: 'var(--t2)', color: 'var(--text2)' },
 };

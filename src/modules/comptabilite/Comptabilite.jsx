@@ -36,7 +36,7 @@ import { idsFacturesAVerifier, ventesComparables } from './syntheseCompta.js';
 import { Chf, pluriel, st as ui } from './comptaUi.jsx';
 import { useReglagesMaison } from '../../hooks/useReglagesMaison.js';
 import {
-  TYPES_PERIODE, libellePeriode, periodeAnnee, periodeComparable, periodeCourante, periodeMois, periodePrecedente, periodeSuivante,
+  TYPES_PERIODE, libelleComparaison, libellePeriode, periodeAnnee, periodeComparable, periodeCourante, periodeMois, periodePrecedente, periodeSuivante,
   periodeTrimestre, periodesInventaire,
 } from './periodesCompta.js';
 
@@ -51,7 +51,7 @@ import {
 // chiffres (écart personnel) voit un seul écran d'explication et aucune
 // lecture n'est lancée : la RLS rendrait des listes vides, qui mentiraient.
 //
-// Écrans (socle des parcours) : accueil (période, quatre cartes, ce qui
+// Écrans (socle des parcours) : accueil (période, rangée de couleur, ce qui
 // manque, tuiles), Vue d'ensemble, Chiffre du jour, Ventes, Achats, Charges
 // fixes, Personnel (consultant et patron), Marges, puis TVA, Banque et
 // Trésorerie (droit « Régler les factures »), et la fenêtre « Exporter pour
@@ -71,9 +71,9 @@ export default function Comptabilite({ user, etablissement, setPage }) {
   const peutRegler = peutReglerFactures(user?.role);
   if (!direction && !peutRegler) {
     return (
-      <section className="compta" style={ui.page} data-compta-sans-droit="">
-        <p style={ui.texte}>
-          Ces chiffres sont réservés à la direction et aux personnes qui règlent les factures. Demandez à votre consultant le droit « Régler les factures ».
+      <section className="compta" data-compta-sans-droit="">
+        <p className="phrase">
+          Accès réservé à la direction et au droit « Régler les factures ».
         </p>
       </section>
     );
@@ -161,7 +161,7 @@ function ModuleCompta({ user, etablissement, setPage, direction, peutEcrire }) {
     if (e) setEcran(e);
   };
   const ouvrirAchats = () => (typeof setPage === 'function' ? setPage('achats') : navigateToPage('achats'));
-  // « Je règle les factures » de l'échéancier : Factures & achats s'ouvre sur cet écran.
+  // « Régler les factures » de l'échéancier : Factures & achats s'ouvre sur cet écran.
   const ouvrirReglement = () => { writeLegacyStorage('sc_achats_ecran', 'reglement'); ouvrirAchats(); };
   const decompteTva = data.tva.decomptes[data.tva.defaut];
   const ouvrirExport = (choix = 'periode', tva = decompteTva.periode) => setFenetre({ type: 'export', choix, tva });
@@ -196,7 +196,7 @@ function ModuleCompta({ user, etablissement, setPage, direction, peutEcrire }) {
     ouvrir(m.ecran);
   };
 
-  // Lot 5 : « Pour la fiduciaire » de l'accueil, en une touche : le classeur
+  // Lot 5 : « Export fiduciaire » de l'accueil, en une touche : le classeur
   // Excel de la période affichée, celui que donnerait la fenêtre d'export.
   const pretExport = Boolean(periode) && etatDe(
     etats.ventes, etats.achats,
@@ -225,6 +225,7 @@ function ModuleCompta({ user, etablissement, setPage, direction, peutEcrire }) {
       type={type}
       onType={choisirType}
       libelle={libelle}
+      comparaison={comparaison && data.precedente && type !== 'inventaire' ? libelleComparaison(comparaison) : null}
       peutPrecedent={!!precedente}
       peutSuivant={!!suivante}
       onPrecedent={() => precedente && setAncre(precedente.debut)}
@@ -315,9 +316,9 @@ function ModuleCompta({ user, etablissement, setPage, direction, peutEcrire }) {
             ? <><span>{libelle}</span> : <span>{s.matiere.factures}</span> <span>{pluriel(s.matiere.factures, 'facture,', 'factures,')}</span> <Chf v={s.matiere.achatsHt} /> <span>hors TVA</span></>
             : null}
           onRetour={retourAccueil}
-          actions={peutOuvrirAchats ? <Btn variant="primary" onClick={ouvrirAchats} style={ui.primaire}>Ouvrir Factures & achats</Btn> : null}
+          actions={peutOuvrirAchats ? <Btn variant="primary" onClick={ouvrirAchats}>Ouvrir Factures & achats</Btn> : null}
         >
-          <EcranAchats s={s} etat={etats.achats} />
+          <EcranAchats s={s} etat={etats.achats} onManque={ouvrirManque} onAchats={peutOuvrirAchats ? ouvrirAchats : null} />
         </EcranTache>
       )}
 
@@ -384,8 +385,8 @@ function ModuleCompta({ user, etablissement, setPage, direction, peutEcrire }) {
       )}
 
       {ecran === 'tresorerie' && peutEcrire && (
-        <EcranTache titre="Trésorerie" etat="Les 8 prochaines semaines" onRetour={retourAccueil}>
-          {etats.achats === 'loading' ? <p style={ui.remarque}>Chargement…</p> : (
+        <EcranTache titre="Trésorerie" etat="8 prochaines semaines" onRetour={retourAccueil}>
+          {etats.achats === 'loading' ? <p className="phrase">Chargement…</p> : (
             <EcranTresorerie
               docs={data.docs}
               charges={data.charges.status === 'ready' ? data.charges.lignes : null}
@@ -402,7 +403,6 @@ function ModuleCompta({ user, etablissement, setPage, direction, peutEcrire }) {
           )}
         </EcranTache>
       )}
-
 
       {fenetre?.type === 'export' && peutEcrire && (
         <FenetreExportCompta

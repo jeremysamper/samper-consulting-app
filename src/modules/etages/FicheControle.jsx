@@ -3,8 +3,7 @@ import { Camera } from 'lucide-react';
 import { BoutonActions, Fenetre, st } from '../../components/ui/Fenetres.jsx';
 import { notify } from '../../components/toast/index.js';
 import { dbService } from '../../services/dbService.js';
-import { Puce } from '../dashboard/tableauUi.jsx';
-import { Champ, Vide, h } from '../hebergement/hotelUi.jsx';
+import { Champ, Puce, Vide, h } from '../hebergement/hotelUi.jsx';
 import {
   dateHeureZurich, deposerPhotoControle, derogerControle, gesteControle, lienPhotoControle, nomPersonne, retirerPhotoControle,
   useJournalControle, validerControle,
@@ -51,7 +50,7 @@ const MESSAGES = {
 };
 // Après ces gestes, la fiche se ferme : le contrôle est parti ou terminé.
 const FERMER_APRES = ['soumettre', 'conforme', 'non_conforme', 'annuler', 'deroger'];
-const TITRES_MOTIF = { bloquer: 'Pourquoi le mettre en attente ?', annuler: 'Pourquoi annuler ce contrôle ?', deroger: 'Pourquoi déroger ?' };
+const TITRES_MOTIF = { bloquer: 'Motif de l\'attente', annuler: 'Motif de l\'annulation', deroger: 'Motif de la dérogation' };
 const AIDES_MOTIF = {
   bloquer: 'Le motif est écrit au journal du contrôle.',
   annuler: 'Le motif est écrit au journal du contrôle.',
@@ -203,7 +202,7 @@ export default function FicheControle({ controle: c, chambre, etabId, user, gere
 
   const pied = motifPour ? (
     <>
-      <button type="button" style={st.secondaire} onClick={() => setMotifPour(null)} disabled={occupe}>Retour</button>
+      <button type="button" style={{ ...st.secondaire, marginRight: 'auto' }} onClick={() => setMotifPour(null)} disabled={occupe}>Revenir</button>
       <button type="button" style={st.primaire} onClick={() => { const m = motif.trim(); if (!m) { notify('Un motif est demandé.', 'warning'); return; } faireGeste(motifPour, m); }} disabled={occupe}>
         {LIBELLES_GESTES_CONTROLE[motifPour]}
       </button>
@@ -214,10 +213,10 @@ export default function FicheControle({ controle: c, chambre, etabId, user, gere
         <BoutonActions
           id={`controle-gestes-${c.id}`}
           label="Gérer"
-          style={st.secondaire}
+          style={{ ...st.secondaire, marginRight: 'auto' }}
           disabled={occupe}
           titre={<span data-no-translate>{c.titre}</span>}
-          sections={[{ titre: 'Le contrôle', items: gestes.map((g) => ({ titre: LIBELLES_GESTES_CONTROLE[g], onClick: () => faireGeste(g), danger: g === 'annuler' })) }]}
+          sections={[{ titre: 'Contrôle', items: gestes.map((g) => ({ titre: LIBELLES_GESTES_CONTROLE[g], onClick: () => faireGeste(g), danger: g === 'annuler' })) }]}
         />
       )}
       {decisions.includes('non_conforme') && (
@@ -240,7 +239,7 @@ export default function FicheControle({ controle: c, chambre, etabId, user, gere
       largeur={640}
       pied={pied}
     >
-      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }} data-controle={c.id} data-statut={c.statut}>
+      <div style={{ display: 'flex', gap: '4px 16px', flexWrap: 'wrap', alignItems: 'center' }} data-controle={c.id} data-statut={c.statut}>
         <Puce ton={tonStatut(c.statut)}>{libelleStatut(c.statut)}</Puce>
         {bloquant && <Puce ton="warning">Bloque la chambre</Puce>}
         {c.doubleValidation && <Puce ton="info">Double validation</Puce>}
@@ -325,7 +324,7 @@ export default function FicheControle({ controle: c, chambre, etabId, user, gere
               <textarea
                 data-saisie-libre="" style={{ ...h.saisie, minHeight: 64 }} value={note} maxLength={1000} disabled={!remplir && !decisions.length}
                 onChange={(ev) => setNote(ev.target.value)} onBlur={() => enregistrerTexte('commentaire', note, c.commentaire)}
-                placeholder="Ce qui a été vu, ce qui n'est pas conforme"
+                placeholder="Constat"
               />
             </Champ>
             {(remplir || c.actionCorrective) && (
@@ -333,7 +332,7 @@ export default function FicheControle({ controle: c, chambre, etabId, user, gere
                 <textarea
                   data-saisie-libre="" style={{ ...h.saisie, minHeight: 48 }} value={actionCorrective} maxLength={1000} disabled={!remplir}
                   onChange={(ev) => setActionCorrective(ev.target.value)} onBlur={() => enregistrerTexte('action_corrective', actionCorrective, c.actionCorrective)}
-                  placeholder="Ce qui a été fait ou reste à faire"
+                  placeholder="Action faite ou à faire"
                 />
               </Champ>
             )}
@@ -361,13 +360,13 @@ export default function FicheControle({ controle: c, chambre, etabId, user, gere
 
           {manques.length > 0 && (
             <div style={f.manques} role="note">
-              <span style={{ fontWeight: 'var(--g2)' }}>{decisionPrincipale === 'soumettre' ? 'Avant de l\'envoyer :' : 'Avant de le dire conforme :'}</span>
+              <span style={{ fontWeight: 'var(--g2)' }}>{decisionPrincipale === 'soumettre' ? 'À compléter avant l\'envoi :' : 'À compléter avant de valider :'}</span>
               {manques.map((m) => <span key={m}>{m}</span>)}
             </div>
           )}
           {c.statut === 'a_valider' && !decisions.length && (
             <div style={h.detail}>{c.doubleValidation && userId && c.executants.includes(userId)
-              ? 'Vous avez fait ce contrôle : une autre personne le valide.'
+              ? 'À valider par une autre personne.'
               : 'Ce contrôle attend sa validation.'}</div>
           )}
 
@@ -485,20 +484,20 @@ export function NouveauControle({ chambre, etabId, equipe = [], peutDesignerVali
         <Champ label="Confié à">
           <select style={h.saisie} value={assignee} onChange={(ev) => setAssignee(ev.target.value)}>
             <option value="">Personne en particulier</option>
-            {equipe.map((p) => <option key={p.id} value={p.id}>{p.nom}</option>)}
+            {equipe.map((p) => <option data-no-translate="" key={p.id} value={p.id}>{p.nom}</option>)}
           </select>
         </Champ>
         {peutDesignerValideur && (
           <Champ label="Validé par">
             <select style={h.saisie} value={valideur} onChange={(ev) => setValideur(ev.target.value)}>
-              <option value="">Qui a le droit Inspecter</option>
-              {equipe.map((p) => <option key={p.id} value={p.id}>{p.nom}</option>)}
+              <option value="">Toute personne autorisée</option>
+              {equipe.map((p) => <option data-no-translate="" key={p.id} value={p.id}>{p.nom}</option>)}
             </select>
           </Champ>
         )}
       </div>
       <div style={st.options}>
-        {option(bloque, setBloque, 'Bloque la chambre', "La chambre n'est pas prête tant que le contrôle n'est pas conforme.")}
+        {option(bloque, setBloque, 'Bloque la chambre', "Chambre prête seulement si le contrôle est conforme.")}
         {option(doubleValidation, setDoubleValidation, 'Double validation', 'Une personne remplit et envoie, une autre valide.')}
         {option(photo, setPhoto, 'Photo demandée', 'Le contrôle ne se valide pas sans photo.')}
       </div>

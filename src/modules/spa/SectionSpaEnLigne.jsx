@@ -1,15 +1,13 @@
 import { useMemo, useState } from 'react';
 import ReglagesEnLigne from './ReglagesEnLigne.jsx';
 import { mapReservation, mapSeance, mapSoin, plancherReservations, useSpaTable } from './spaData.js';
-import { st } from './spaUi.jsx';
-import './spa.css';
+import { Encart } from './spaUi.jsx';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Section « Spa, réservation en ligne » de la page des réglages : monte
 // ReglagesEnLigne tel quel et lui lit ce que Spa.jsx lui passait, par les
 // mêmes lectures (carte des soins ; praticiens déduits des rendez-vous et des
-// séances). La classe .spa donne ses couleurs à l'écran, le fond reste celui
-// de la page (comme la boîte d'envoi dans les réglages de Réservations).
+// séances).
 // ─────────────────────────────────────────────────────────────────────────────
 
 export default function SectionSpaEnLigne({ etablissement }) {
@@ -28,9 +26,9 @@ export default function SectionSpaEnLigne({ etablissement }) {
   if (!etabId) return null;
   const absent = [soins, reservations].some((t) => t.status === 'absent');
   return (
-    <div className="spa" style={{ background: 'transparent' }}>
+    <div>
       {absent ? (
-        <div style={st.encartAttention}>Le module Spa n'est pas encore activé pour cet établissement.</div>
+        <Encart ton="alerte">Le module Spa n'est pas encore activé pour cet établissement.</Encart>
       ) : (
         <ReglagesEnLigne
           etablissement={etablissement}

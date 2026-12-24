@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { notify } from '../../components/toast/index.js';
+import { Btn } from '../../components/ui/index.jsx';
 import { useResumeRefresh } from '../../hooks/useResumeRefresh.js';
 import { formatDateLongue } from '../../utils/dateHelpers.js';
 import { listerDemandes, traiterDemande } from './reservationEnLigne.js';
@@ -31,7 +32,7 @@ export default function DemandesEnLigne({ etablissementId, refreshKey, onTraitee
   useResumeRefresh(charger);
 
   async function traiter(resa, evenement) {
-    if (evenement === 'refus' && !window.confirm(`Refuser la demande de ${resa.nom} (${resa.nb_couverts} pers.) du ${formatDateLongue(resa.date_service).toLowerCase()} ?`)) return;
+    if (evenement === 'refus' && !window.confirm(`Refuser la demande de ${resa.nom} (${resa.nb_couverts} ${resa.nb_couverts > 1 ? 'personnes' : 'personne'}) du ${formatDateLongue(resa.date_service).toLowerCase()} ?`)) return;
     setEnCours(resa.id);
     const res = await traiterDemande(resa, evenement);
     setEnCours(null);
@@ -44,31 +45,20 @@ export default function DemandesEnLigne({ etablissementId, refreshKey, onTraitee
   if (!demandes.length) return null;
 
   return (
-    <section
-      aria-label="Demandes en ligne à confirmer"
-      data-cadre=""
-      style={{
-        marginTop: 14, padding: '16px 20px', borderRadius: 'var(--r-lg)',
-        background: 'var(--zone)', boxShadow: 'inset 0 0 0 1px var(--rule-soft), var(--sh)',
-        ...style,
-      }}
-    >
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 'var(--t2)', fontWeight: 'var(--g3)', color: 'var(--warning-text)', marginBottom: 8 }}>
-        <span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: '50%', background: 'var(--warning-strong)', flexShrink: 0 }} />
+    <section aria-label="Demandes en ligne à confirmer" style={{ marginTop: 18, minWidth: 0, ...style }}>
+      <h2 style={{ display: 'flex', alignItems: 'center', gap: 10, margin: '0 0 12px', fontSize: 'var(--t4)', fontWeight: 'var(--g2)', color: 'var(--text)' }}>
+        <span aria-hidden="true" style={{ width: 9, height: 9, borderRadius: '50%', background: 'var(--warning-strong)', flexShrink: 0 }} />
         {demandes.length === 1 ? '1 demande en ligne à confirmer' : `${demandes.length} demandes en ligne à confirmer`}
-      </div>
-      <div style={{ display: 'flex', flexDirection: 'column' }}>
+      </h2>
+      <div className="grille">
         {demandes.map((r) => (
           <div
             key={r.id}
-            style={{
-              display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap',
-              padding: '12px 0', borderTop: '1px solid var(--rule-soft)',
-            }}
+            style={{ display: 'flex', flexDirection: 'column', gap: 6 }}
           >
-            <div style={{ flex: '1 1 220px', minWidth: 0 }}>
-              <div style={{ fontSize: 'var(--t2)', fontWeight: 'var(--g3)', color: 'var(--text)' }}>
-                <span data-no-translate>{r.nom}</span> <span style={{ fontWeight: 'var(--g2)', color: 'var(--text2)' }}>({r.nb_couverts} pers.)</span>
+            <div style={{ minWidth: 0 }}>
+              <div style={{ fontSize: 'var(--t3)', fontWeight: 'var(--g3)', color: 'var(--text)' }}>
+                <span data-no-translate>{r.nom}</span> <span style={{ fontWeight: 'var(--g1)', color: 'var(--text2)' }}>{`(${r.nb_couverts} ${r.nb_couverts > 1 ? 'personnes' : 'personne'})`}</span>
               </div>
               <button
                 type="button"
@@ -77,13 +67,14 @@ export default function DemandesEnLigne({ etablissementId, refreshKey, onTraitee
                 style={{
                   display: 'flex', alignItems: 'center', minHeight: 24,
                   padding: 0, border: 'none', background: 'none', cursor: 'pointer', textAlign: 'left',
-                  fontSize: 'var(--t1)', color: 'var(--lien)', fontFamily: 'var(--font)', fontWeight: 'var(--g2)',
+                  fontSize: 'var(--t2)', color: 'var(--lien)', fontFamily: 'var(--font)', fontWeight: 'var(--g2)',
                 }}
               >
                 {formatDateLongue(r.date_service)}, {SERVICES[r.service] || r.service} {(r.heure_arrivee || '').slice(0, 5)}
               </button>
+              {/* La page publique écrit une réponse par ligne : les lignes sont gardées. */}
               {r.notes_libres && (
-                <div style={{ fontSize: 'var(--t1)', color: 'var(--text2)', marginTop: 2, overflowWrap: 'anywhere' }} data-no-translate>{r.notes_libres}</div>
+                <div style={{ fontSize: 'var(--t2)', lineHeight: 1.45, color: 'var(--text2)', marginTop: 2, overflowWrap: 'anywhere', whiteSpace: 'pre-line' }} data-no-translate>{r.notes_libres.replace(/\n{2,}/g, '\n')}</div>
               )}
               {r.telephone && (
                 <a href={`tel:${String(r.telephone).replace(/\s/g, '')}`} className="touch-target" style={{ display: 'flex', alignItems: 'center', minHeight: 24, width: 'fit-content', fontSize: 'var(--t1)', color: 'var(--text2)', textDecoration: 'none' }}>
@@ -91,36 +82,9 @@ export default function DemandesEnLigne({ etablissementId, refreshKey, onTraitee
                 </a>
               )}
             </div>
-            <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
-              <button
-                type="button"
-                className="touch-target"
-                disabled={enCours === r.id}
-                onClick={() => traiter(r, 'refus')}
-                style={{
-                  padding: '8px 16px', minHeight: 40, borderRadius: 'var(--r-full)', cursor: 'pointer',
-                  borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--btn-bord)',
-                  background: 'var(--btn-fond)', color: 'var(--btn-texte)',
-                  fontSize: 'var(--t1)', fontWeight: 'var(--g2)', fontFamily: 'var(--font)',
-                }}
-              >
-                Refuser
-              </button>
-              <button
-                type="button"
-                className="touch-target"
-                disabled={enCours === r.id}
-                onClick={() => traiter(r, 'confirmation')}
-                style={{
-                  padding: '8px 16px', minHeight: 40, borderRadius: 'var(--r-full)', cursor: 'pointer',
-                  borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--success-bd)',
-                  background: 'var(--success-bg-soft)', color: 'var(--success-text)',
-                  fontSize: 'var(--t1)', fontWeight: 'var(--g3)', fontFamily: 'var(--font)',
-                  opacity: enCours === r.id ? 0.6 : 1,
-                }}
-              >
-                {enCours === r.id ? '…' : 'Confirmer'}
-              </button>
+            <div style={{ display: 'flex', gap: 12, marginTop: 'auto' }}>
+              <Btn disabled={enCours === r.id} onClick={() => traiter(r, 'refus')}>Refuser</Btn>
+              <Btn variant="success" disabled={enCours === r.id} onClick={() => traiter(r, 'confirmation')}>{enCours === r.id ? '…' : 'Confirmer'}</Btn>
             </div>
           </div>
         ))}

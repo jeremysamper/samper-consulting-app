@@ -1,12 +1,16 @@
 import React from 'react';
+import { Trash2 } from 'lucide-react';
 import { notifyLegacy } from '../../legacy/legacyApi.js';
-import SegmentedTabs from '../../components/ui/SegmentedTabs.jsx';
+import { Compte } from '../../components/ui/index.jsx';
+import ChoixFiltre from '../../components/ui/ChoixFiltre.jsx';
 import SearchToggle from '../../components/ui/SearchToggle.jsx';
 import { SelectionToolbar } from '../../components/ui/SelectionToolbar.jsx';
 import { normalizeSearch } from '../../utils/searchText.js';
 import { dateCH, estCompte } from './inventaireLignes.js';
 import { libelleZones } from './zones.js';
 import ChoixZone from './ChoixZone.jsx';
+import { st as stF } from '../../components/ui/Fenetres.jsx';
+import './inventaire.css';
 import { dernierComptage, difference, syntheseDifferences } from './reglesLotB.js';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -22,6 +26,10 @@ import { dernierComptage, difference, syntheseDifferences } from './reglesLotB.j
 
 // Feuilles du format d'import Samper, en mots : la valeur brute ne parle pas.
 const TYPES_LIGNE = { sec: 'sec', positif: 'froid positif', negatif: 'froid négatif' };
+const CHOIX_TYPES = [
+  { id: 'Tous', label: 'Tous les types' }, { id: 'sec', label: 'Sec' },
+  { id: 'positif', label: 'Froid positif' }, { id: 'negatif', label: 'Froid négatif' },
+];
 const chfKpi = (n) => (Number(n) || 0).toLocaleString('fr-CH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const nbProduits = (n) => `${n} produit${n > 1 ? 's' : ''}`;
 
@@ -34,7 +42,7 @@ export default function EcartsPanel({
   const [typeFilter, setTypeFilter] = React.useState('Tous');
   const [search, setSearch] = React.useState('');
 
-  const cats = ['Tous', ...Array.from(new Set((inv.lignes || []).map(l => l.categorie)))];
+  const cats = Array.from(new Set((inv.lignes || []).map(l => l.categorie).filter(Boolean)));
   const filtered = (inv.lignes || []).filter(l =>
     (catFilter === 'Tous' || l.categorie === catFilter) &&
     (typeFilter === 'Tous' || (l.type || '') === typeFilter) &&
@@ -45,7 +53,7 @@ export default function EcartsPanel({
 
   // Gabarit de colonnes partagé par l'en-tête et les lignes : deux chaînes
   // séparées finissaient toujours par diverger. Lot B, B6 : on compte dans
-  // « Je compte » seulement, « Stock réel » s'affiche ici sans champ. Tant que
+  // « Compter le stock » seulement, « Stock réel » s'affiche ici sans champ. Tant que
   // l'inventaire n'est pas validé, les colonnes de différence ne sont pas
   // rendues : le comptage n'est pas fini.
   const colonnesTableau = (sel.active ? '34px ' : '')
@@ -72,7 +80,7 @@ export default function EcartsPanel({
       <div id="inventaire-print">
         {/* Identité du document : reprise telle quelle dans l'impression et le PDF,
             où l'en-tête de l'écran (no-print) a disparu. */}
-        <div style={st.docTitle}>
+        <div style={st.docTitle} className="papier-seul">
           <span style={st.docTitlePerimetre}>{perimetreActif}</span>
           <span style={st.docTitleDate}>Inventaire du {inv.date}</span>
           {/* Sur un document imprimé, « validé » sans nom de valideur ne prouve rien. */}
@@ -83,7 +91,7 @@ export default function EcartsPanel({
 
         {/* Chaque carte dit en clair ce qu'elle compte : un chiffre seul sous
             « Écarts positifs » ne disait ni par rapport à quoi, ni en quoi. */}
-        <div style={st.kpiBar}>
+        <div style={st.kpiBar} className="inv-kpis">
           <div style={st.kpiCard} className="inv-kpi" data-cadre="">
             <div style={st.kpiLabel}>Valeur du stock ({perimetreActif})</div>
             <div style={st.kpiVal}>CHF {(Number(inv.valeurTotale) || 0).toLocaleString('fr-CH', {minimumFractionDigits:2})}</div>
@@ -133,7 +141,7 @@ export default function EcartsPanel({
           {/* Lot B, B6 : ni chiffres d'écart ni consommation avant la validation. */}
           {!estValide && (
             <div style={st.kpiCard} className="inv-kpi" data-cadre="">
-              <div style={st.kpiNote}>Les écarts et la consommation s'affichent quand l'inventaire est validé.</div>
+              <div style={st.kpiNote}>Écarts et consommation : après la validation de l&apos;inventaire.</div>
             </div>
           )}
           {estValide && (<>
@@ -159,25 +167,18 @@ export default function EcartsPanel({
           </>)}
         </div>
 
-        <div style={st.filters} className="no-print">
-          <SegmentedTabs
-            size="sm"
-            active={catFilter}
-            onChange={setCatFilter}
-            tabs={cats.map(c => ({ id: c, label: c }))}
-          />
-          {hasTypes && (
-            <div style={{display:'flex', gap:6, alignItems:'center'}}>
-              <span style={{fontSize: 'var(--t1)', color:'var(--text2)', fontWeight: 'var(--g2)'}}>Type :</span>
-              <SegmentedTabs
-                size="sm"
-                active={typeFilter}
-                onChange={setTypeFilter}
-                tabs={['Tous', 'sec', 'positif', 'negatif'].map(t => ({ id: t, label: t === 'negatif' ? 'Négatif' : t === 'sec' ? 'Sec' : t === 'positif' ? 'Positif' : 'Tous' }))}
+        <div className="no-print pile-tete">
+          <h2 className="groupe-titre"><Compte titre="Produits" n={filtered.length} /></h2>
+          <span className="inv-filtres">
+            {cats.length > 1 && (
+              <ChoixFiltre
+                libelle="Catégorie" valeur={catFilter} defaut="Tous" onChange={setCatFilter}
+                options={[{ id: 'Tous', label: 'Toutes les catégories' }, ...cats.map(c => ({ id: c, label: c }))]}
               />
-            </div>
-          )}
-          <SearchToggle value={search} onChange={setSearch} placeholder="Rechercher un produit…" />
+            )}
+            {hasTypes && <ChoixFiltre libelle="Type" valeur={typeFilter} defaut="Tous" onChange={setTypeFilter} options={CHOIX_TYPES} />}
+            <SearchToggle value={search} onChange={setSearch} placeholder="Rechercher un produit" />
+          </span>
         </div>
 
         {sel.active && (
@@ -194,14 +195,14 @@ export default function EcartsPanel({
           />
         )}
         {sel.active && canEditLignes && sel.count > 0 && (
-          <div style={st.rangement} className="no-print">
-            <span>Ranger {sel.count > 1 ? `les ${sel.count} lignes sélectionnées` : 'la ligne sélectionnée'} dans :</span>
+          <div className="no-print pile-tete">
+            <span>{sel.count > 1 ? 'Ranger les lignes choisies dans' : 'Ranger la ligne choisie dans'}</span>
             <ChoixZone
               value=""
               lignes={inv.lignes || []}
               videLabel="Choisir une zone…"
               ariaLabel="Zone des lignes sélectionnées"
-              style={st.invSelect}
+              style={{ ...stF.champ, width: 'auto', flex: '0 1 260px' }}
               onChange={async (zone) => {
                 if (!zone) return;
                 const n = sel.count;
@@ -212,7 +213,7 @@ export default function EcartsPanel({
           </div>
         )}
 
-        <div style={st.tableWrap} className="grid-table-scroll inv-tableau" data-cadre="">
+        <div style={st.tableWrap} className="grid-table-scroll grid-table-scroll--fiches inv-tableau" data-cadre="">
           <div className="grid-table-row" style={{...st.tableHead, gridTemplateColumns: colonnesTableau}}>
             {sel.active && <span className="no-print"/>}
             <span>Produit</span><span>Catégorie</span><span style={{textAlign:'right'}}>Dernier comptage</span><span style={{textAlign:'right'}}>Stock réel</span>{estValide && <span style={{textAlign:'right'}}>Différence</span>}<span style={{textAlign:'right'}}>Valeur (CHF)</span>{estValide && <span style={{textAlign:'right'}}>Différence (CHF)</span>}{canManage && <span className="no-print"/>}
@@ -234,26 +235,26 @@ export default function EcartsPanel({
                 ...(sel.active && sel.isSelected(l.id) ? { background: 'var(--bg)' } : {}),
               }}>
                 {sel.active && (
-                  <span className="no-print" style={{ display: 'flex', alignItems: 'center' }}>
-                    <input type="checkbox" checked={sel.isSelected(l.id)} onChange={() => sel.toggle(l.id)} style={{ width: 16, height: 16, cursor: 'pointer' }} />
-                  </span>
+                  <label className="no-print ach-case" data-col="choix">
+                    <input type="checkbox" checked={sel.isSelected(l.id)} onChange={() => sel.toggle(l.id)} aria-label={`Sélectionner ${l.produit}`} />
+                  </label>
                 )}
-                <span style={st.prodName}>{l.produit}{typeBadge}</span>
-                <span style={st.cell}>
+                <span style={st.prodName} data-col="nom">{l.produit}{typeBadge}</span>
+                <span style={st.cell} data-col="detail">
                   <span style={st.catTag}>{l.categorie}</span>
                   {libelleZones(l) && <span style={st.zoneTag}>{libelleZones(l)}</span>}
                 </span>
-                <span style={{...st.cell, textAlign:'right'}}>{dernier == null ? '-' : `${dernier} ${l.unite}`}</span>
-                <span style={{...st.cellBold, textAlign:'right'}}>
+                <span style={{...st.cell, textAlign:'right'}} data-inv="dernier"><span className="inv-mot no-print">Dernier comptage </span>{dernier == null ? '-' : `${dernier} ${l.unite}`}</span>
+                <span style={{...st.cellBold, textAlign:'right'}} data-col="detail">
                   {estCompte(l) ? `${l.stockReel} ${l.unite}` : '-'}
                 </span>
-                {estValide && <span style={{...st.cell, textAlign:'right', color:ecartColor, fontWeight: 'var(--g2)'}}>{!diff ? '-' : <>{l.ecart > 0 ? '+' : ''}{l.ecart} {l.unite}</>}</span>}
+                {estValide && <span style={{...st.cell, textAlign:'right', color:ecartColor, fontWeight: 'var(--g2)'}} data-col="detail" data-inv={diff ? undefined : 'vide'}>{!diff ? '-' : <>{l.ecart > 0 ? '+' : ''}{l.ecart} {l.unite}</>}</span>}
                 {/* Number(...) || 0 : une ligne relue de la base n'est pas
                     recalculée au chargement, un champ absent ne doit pas faire
                     tomber tout le module. */}
-                <span style={{...st.cellBold, textAlign:'right'}}>{(Number(l.valeur) || 0).toLocaleString('fr-CH', {minimumFractionDigits:2})}</span>
-                {estValide && <span style={{...st.cell, textAlign:'right', color:ecartColor, fontWeight: 'var(--g2)'}}>{!diff ? '-' : <>{l.ecartValeur > 0 ? '+' : ''}{(Number(l.ecartValeur) || 0).toFixed(2)}</>}</span>}
-                {canManage && <span className="no-print">{canGererLignes && <button className="btn-suppr-discret" style={st.deleteBtn} onClick={() => onDeleteLine(l.id)}>Supprimer</button>}</span>}
+                <span style={{...st.cellBold, textAlign:'right'}} data-col="chiffre">{(Number(l.valeur) || 0).toLocaleString('fr-CH', {minimumFractionDigits:2})}</span>
+                {estValide && <span style={{...st.cell, textAlign:'right', color:ecartColor, fontWeight: 'var(--g2)'}} data-inv={diff ? 'valeur' : 'vide'}><span className="inv-mot no-print">Différence en CHF </span>{!diff ? '-' : <>{l.ecartValeur > 0 ? '+' : ''}{(Number(l.ecartValeur) || 0).toFixed(2)}</>}</span>}
+                {canManage && <span className="no-print inv-geste" data-col="action-fin">{canGererLignes && <button type="button" className="picto picto--danger" title="Supprimer" aria-label={`Supprimer ${l.produit}`} onClick={() => onDeleteLine(l.id)}><Trash2 size={18} strokeWidth={1.8} aria-hidden="true" /></button>}</span>}
               </div>
             );
           })}
@@ -267,12 +268,7 @@ const st = {
   docTitlePerimetre: {fontSize: 'var(--t3)',fontWeight: 'var(--g3)',fontFamily:'var(--font)',color:'var(--text)'},
   docTitleDate: {fontSize: 'var(--t1)',color:'var(--text2)'},
   zoneTag: {display:'inline-block',marginLeft:4,fontSize: 'var(--t1)',color:'var(--text2)'},
-  rangement: {display:'flex',alignItems:'center',gap:10,flexWrap:'wrap',fontSize: 'var(--t2)',color:'var(--text2)',padding:'8px 12px',background:'var(--bg)',border:'1px dashed var(--border)',borderRadius: 'var(--r)'},
-  invSelect: {padding:'8px 12px',borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--champ-bord)',borderRadius: 'var(--r)',fontSize: 'var(--t2)',color:'var(--text)',background:'var(--surface)',fontFamily:'var(--font)',cursor:'pointer'},
-  // Supprimer, sur chaque ligne : discret au repos, rouge au survol et au focus (classe btn-suppr-discret, app.css).
-  deleteBtn:{padding:'6px 10px',background:'transparent',border:'1px solid transparent',color:'var(--text3)',borderRadius: 'var(--r)',fontSize: 'var(--t1)',fontWeight: 'var(--g2)',cursor:'pointer',fontFamily:'var(--font)'},
   kpiBar: {display:'grid',gridTemplateColumns:'repeat(auto-fill,minmax(160px,1fr))',gap:12}, kpiCard: {background:'var(--surface)',border:'1px solid var(--border)',borderRadius: 'var(--r)',padding:'14px 16px'}, kpiLabel: {fontSize: 'var(--t1)',fontWeight: 'var(--g2)',color:'var(--text2)',marginBottom:6}, kpiVal: {fontSize: 'var(--t4)',fontWeight: 'var(--g-chiffre)',fontFamily:'var(--font-num)',color:'var(--text)'},
   kpiNote: {fontSize: 'var(--t1)',color:'var(--text2)',marginTop:6,lineHeight:1.4},
-  filters: {display:'flex',alignItems:'center',justifyContent:'space-between',gap:12,flexWrap:'wrap',minWidth:0},
   tableWrap: {background:'var(--surface)',border:'1px solid var(--border)',borderRadius: 'var(--r)',overflow:'hidden'}, tableHead: {display:'grid',padding:'10px 18px',background:'var(--bg)',fontSize: 'var(--t1)',fontWeight: 'var(--g3)',color:'var(--text2)',borderBottom:'1px solid var(--border)',gap:12}, tableRow: {display:'grid',padding:'11px 18px',borderBottom:'1px solid var(--border)',gap:12,alignItems:'center'}, prodName: {fontSize: 'var(--t2)',lineHeight:1.2,fontWeight: 'var(--g2)',color:'var(--text)'}, cell: {fontSize: 'var(--t2)',lineHeight:1.2,color:'var(--text)'}, cellBold: {fontSize: 'var(--t2)',lineHeight:1.2,fontWeight: 'var(--g2)',color:'var(--text)'}, catTag: {fontSize: 'var(--t1)',fontWeight: 'var(--g2)',background:'var(--bg)',border:'1px solid var(--border)',color:'var(--text2)',padding:'2px 8px',borderRadius: 'var(--r)'},
 };

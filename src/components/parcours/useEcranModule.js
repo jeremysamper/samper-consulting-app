@@ -1,6 +1,7 @@
 import React from 'react';
 import { readLegacyStorage, writeLegacyStorage } from '../../legacy/legacyApi.js';
 import { useBackLayer } from '../../hooks/useBackLayer.js';
+import { fenetreOuverte } from '../../components/ui/fenetreOuverte.js';
 import { usePageActive } from './pageActive.js';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -65,7 +66,7 @@ export function useEcranModule(module, { repris = [], surRetour, fixe = null, ar
     if (fixe || !pageActive || ecran === ECRAN_ACCUEIL) return undefined;
     const echap = (e) => {
       if (e.key !== 'Escape' || e.defaultPrevented) return;
-      if (document.querySelector('[data-fenetre], [role="dialog"]')) return;
+      if (fenetreOuverte()) return;
       if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target?.tagName || '')) return;
       retourAccueil();
     };

@@ -62,7 +62,7 @@ const meilleursClients = (id, libelle, champ) => ({
   id, libelle, unite: 'nombre', nature: 'taux',
   valeur: (p) => (p.meilleursClients ? p.meilleursClients.reduce((n, c) => n + c[champ], 0) : null),
   ventilations: [{ id: 'client', libelle: 'Par client', parts: (p) => (p.meilleursClients || []).map((c) => ({ cle: String(c.id), libelle: c.nom, donnee: true, valeur: c[champ] })) }],
-  phrase: 'Les dix clients qui ont le plus réservé sur la période (fiche client), comme les meilleurs clients du rapport ; sur la période entière seulement.',
+  phrase: 'Dix clients avec le plus de réservations sur la période.',
 });
 
 // Occasions, allergènes, régimes du rapport : une mesure par sorte de tag,
@@ -71,13 +71,13 @@ const tagsDe = (type, libelle) => ({
   id: `reservations.tags_${type}`, libelle, unite: 'nombre', nature: 'flux',
   valeur: (p) => (p.clientele?.tags || []).find((t) => t.id === type)?.tables ?? null,
   ventilations: [{ id: 'valeur', libelle: 'Par valeur', parts: (p) => ((p.clientele?.tags || []).find((t) => t.id === type)?.valeurs || []).map((x) => ({ cle: x.valeur, libelle: x.valeur, donnee: true, valeur: x.tables })) }],
-  phrase: 'Réservations qui portent un tag de cette sorte, et le détail par valeur, comme le bloc des occasions, allergènes et régimes du rapport.',
+  phrase: 'Réservations avec une étiquette de ce type.',
 });
 const tagsCouvertsDe = (type, libelle) => ({
   id: `reservations.tags_${type}_couverts`, libelle, unite: 'nombre', nature: 'flux',
   valeur: (p) => (p.clientele?.tags || []).find((t) => t.id === type)?.couverts ?? null,
   ventilations: [{ id: 'valeur', libelle: 'Par valeur', parts: (p) => ((p.clientele?.tags || []).find((t) => t.id === type)?.valeurs || []).map((x) => ({ cle: x.valeur, libelle: x.valeur, donnee: true, valeur: x.couverts })) }],
-  phrase: 'Couverts des réservations qui portent un tag de cette sorte, et le détail par valeur, comme le bloc des occasions, allergènes et régimes du rapport.',
+  phrase: 'Couverts des réservations avec une étiquette de ce type.',
 });
 
 // Heures d'arrivée du rapport (jour de la semaine par créneau de trente
@@ -87,7 +87,7 @@ const arriveesDu = (iso, libelle) => ({
   id: `reservations.arrivees_${iso}`, libelle, unite: 'nombre', nature: 'flux',
   valeur: (p) => (p.vide ? null : Object.entries(p.heatmap?.valeurs || {}).filter(([k]) => k.startsWith(`${iso}|`)).reduce((n, [, v]) => n + v, 0)),
   ventilations: [{ id: 'creneau', libelle: 'Par créneau d\'arrivée', parts: (p) => (p.heatmap?.creneaux || []).map((c) => ({ cle: String(c), libelle: heure(c), brut: true, valeur: p.heatmap.valeurs[`${iso}|${c}`] || 0 })) }],
-  phrase: 'Couverts arrivés ce jour de la semaine, par créneau de trente minutes, comme les heures d\'arrivée du rapport.',
+  phrase: 'Couverts arrivés ce jour de la semaine, par demi-heure.',
 });
 
 export const familleReservations = {
@@ -126,7 +126,7 @@ export const familleReservations = {
           return parts;
         } },
       ],
-      phrase: 'Couverts des réservations honorées, non pointées et prévues ; ni les annulées ni les no-show.',
+      phrase: 'Couverts des réservations, sans les annulées ni les no-show.',
     },
     {
       id: 'reservations.tables', libelle: 'Tables réservées', unite: 'nombre', nature: 'flux',
@@ -141,14 +141,14 @@ export const familleReservations = {
         { id: 'taille', libelle: 'Par taille de table', parts: (p) => (p.composition?.tailles || []).map((t) => ({ cle: t.id, libelle: t.label, valeur: t.tables })) },
         { id: 'table', libelle: 'Par table de la salle', parts: (p) => (p.composition?.parTable || []).map((u) => ({ cle: u.id, libelle: u.nom, donnee: true, valeur: u.reservations })) },
       ],
-      phrase: 'Réservations valides, annulées exclues. Une table est une réservation, pas une table de la salle.',
+      phrase: 'Nombre de réservations, sans les annulées.',
     },
     // S3, la part en ligne par semaine du rapport : un taux recalculé sur
     // chaque pas, la moyenne de la période en total.
     {
       id: 'reservations.part_en_ligne', libelle: 'Part des couverts en ligne', unite: 'pct', nature: 'taux',
       valeur: (p) => (p.canaux || []).find((c) => c.id === 'en_ligne')?.partCouverts ?? null,
-      phrase: 'Couverts des réservations faites en ligne, divisés par les couverts ; recalculé sur chaque pas, comme la part en ligne par semaine du rapport.',
+      phrase: 'Couverts réservés en ligne divisés par tous les couverts.',
     },
     // S3, colonnes du détail par jour du rapport : couverts par canal, tables
     // annulées et non pointées.
@@ -156,31 +156,31 @@ export const familleReservations = {
       id: 'reservations.couverts_en_ligne', libelle: "Couverts en ligne", unite: 'nombre', nature: 'flux',
       valeur: (p) => couvertsCanal(p, 'en_ligne'),
       ventilations: [ventDetail((r) => r.en_ligne)],
-      phrase: "Couverts des réservations faites en ligne, comme la colonne du détail par jour du rapport.",
+      phrase: "Couverts des réservations faites en ligne.",
     },
     {
       id: 'reservations.couverts_equipe', libelle: "Couverts de l'équipe", unite: 'nombre', nature: 'flux',
       valeur: (p) => couvertsCanal(p, 'equipe'),
       ventilations: [ventDetail((r) => r.equipe)],
-      phrase: "Couverts des réservations saisies par l'équipe, comme la colonne du détail par jour du rapport.",
+      phrase: "Couverts des réservations saisies par l'équipe.",
     },
     {
       id: 'reservations.couverts_passage', libelle: "Couverts de passage", unite: 'nombre', nature: 'flux',
       valeur: (p) => couvertsCanal(p, 'passage'),
       ventilations: [ventDetail((r) => r.passage)],
-      phrase: "Couverts des clients venus sans réservation, comme la colonne du détail par jour du rapport.",
+      phrase: "Couverts des clients venus sans réservation.",
     },
     {
       id: 'reservations.annulees', libelle: "Tables annulées", unite: 'nombre', nature: 'flux',
       valeur: (p) => p.chiffres.annuleesTables,
       ventilations: [ventDetail((r) => r.annulees)],
-      phrase: "Réservations annulées, comme la colonne du détail par jour du rapport.",
+      phrase: "Réservations annulées, au jour du service.",
     },
     {
       id: 'reservations.non_pointees', libelle: "Tables non pointées", unite: 'nombre', nature: 'flux',
       valeur: (p) => p.chiffres.nonPointeesTables,
       ventilations: [ventDetail((r) => r.nonPointees)],
-      phrase: "Réservations passées restées sans arrivée ni no-show, comme la colonne du détail par jour du rapport.",
+      phrase: "Réservations passées, sans arrivée ni no-show notés.",
     },
     {
       id: 'reservations.no_show', libelle: 'No-show', unite: 'nombre', nature: 'flux',
@@ -192,25 +192,25 @@ export const familleReservations = {
       id: 'reservations.taux_no_show', libelle: 'Taux de no-show', unite: 'pct', nature: 'taux',
       valeur: (p) => p.chiffres.tauxNoShow,
       aide: aideDe((c) => [entier(c.noShowTables), ' sur ', entier(c.echuesTables), ' réservations échues']),
-      phrase: 'No-show divisés par les réservations échues ; recalculé sur chaque pas.',
+      phrase: 'No-show divisés par les réservations passées.',
     },
     {
       id: 'reservations.taux_annulation', libelle: 'Taux d\'annulation', unite: 'pct', nature: 'taux',
       valeur: (p) => p.chiffres.tauxAnnulationTables,
       aide: aideDe((c) => [entier(c.annuleesTables), ' ', pl(c.annuleesTables, 'table annulée', 'tables annulées'), ', ', pourCent(c.tauxAnnulationCouverts), ' des couverts']),
-      phrase: 'Réservations annulées divisées par toutes les réservations ; recalculé sur chaque pas.',
+      phrase: 'Réservations annulées divisées par toutes les réservations.',
     },
     {
       id: 'reservations.taux_non_pointe', libelle: 'Réservations non pointées', unite: 'pct', nature: 'taux',
       valeur: (p) => p.chiffres.tauxNonPointe,
       aide: aideDe((c) => [entier(c.nonPointeesTables), ' ', pl(c.nonPointeesTables, 'réservation passée', 'réservations passées'), ' encore « attendu », ', entier(c.nonPointeesCouverts), ' couverts']),
-      phrase: 'Réservations passées restées sans arrivée ni no-show, divisées par les réservations échues.',
+      phrase: 'Réservations sans arrivée ni no-show notés, divisées par les réservations passées.',
     },
     {
       id: 'reservations.occupation', libelle: 'Taux d\'occupation', unite: 'pct', nature: 'taux',
       valeur: (p) => p.chiffres.occupation,
       aide: aideDe((c) => (c.capacite === null ? ['capacité non réglée (réservation en ligne)'] : [entier(c.couverts), ' couverts pour ', entier(c.capacite), ' places'])),
-      phrase: 'Couverts divisés par la capacité des services ouverts, d\'après les réglages de la réservation en ligne.',
+      phrase: 'Couverts divisés par la capacité des services ouverts.',
       ventilations: [ventDetail((r) => r.occupation)],
     },
     {
@@ -219,7 +219,7 @@ export const familleReservations = {
       aide: aideDe(() => ["taille moyenne d'une réservation"]),
       // La colonne « Par table » du tableau des canaux du rapport.
       ventilations: [{ id: 'canal', libelle: 'Par canal', parts: (p) => (p.canaux || []).map((c) => ({ cle: c.id, libelle: c.label, valeur: c.tailleMoyenne, poids: c.tables })) }],
-      phrase: 'Couverts divisés par les réservations comptées ; recalculé sur chaque pas.',
+      phrase: 'Couverts divisés par le nombre de réservations.',
     },
     {
       id: 'reservations.couverts_jour_ouverture', libelle: 'Couverts par jour d\'ouverture', unite: 'nombre', nature: 'taux',
@@ -234,34 +234,34 @@ export const familleReservations = {
         { id: 'jour_semaine', libelle: 'Par jour de la semaine', parts: (p) => joursDe(p, [1, 2, 3, 4, 5, 6, 7]) },
         { id: 'semaine_fin', libelle: 'Du vendredi au dimanche', ordre: 'naturel', parts: (p) => joursDe(p, [5, 6, 7]) },
       ],
-      phrase: 'Couverts divisés par les jours ouverts du pas ; sans réglages, par les jours qui ont une réservation. Par jour de la semaine : la moyenne du rapport.',
+      phrase: 'Couverts divisés par les jours d\'ouverture. Sans horaires réglés : par les jours avec une réservation.',
     },
     {
       id: 'reservations.couverts_par_semaine', libelle: 'Couverts par semaine', unite: 'nombre', nature: 'taux',
       valeur: (p) => p.chiffres.couvertsParSemaine ?? null,
       aide: aideDe((c) => ['période de ', entier(c.nbJours), ' jours']),
-      phrase: 'Couverts divisés par le nombre de semaines de la période, comme les chiffres clés du rapport ; recalculé sur chaque pas.',
+      phrase: 'Couverts divisés par le nombre de semaines.',
     },
     {
       id: 'reservations.places_table', libelle: 'Places de la table', unite: 'nombre', nature: 'taux',
       valeur: () => null,
       ventilations: [{ id: 'table', libelle: 'Par table de la salle', parts: (p) => (p.composition?.parTable || []).map((u) => ({ cle: u.id, libelle: u.nom, donnee: true, valeur: u.places })) }],
-      phrase: 'Places de chaque table de la salle, celles du plan, à côté de ses réservations, comme les tables les plus utilisées du rapport.',
+      phrase: 'Places de chaque table du plan de salle.',
     },
     {
       id: 'reservations.demandes_en_attente', libelle: 'Demandes en ligne en attente', unite: 'nombre', nature: 'flux',
       valeur: (p) => p.demandes?.enAttente ?? null,
-      phrase: 'Demandes de la réservation en ligne encore à confirmer, au jour du service demandé, comme le rapport.',
+      phrase: 'Demandes en ligne à confirmer, au jour du service demandé.',
     },
     {
       id: 'reservations.demandes_recues', libelle: 'Demandes en ligne reçues', unite: 'nombre', nature: 'flux',
       valeur: (p) => p.demandes?.recues ?? null,
-      phrase: 'Réservations arrivées par la réservation en ligne, au jour du service demandé, quel que soit leur sort.',
+      phrase: 'Demandes reçues en ligne, au jour du service demandé.',
     },
     {
       id: 'reservations.demandes_acceptees', libelle: 'Demandes en ligne acceptées', unite: 'nombre', nature: 'flux',
       valeur: (p) => p.demandes?.acceptees ?? null,
-      phrase: 'Demandes en ligne confirmées, arrivées, parties ou en no-show.',
+      phrase: 'Demandes en ligne acceptées, no-show compris.',
     },
     {
       id: 'reservations.demandes_annulees', libelle: 'Demandes en ligne annulées', unite: 'nombre', nature: 'flux',
@@ -275,69 +275,69 @@ export const familleReservations = {
         { id: 'delai', libelle: 'Par délai de réservation', parts: (p) => (p.anticipation?.tranches || []).map((t) => ({ cle: t.id, libelle: t.label, valeur: t.tables })) },
         { id: 'canal', libelle: 'Par canal', parts: (p) => (p.anticipation?.parCanal || []).map((c) => ({ cle: c.id, libelle: c.label, valeur: c.tables })) },
       ],
-      phrase: 'Réservations non annulées dont la date de prise est connue ; par délai, combien de jours avant le service elles ont été prises.',
+      phrase: 'Réservations selon le nombre de jours entre la prise et le service.',
     },
     {
       id: 'reservations.delai_moyen', libelle: 'Délai moyen de réservation', unite: 'jour', nature: 'taux',
       valeur: (p) => p.anticipation?.global.moyenne ?? null,
       ventilations: [{ id: 'canal', libelle: 'Par canal', parts: (p) => (p.anticipation?.parCanal || []).map((c) => ({ cle: c.id, libelle: c.label, valeur: c.moyenne, poids: c.tables })) }],
-      phrase: 'Jours entre la prise de la réservation et le service, en moyenne ; une saisie après coup compte zéro. Recalculé sur chaque pas.',
+      phrase: 'Nombre moyen de jours entre la réservation et le service.',
     },
     {
       id: 'reservations.delai_median', libelle: 'Délai médian de réservation', unite: 'jour', nature: 'taux',
       valeur: (p) => p.anticipation?.global.mediane ?? null,
       ventilations: [{ id: 'canal', libelle: 'Par canal', parts: (p) => (p.anticipation?.parCanal || []).map((c) => ({ cle: c.id, libelle: c.label, valeur: c.mediane, poids: c.tables })) }],
-      phrase: 'La moitié des réservations sont prises moins de jours avant le service, l\'autre moitié plus. Recalculé sur chaque pas.',
+      phrase: 'Délai médian : une moitié des réservations est prise plus tôt, une moitié plus tard.',
     },
     {
       id: 'reservations.groupes', libelle: 'Réservations de groupe', unite: 'nombre', nature: 'flux',
       valeur: (p) => p.composition?.groupes.tables ?? null,
       aide: (p) => { const g = p?.composition?.groupes; return g ? [entier(g.tables), ' ', pl(g.tables, 'table', 'tables'), ', ', entier(g.couverts), ' couverts (', pourCent(g.part), ')'] : null; },
-      phrase: 'Réservations comptées marquées comme groupe.',
+      phrase: 'Réservations marquées comme groupe.',
     },
     {
       id: 'reservations.placement', libelle: 'Taux de placement', unite: 'pct', nature: 'taux',
       valeur: (p) => p.composition?.placement.taux ?? null,
       aide: (p) => { const x = p?.composition?.placement; return x ? [entier(x.placees), ' sur ', entier(x.total), ' placées sur le plan de salle'] : null; },
-      phrase: 'Réservations comptées placées sur au moins une table du plan de salle, divisées par les réservations comptées.',
+      phrase: 'Réservations placées sur une table, divisées par toutes les réservations.',
     },
     {
       id: 'reservations.avec_fiche', libelle: 'Réservations avec fiche client', unite: 'pct', nature: 'taux',
       valeur: (p) => p.clientele?.partAvecFiche ?? null,
       aide: (p) => { const c = p?.clientele; return c?.avecFiche ? [entier(c.avecFiche.tables), ' avec fiche, ', entier(c.sansFiche.tables), ' sans fiche'] : null; },
-      phrase: 'Réservations comptées reliées à une fiche client, divisées par les réservations comptées.',
+      phrase: 'Réservations avec une fiche client, divisées par toutes les réservations.',
     },
     {
       id: 'reservations.clients_uniques', libelle: 'Clients différents', unite: 'nombre', nature: 'taux',
       valeur: (p) => (p.clientele ? p.clientele.clientsUniques : null),
-      phrase: 'Fiches clients différentes parmi les réservations comptées ; recalculé sur chaque pas, un client présent sur deux pas compte dans chacun.',
+      phrase: 'Nombre de clients différents ayant réservé.',
     },
     {
       id: 'reservations.clients_venus', libelle: 'Clients venus', unite: 'nombre', nature: 'taux',
       valeur: (p) => (p.clientele ? p.clientele.clientsVenus : null),
-      phrase: 'Fiches clients avec au moins une réservation honorée ; recalculé sur chaque pas.',
+      phrase: 'Clients venus au moins une fois.',
     },
     {
       id: 'reservations.clients_revenus', libelle: 'Clients revenus', unite: 'nombre', nature: 'taux',
       valeur: (p) => (p.clientele ? p.clientele.clientsRevenus : null),
-      phrase: 'Fiches clients avec au moins deux réservations honorées dans le pas ; recalculé sur chaque pas.',
+      phrase: 'Clients venus au moins deux fois sur la période.',
     },
     {
       id: 'reservations.taux_retour', libelle: 'Taux de retour', unite: 'pct', nature: 'taux',
       valeur: (p) => p.clientele?.tauxRetour ?? null,
-      phrase: 'Clients revenus divisés par les clients venus ; recalculé sur chaque pas.',
+      phrase: 'Clients revenus divisés par les clients venus.',
     },
     {
       id: 'reservations.passeport', libelle: 'Passeports gourmands', unite: 'nombre', nature: 'flux',
       valeur: (p) => p.clientele?.passeport.tables ?? null,
       aide: (p) => { const x = p?.clientele?.passeport; return x ? [entier(x.tables), ' ', pl(x.tables, 'table', 'tables'), ', ', entier(x.couverts), ' couverts'] : null; },
-      phrase: 'Réservations comptées venues avec un passeport gourmand.',
+      phrase: 'Réservations avec un passeport gourmand.',
     },
     {
       id: 'reservations.taguees', libelle: 'Réservations avec un tag', unite: 'nombre', nature: 'flux',
       choix: { libelle: 'Type de tag', options: () => TYPES_TAGS.map((t) => ({ cle: t.id, libelle: t.label, traduire: true })) },
       valeur: (p, type) => (p.clientele ? p.clientele.tags.find((t) => t.id === type)?.tables ?? 0 : null),
-      phrase: 'Réservations comptées qui portent au moins un tag du type choisi (occasion, allergène, régime).',
+      phrase: 'Réservations avec une étiquette du type choisi.',
     },
     // Repères du rapport (jours passés) : la valeur et sa date ; un repère se
     // recalcule sur chaque pas, il ne s'additionne pas.
@@ -345,19 +345,19 @@ export const familleReservations = {
       id: 'reservations.meilleur_jour', libelle: 'Meilleur jour', unite: 'nombre', nature: 'taux',
       valeur: (p) => p.reperes?.meilleurJour?.total ?? null,
       detail: (p) => (p.reperes?.meilleurJour ? { jour: JOURS[jourIso(p.reperes.meilleurJour.date)], date: dateCh(p.reperes.meilleurJour.date) } : null),
-      phrase: 'Jour passé qui a compté le plus de couverts, comme les repères du rapport.',
+      phrase: 'Jour passé avec le plus de couverts.',
     },
     {
       id: 'reservations.jour_calme', libelle: 'Jour d\'ouverture le plus calme', unite: 'nombre', nature: 'taux',
       valeur: (p) => p.reperes?.pireJour?.total ?? null,
       detail: (p) => (p.reperes?.pireJour ? { jour: JOURS[jourIso(p.reperes.pireJour.date)], date: dateCh(p.reperes.pireJour.date) } : null),
-      phrase: 'Jour d\'ouverture passé qui a compté le moins de couverts, comme les repères du rapport.',
+      phrase: 'Jour d\'ouverture passé avec le moins de couverts.',
     },
     {
       id: 'reservations.meilleure_semaine', libelle: 'Meilleure semaine', unite: 'nombre', nature: 'taux',
       valeur: (p) => p.reperes?.meilleureSemaine?.couverts ?? null,
-      detail: (p) => (p.reperes?.meilleureSemaine ? { date: `${dateCh(p.reperes.meilleureSemaine.debut)} → ${dateCh(p.reperes.meilleureSemaine.fin)}` } : null),
-      phrase: 'Semaine complète et passée qui a compté le plus de couverts, comme les repères du rapport.',
+      detail: (p) => (p.reperes?.meilleureSemaine ? { date: `${dateCh(p.reperes.meilleureSemaine.debut)} - ${dateCh(p.reperes.meilleureSemaine.fin)}` } : null),
+      phrase: 'Semaine passée complète avec le plus de couverts.',
     },
     // Meilleurs clients du rapport (dix, par réservations) : un classement, pas
     // une partition des couverts ; lisible sur la période entière seulement.

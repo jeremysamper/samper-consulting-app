@@ -168,7 +168,7 @@ export async function parsePdf(arrayBuffer) {
 
   recipes.forEach(rec => {
     const flagged = rec.ingredients.filter(i => i._import && i._import.warning).length;
-    if (flagged > 0) rec._warnings.push(`${flagged} ingrédient(s) à vérifier (unité incertaine)`);
+    if (flagged > 0) rec._warnings.push(`Ingrédients à vérifier, unité incertaine : ${flagged}`);
   });
 
   return { scanned: false, recipes };

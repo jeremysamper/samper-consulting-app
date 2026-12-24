@@ -15,7 +15,10 @@
       :root {
         --font: "IBM Plex Sans", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
       }
-      html, body { margin: 0; padding: 0; overflow-x: hidden; }
+      /* Le débord se coupe sur html seul : sur body aussi, plus rien ne
+         resterait collé en haut ou en bas de l'écran. */
+      html { overflow-x: hidden; }
+      html, body { margin: 0; padding: 0; }
       *, *::before, *::after { box-sizing: border-box; }
       button, input { font: inherit; }
     </style>

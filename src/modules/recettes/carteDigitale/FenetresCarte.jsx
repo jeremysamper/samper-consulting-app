@@ -1,6 +1,11 @@
 import React from 'react';
-import { Fenetre, Options, st as fst } from '../../../components/ui/Fenetres.jsx';
-import { Encadre } from '../../../components/ui/index.jsx';
+import { Check, X } from 'lucide-react';
+import { Fenetre, st as fst } from '../../../components/ui/Fenetres.jsx';
+import { fen } from '../../../components/ui/fenetreStyles.js';
+import { Btn, Encadre } from '../../../components/ui/index.jsx';
+import ChampRecherche from '../../../components/ui/ChampRecherche.jsx';
+import { LigneInterrupteur } from '../../roles/Interrupteur.jsx';
+import { LigneACocher, TeteACocher } from '../ListeACocher.jsx';
 import { notify } from '../../../components/toast/index.js';
 import { makeSearchMatcher } from '../../../utils/searchText.js';
 import { zurichAjouterJours, zurichInstantIso, zurichToday } from '../../../utils/zurichTime.js';
@@ -11,6 +16,7 @@ import {
 import { allergenesContraires, articleDuPlat, preparationsAVerifier, CHAMPS_ECART, contenuDepuisCartes } from '../../../carteDigitale/fiches.js';
 import { prixTexte } from '../../../carteDigitale/vueDuJour.js';
 import * as service from './carteDigitaleService.js';
+import './carteDigitale.css';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Fenêtres de la carte digitale. Celles qui écrivent en base suivent la règle
@@ -26,21 +32,38 @@ function useOuvert() {
   return ouvert;
 }
 
-const Champ = ({ label, children, aide, rangee = false }) => (
-  <label style={rangee ? { ...sf.champBloc, flex: '1 1 140px' } : sf.champBloc}>
+const Champ = ({ label, children, aide }) => (
+  <label style={fst.section}>
     <span style={fst.label}>{label}</span>
     {children}
     {aide && <span style={fst.remarque}>{aide}</span>}
   </label>
 );
 
+const Erreur = ({ children }) => <p className="phrase" data-ton="danger" role="alert" style={{ paddingBlock: 0 }}>{children}</p>;
+
 const Pied = ({ enCours, onClose, valider, libelle, desactive = false, danger = null }) => (
   <>
     {danger}
-    <button type="button" style={fst.secondaire} onClick={onClose}>{enCours ? 'Fermer' : 'Annuler'}</button>
-    {valider && <button type="button" style={{ ...fst.primaire, ...(desactive || enCours ? sf.eteint : null) }} disabled={desactive || enCours} onClick={valider}>{enCours ? 'Un instant…' : libelle}</button>}
+    <Btn onClick={onClose}>{enCours ? 'Fermer' : 'Annuler'}</Btn>
+    {valider && <Btn variant="primary" disabled={desactive || enCours} onClick={valider}>{enCours ? 'Un instant…' : libelle}</Btn>}
   </>
 );
+const Retirer = ({ children, ...props }) => <Btn variant="danger" style={{ marginRight: 'auto' }} {...props}>{children}</Btn>;
+
+// Un choix parmi deux ou trois, chacun avec ce qu'il change.
+function Choix({ nom, valeur, onChange, options }) {
+  return (
+    <div role="radiogroup" aria-label={nom} className="cases cases--une">
+      {options.map((o) => (
+        <label key={o.v}>
+          <input type="radio" name={nom} checked={valeur === o.v} onChange={() => onChange(o.v)} />
+          <span><strong style={{ fontWeight: 'var(--g3)' }}>{o.label}</strong><span className="cases-aide">{o.detail}</span></span>
+        </label>
+      ))}
+    </div>
+  );
+}
 
 // ── Fiche d'un article ──────────────────────────────────────────────────────
 // plat : la fiche liée (ou null pour un article libre). allergenes : le
@@ -89,83 +112,88 @@ export function FicheArticle({ article, plat, recettes, allergenes, prixFiche, l
       sousTitre={plat ? <>Lié au plat <span data-no-translate="">{plat.nom}</span></> : 'Article libre, sans fiche'}
       largeur={520}
       onClose={onClose}
-      pied={lectureSeule ? <button type="button" style={fst.secondaire} onClick={onClose}>Fermer</button> : (
+      pied={lectureSeule ? <Btn onClick={onClose}>Fermer</Btn> : (
         <Pied
           onClose={onClose}
           valider={appliquer}
           desactive={erreurs.length > 0}
           libelle={nouveau ? 'Ajouter' : 'Appliquer'}
-          danger={!nouveau && onRetirer ? <button type="button" style={{ ...fst.secondaire, color: 'var(--danger-strong)', marginRight: 'auto' }} onClick={onRetirer}>Retirer de la carte</button> : null}
+          danger={!nouveau && onRetirer ? <Retirer onClick={onRetirer}>Retirer de la carte</Retirer> : null}
         />
       )}
     >
-      <Champ label="Nom">
-        <input style={fst.champ} value={a.nom} disabled={lectureSeule} maxLength={LIMITES.nom} onChange={(e) => maj({ nom: e.target.value })} data-no-translate="" />
-      </Champ>
-      <Champ label="Description" aide={`${longueur(a.description || '')} sur ${LIMITES.description} caractères.`}>
-        <textarea style={{ ...fst.champ, minHeight: 80, resize: 'vertical' }} value={a.description || ''} disabled={lectureSeule} maxLength={LIMITES.description} onChange={(e) => maj({ description: e.target.value })} data-no-translate="" />
-      </Champ>
+      <div style={fen.colonne}>
+        <Champ label="Nom">
+          <input style={fst.champ} value={a.nom} disabled={lectureSeule} maxLength={LIMITES.nom} onChange={(e) => maj({ nom: e.target.value })} data-no-translate="" />
+        </Champ>
+        <Champ label="Description" aide={`${longueur(a.description || '')} sur ${LIMITES.description} caractères.`}>
+          <textarea style={{ ...fst.champ, minHeight: 80, resize: 'vertical' }} value={a.description || ''} disabled={lectureSeule} maxLength={LIMITES.description} onChange={(e) => maj({ description: e.target.value })} data-no-translate="" />
+        </Champ>
 
-      <div style={sf.champBloc}>
-        <span style={fst.label}>Prix en CHF</span>
-        {a.prix.length === 0 && <span style={fst.remarque}>Aucun prix : l'article s'affiche sans montant.</span>}
-        {a.prix.map((p, i) => (
-          <div key={i} style={sf.lignePrix}>
-            <input style={{ ...fst.champ, flex: '1 1 120px' }} placeholder="Libellé (75 cl, pour deux…)" value={p.libelle} disabled={lectureSeule} maxLength={LIMITES.libelle}
-              onChange={(e) => maj({ prix: a.prix.map((x, k) => (k === i ? { ...x, libelle: e.target.value } : x)) })} aria-label="Libellé du prix" />
-            <input style={{ ...fst.champ, flex: '0 1 110px' }} inputMode="decimal" value={p.chf} disabled={lectureSeule}
-              onChange={(e) => maj({ prix: a.prix.map((x, k) => (k === i ? { ...x, chf: e.target.value } : x)) })} aria-label="Montant en CHF" data-no-translate="" />
-            {!lectureSeule && <button type="button" style={sf.petit} onClick={() => maj({ prix: a.prix.filter((_, k) => k !== i) })}>Retirer</button>}
+        <div style={fst.section}>
+          <span style={fst.label}>Prix en CHF</span>
+          {a.prix.length === 0 && <span style={fst.remarque}>Aucun prix : l'article s'affiche sans montant.</span>}
+          {a.prix.map((p, i) => (
+            <div key={i} className="cd-prix-ligne">
+              <input style={fst.champ} placeholder="Libellé (75 cl, pour deux…)" value={p.libelle} disabled={lectureSeule} maxLength={LIMITES.libelle}
+                onChange={(e) => maj({ prix: a.prix.map((x, k) => (k === i ? { ...x, libelle: e.target.value } : x)) })} aria-label="Libellé du prix" />
+              <input style={{ ...fst.champ, textAlign: 'right' }} inputMode="decimal" value={p.chf} disabled={lectureSeule}
+                onChange={(e) => maj({ prix: a.prix.map((x, k) => (k === i ? { ...x, chf: e.target.value } : x)) })} aria-label="Montant en CHF" data-no-translate="" />
+              {!lectureSeule && (
+                <button type="button" className="picto" title="Retirer" aria-label="Retirer le prix" onClick={() => maj({ prix: a.prix.filter((_, k) => k !== i) })}>
+                  <X size={18} strokeWidth={1.75} aria-hidden="true" />
+                </button>
+              )}
+            </div>
+          ))}
+          {!lectureSeule && a.prix.length < LIMITES.prix && (
+            <Btn style={{ alignSelf: 'flex-start', marginLeft: -8 }} onClick={() => maj({ prix: [...a.prix, { libelle: '', chf: '' }] })}>Ajouter un prix</Btn>
+          )}
+          {prixDiff && (
+            <Encadre ton="alerte">
+              Le prix de la fiche est <span data-no-translate="">{prixFiche.length ? prixFiche.map((p) => `${p.libelle ? `${p.libelle} ` : ''}${prixTexte(p.chf)}`).join(', ') : 'vide'}</span>. Le prix affiché doit être le prix encaissé.
+            </Encadre>
+          )}
+        </div>
+
+        <Champ label="Photo" aide="Adresse https d'une image, facultative.">
+          <input style={fst.champ} value={a.photo || ''} disabled={lectureSeule} maxLength={LIMITES.photo} onChange={(e) => maj({ photo: e.target.value })} placeholder="https://" data-no-translate="" />
+        </Champ>
+
+        <div style={fst.section}>
+          <span style={fst.label}>Régimes</span>
+          <div className="cases">
+            {REGIMES.map((r) => (
+              <label key={r}>
+                <input type="checkbox" checked={(a.regimes || []).includes(r)} disabled={lectureSeule} onChange={() => basculerRegime(r)} />
+                <span>{LIBELLES_REGIMES[r]}</span>
+              </label>
+            ))}
           </div>
-        ))}
-        {!lectureSeule && a.prix.length < LIMITES.prix && (
-          <button type="button" style={{ ...fst.secondaire, alignSelf: 'flex-start' }} onClick={() => maj({ prix: [...a.prix, { libelle: '', chf: '' }] })}>Ajouter un prix</button>
-        )}
-        {prixDiff && (
-          <Encadre ton="alerte">
-            Le prix de la fiche est <span data-no-translate="">{prixFiche.length ? prixFiche.map((p) => `${p.libelle ? `${p.libelle} ` : ''}${prixTexte(p.chf)}`).join(', ') : 'vide'}</span>. Le prix affiché doit être le prix encaissé.
-          </Encadre>
-        )}
-      </div>
-
-      <Champ label="Photo" aide="Adresse https d'une image. Laissez vide pour un article sans photo.">
-        <input style={fst.champ} value={a.photo || ''} disabled={lectureSeule} maxLength={LIMITES.photo} onChange={(e) => maj({ photo: e.target.value })} placeholder="https://" data-no-translate="" />
-      </Champ>
-
-      <div style={sf.champBloc}>
-        <span style={fst.label}>Régimes</span>
-        <div style={sf.cases}>
-          {REGIMES.map((r) => (
-            <label key={r} style={sf.caseLigne}>
-              <input type="checkbox" checked={(a.regimes || []).includes(r)} disabled={lectureSeule} onChange={() => basculerRegime(r)} style={sf.case} />
-              <span>{LIBELLES_REGIMES[r]}</span>
-            </label>
+          {(a.regimes || []).length > 0 && plat && preparations.length > 0 && (
+            <Encadre ton="info" titre="Vérifiez chaque préparation du plat">
+              Toutes les préparations du plat doivent respecter le régime. À vérifier : <span data-no-translate="">{preparations.map((p) => p.nom).join(', ')}</span>.
+            </Encadre>
+          )}
+          {(a.regimes || []).length > 0 && !plat && <span style={fst.remarque}>Article sans fiche. Vérifiez le régime avec la cuisine.</span>}
+          {contradictions.map(({ r, contraires }) => (
+            <Encadre key={r} ton="erreur">
+              {LIBELLES_REGIMES[r]} : la fiche contient {contraires.map(labelAllergene).join(', ').toLowerCase()}. La publication sera refusée tant que ce régime reste coché.
+            </Encadre>
           ))}
         </div>
-        {(a.regimes || []).length > 0 && plat && preparations.length > 0 && (
-          <Encadre ton="info" titre="Vérifiez chaque préparation du plat">
-            Un régime engage tout ce que le plat contient : bases, fonds, jus, fromages. À vérifier : <span data-no-translate="">{preparations.map((p) => p.nom).join(', ')}</span>.
-          </Encadre>
-        )}
-        {(a.regimes || []).length > 0 && !plat && <span style={fst.remarque}>Article libre : rien ne permet de vérifier le régime. Vérifiez-le avec la cuisine.</span>}
-        {contradictions.map(({ r, contraires }) => (
-          <Encadre key={r} ton="erreur">
-            {LIBELLES_REGIMES[r]} : la fiche contient {contraires.map(labelAllergene).join(', ').toLowerCase()}. La publication sera refusée tant que ce régime reste coché.
-          </Encadre>
-        ))}
+
+        <LigneInterrupteur label="Mettre en avant sur la carte" checked={a.en_avant === true} disabled={lectureSeule} onChange={() => maj({ en_avant: a.en_avant !== true })}>
+          Mettre en avant sur la carte
+        </LigneInterrupteur>
+
+        <div style={fst.section}>
+          <span style={fst.label}>Allergènes, lus sur les fiches</span>
+          <span style={{ fontSize: 'var(--t2)', color: 'var(--text)', lineHeight: 1.45 }}>{allergenesTexte}</span>
+        </div>
+
+        {!lectureSeule && erreurs.map((e) => <Erreur key={e}>{e}</Erreur>)}
       </div>
-
-      <label style={sf.caseLigne}>
-        <input type="checkbox" checked={a.en_avant === true} disabled={lectureSeule} onChange={(e) => maj({ en_avant: e.target.checked })} style={sf.case} />
-        <span>Mettre en avant sur la carte</span>
-      </label>
-
-      <div style={sf.champBloc}>
-        <span style={fst.label}>Allergènes, lus sur les fiches</span>
-        <span style={fst.remarque}>{allergenesTexte}</span>
-      </div>
-
-      {!lectureSeule && erreurs.map((e) => <span key={e} style={sf.erreur}>{e}</span>)}
     </Fenetre>
   );
 }
@@ -184,33 +212,39 @@ export function FenetreVolet({ volet, nouveau = false, onAppliquer, onRetirer, o
     <Fenetre id="carte-digitale-volet" titre={nouveau ? 'Nouveau volet' : 'Volet de la carte'} sousTitre="La carte, les vins, le brunch, un menu d'événement." onClose={onClose}
       pied={<Pied onClose={onClose} libelle={nouveau ? 'Ajouter' : 'Appliquer'} desactive={Boolean(erreur)}
         valider={() => !erreur && onAppliquer({ ...volet, titre: titre.trim(), du: date ? du : null, au: date ? au : null })}
-        danger={!nouveau && onRetirer ? <button type="button" style={{ ...fst.secondaire, color: 'var(--danger-strong)', marginRight: 'auto' }} onClick={onRetirer}>Retirer le volet</button> : null} />}>
-      <Champ label="Titre"><input style={fst.champ} value={titre} maxLength={LIMITES.titre} onChange={(e) => setTitre(e.target.value)} data-no-translate="" /></Champ>
-      <label style={sf.caseLigne}>
-        <input type="checkbox" checked={date} onChange={(e) => setDate(e.target.checked)} style={sf.case} />
-        <span>Seulement entre deux dates (Saint-Valentin, Pâques)</span>
-      </label>
-      {date && (
-        <div style={sf.lignePrix}>
-          <Champ rangee label="Du"><input type="date" style={fst.champ} value={du} onChange={(e) => setDu(e.target.value)} /></Champ>
-          <Champ rangee label="Au"><input type="date" style={fst.champ} value={au} onChange={(e) => setAu(e.target.value)} /></Champ>
-        </div>
-      )}
-      {date && <span style={fst.remarque}>Le volet s'affiche seul ces jours-là, à l'heure de Zurich, sans republier.</span>}
-      {erreur && titre && <span style={sf.erreur}>{erreur}</span>}
+        danger={!nouveau && onRetirer ? <Retirer onClick={onRetirer}>Retirer le volet</Retirer> : null} />}>
+      <div style={fen.colonne}>
+        <Champ label="Titre"><input style={fst.champ} value={titre} maxLength={LIMITES.titre} onChange={(e) => setTitre(e.target.value)} data-no-translate="" /></Champ>
+        <LigneInterrupteur label="Seulement entre deux dates" detail="Affichage automatique à ces dates, par exemple à Pâques." checked={date} onChange={() => setDate((d) => !d)}>
+          Seulement entre deux dates
+        </LigneInterrupteur>
+        {date && (
+          <div className="cd-deux">
+            <Champ label="Du"><input type="date" style={fst.champ} value={du} onChange={(e) => setDu(e.target.value)} /></Champ>
+            <Champ label="Au"><input type="date" style={fst.champ} value={au} onChange={(e) => setAu(e.target.value)} /></Champ>
+          </div>
+        )}
+        {erreur && titre && <Erreur>{erreur}</Erreur>}
+      </div>
     </Fenetre>
   );
 }
 
 // ── Un texte : titre d'une rubrique ou d'une version ────────────────────────
-export function FenetreTexte({ id, titre, label, valeur, max, libelle = 'Appliquer', onAppliquer, onRetirer, libelleRetirer, onClose }) {
+export function FenetreTexte({ id, titre, label, valeur, max, libelle = 'Appliquer', onAppliquer, onClose }) {
   const [v, setV] = React.useState(valeur || '');
   const ok = v.trim() && v.length <= max;
   return (
     <Fenetre id={id} titre={titre} onClose={onClose}
-      pied={<Pied onClose={onClose} libelle={libelle} desactive={!ok} valider={() => ok && onAppliquer(v.trim())}
-        danger={onRetirer ? <button type="button" style={{ ...fst.secondaire, color: 'var(--danger-strong)', marginRight: 'auto' }} onClick={onRetirer}>{libelleRetirer}</button> : null} />}>
-      <Champ label={label}><input style={fst.champ} value={v} maxLength={max} onChange={(e) => setV(e.target.value)} data-no-translate="" /></Champ>
+      pied={(
+        <>
+          <Btn onClick={onClose}>Annuler</Btn>
+          <Btn variant="primary" type="submit" form={`${id}-form`} disabled={!ok}>{libelle}</Btn>
+        </>
+      )}>
+      <form id={`${id}-form`} onSubmit={(e) => { e.preventDefault(); if (ok) onAppliquer(v.trim()); }}>
+        <Champ label={label}><input style={fst.champ} value={v} maxLength={max} onChange={(e) => setV(e.target.value)} data-no-translate="" /></Champ>
+      </form>
     </Fenetre>
   );
 }
@@ -227,18 +261,18 @@ export function FenetreAjoutPlats({ plats, dejaPoses, formats, onAjouter, onClos
     <Fenetre id="carte-digitale-ajout-plats" titre="Ajouter des plats" sousTitre="Nom, description, prix et photo viennent de la fiche." largeur={520} onClose={onClose}
       pied={<Pied onClose={onClose} libelle={choix.size > 1 ? `Ajouter ${choix.size} plats` : 'Ajouter le plat'} desactive={!choix.size}
         valider={() => onAjouter(actifs.filter((p) => choix.has(p.id)).map((p) => articleDuPlat(p, formats)))} />}>
-      <input style={fst.champ} type="search" placeholder="Chercher un plat" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Chercher un plat" />
-      <div style={sf.liste}>
-        {vus.length === 0 && <span style={fst.remarque}>Aucun plat ne correspond.</span>}
+      <ChampRecherche value={q} onChange={setQ} placeholder="Chercher un plat" libelle="Chercher un plat" style={{ flex: 'none', maxWidth: 'none' }} />
+      <div className="cocher">
+        {vus.length === 0 && <p className="phrase">Aucun plat ne correspond.</p>}
         {vus.map((p) => (
-          <label key={p.id} style={sf.ligneChoix}>
-            <input type="checkbox" checked={choix.has(p.id)} onChange={() => basculer(p.id)} style={sf.case} />
-            <span style={{ minWidth: 0, flex: 1 }}>
-              <span data-no-translate="">{p.nom}</span>
-              {dejaPoses.has(p.id) && <span style={sf.note}> (déjà sur cette version)</span>}
-            </span>
-            <span style={sf.note} data-no-translate="">{p.categorie}</span>
-          </label>
+          <LigneACocher
+            key={p.id}
+            nom={<span data-no-translate="">{p.nom}</span>}
+            detail={dejaPoses.has(p.id) ? 'Déjà sur cette version' : null}
+            droite={p.categorie}
+            coche={choix.has(p.id)}
+            onBasculer={() => basculer(p.id)}
+          />
         ))}
       </div>
     </Fenetre>
@@ -258,32 +292,28 @@ export function FenetreEcarts({ ecarts, lectureSeule, onReprendre, onClose }) {
   const basculer = (cle) => setChoix((s) => { const n = new Set(s); if (n.has(cle)) n.delete(cle); else n.add(cle); return n; });
   const tous = reprenables.length > 0 && reprenables.every((e) => choix.has(e.cle));
   return (
-    <Fenetre id="carte-digitale-ecarts" titre="Écarts avec les fiches" sousTitre={ecarts.length ? 'Ce qui a changé sur les fiches depuis que l\'article a été posé.' : null} largeur={560} onClose={onClose}
-      pied={lectureSeule || !reprenables.length ? <button type="button" style={fst.secondaire} onClick={onClose}>Fermer</button>
+    <Fenetre id="carte-digitale-ecarts" titre="Écarts avec les fiches" sousTitre={ecarts.length ? 'Changements sur les fiches depuis l\'ajout des articles.' : null} largeur={560} onClose={onClose}
+      pied={lectureSeule || !reprenables.length ? <Btn onClick={onClose}>Fermer</Btn>
         : <Pied onClose={onClose} libelle={choix.size === reprenables.length ? 'Tout reprendre' : 'Reprendre la sélection'} desactive={!choix.size} valider={() => onReprendre([...choix])} />}>
-      {ecarts.length === 0 && <span style={fst.remarque}>Aucun écart : la carte suit les fiches.</span>}
-      {lectureSeule && ecarts.length > 0 && <span style={fst.remarque}>Une version en ligne ne se modifie plus. Dupliquez-la pour reprendre ces écarts.</span>}
-      {!lectureSeule && reprenables.length > 1 && (
-        <label style={sf.caseLigne}>
-          <input type="checkbox" checked={tous} onChange={() => setChoix(tous ? new Set() : new Set(reprenables.map((e) => e.cle)))} style={sf.case} />
-          <span>Tout cocher</span>
-        </label>
+      {ecarts.length === 0 && <p className="phrase" style={{ paddingBlock: 0 }}>Aucun écart : la carte suit les fiches.</p>}
+      {lectureSeule && ecarts.length > 0 && <p className="phrase" style={{ paddingBlock: 0 }}>Version en ligne, non modifiable. Dupliquez-la pour corriger ces écarts.</p>}
+      {ecarts.length > 0 && (
+        <div className="cocher">
+          {!lectureSeule && reprenables.length > 1 && (
+            <TeteACocher titre="Écarts" n={reprenables.length} tout={{ coche: tous, basculer: () => setChoix(tous ? new Set() : new Set(reprenables.map((e) => e.cle))) }} />
+          )}
+          {ecarts.map((e) => {
+            const nom = <><span data-no-translate="">{e.nomArticle}</span>, <span>{e.champ === 'plat' ? 'le plat lié n\'existe plus ou n\'est plus actif' : CHAMPS_ECART[e.champ].toLowerCase()}</span></>;
+            const detail = e.champ !== 'plat' && (
+              <>Sur la carte : <span data-no-translate="">{valeurEcart(e.champ, e.avant)}</span>. Sur la fiche : <span data-no-translate="">{valeurEcart(e.champ, e.apres)}</span>.</>
+            );
+            if (lectureSeule || e.champ === 'plat') {
+              return <div key={e.cle} className="rangee"><span className="rangee-corps"><span>{nom}</span>{detail && <span className="rangee-detail">{detail}</span>}</span></div>;
+            }
+            return <LigneACocher key={e.cle} nom={nom} detail={detail} coche={choix.has(e.cle)} onBasculer={() => basculer(e.cle)} />;
+          })}
+        </div>
       )}
-      <div style={sf.liste}>
-        {ecarts.map((e) => (
-          <label key={e.cle} style={sf.ligneChoix}>
-            {!lectureSeule && e.champ !== 'plat' && <input type="checkbox" checked={choix.has(e.cle)} onChange={() => basculer(e.cle)} style={sf.case} />}
-            <span style={{ minWidth: 0, flex: 1, display: 'flex', flexDirection: 'column', gap: 2 }}>
-              <span><span data-no-translate="">{e.nomArticle}</span> : {e.champ === 'plat' ? 'le plat lié n\'existe plus ou n\'est plus actif' : CHAMPS_ECART[e.champ].toLowerCase()}</span>
-              {e.champ !== 'plat' && (
-                <span style={sf.note}>
-                  Sur la carte : <span data-no-translate="">{valeurEcart(e.champ, e.avant)}</span>. Sur la fiche : <span data-no-translate="">{valeurEcart(e.champ, e.apres)}</span>.
-                </span>
-              )}
-            </span>
-          </label>
-        ))}
-      </div>
     </Fenetre>
   );
 }
@@ -315,24 +345,26 @@ export function FenetreDate({ id, titre, sousTitre, modeInitial = 'maintenant', 
   return (
     <Fenetre id={id} titre={titre} sousTitre={sousTitre} onClose={onClose}
       pied={<Pied enCours={enCours} onClose={onClose} libelle={mode === 'maintenant' ? 'Mettre en ligne maintenant' : 'Programmer'} desactive={bloquants.length > 0 || !avenir} valider={valider} />}>
-      {bloquants.length > 0 && (
-        <Encadre ton="erreur" titre="Publication impossible">
-          <span style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>{bloquants.map((b) => <span key={b}>{b}</span>)}</span>
-        </Encadre>
-      )}
-      {permettreMaintenant && (
-        <Options nom="Quand" valeur={mode} onChange={setMode} options={[
-          { v: 'maintenant', label: 'Maintenant', detail: 'La version remplace aussitôt celle en ligne.' },
-          { v: 'programmer', label: 'À une date et une heure', detail: 'Le changement se fait seul, à l\'heure de Zurich.' },
-        ]} />
-      )}
-      {mode === 'programmer' && (
-        <div style={sf.lignePrix}>
-          <Champ rangee label="Jour"><input type="date" style={fst.champ} value={jour} min={zurichToday()} onChange={(e) => setJour(e.target.value)} /></Champ>
-          <Champ rangee label="Heure de Zurich"><input type="time" style={fst.champ} value={heure} onChange={(e) => setHeure(e.target.value)} /></Champ>
-        </div>
-      )}
-      {mode === 'programmer' && !avenir && <span style={sf.erreur}>Choisissez une date et une heure à venir.</span>}
+      <div style={fen.colonne}>
+        {bloquants.length > 0 && (
+          <Encadre ton="erreur" titre="Publication impossible">
+            <span style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>{bloquants.map((b) => <span key={b}>{b}</span>)}</span>
+          </Encadre>
+        )}
+        {permettreMaintenant && (
+          <Choix nom="Quand" valeur={mode} onChange={setMode} options={[
+            { v: 'maintenant', label: 'Maintenant', detail: 'La version remplace aussitôt celle en ligne.' },
+            { v: 'programmer', label: 'À une date et une heure', detail: 'Le changement se fait seul, à l\'heure de Zurich.' },
+          ]} />
+        )}
+        {mode === 'programmer' && (
+          <div className="cd-deux">
+            <Champ label="Jour"><input type="date" style={fst.champ} value={jour} min={zurichToday()} onChange={(e) => setJour(e.target.value)} /></Champ>
+            <Champ label="Heure de Zurich"><input type="time" style={fst.champ} value={heure} onChange={(e) => setHeure(e.target.value)} /></Champ>
+          </div>
+        )}
+        {mode === 'programmer' && !avenir && <Erreur>Choisissez une date et une heure à venir.</Erreur>}
+      </div>
     </Fenetre>
   );
 }
@@ -363,6 +395,7 @@ export function FenetreCreer({ etabId, role, platsMaison, onCree, onClose }) {
     setEnCours(true);
     const ordre = sources.etat === 'pret' ? sources.cartes.filter((c) => choix.has(c.id)).map((c) => c.id) : [];
     const contenu = source === 'vide'
+      // titre-libre : nom du premier volet, lu par le client.
       ? { volets: [{ id: idNeuf(), titre: 'La carte', du: null, au: null, rubriques: [] }] }
       : contenuDepuisCartes({ cartes: sources.cartes, carteIds: ordre, plats: platsMaison, cartePlats: sources.cartePlats, formats: sources.formats, role });
     const r = await service.creerVersion({ etabId, titre: titre.trim(), contenu });
@@ -376,27 +409,31 @@ export function FenetreCreer({ etabId, role, platsMaison, onCree, onClose }) {
     if (ouvert.current) onClose();
   };
   return (
-    <Fenetre id="carte-digitale-creer" titre="Nouvelle version" sousTitre="Un brouillon, rien n'est visible des clients avant la publication." largeur={500} onClose={onClose}
+    <Fenetre id="carte-digitale-creer" titre="Nouvelle version" sousTitre="Brouillon invisible pour les clients avant la publication." largeur={500} onClose={onClose}
       pied={<Pied enCours={enCours} onClose={onClose} libelle="Créer le brouillon" desactive={!ok} valider={creer} />}>
-      <Champ label="Titre de la version"><input style={fst.champ} value={titre} maxLength={120} placeholder="Carte d'hiver" onChange={(e) => setTitre(e.target.value)} data-no-translate="" /></Champ>
-      <Options nom="Départ" valeur={source} onChange={setSource} options={[
-        { v: 'cartes', label: 'Depuis des cartes de la maison', detail: 'Un volet par carte, une rubrique par catégorie, sans double saisie.' },
-        { v: 'vide', label: 'Une carte vide', detail: 'Un volet à remplir de plats et d\'articles.' },
-      ]} />
-      {source === 'cartes' && sources.etat === 'chargement' && <span style={fst.remarque}>Chargement des cartes…</span>}
-      {source === 'cartes' && sources.etat === 'erreur' && <span style={sf.erreur}>Les cartes ne se sont pas chargées. Fermez et rouvrez la fenêtre.</span>}
-      {source === 'cartes' && sources.etat === 'pret' && (
-        <div style={sf.liste}>
-          {sources.cartes.length === 0 && <span style={fst.remarque}>La maison n'a pas encore de carte.</span>}
-          {sources.cartes.map((c) => (
-            <label key={c.id} style={sf.ligneChoix}>
-              <input type="checkbox" checked={choix.has(c.id)} onChange={() => basculer(c.id)} style={sf.case} />
-              <span style={{ flex: 1, minWidth: 0 }} data-no-translate="">{c.nom}</span>
-              {c.genre === 'boissons' && <span style={sf.note}>Boissons</span>}
-            </label>
-          ))}
-        </div>
-      )}
+      <div style={fen.colonne}>
+        <Champ label="Titre de la version"><input style={fst.champ} value={titre} maxLength={120} placeholder="Carte d'hiver" onChange={(e) => setTitre(e.target.value)} data-no-translate="" /></Champ>
+        <Choix nom="Départ" valeur={source} onChange={setSource} options={[
+          { v: 'cartes', label: 'Depuis des cartes de la maison', detail: 'Un volet par carte, une rubrique par catégorie.' },
+          { v: 'vide', label: 'Carte vide', detail: 'Un volet à remplir de plats et d\'articles.' },
+        ]} />
+        {source === 'cartes' && sources.etat === 'chargement' && <p className="phrase" style={{ paddingBlock: 0 }}>Chargement des cartes…</p>}
+        {source === 'cartes' && sources.etat === 'erreur' && <Erreur>Cartes non lues. Fermez et rouvrez la fenêtre.</Erreur>}
+        {source === 'cartes' && sources.etat === 'pret' && (
+          <div style={fst.section}>
+            <span style={fst.label}>Cartes à reprendre</span>
+            {sources.cartes.length === 0 && <p className="phrase" style={{ paddingBlock: 0 }}>La maison n'a pas encore de carte.</p>}
+            <div className="cases">
+              {sources.cartes.map((c) => (
+                <label key={c.id}>
+                  <input type="checkbox" checked={choix.has(c.id)} onChange={() => basculer(c.id)} />
+                  <span><span data-no-translate="">{c.nom}</span>{c.genre === 'boissons' && <span className="cases-aide">Boissons</span>}</span>
+                </label>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
     </Fenetre>
   );
 }
@@ -437,15 +474,17 @@ export function FenetreSuggestion({ etabId, suggestion, onFait, onClose }) {
   return (
     <Fenetre id="carte-digitale-suggestion" titre={s0.id ? 'Suggestion du moment' : 'Nouvelle suggestion'} sousTitre="En tête de la carte, entre deux jours, sans republier." onClose={onClose}
       pied={<Pied enCours={enCours} onClose={onClose} libelle="Enregistrer" desactive={Boolean(erreur)} valider={enregistrer}
-        danger={s0.id ? <button type="button" style={{ ...fst.secondaire, color: 'var(--danger-strong)', marginRight: 'auto' }} disabled={enCours} onClick={() => ecrire(() => service.supprimerSuggestion(s0.id), 'Suggestion retirée.')}>Retirer</button> : null} />}>
-      <Champ label="Titre"><input style={fst.champ} value={titre} maxLength={120} onChange={(e) => setTitre(e.target.value)} data-no-translate="" /></Champ>
-      <Champ label="Description"><textarea style={{ ...fst.champ, minHeight: 64 }} value={description} maxLength={400} onChange={(e) => setDescription(e.target.value)} data-no-translate="" /></Champ>
-      <Champ label="Prix en CHF" aide="Laissez vide pour une suggestion sans prix."><input style={fst.champ} inputMode="decimal" value={prix} onChange={(e) => setPrix(e.target.value)} data-no-translate="" /></Champ>
-      <div style={sf.lignePrix}>
-        <Champ rangee label="Du"><input type="date" style={fst.champ} value={du} onChange={(e) => setDu(e.target.value)} /></Champ>
-        <Champ rangee label="Au"><input type="date" style={fst.champ} value={au} onChange={(e) => setAu(e.target.value)} /></Champ>
+        danger={s0.id ? <Retirer disabled={enCours} onClick={() => ecrire(() => service.supprimerSuggestion(s0.id), 'Suggestion retirée.')}>Retirer</Retirer> : null} />}>
+      <div style={fen.colonne}>
+        <Champ label="Titre"><input style={fst.champ} value={titre} maxLength={120} onChange={(e) => setTitre(e.target.value)} data-no-translate="" /></Champ>
+        <Champ label="Description"><textarea style={{ ...fst.champ, minHeight: 64, resize: 'vertical' }} value={description} maxLength={400} onChange={(e) => setDescription(e.target.value)} data-no-translate="" /></Champ>
+        <Champ label="Prix en CHF" aide="Laissez vide pour une suggestion sans prix."><input style={{ ...fst.champ, maxWidth: 160 }} inputMode="decimal" value={prix} onChange={(e) => setPrix(e.target.value)} data-no-translate="" /></Champ>
+        <div className="cd-deux">
+          <Champ label="Du"><input type="date" style={fst.champ} value={du} onChange={(e) => setDu(e.target.value)} /></Champ>
+          <Champ label="Au"><input type="date" style={fst.champ} value={au} onChange={(e) => setAu(e.target.value)} /></Champ>
+        </div>
+        {erreur && titre && <Erreur>{erreur}</Erreur>}
       </div>
-      {erreur && titre && <span style={sf.erreur}>{erreur}</span>}
     </Fenetre>
   );
 }
@@ -470,35 +509,30 @@ export function FenetreEtat({ etabId, article, etat, caisse, jour, onFait, onClo
     onFait();
     if (ouvert.current) onClose();
   };
-  const ligne = (v, titre, detail) => (
-    <button key={v} type="button" style={{ ...fst.choix, ...(actuel === v ? fst.choixActif : null) }} onClick={() => poser(v)} aria-pressed={actuel === v}>
-      <span style={fst.choixTitre}>{titre}</span>
-      <span style={fst.choixDetail}>{detail}</span>
-    </button>
-  );
+  const choix = [
+    { v: 'vente', titre: 'Sur la carte', detail: 'Le plat se montre comme d\'habitude.' },
+    { v: 'epuise', titre: 'Épuisé pour aujourd\'hui', detail: 'Marqué « Épuisé » jusqu\'à minuit, puis de retour tout seul.' },
+    { v: 'masque', titre: 'Retiré de la carte', detail: 'Caché jusqu\'à ce que vous le remettiez.' },
+  ];
   return (
-    <Fenetre id="carte-digitale-etat" titre={<span data-no-translate="">{article.nom}</span>} sousTitre="État sur la carte des clients." onClose={onClose}
-      pied={<button type="button" style={fst.secondaire} onClick={onClose}>{enCours ? 'Fermer' : 'Annuler'}</button>}>
+    <Fenetre id="carte-digitale-etat" brut titre={article.nom} onClose={onClose}
+      pied={<Btn onClick={onClose}>{enCours ? 'Fermer' : 'Annuler'}</Btn>}>
       {caisse && <Encadre ton="alerte">{caisse}</Encadre>}
-      {ligne('vente', 'Sur la carte', 'Le plat se montre comme d\'habitude.')}
-      {ligne('epuise', 'Épuisé pour aujourd\'hui', 'Marqué « Épuisé » jusqu\'à minuit, puis de retour tout seul.')}
-      {ligne('masque', 'Retiré de la carte', 'Caché jusqu\'à ce que vous le remettiez.')}
+      <div className="fenetre-bandes">
+        <div className="bandes">
+          {choix.map((c) => (
+            <button key={c.v} type="button" className="rangee" onClick={() => poser(c.v)} aria-pressed={actuel === c.v}>
+              <span className="rangee-corps">
+                <span className="rangee-titre">{c.titre}</span>
+                <span className="rangee-detail">{c.detail}</span>
+              </span>
+              {actuel === c.v && <span className="rangee-droite"><Check size={20} strokeWidth={2.25} aria-hidden="true" /></span>}
+            </button>
+          ))}
+        </div>
+      </div>
     </Fenetre>
   );
 }
 
 export { nouvelArticle };
-
-const sf = {
-  champBloc: { display: 'flex', flexDirection: 'column', gap: 6, minWidth: 0 },
-  lignePrix: { display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'flex-end' },
-  petit: { ...fst.secondaire, padding: '8px 12px' },
-  cases: { display: 'flex', flexWrap: 'wrap', gap: '4px 16px' },
-  caseLigne: { display: 'flex', alignItems: 'center', gap: 10, minHeight: 44, fontSize: 'var(--t2)', color: 'var(--text)', cursor: 'pointer' },
-  case: { width: 20, height: 20, accentColor: 'var(--accent)', flexShrink: 0 },
-  liste: { display: 'flex', flexDirection: 'column', maxHeight: '46vh', overflowY: 'auto' },
-  ligneChoix: { display: 'flex', alignItems: 'center', gap: 10, minHeight: 48, borderBottomWidth: 1, borderBottomStyle: 'solid', borderBottomColor: 'var(--rule-soft)', fontSize: 'var(--t2)', color: 'var(--text)', cursor: 'pointer', padding: '6px 0' },
-  note: { fontSize: 'var(--t1)', color: 'var(--text2)' },
-  erreur: { fontSize: 'var(--t1)', color: 'var(--danger-text)' },
-  eteint: { opacity: 0.65, cursor: 'default' },
-};

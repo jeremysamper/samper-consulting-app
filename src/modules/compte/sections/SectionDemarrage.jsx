@@ -17,10 +17,10 @@ export default function SectionDemarrage({ user, permissions, etablissement, she
     peutOuvrirPage(item.id, user, permissions) && isPageActiveForEtab(etablissement, item.id)
   ));
   const options = [
-    { id: 'derniere', label: 'La dernière page ouverte' },
+    { id: 'derniere', label: 'Dernière page ouverte' },
     // La page d'accueil à gros boutons n'existe plus qu'au téléphone : la
     // tablette porte la barre latérale de tous les modules (26.11.2026).
-    ...(shellMode === 'telephone' ? [{ id: 'accueil', label: "La page d'accueil" }] : []),
+    ...(shellMode === 'telephone' ? [{ id: 'accueil', label: "Page d'accueil" }] : []),
     ...pages.map((item) => ({ id: item.id, label: item.label })),
   ];
   // Une page choisie qui n'est plus ouverte à la personne (droit retiré,
@@ -29,7 +29,7 @@ export default function SectionDemarrage({ user, permissions, etablissement, she
 
   return (
     <div style={ui.liste}>
-      <Ligne colonne derniere titre="Ouvrir l'app sur" aide="Au lancement, sur cet appareil. Une notification touchée ouvre toujours sa page, et un rechargement garde la page en cours.">
+      <Ligne colonne titre="Ouvrir l'app sur" aide="Page ouverte au lancement, sur cet appareil.">
         <select
           value={valeur}
           onChange={(e) => ecrirePreference('demarrage', e.target.value)}

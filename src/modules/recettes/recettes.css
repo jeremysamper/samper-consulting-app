@@ -1,40 +1,8 @@
 /* ─────────────────────────────────────────────────────────────
-   Cartes & Recettes : l'écran d'arrivée.
-
-   Une barre (la recherche dans toutes les fiches, le choix de la carte en
-   pilule déroulante, puis les actions), puis la carte affichée ou la
-   bibliothèque.
-   .rc-page est le conteneur de requêtes, .rc-tete porte la barre : la mise
-   en page suit la place réellement donnée à l'écran (menu replié ou déplié,
-   coque tactile), pas la fenêtre. Aucune fenêtre en position fixe n'est
-   rendue dans .rc-page : elles vivent à côté, dans la racine du module.
+   Le champ de recherche de Cartes & Recettes, repris par Fiches salle et par
+   les Réservations. L'écran d'arrivée lui-même (bande nuit et colonnes) vit
+   dans src/components/fiches/colonnes.css.
    ───────────────────────────────────────────────────────────── */
-.rc-page {
-  container-type: inline-size;
-  container-name: rc;
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  min-width: 0;
-}
-
-.rc-tete {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  flex-wrap: wrap;
-  min-width: 0;
-}
-
-/* La carte affichée : une pilule déroulante posée entre le champ et les
-   actions, sur leur ligne ; jamais une ligne à elle seule. */
-.rc-cartes {
-  display: flex;
-  flex: 0 1 auto;
-  min-width: 0;
-  max-width: 100%;
-}
-
 /* Le champ : contour --champ-bord, fond --surface, rayon --r, 44 px au doigt
    comme à la souris (c'est le premier geste de l'écran). */
 .rc-recherche {
@@ -53,7 +21,7 @@
   box-sizing: border-box;
 }
 .rc-recherche:focus-within {
-  border-color: var(--accent);
+  border-color: var(--accent-encre);
   box-shadow: 0 0 0 3px var(--focus-ring);
 }
 
@@ -103,23 +71,3 @@
 }
 .rc-recherche-effacer:hover { color: var(--text); background: var(--selection); }
 
-/* Les actions : poussées à droite tant qu'elles tiennent à côté du champ.
-   Elles passent à la ligne plutôt que de défiler : chaque bouton reste en
-   vue, au téléphone aussi (la barre .module-actions défile d'ordinaire). */
-.rc-actions.module-actions {
-  margin-left: auto;
-  flex-wrap: wrap;
-  overflow-x: visible;
-}
-
-/* Place étroite (tablette debout, téléphone) : le champ partage sa ligne
-   avec la carte affichée et prend ce qui reste ; les actions suivent,
-   alignées à gauche sous eux. Un nom de carte trop long pour tenir à côté
-   du champ passe à la ligne avec les actions. */
-@container rc (max-width: 899px) {
-  .rc-recherche {
-    flex: 1 1 160px;
-    max-width: none;
-  }
-  .rc-actions.module-actions { margin-left: 0; }
-}

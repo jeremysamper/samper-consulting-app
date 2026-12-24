@@ -1,67 +1,31 @@
 /* ─────────────────────────────────────────────────────────────────────────────
-   Module Pertes : mise en page (direction Galet). Les couleurs passent par les
-   jetons d'app.css ; cette feuille ne règle que la grille, par la largeur
-   réellement disponible (requêtes de conteneur, paliers 560, 760 et 1080 px).
-   .pertes-page est le conteneur (il ne porte pas la fenêtre de déclaration :
-   un conteneur de requêtes peut ancrer un élément fixe à sa propre boîte) ; la
-   grille vit sur .pertes-grille.
-   Téléphone : les gros boutons d'abord (« Je jette » reste visible sans
-   défiler), puis les repères deux par ligne, le registre, et une seule carte
-   de mise en avant (la répartition ; la carte des sept jours n'y est pas
-   rendue). Dès 760 px, les repères remontent en tête, quatre de front ; dès
-   1080 px, ils partagent leur rangée avec les gros boutons.
+   Module Pertes : ordre des bandeaux. La pile, la rangée de couleur et les tons
+   viennent d'app.css. .pertes-page est le conteneur de requêtes (il ne porte
+   pas la fenêtre de déclaration : il pourrait ancrer un élément fixe à sa
+   propre boîte).
+   Téléphone : les produits fréquents d'abord, puis les chiffres et le
+   registre. Dès 760 px, la rangée de couleur remonte en tête.
    ───────────────────────────────────────────────────────────────────────────── */
 .pertes-page { container-type: inline-size; container-name: pertes; min-width: 0; }
-.pertes-grille { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
-.pertes-haut { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
-.pertes-reperes {
-  display: grid;
-  gap: 10px;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  align-items: stretch;
-  min-width: 0;
+.pertes-pile > .pertes-tete { order: 1; }
+.pertes-pile > .pertes-frequents { order: 10; padding-top: 0; }
+.pertes-pile > .pertes-couleurs { order: 20; }
+.pertes-pile > :not(.pertes-tete, .pertes-frequents, .pertes-couleurs) { order: 30; }
+.pertes-filtres { padding-block: 14px; }
+/* Le registre à l'écran : des colonnes à la mesure de leur contenu, assez
+   d'air entre la valeur et la personne, un seul corps de texte. Sous 900 px, il
+   se lit en fiches (app.css). L'export garde ses styles en ligne. */
+.pertes-registre:not(.pdf-render-root *) [data-col="detail"] :is(span, div) { font-size: inherit !important; font-weight: inherit !important; }
+.pertes-registre:not(.pdf-render-root *) [data-col="detail"] > [data-statut="attente"] { font-weight: var(--g3) !important; }
+@media screen and (min-width: 900px) {
+  .pertes-registre:not(.pdf-render-root *) > .grid-table-row {
+    grid-template-columns: var(--c-choix,) 62px minmax(0, 2fr) minmax(0, 1.4fr) minmax(0, 1.4fr) 82px 96px 84px 72px var(--c-gestes,) !important;
+    column-gap: 16px !important;
+  }
 }
-/* La carte de repère est une primitive (CarteRepere) : seuls son retrait et
-   son picto suivent la largeur (!important : le cercle pose son display en
-   style inline). */
-.pertes-page .ui-repere { padding: 12px; }
-.pertes-page .ui-repere-icone { display: none !important; }
-
-.pertes-cartes {
-  display: grid;
-  gap: 16px;
-  grid-template-columns: minmax(0, 1fr);
-  align-items: stretch;
-  min-width: 0;
-}
-.pertes-cartes > :only-child { grid-column: 1 / -1; }
-/* !important : la carte pose son display en style inline. */
-.pertes-page .pertes-soleil { display: none !important; }
-.pertes-repartition {
-  display: grid;
-  gap: 14px;
-  grid-template-columns: minmax(0, 1fr);
-  align-items: center;
-  min-width: 0;
-}
-
-@container pertes (min-width: 560px) {
-  .pertes-grille { gap: 24px; }
-  .pertes-haut { gap: 24px; }
-  .pertes-page .ui-repere { padding: 14px 16px; }
-  .pertes-page .ui-repere-icone { display: inline-flex !important; }
-  .pertes-reperes { gap: 12px; }
-  .pertes-cartes { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
-  .pertes-page .pertes-soleil { display: flex !important; }
-}
+/* Une perte validée ne porte aucun mot de plus à l'écran ; l'export le garde. */
+.pertes-registre:not(.pdf-render-root *) [data-statut="valide"] { display: none !important; }
 @container pertes (min-width: 760px) {
-  .pertes-reperes { order: -1; grid-template-columns: repeat(4, minmax(0, 1fr)); }
-}
-@container pertes (min-width: 1080px) {
-  /* Une seule rangée : les repères à gauche, les gros boutons à droite, l'un
-     sous l'autre, qui prennent la hauteur des repères. */
-  .pertes-haut { display: grid; grid-template-columns: minmax(0, 8fr) minmax(0, 4fr); align-items: stretch; }
-  .pertes-tuiles .accueil-grille { grid-template-columns: minmax(0, 1fr); height: 100%; grid-auto-rows: 1fr; }
-  /* L'arc à gauche, sa légende à droite. */
-  .pertes-repartition { grid-template-columns: minmax(0, 240px) minmax(0, 1fr); gap: 24px; }
+  .pertes-pile > .pertes-couleurs { order: 5; }
+  .pertes-pile > .pertes-frequents { padding-top: 24px; }
 }

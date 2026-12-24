@@ -35,21 +35,11 @@ export default function BandeauNonActualise({ onRetry }) {
   }
 
   return (
-    <div
-      role="status"
-      style={{
-        display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-        gap: 10, flexWrap: 'wrap',
-        padding: '6px 6px 6px 12px', marginBottom: 12, borderRadius: 'var(--r)',
-        borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--warning-bd)',
-        background: 'var(--warning-bg-soft)', color: 'var(--warning-text)',
-        fontSize: 'var(--t1)', fontFamily: 'var(--font)',
-      }}
-    >
+    <div role="status" className="bandeau-alerte">
       <span style={{ flex: '1 1 200px', minWidth: 0 }}>
         Actualisation impossible : dernière version reçue affichée.
       </span>
-      <Btn small onClick={reessayer} disabled={enCours}>
+      <Btn onClick={reessayer} disabled={enCours}>
         {enCours ? 'Actualisation…' : 'Réessayer'}
       </Btn>
     </div>

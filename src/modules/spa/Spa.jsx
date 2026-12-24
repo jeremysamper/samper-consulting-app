@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import {
-  CalendarDays, Cake, Clock, Gift, Globe, Leaf, Mail, Plus, UserRound, Users,
-} from 'lucide-react';
+import { Plus, UserPlus } from 'lucide-react';
+import { Btn, SegmentedTabs } from '../../components/ui/index.jsx';
+import { BandeCouleurs, CarteCouleur } from '../../components/ui/Couleurs.jsx';
 import { notify } from '../../components/toast/index.js';
 import { canManageModule } from '../../data/demoData.js';
 import { confirmationEffacement, effacerPersonne, exporterPersonne, telechargerExport } from '../../services/personneService.js';
 import { useIsMobile } from '../../hooks/useIsMobile.js';
-import { zurichNowMinutes, zurichToday } from '../../utils/zurichTime.js';
+import { jourAbrege, zurichAjouterJours, zurichNowMinutes, zurichToday } from '../../utils/zurichTime.js';
 import AgendaSpa from './AgendaSpa.jsx';
 import BonForm from './BonForm.jsx';
 import BonsSpa from './BonsSpa.jsx';
@@ -22,20 +22,18 @@ import {
   appelerMailer, clientVersDB, mapBon, mapClient, mapReservation, mapSeance, mapSoin,
   plancherReservations, reservationVersDB, seanceVersDB, useSpaParametres, useSpaTable,
 } from './spaData.js';
-import {
-  OngletsSpa, dateLongue, dureeLisible, jourComplet, minutes, nomClient,
-  prochainAnniversaire, st,
-} from './spaUi.jsx';
-import './spa.css';
+import { Encart, dateLongue, dureeLisible, heureFin, jourComplet, minutes, nomClient, prochainAnniversaire } from './spaUi.jsx';
+import { ACTIF_SPA, minutesSpa } from './serieSpa.js';
 import { estDirectionSpa } from './gardesSpa.js';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // SPA - réservations, fiches clients et suivi des séances, bons cadeaux,
 // e-mails d'anniversaire et d'actualités.
 //
-// Ambiance propre au module (spa.css) : « onsen contemporain », pour Mizukii
-// (mizu = l'eau). Un bandeau d'accueil donne la journée d'un coup d'œil, le
-// reste vit dans cinq onglets.
+// Le module suit la direction de l'app depuis le 23.12.2026 : une barre
+// (onglets, « Nouveau client », « Réserver un soin »), puis l'écran de
+// l'onglet. L'agenda s'ouvre sur la rangée de couleur de la semaine et du jour,
+// et sur les demandes du site quand il y en a.
 //
 // Module « à activer » (moduleConfig.optInModuleKeys) : il n'apparaît que dans
 // les établissements où le consultant l'a coché dans Paramètres.
@@ -50,9 +48,6 @@ import { estDirectionSpa } from './gardesSpa.js';
 // ─────────────────────────────────────────────────────────────────────────────
 
 const ROLES_CATALOGUE = ['consultant', 'patron', 'hote'];
-const ACTIF = (r) => !['annulee', 'absent'].includes(r.statut);
-// Onglets qui ne sont pas des écrans du module : ils ouvrent la page des
-// réglages sur la section du même réglage.
 
 // Heure de Zurich, relue chaque minute (prochain soin, ligne « maintenant »).
 function useMaintenant() {
@@ -126,26 +121,35 @@ export default function Spa({ user, etablissement }) {
   );
   const cabines = useMemo(() => [...new Set(reservations.rows.map((r) => r.cabine).filter(Boolean))].sort(), [reservations.rows]);
 
-  // ── La journée d'un coup d'œil ──
+  // ── La journée et les sept prochains jours ──
+  const semaine = useMemo(() => Array.from({ length: 7 }, (_, i) => zurichAjouterJours(aujourdhui, i)), [aujourdhui]);
   const journee = useMemo(() => {
-    const duJour = reservations.rows
-      .filter((r) => r.dateRdv === aujourdhui && ACTIF(r))
-      .sort((a, b) => a.heureDebut.localeCompare(b.heureDebut));
-    const prochain = duJour.find((r) => r.statut !== 'terminee' && minutes(r.heureDebut) + r.dureeMin > maintenant) || null;
-    const anniversaires = clients.rows.filter((c) => {
-      if (c.archive) return false;
-      const a = prochainAnniversaire(c.dateNaissance, aujourdhui);
-      return a && a.jours <= 7;
-    }).length;
-    const bonsValables = bons.rows.filter((b) => !b.utiliseAt && (!b.valableJusqu || b.valableJusqu >= aujourdhui)).length;
+    const actifs = reservations.rows.filter((r) => ACTIF_SPA(r) && r.dateRdv >= aujourdhui && r.dateRdv <= semaine[6]);
+    const duJour = actifs.filter((r) => r.dateRdv === aujourdhui).sort((a, b) => a.heureDebut.localeCompare(b.heureDebut));
+    // Fini : le compte rendu est fait, ou l'heure de fin est passée.
+    const fini = (r) => r.statut === 'terminee' || minutes(r.heureDebut) + r.dureeMin <= maintenant;
+    const aConfirmer = duJour.filter((r) => r.statut === 'demande').length;
+    const finis = duJour.filter((r) => r.statut !== 'demande' && fini(r)).length;
     return {
-      nb: duJour.length,
-      minutes: duJour.reduce((s, r) => s + r.dureeMin, 0),
-      prochain,
-      anniversaires,
-      bonsValables,
+      parJour: semaine.map((d) => actifs.filter((r) => r.dateRdv === d).length),
+      total: actifs.length,
+      duJour,
+      suite: duJour.filter((r) => !fini(r)),
+      aConfirmer,
+      finis,
+      aVenir: duJour.length - aConfirmer - finis,
+      minutes: minutesSpa(duJour),
     };
-  }, [reservations.rows, clients.rows, bons.rows, aujourdhui, maintenant]);
+  }, [reservations.rows, semaine, aujourdhui, maintenant]);
+  const anniversaires = useMemo(() => clients.rows.filter((c) => {
+    if (c.archive) return false;
+    const a = prochainAnniversaire(c.dateNaissance, aujourdhui);
+    return a && a.jours <= 7;
+  }).length, [clients.rows, aujourdhui]);
+  const bonsValables = useMemo(
+    () => bons.rows.filter((b) => !b.utiliseAt && (!b.valableJusqu || b.valableJusqu >= aujourdhui)).length,
+    [bons.rows, aujourdhui]
+  );
 
   // Demandes venues du site, à confirmer (aujourd'hui et après).
   const demandes = useMemo(
@@ -177,7 +181,7 @@ export default function Spa({ user, etablissement }) {
     const ok = window.confirm(
       `Supprimer définitivement la fiche de ${nomClient(client)} ?\n\n`
       + 'Ses rendez-vous, comptes rendus de séance, bons cadeaux et e-mails envoyés seront effacés avec elle '
-      + '(demande d\'effacement du client). Pour simplement la ranger, utilise « Archiver ».'
+      + '(demande d\'effacement du client). Pour simplement la ranger, utilisez « Archiver ».'
     );
     if (!ok) return;
     const { error } = await clients.supprimer(client.id);
@@ -267,160 +271,139 @@ Le client sera prévenu par e-mail.`)) return;
 
   const reserver = (extra = {}) => setRdvForm({ date: onglet === 'agenda' ? date : aujourdhui, ...extra });
 
-  if (!etabId) {
-    return (
-      <section className="spa" style={st.page}>
-        <div style={st.encartAttention}>Aucun établissement sélectionné.</div>
-      </section>
-    );
-  }
+  if (!etabId) return <Encart ton="alerte">Aucun établissement sélectionné.</Encart>;
 
   const onglets = [
-    { id: 'agenda', label: 'Agenda', icone: CalendarDays },
-    { id: 'clients', label: 'Clients', icone: Users },
-    { id: 'bons', label: 'Bons cadeaux', icone: Gift },
-    { id: 'soins', label: 'Carte des soins', icone: Leaf },
+    { id: 'agenda', label: 'Agenda' },
+    { id: 'clients', label: 'Clients' },
+    { id: 'bons', label: 'Bons cadeaux' },
+    { id: 'soins', label: 'Carte des soins' },
     // La réservation en ligne et les réglages des e-mails s'ouvrent par la page
     // des réglages seule (sections 'spa_en_ligne' et 'spa_emails').
-    ...(direction ? [{ id: 'emails', label: 'E-mails', icone: Mail }] : []),
+    ...(direction ? [{ id: 'emails', label: 'E-mails' }] : []),
   ];
 
-  const prochain = journee.prochain;
-  const clientProchain = prochain ? clientsParId.get(prochain.clientId) : null;
-  const enCours = prochain && minutes(prochain.heureDebut) <= maintenant;
+  const nomDe = (r) => <span data-no-translate>{nomClient(clientsParId.get(r.clientId))}</span>;
+  const reperes = (anniversaires > 0 || bonsValables > 0) && (
+    <div className="spa-reperes">
+      {anniversaires > 0 && (
+        <button type="button" onClick={() => { setFiltreClients('anniversaires'); setOnglet('clients'); }}>
+          <span data-no-translate>{anniversaires}</span> <span>{anniversaires > 1 ? 'anniversaires cette semaine' : 'anniversaire cette semaine'}</span>
+        </button>
+      )}
+      {bonsValables > 0 && (
+        <button type="button" onClick={() => setOnglet('bons')}>
+          <span data-no-translate>{bonsValables}</span> <span>{bonsValables > 1 ? 'bons valables' : 'bon valable'}</span>
+        </button>
+      )}
+    </div>
+  );
+  const pluriel = (n, un, des) => (n > 1 ? des : un);
 
   return (
-    <section className="spa" style={{ ...st.page, ...(mobile ? { padding: '16px 16px 32px' } : null) }}>
-      {/* ── Accueil : la journée d'un coup d'œil ── */}
-      <header style={{ ...s.hero, ...(mobile ? { padding: '20px 18px 18px' } : null) }} className="spa-apparition">
-        <div className="spa-lumiere" aria-hidden="true" />
-        <Onde />
-        <div style={s.heroHaut}>
-          <div style={{ minWidth: 0 }}>
-            <div style={s.heroSurTitre}>
-              <span data-no-translate>{etablissement?.nom || 'Spa'}</span>
-            </div>
-            <h1 style={{ ...s.heroTitre, fontSize: mobile ? 28 : 34 }}>{maintenant < 18 * 60 ? 'Bonjour' : 'Bonsoir'}</h1>
-            <div style={s.heroDate}>{capitaliser(jourComplet(aujourdhui))}</div>
-          </div>
+    <section className="spa-page">
+      <div className="pile">
+        <div className="pile-tete spa-tete">
+          <SegmentedTabs tabs={onglets} active={onglet} onChange={setOnglet} titre="Spa" />
           {peutGerer && !absent && (
-            <div style={{ ...s.heroActions, ...(mobile ? { width: '100%', flexWrap: 'nowrap' } : null) }}>
-              <button type="button" onClick={() => reserver()} style={{ ...st.principal, ...(mobile ? s.boutonMobile : null) }}>
-                <Plus size={18} strokeWidth={2} aria-hidden="true" /> {mobile ? 'Réserver' : 'Réserver un soin'}
-              </button>
-              <button type="button" onClick={() => setClientForm({})} style={{ ...st.secondaire, ...(mobile ? s.boutonMobile : null) }}>
-                <UserRound size={17} strokeWidth={1.8} aria-hidden="true" /> Nouveau client
-              </button>
+            <div className="spa-gestes">
+              <Btn onClick={() => setClientForm({})}>
+                <UserPlus size={18} strokeWidth={1.75} aria-hidden="true" /> <span className="spa-mot-large">Nouveau client</span>
+              </Btn>
+              <Btn variant="primary" onClick={() => reserver()}>
+                <Plus size={18} strokeWidth={1.75} aria-hidden="true" /> <span>{mobile ? 'Réserver' : 'Réserver un soin'}</span>
+              </Btn>
             </div>
           )}
         </div>
 
-        {/* Téléphone : 2 × 2 tuiles sans ligne de détail, pour que l'agenda
-            reste visible sans défiler. */}
-        <div style={{ ...s.stats, ...(mobile ? s.statsMobile : null) }}>
-          <Stat
-            icone={CalendarDays}
-            valeur={journee.nb}
-            label={journee.nb > 1 ? 'soins aujourd\'hui' : 'soin aujourd\'hui'}
-            detail={journee.minutes ? `${dureeLisible(journee.minutes)} en cabine` : 'Journée libre'}
-            compact={mobile}
-            onClick={() => { setOnglet('agenda'); setDate(aujourdhui); }}
-          />
-          <Stat
-            icone={Clock}
-            valeur={prochain ? prochain.heureDebut : null}
-            label={prochain ? (enCours ? 'En cours' : 'Prochain soin') : 'Plus de soin aujourd\'hui'}
-            detail={prochain ? `${nomClient(clientProchain)}, ${prochain.soinLibelle || 'soin'}` : 'Bonne fin de journée'}
-            detailBrut
-            compact={mobile}
-            onClick={prochain ? () => setRdvOuvertId(prochain.id) : undefined}
-          />
-          <Stat
-            icone={Cake}
-            ton="kin"
-            valeur={journee.anniversaires}
-            label={journee.anniversaires > 1 ? 'anniversaires' : 'anniversaire'}
-            detail="dans les 7 prochains jours"
-            compact={mobile}
-            onClick={() => { setFiltreClients('anniversaires'); setOnglet('clients'); }}
-          />
-          <Stat
-            icone={Gift}
-            ton="kin"
-            valeur={journee.bonsValables}
-            label={journee.bonsValables > 1 ? 'bons valables' : 'bon valable'}
-            detail="à utiliser en cabine"
-            compact={mobile}
-            onClick={() => setOnglet('bons')}
-          />
-        </div>
-      </header>
+        {absent && <Encart ton="alerte">Le module Spa n'est pas encore activé pour cet établissement.</Encart>}
 
-      <div style={{ margin: '18px 0 20px', display: 'flex' }}>
-        {/* « En ligne » : les réglages de la réservation en ligne vivent dans la
-            page des réglages (section 'spa_en_ligne'), l'onglet y mène. */}
-        <OngletsSpa onglets={onglets} actif={onglet} onChange={setOnglet} />
+        {!absent && onglet === 'agenda' && reservations.status === 'ready' && (
+          <BandeCouleurs>
+            <CarteCouleur
+              ton="soleil" titre="Soins réservés" sous="Sept prochains jours" valeur={journee.total} unite={pluriel(journee.total, 'soin', 'soins')}
+              vide={journee.total ? null : 'Aucun soin réservé dans les sept prochains jours.'}
+              barres={{ valeurs: journee.parJour, libelles: semaine.map((d) => jourAbrege(d, aujourdhui)), fort: 0 }}
+            />
+            <CarteCouleur
+              titre="Prochains soins"
+              lignes={journee.suite.length ? journee.suite.slice(0, reperes ? 3 : 4).map((r) => ({
+                id: r.id,
+                titre: nomDe(r),
+                detail: <><span data-no-translate>{r.heureDebut}</span><span>, </span><span>{r.soinLibelle || 'soin à préciser'}</span></>,
+                droite: minutes(r.heureDebut) <= maintenant ? <span>En cours</span> : null,
+              })) : null}
+            >
+              {!journee.suite.length && <p className="couleur-sous">Plus de soin prévu aujourd'hui.</p>}
+              {reperes}
+            </CarteCouleur>
+            <CarteCouleur
+              ton="ciel" titre="Soins du jour" sous={journee.minutes ? <><span data-no-translate>{dureeLisible(journee.minutes)}</span> <span>en cabine</span></> : null}
+              valeur={journee.duJour.length} unite={pluriel(journee.duJour.length, "soin aujourd'hui", "soins aujourd'hui")}
+              vide={journee.duJour.length ? null : "Aucun soin prévu aujourd'hui."}
+              arc={{ total: journee.duJour.length, parts: [
+                { id: 'finis', valeur: journee.finis, mot: pluriel(journee.finis, 'terminé', 'terminés'), couleur: 'var(--serie-1)' },
+                { id: 'demandes', valeur: journee.aConfirmer, mot: 'à confirmer', couleur: 'var(--warning-strong)' },
+                { id: 'suite', valeur: journee.aVenir, mot: 'à venir', couleur: 'var(--arc-libre)' },
+              ] }}
+            />
+          </BandeCouleurs>
+        )}
+        {!absent && onglet === 'agenda' && demandes.length > 0 && (
+          <DemandesEnLigne demandes={demandes} nomDe={nomDe} onOuvrir={(r) => setRdvOuvertId(r.id)} />
+        )}
+        {!absent && onglet === 'agenda' && (
+          <AgendaSpa
+            date={date}
+            setDate={setDate}
+            aujourdhui={aujourdhui}
+            maintenant={maintenant}
+            reservations={reservations.rows}
+            clientsParId={clientsParId}
+            praticiens={praticiens}
+            status={reservations.status}
+            peutCreer={peutGerer}
+            onNouveau={(extra) => setRdvForm({ date, ...extra })}
+            onOuvrir={(r) => setRdvOuvertId(r.id)}
+          />
+        )}
+        {!absent && onglet === 'clients' && (
+          <ClientsSpa
+            clients={clients.rows}
+            status={clients.status}
+            statsClients={statsClients}
+            aujourdhui={aujourdhui}
+            filtre={filtreClients}
+            setFiltre={setFiltreClients}
+            onOuvrir={(c) => setFicheId(c.id)}
+            onNouveau={peutGerer ? () => setClientForm({}) : null}
+          />
+        )}
+        {!absent && onglet === 'bons' && (
+          <BonsSpa
+            bons={bons.rows}
+            status={bons.status}
+            clientsParId={clientsParId}
+            aujourdhui={aujourdhui}
+            onModifier={bons.modifier}
+            onOuvrirClient={(c) => setFicheId(c.id)}
+          />
+        )}
+        {!absent && onglet === 'soins' && (
+          <SoinsSpa
+            soins={soins.rows}
+            status={soins.status}
+            peutGerer={peutCatalogue}
+            onInserer={soins.inserer}
+            onModifier={soins.modifier}
+            onSupprimer={soins.supprimer}
+          />
+        )}
+        {!absent && onglet === 'emails' && direction && (
+          <MailingSpa etablissement={etablissement} clients={clients.rows} />
+        )}
       </div>
-
-      {absent && (
-        <div style={{ ...st.encartAttention, marginBottom: 14 }}>
-          Le module Spa n'est pas encore activé pour cet établissement.
-        </div>
-      )}
-
-      {!absent && onglet === 'agenda' && demandes.length > 0 && (
-        <DemandesEnLigne demandes={demandes} clientsParId={clientsParId} onOuvrir={(r) => setRdvOuvertId(r.id)} />
-      )}
-      {!absent && onglet === 'agenda' && (
-        <AgendaSpa
-          date={date}
-          setDate={setDate}
-          aujourdhui={aujourdhui}
-          maintenant={maintenant}
-          reservations={reservations.rows}
-          clientsParId={clientsParId}
-          praticiens={praticiens}
-          status={reservations.status}
-          peutCreer={peutGerer}
-          onNouveau={(extra) => setRdvForm({ date, ...extra })}
-          onOuvrir={(r) => setRdvOuvertId(r.id)}
-        />
-      )}
-      {!absent && onglet === 'clients' && (
-        <ClientsSpa
-          clients={clients.rows}
-          status={clients.status}
-          statsClients={statsClients}
-          aujourdhui={aujourdhui}
-          filtre={filtreClients}
-          setFiltre={setFiltreClients}
-          onOuvrir={(c) => setFicheId(c.id)}
-          onNouveau={peutGerer ? () => setClientForm({}) : null}
-        />
-      )}
-      {!absent && onglet === 'bons' && (
-        <BonsSpa
-          bons={bons.rows}
-          status={bons.status}
-          clientsParId={clientsParId}
-          aujourdhui={aujourdhui}
-          onModifier={bons.modifier}
-          onOuvrirClient={(c) => setFicheId(c.id)}
-        />
-      )}
-      {!absent && onglet === 'soins' && (
-        <SoinsSpa
-          soins={soins.rows}
-          status={soins.status}
-          peutGerer={peutCatalogue}
-          onInserer={soins.inserer}
-          onModifier={soins.modifier}
-          onSupprimer={soins.supprimer}
-        />
-      )}
-      {!absent && onglet === 'emails' && direction && (
-        <MailingSpa etablissement={etablissement} clients={clients.rows} />
-      )}
 
       {/* ── Fenêtres ── */}
       {rdvOuvert && !rdvForm && !finSeance && (
@@ -514,146 +497,29 @@ Le client sera prévenu par e-mail.`)) return;
   );
 }
 
-// Demandes venues du site : posées en tête de l'agenda, jusqu'à ce que la
-// réception les traite (un tap ouvre la fiche du rendez-vous).
-function DemandesEnLigne({ demandes, clientsParId, onOuvrir }) {
+// Demandes venues du site : dans le bandeau pétrole, jusqu'à ce que la
+// réception y réponde. Une ligne ouvre le rendez-vous.
+function DemandesEnLigne({ demandes, nomDe, onOuvrir }) {
   return (
-    <section style={s.demandes} aria-label="Demandes en ligne à confirmer">
-      <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10 }}>
-        <span aria-hidden="true" style={{ ...s.statIcone, width: 34, height: 34, background: 'var(--spa-surface)', color: 'var(--spa-kin)' }}>
-          <Globe size={17} strokeWidth={1.8} />
-        </span>
-        <strong style={{ fontSize: 15 }}>
-          {demandes.length} demande{demandes.length > 1 ? 's' : ''} en ligne à confirmer
-        </strong>
-      </div>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-        {demandes.map((r) => {
-          const c = clientsParId.get(r.clientId);
-          return (
-            <button key={r.id} type="button" onClick={() => onOuvrir(r)} className="spa-carte-action" style={s.demande}>
-              <span style={{ fontWeight: 600, whiteSpace: 'nowrap' }}>{capitaliser(jourComplet(r.dateRdv))}, {r.heureDebut}</span>
-              <span style={{ flex: '1 1 auto', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: 'var(--spa-ink2)' }}>
-                <span data-no-translate>{nomClient(c)}</span>, {r.soinLibelle || 'soin'}
+    <section className="bandeau ton-nuit" aria-labelledby="spa-demandes">
+      <h2 id="spa-demandes" className="groupe-titre">
+        <span data-no-translate>{demandes.length}</span> <span>{demandes.length > 1 ? 'demandes en ligne à confirmer' : 'demande en ligne à confirmer'}</span>
+      </h2>
+      <div className="deux-colonnes" style={{ paddingTop: 6 }}>
+        {demandes.map((r) => (
+          <button key={r.id} type="button" className="spa-ligne spa-ligne--sans-repere" onClick={() => onOuvrir(r)}>
+            <span className="spa-ligne-corps">
+              <span className="spa-ligne-nom">{nomDe(r)}</span>
+              <span className="spa-ligne-detail">
+                <span data-no-translate>{capitaliser(jourComplet(r.dateRdv))}</span><span> de </span><span data-no-translate>{r.heureDebut}</span><span> à </span><span data-no-translate>{heureFin(r.heureDebut, r.dureeMin)}</span><span>, {r.soinLibelle || 'soin à préciser'}</span>
               </span>
-              <span style={{ color: 'var(--spa-kin)', fontWeight: 600, flexShrink: 0 }}>Répondre</span>
-            </button>
-          );
-        })}
+            </span>
+            <span className="spa-ligne-fin" style={{ fontWeight: 'var(--g3)' }}>Répondre</span>
+          </button>
+        ))}
       </div>
     </section>
   );
 }
 
 const capitaliser = (t) => (t ? t.charAt(0).toUpperCase() + t.slice(1) : t);
-
-// compact (téléphone) : icône plus petite, valeur au-dessus du libellé, sans
-// ligne de détail.
-function Stat({ icone: Icone, valeur, label, detail, detailBrut = false, ton = 'mizu', onClick, compact = false }) {
-  const couleurs = ton === 'kin'
-    ? ['var(--spa-kin-soft)', 'var(--spa-kin)']
-    : ['var(--spa-mizu-soft)', 'var(--spa-mizu)'];
-  const icone = (
-    <span aria-hidden="true" style={{ ...s.statIcone, ...(compact ? s.statIconeCompacte : null), background: couleurs[0], color: couleurs[1] }}>
-      <Icone size={compact ? 16 : 18} strokeWidth={1.8} />
-    </span>
-  );
-  // Téléphone : icône et valeur sur la première ligne, libellé dessous sur
-  // toute la largeur de la tuile (à côté de l'icône, « aujourd'hui » ne
-  // tenait pas et le libellé sortait du cadre).
-  const contenu = compact ? (
-    <>
-      <span style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
-        {icone}
-        {valeur !== null && <span style={{ ...s.statValeur, fontSize: 20 }} data-no-translate>{valeur}</span>}
-      </span>
-      <span style={{ ...s.statLabel, fontSize: 12, ...s.statLabelCompact }}>{label}</span>
-    </>
-  ) : (
-    <>
-      {icone}
-      <span style={{ minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
-        <span style={{ display: 'flex', alignItems: 'baseline', gap: 8, minWidth: 0 }}>
-          {valeur !== null && <span style={s.statValeur} data-no-translate>{valeur}</span>}
-          <span style={s.statLabel}>{label}</span>
-        </span>
-        <span style={s.statDetail} data-no-translate={detailBrut ? '' : undefined}>{detail}</span>
-      </span>
-    </>
-  );
-  const style = { ...s.stat, ...(compact ? s.statCompacte : null) };
-  if (!onClick) return <div style={style}>{contenu}</div>;
-  return (
-    <button type="button" onClick={onClick} className="spa-carte-action" style={{ ...style, cursor: 'pointer', textAlign: 'left' }}>
-      {contenu}
-    </button>
-  );
-}
-
-// Ondes concentriques : l'eau de Mizukii, en filigrane immobile du bandeau.
-// Le mouvement vient de la lumière du dégradé (.spa-lumiere), pas des cercles.
-function Onde() {
-  return (
-    <svg aria-hidden="true" viewBox="0 0 240 240" style={s.onde}>
-      {[36, 64, 92, 120].map((r) => (
-        <circle key={r} cx="200" cy="40" r={r} fill="none" stroke="var(--spa-mizu)" strokeOpacity={0.14 - r / 2000} strokeWidth="1.2" />
-      ))}
-    </svg>
-  );
-}
-
-const s = {
-  hero: {
-    position: 'relative', overflow: 'hidden', isolation: 'isolate', borderRadius: 'var(--spa-r-lg)',
-    background: 'var(--spa-hero)', border: '1px solid var(--spa-line)',
-    padding: '26px 26px 22px', boxShadow: 'var(--spa-shadow)',
-  },
-  onde: { position: 'absolute', top: -20, right: -20, width: 280, height: 280, pointerEvents: 'none' },
-  heroHaut: {
-    position: 'relative', display: 'flex', flexWrap: 'wrap', gap: 16,
-    alignItems: 'flex-end', justifyContent: 'space-between',
-  },
-  heroSurTitre: {
-    fontSize: 11, fontWeight: 600, letterSpacing: '0.18em', textTransform: 'uppercase', color: 'var(--spa-mizu)',
-  },
-  heroTitre: {
-    margin: '6px 0 2px', fontFamily: 'var(--font-serif)', fontWeight: 400,
-    fontSize: 34, lineHeight: 1.1, color: 'var(--spa-ink)',
-  },
-  heroDate: { fontSize: 15, color: 'var(--spa-ink2)' },
-  heroActions: { display: 'flex', flexWrap: 'wrap', gap: 10 },
-  stats: {
-    position: 'relative', marginTop: 22,
-    display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 10,
-  },
-  stat: {
-    display: 'flex', alignItems: 'center', gap: 12, minWidth: 0, minHeight: 64,
-    padding: '12px 14px', borderRadius: 'var(--spa-r)', fontFamily: 'var(--font)', color: 'var(--spa-ink)',
-    background: 'var(--spa-surface)', border: '1px solid var(--spa-line)',
-  },
-  demandes: {
-    marginBottom: 18, padding: 16, borderRadius: 'var(--spa-r)',
-    background: 'var(--spa-kin-soft)', border: '1px solid var(--spa-kin-line)',
-  },
-  demande: {
-    display: 'flex', alignItems: 'center', gap: 12, width: '100%', minWidth: 0, minHeight: 48, flexWrap: 'wrap',
-    padding: '8px 14px', borderRadius: 'var(--spa-r-sm)', cursor: 'pointer', textAlign: 'left',
-    background: 'var(--spa-surface)', border: '1px solid var(--spa-line)', color: 'var(--spa-ink)',
-    fontFamily: 'var(--font)', fontSize: 14,
-  },
-  statsMobile: { gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 8, marginTop: 16 },
-  statCompacte: { minHeight: 0, padding: '10px 10px', gap: 6, flexDirection: 'column', alignItems: 'stretch' },
-  statIconeCompacte: { width: 32, height: 32, borderRadius: 16 },
-  // Deux boutons côte à côte : sur un petit écran, le libellé passe à la ligne
-  // dans le bouton plutôt que d'en toucher les bords.
-  boutonMobile: { flex: '1 1 0', minWidth: 0, padding: '10px 12px', whiteSpace: 'normal', lineHeight: 1.2, textAlign: 'center' },
-  statIcone: {
-    width: 40, height: 40, borderRadius: 20, flexShrink: 0,
-    display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-  },
-  statValeur: { fontFamily: 'var(--font-serif)', fontSize: 24, lineHeight: 1, color: 'var(--spa-ink)' },
-  statLabel: { fontSize: 13, fontWeight: 600, color: 'var(--spa-ink2)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' },
-  // Téléphone : le libellé passe à la ligne dans la tuile au lieu d'en sortir.
-  statLabelCompact: { whiteSpace: 'normal', overflowWrap: 'break-word', maxWidth: '100%', lineHeight: 1.25 },
-  statDetail: { fontSize: 12, color: 'var(--spa-ink2)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' },
-};

@@ -39,14 +39,17 @@ export function fmtPortions(p) {
   return String(Math.round(p * 100) / 100);
 }
 
+// Un nombre lu dans une phrase prend la virgule, comme ceux des champs. La
+// valeur d'un champ garde le point : le navigateur l'écrit à sa façon.
+export const enVirgule = (n) => String(n).replace('.', ',');
+
 /**
  * Facteur affiché à côté de « Recalculé ». Sous 1 on garde trois décimales :
  * une division par trois vaut 0,333 et non « 0,33 ».
  */
 export function fmtFacteur(ratio) {
   if (!Number.isFinite(ratio)) return '× 1';
-  if (ratio < 1) return `× ${ratio.toFixed(3)}`;
-  return `× ${Number.isInteger(ratio) ? ratio : ratio.toFixed(2)}`;
+  return `× ${ratio < 1 ? enVirgule(ratio.toFixed(3)) : Number.isInteger(ratio) ? ratio : enVirgule(ratio.toFixed(2))}`;
 }
 
 /**

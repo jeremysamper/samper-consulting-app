@@ -23,13 +23,13 @@ export const MODES_POURBOIRES = ['egales', 'heures', 'cle'];
 const MAX_GROUPES = 40;
 
 export const PHRASES_REGLE = {
-  egales: 'Les pourboires sont partagés à parts égales entre les personnes qui ont pointé sur la période.',
-  heures: 'Les pourboires sont partagés selon les heures pointées de chacun.',
-  cle: 'Chaque catégorie reçoit sa part, puis elle est partagée selon les heures pointées de chacun.',
+  egales: 'Parts égales entre les personnes pointées.',
+  heures: 'Partage selon les heures pointées.',
+  cle: 'Une part par catégorie, puis partage selon les heures pointées.',
 };
 export const RAISONS = {
-  sans_regle: "Aucune règle de partage n'est réglée. Vous la réglez dans Réglages, Caisse, Pourboires.",
-  regle_a_revoir: "La règle de partage ne correspond plus aux catégories de l'équipe. Vous la corrigez dans Réglages, Caisse, Pourboires.",
+  sans_regle: "Aucune règle de partage. Choisissez-la dans Réglages, Caisse, Pourboires.",
+  regle_a_revoir: "La règle de partage ne correspond plus aux catégories de l'équipe. Corrigez-la dans Réglages, Caisse, Pourboires.",
   sans_heures: 'Aucune heure pointée sur cette période. Le partage ne peut pas se calculer.',
 };
 

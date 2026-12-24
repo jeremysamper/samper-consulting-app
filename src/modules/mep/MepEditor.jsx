@@ -1,15 +1,29 @@
 import React from 'react';
+import { X } from 'lucide-react';
 import { dbService } from '../../services/dbService.js';
 import { notifyLegacy } from '../../legacy/legacyApi.js';
 import { useCartes } from '../../hooks/useCartes.js';
-import { s } from './MiseEnPlace.styles.js';
 import { makeSearchMatcher } from '../../utils/searchText.js';
 import { messageErreur } from '../../utils/messageErreur.js';
 import EcranTache from '../../components/parcours/EcranTache.jsx';
-import { Btn, Panneau } from '../../components/ui/index.jsx';
+import { Btn, Compte } from '../../components/ui/index.jsx';
+import ChampRecherche from '../../components/ui/ChampRecherche.jsx';
+import { st } from '../../components/ui/Fenetres.jsx';
+import { jouer } from '../../utils/mouvement.js';
+import './mep.css';
 
 let _tmpSeq = 0;
 const tmpKey = () => `tmp-${Date.now()}-${_tmpSeq++}`;
+
+// Urgent (à faire au plus près du service) ou grosse production (en avance).
+function Moment({ valeur, onChange, libelle }) {
+  return (
+    <span className="mots" role="group" aria-label={libelle}>
+      <button type="button" aria-pressed={valeur === false} onClick={() => onChange(false)}>Urgent</button>
+      <button type="button" aria-pressed={valeur === true} onClick={() => onChange(true)}>Grosse production</button>
+    </span>
+  );
+}
 
 // Editeur d'une liste de mise en place : selection de recettes de l'etablissement
 // (recherche + multi-selection) AVEC ajouts manuels libres (label + quantite +
@@ -34,6 +48,14 @@ const MepEditor = ({ liste, user, etablissement, onClose }) => {
   const [manual, setManual] = React.useState({ label: '', quantite: '', unite: '', congelable: false });
   const [saving, setSaving] = React.useState(false);
   const [loading, setLoading] = React.useState(true);
+  const champNom = React.useRef(null);
+  const champManuel = React.useRef(null);
+
+  const refuser = (champ, message) => {
+    notifyLegacy(message, 'warning');
+    jouer(champ.current, 'secousse');
+    champ.current?.focus();
+  };
 
   // Chargement des recettes + plats de l'etab + (si edition) des items existants.
   React.useEffect(() => {
@@ -132,7 +154,7 @@ const MepEditor = ({ liste, user, etablissement, onClose }) => {
 
   const addManual = () => {
     const label = manual.label.trim();
-    if (!label) { notifyLegacy('Donne un nom à la préparation manuelle.', 'warning'); return; }
+    if (!label) { refuser(champManuel, 'Donnez un nom à la préparation.'); return; }
     setItems(prev => [...prev, {
       key: tmpKey(), recetteId: null, label,
       quantite: manual.quantite, unite: manual.unite, congelable: manual.congelable,
@@ -141,7 +163,7 @@ const MepEditor = ({ liste, user, etablissement, onClose }) => {
   };
 
   const save = async () => {
-    if (!nom.trim()) { notifyLegacy('Donne un nom à la liste.', 'warning'); return; }
+    if (!nom.trim()) { refuser(champNom, 'Donnez un nom à la liste.'); return; }
     if (!legacySB) { notifyLegacy('Base de données indisponible.', 'error'); return; }
     setSaving(true);
     try {
@@ -178,11 +200,7 @@ const MepEditor = ({ liste, user, etablissement, onClose }) => {
     }
   };
 
-  const congChip = (val) => {
-    if (val === true) return <span style={{ ...s.chipCong, ...s.chipGrosse }}>Congelable</span>;
-    if (val === false) return <span style={{ ...s.chipCong, ...s.chipUrgent }}>Non congelable</span>;
-    return <span style={{ ...s.chipCong, background: 'var(--bg)', color: 'var(--text2)', border: '1px solid var(--border)' }}>À qualifier</span>;
-  };
+  const libelleCongelable = (val) => (val === true ? 'congelable' : val === false ? 'non congelable' : 'congelable ou non, à préciser');
 
   // Même recherche que partout : sans accents, par mots, dans n'importe quel ordre.
   const matchRecette = makeSearchMatcher(search);
@@ -191,112 +209,88 @@ const MepEditor = ({ liste, user, etablissement, onClose }) => {
     .slice(0, 60);
 
   return (
-    <div style={s.root} data-brouillon={items.length > 0 || removedIds.length > 0 ? '' : undefined}>
+    <div className="mep-page" data-brouillon={items.length > 0 || removedIds.length > 0 ? '' : undefined}>
       <EcranTache titre={isEdit ? 'Modifier la liste' : 'Nouvelle liste de mise en place'} onRetour={onClose} />
 
-      {/* Meta */}
-      <Panneau style={s.editorCard}>
-        <div style={s.formRow2}>
-          <div style={s.field}>
-            <label htmlFor="mep-nom" style={s.fieldLabel}>Nom de la liste</label>
-            <input id="mep-nom" style={s.input} value={nom} onChange={e => setNom(e.target.value)} placeholder="Ex : Production week-end" />
+      <div className="mep-editeur">
+        <div className="mep-choix">
+          <div className="mep-champs">
+            <label>
+              <span style={st.label}>Nom de la liste</span>
+              <input ref={champNom} style={st.champ} value={nom} onChange={e => setNom(e.target.value)} placeholder="Ex : Production week-end" />
+            </label>
+            <label>
+              <span style={st.label}>Date de service</span>
+              <input type="date" style={st.champ} value={dateService} onChange={e => setDateService(e.target.value)} />
+            </label>
           </div>
-          <div style={s.field}>
-            <label htmlFor="mep-date" style={s.fieldLabel}>Date de service</label>
-            <input id="mep-date" type="date" style={s.input} value={dateService} onChange={e => setDateService(e.target.value)} />
-          </div>
-        </div>
-      </Panneau>
 
-      {/* Generer depuis une carte */}
-      <Panneau style={s.editorCard}>
-        <label htmlFor="mep-carte" style={s.fieldLabel}>Générer depuis une carte</label>
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'flex-end' }}>
-          <div style={{ ...s.field, flex: 1, minWidth: 180 }}>
-            <select id="mep-carte" style={s.input} value={carteId} onChange={e => setCarteId(e.target.value)}>
-              <option value="">Choisir une carte…</option>
-              {(cartes || []).map(c => <option key={c.id} value={c.id}>{c.nom}</option>)}
-            </select>
-          </div>
-          <Btn variant="ghost" onClick={addFromCarte} disabled={!carteId} style={s.boutonBloc}>Ajouter les recettes de la carte</Btn>
-        </div>
-        <div style={{ fontSize: 'var(--t1)', color: 'var(--text2)', lineHeight: 1.5 }}>
-          Ajoute toutes les recettes des plats de la carte, sans doublon. Vous pouvez ensuite compléter à la main.
-        </div>
-      </Panneau>
+          <section>
+            <h3 className="groupe-titre">Choisir des recettes</h3>
+            <div className="mep-carte">
+              <select style={st.champ} value={carteId} onChange={e => setCarteId(e.target.value)} aria-label="Carte">
+                <option value="">Toute une carte</option>
+                {(cartes || []).map(c => <option key={c.id} value={c.id}>{c.nom}</option>)}
+              </select>
+              <Btn onClick={addFromCarte} disabled={!carteId}>Ajouter ses recettes</Btn>
+            </div>
+            <ChampRecherche value={search} onChange={setSearch} placeholder="Rechercher une recette" libelle="Rechercher une recette" />
+            {loading ? <p className="phrase">Chargement des recettes…</p>
+              : recettesFiltered.length === 0 ? <p className="phrase">Aucune recette pour cette recherche.</p>
+                : (
+                  <div className="cases cases--une mep-recettes">
+                    {/* La ligne est un label : toucher n'importe où coche la case. */}
+                    {recettesFiltered.map(r => (
+                      <label key={r.id}>
+                        <input type="checkbox" checked={selectedRecetteIds.has(r.id)} onChange={() => toggleRecette(r)} />
+                        <span><span>{r.nom}</span><span className="cases-aide">{libelleCongelable(r.congelable ?? null)}</span></span>
+                      </label>
+                    ))}
+                  </div>
+                )}
+          </section>
 
-      {/* Selection courante */}
-      <Panneau style={s.editorCard}>
-        <div style={s.fieldLabel}>Préparations de la liste ({items.length})</div>
-        {items.length === 0 ? (
-          <div style={{ fontSize: 'var(--t2)', color: 'var(--text2)' }}>Sélectionnez des recettes ci-dessous ou ajoutez une préparation manuelle.</div>
-        ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <section>
+            <h3 className="groupe-titre">Ajouter autre chose</h3>
+            <div className="mep-manuel">
+              <input ref={champManuel} style={st.champ} value={manual.label} onChange={e => setManual({ ...manual, label: e.target.value })} placeholder="Nom de la préparation" aria-label="Nom de la préparation" onKeyDown={e => { if (e.key === 'Enter') addManual(); }} />
+              <input style={st.champ} value={manual.quantite} onChange={e => setManual({ ...manual, quantite: e.target.value })} placeholder="Quantité" aria-label="Quantité" inputMode="decimal" />
+              <input style={st.champ} value={manual.unite} onChange={e => setManual({ ...manual, unite: e.target.value })} placeholder="Unité" aria-label="Unité" />
+            </div>
+            <div className="mep-manuel-pied">
+              <Moment valeur={manual.congelable} onChange={(congelable) => setManual({ ...manual, congelable })} libelle="Moment de préparation" />
+              <Btn onClick={addManual}>Ajouter</Btn>
+            </div>
+          </section>
+        </div>
+
+        <section className="mep-composition">
+          <h3 className="groupe-titre"><Compte titre="Dans la liste" n={items.length} /></h3>
+          <div className="bandes">
+            {items.length === 0 && <p>Cochez des recettes, ajoutez toute une carte ou écrivez une préparation.</p>}
             {items.map(it => (
-              <div key={it.key} style={s.selItem}>
-                <span style={s.selName}>{it.label}{it.recetteId ? '' : ' (manuel)'}</span>
-                <div style={s.toggleGroup}>
-                  <button type="button" style={{ ...s.toggleBtn, ...(it.congelable === true ? s.toggleActive : null) }} onClick={() => patchItem(it.key, { congelable: true })}>Grosse</button>
-                  <button type="button" style={{ ...s.toggleBtn, ...(it.congelable === false ? s.toggleActive : null) }} onClick={() => patchItem(it.key, { congelable: false })}>Urgent</button>
-                </div>
-                <input style={s.qtyInput} value={it.quantite} onChange={e => patchItem(it.key, { quantite: e.target.value })} placeholder="Qté" inputMode="decimal" />
-                <input style={s.uniteInput} value={it.unite} onChange={e => patchItem(it.key, { unite: e.target.value })} placeholder="Unité" />
-                <button type="button" style={s.itemDel} title="Retirer" aria-label={`Retirer ${it.label}`} onClick={() => removeItem(it)}>×</button>
+              <div key={it.key} className="mep-item">
+                <span className="mep-item-nom">
+                  <span className="rangee-titre">{it.label}</span>
+                  <Moment valeur={it.congelable} onChange={(congelable) => patchItem(it.key, { congelable })} libelle="Moment de préparation" />
+                </span>
+                <span className="mep-item-quantite">
+                  <input style={st.champ} value={it.quantite} onChange={e => patchItem(it.key, { quantite: e.target.value })} placeholder="Quantité" aria-label="Quantité" inputMode="decimal" />
+                  <input style={st.champ} value={it.unite} onChange={e => patchItem(it.key, { unite: e.target.value })} placeholder="Unité" aria-label="Unité" />
+                </span>
+                <button type="button" className="picto mep-retirer" title="Retirer de la liste" aria-label="Retirer de la liste" onClick={() => removeItem(it)}>
+                  <X size={18} strokeWidth={2} aria-hidden="true" />
+                </button>
               </div>
             ))}
           </div>
-        )}
-      </Panneau>
+        </section>
+      </div>
 
-      {/* Ajout manuel */}
-      <Panneau style={s.editorCard}>
-        <div style={s.fieldLabel}>Ajout manuel</div>
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'flex-end' }}>
-          <div style={{ ...s.field, flex: 2, minWidth: 160 }}>
-            <input style={s.input} value={manual.label} onChange={e => setManual({ ...manual, label: e.target.value })} placeholder="Nom de la préparation" onKeyDown={e => { if (e.key === 'Enter') addManual(); }} />
-          </div>
-          <input style={s.qtyInput} value={manual.quantite} onChange={e => setManual({ ...manual, quantite: e.target.value })} placeholder="Qté" inputMode="decimal" />
-          <input style={s.uniteInput} value={manual.unite} onChange={e => setManual({ ...manual, unite: e.target.value })} placeholder="Unité" />
-          <div style={s.toggleGroup}>
-            <button type="button" style={{ ...s.toggleBtn, ...(manual.congelable === true ? s.toggleActive : null) }} onClick={() => setManual({ ...manual, congelable: true })}>Grosse</button>
-            <button type="button" style={{ ...s.toggleBtn, ...(manual.congelable === false ? s.toggleActive : null) }} onClick={() => setManual({ ...manual, congelable: false })}>Urgent</button>
-          </div>
-          <Btn variant="ghost" onClick={addManual} style={s.boutonBloc}>Ajouter</Btn>
-        </div>
-      </Panneau>
-
-      {/* Recettes de l'etablissement */}
-      <Panneau style={s.editorCard}>
-        <label htmlFor="mep-recherche" style={s.fieldLabel}>Recettes de l'établissement</label>
-        {/* Champ enveloppé : enfant direct, il gardait le cadre de la carte (exception :has(> input) de « Plus de carrés »). */}
-        <div>
-          <input id="mep-recherche" style={s.input} value={search} onChange={e => setSearch(e.target.value)} placeholder="Rechercher une recette…" />
-        </div>
-        {loading ? (
-          <div style={{ fontSize: 'var(--t2)', color: 'var(--text2)' }}>Chargement des recettes…</div>
-        ) : recettesFiltered.length === 0 ? (
-          <div style={{ fontSize: 'var(--t2)', color: 'var(--text2)' }}>Aucune recette pour cette recherche.</div>
-        ) : (
-          <div style={s.pickList}>
-            {recettesFiltered.map(r => {
-              const sel = selectedRecetteIds.has(r.id);
-              // La ligne est un label : un clic n'importe où coche la case, et la
-              // case se coche aussi au clavier (Espace).
-              return (
-                <label key={r.id} style={{ ...s.pickRow, ...(sel ? s.pickRowSel : null) }}>
-                  <input type="checkbox" style={{ width: 20, height: 20, accentColor: 'var(--accent)' }} checked={sel} onChange={() => toggleRecette(r)} aria-label={r.nom} />
-                  <span style={s.pickName}>{r.nom}</span>
-                  {congChip(r.congelable ?? null)}
-                </label>
-              );
-            })}
-          </div>
-        )}
-      </Panneau>
-
-      <div style={s.actionsRow}>
-        <Btn variant="ghost" onClick={onClose} disabled={saving} style={s.boutonBloc}>Annuler</Btn>
-        <Btn variant="primary" onClick={save} disabled={saving} style={s.boutonBloc}>{saving ? 'Enregistrement…' : (isEdit ? 'Enregistrer' : 'Créer la liste')}</Btn>
+      <div className="barre-bas">
+        <span />
+        <Btn onClick={onClose} disabled={saving}>Annuler</Btn>
+        <Btn variant="primary" onClick={save} disabled={saving}>{saving ? 'Enregistrement…' : (isEdit ? 'Enregistrer' : 'Créer la liste')}</Btn>
       </div>
     </div>
   );

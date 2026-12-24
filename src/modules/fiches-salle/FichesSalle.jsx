@@ -1,38 +1,51 @@
 import React from 'react';
-import { ArrowLeft, ChevronRight, Clock, Search, Wine } from 'lucide-react';
+import { ArrowLeft, ChevronRight, MoreHorizontal, Plus, Search } from 'lucide-react';
 import { confirmLegacy, notifyLegacy } from '../../legacy/legacyApi.js';
 import { dbService } from '../../services/dbService.js';
 import { canManageModule } from '../../data/demoData.js';
 import { useSelection } from '../../hooks/useSelection.js';
 import { SelectionToolbar } from '../../components/ui/SelectionToolbar.jsx';
-import { Btn, encadreStyle, encadreTitreStyle } from '../../components/ui/index.jsx';
+import { Btn, Compte, encadreStyle, encadreTitreStyle } from '../../components/ui/index.jsx';
 import { useCartes } from '../../hooks/useCartes.js';
 import CarteTabBar from '../../components/cartes/CarteTabBar.jsx';
 import SegmentedTabs from '../../components/ui/SegmentedTabs.jsx';
-import SearchToggle from '../../components/ui/SearchToggle.jsx';
+import PiluleDeroulante from '../../components/ui/PiluleDeroulante.jsx';
 import {
   ALLERGENE_IDS, ALLERGENES_LABELS, labelAllergene,
   normalizeAllergenes, partitionAllergenes,
 } from '../../utils/allergenes.js';
 import { makeSearchMatcher, normalizeSearch } from '../../utils/searchText.js';
-import { BoutonActions, Fenetre } from '../../components/ui/Fenetres.jsx';
+import { BoutonActions, Fenetre, fen } from '../../components/ui/Fenetres.jsx';
+import Portail from '../../components/ui/Portail.jsx';
 import { messageErreur } from '../../utils/messageErreur.js';
 import { useReglagesModule } from '../../hooks/useReglagesModule.js';
 import { peutValider } from '../../utils/reglagesModules.js';
-import BoutonRegler from '../../components/ui/BoutonRegler.jsx';
+import { peutOuvrirSection } from '../../components/ui/BoutonRegler.jsx';
+import { useShellMode } from '../../hooks/useShellMode.js';
+import { ouvrirCompte } from '../../services/navigationService.js';
+import RechercheFiches from '../recettes/RechercheFiches.jsx';
 import { useEcranModule, ECRAN_ACCUEIL } from '../../components/parcours/useEcranModule.js';
+import { usePageActive } from '../../components/parcours/pageActive.js';
+import { useTeteModule } from '../../layouts/BordsTelephone.jsx';
+import { useBackLayer } from '../../hooks/useBackLayer.js';
 import { useResumeRefresh } from '../../hooks/useResumeRefresh.js';
 import { useOnlineStatus } from '../../hooks/useOnlineStatus.js';
 import BandeauNonActualise from '../previsions/BandeauNonActualise.jsx';
-import VignetteFiche from '../../components/fiches/VignetteFiche.jsx';
-import SectionFiches, { GrilleFiches } from '../../components/fiches/SectionFiches.jsx';
+import ColonnesFiches, { BandeauFiches, LigneFiche, TeteFiches, TexteAllergenes, hauteurLigne, longueurAllergenes, useLargeur } from '../../components/fiches/ColonnesFiches.jsx';
+import RangeeChoix from '../../components/fiches/RangeeChoix.jsx';
+import VoletFiche, { dateSuisse } from './VoletFiche.jsx';
+import { apres, avant } from './ouvertureFiche.js';
+import DamierAllergenes, { CasesAllergenes, TriAllergenes } from './DamierAllergenes.jsx';
+import { allergenesEnCause } from './triAllergenes.js';
 import PhotoFiche from '../../components/fiches/PhotoFiche.jsx';
 import AllergenesFiche from '../../components/fiches/AllergenesFiche.jsx';
+import ChoixAllergenes from '../../components/fiches/ChoixAllergenes.jsx';
 import { allergenesDeFicheSalle, estCategorieTechnique, photoDeFicheSalle, recettesOuvrablesDuPlat } from '../../components/fiches/rangementFiches.js';
 import { categorieDuPlat, categoriesPresentes, grouperParCategorie } from '../../utils/categoriesPlat.js';
 import { listBoutons } from '../../services/caisseService.js';
 import { zurichToday } from '../../utils/zurichTime.js';
-import { boissonsDeLaMaison, resoudreAccord, lierAccord, delierAccord, nettoyerAccords } from './accordsCarte.js';
+import AccordsFiche, { ACCORD_TYPES, ACCORD_TYPE_IDS } from './AccordsFiche.jsx';
+import { boissonsDeLaMaison, lierAccord, delierAccord, nettoyerAccords } from './accordsCarte.js';
 
 
 // ─────────────────────────────────────────────────────
@@ -49,21 +62,14 @@ import { boissonsDeLaMaison, resoudreAccord, lierAccord, delierAccord, nettoyerA
 const ESSAI_MIN_MS = 4000;
 const ESSAI_MAX_MS = 30000;
 
-// Date ISO (2026-10-14) en date suisse (14.10.2026) ; un autre texte passe tel quel.
-const dateSuisse = (v) => (/^\d{4}-\d{2}-\d{2}/.test(String(v || '')) ? String(v).slice(0, 10).split('-').reverse().join('.') : (v || ''));
+// Largeur de page à partir de laquelle la fiche se lit à droite de la liste :
+// ordinateur, tablette couchée ou debout. En dessous, elle prend l'écran.
+const LARGEUR_VOLET = 700;
 
-// Familles de boissons pour les accords. L'ordre est celui des onglets.
-// Les fiches n'avaient que « vin » et « sans_alcool » : une maison qui sert
-// ses propres cocktails, ses spiritueux et une carte de thés n'avait aucun
-// endroit où les poser, tout finissait empilé sous « Sans alcool ».
-const ACCORD_TYPES = [
-  { id: 'vin', label: 'Vins' },
-  { id: 'cocktail', label: 'Cocktails' },
-  { id: 'spiritueux', label: 'Spiritueux' },
-  { id: 'the', label: 'Thés & infusions' },
-  { id: 'sans_alcool', label: 'Sans alcool' },
-];
-const ACCORD_TYPE_IDS = ACCORD_TYPES.map(t => t.id);
+// Au téléphone, les groupes du damier se déplient : le premier, ce qui contient
+// l'allergène, est ouvert.
+const PLIS = { non: true, sans: false, verifier: false };
+
 const accordLabel = (type) => (ACCORD_TYPES.find(t => t.id === type) || {}).label || 'Boisson';
 
 // Catégories de recettes « techniques » (sauces, fonds, bases, garnitures,
@@ -179,8 +185,20 @@ const FichesSalle = ({ user, etablissement, lectureService = false, cartesServic
   const lireBoutonsRef = React.useRef(null);
   const online = useOnlineStatus();
   const [selected, setSelected] = React.useState(null);
+  const [pageRef, largeurPage] = useLargeur();
+  const [listeRef, largeurListe] = useLargeur();
+  const avecVolet = largeurPage >= LARGEUR_VOLET;
+  const shellMode = useShellMode();
+  const telephone = shellMode === 'telephone' && !lectureService;
+  const peutRegler = peutOuvrirSection('fiches_salle', { user, etablissement, shellMode });
   const [search, setSearch] = React.useState('');
   const [catFilter, setCatFilter] = React.useState('Tous');
+  // Le damier « Allergènes » : ouvert ou non, et les cases enfoncées.
+  const [damier, setDamier] = React.useState(false);
+  const [allergenesChoisis, setAllergenesChoisis] = React.useState([]);
+  const [plis, setPlis] = React.useState(PLIS);
+  // Fermé, le damier oublie ses cases : le client suivant repart de zéro.
+  const fermerDamier = () => { setDamier(false); setAllergenesChoisis([]); setPlis(PLIS); };
   const [showForm, setShowForm] = React.useState(false);
   const [editFiche, setEditFiche] = React.useState(null);
   const [bulkProgress, setBulkProgress] = React.useState(null);
@@ -193,6 +211,11 @@ const FichesSalle = ({ user, etablissement, lectureService = false, cartesServic
   const [tousBrouillons, setTousBrouillons] = React.useState(false);
   const [showBulkCartes, setShowBulkCartes] = React.useState(false);
   const sel = useSelection();
+  // Au téléphone, le module porte sa propre tête, et le damier prend l'écran :
+  // le geste retour le referme.
+  useTeteModule(telephone);
+  const damierSeul = telephone && damier && !sel.active;
+  useBackLayer(damierSeul, fermerDamier, 'allergenes_salle');
 
   // Le détail d'une fiche est un écran du module : le geste retour et Échap
   // reviennent à la grille au lieu de quitter le module. Aucun écran repris :
@@ -202,7 +225,34 @@ const FichesSalle = ({ user, etablissement, lectureService = false, cartesServic
   // du détail (on reprenait la recherche du plat depuis le haut).
   const ficheQuitteeRef = React.useRef(null);
   const carteQuitteeRef = React.useRef(null);
-  const ouvrirFiche = (f) => { ficheQuitteeRef.current = f.id; setSelected(f); setEcran('fiche'); };
+  // Rien n'est ouvert à l'arrivée. Avec le volet, choisir une fiche ne change
+  // pas d'écran : la liste reste à côté, le geste retour continue de quitter le
+  // module, et la flèche de la fiche rend la place au damier.
+  // La fiche naît de la ligne touchée (ouvertureFiche.js) : le dernier toucher
+  // est retenu au passage, sans rien demander aux lignes.
+  const gesteRef = React.useRef(null);
+  const retenirGeste = (e) => { gesteRef.current = { cible: e.target.closest?.('button'), x: e.clientX, y: e.clientY }; };
+  const preparerOuverture = () => {
+    const page = gesteRef.current?.cible?.closest('.cf-page');
+    if (page) avant(gesteRef.current, avecVolet ? page.querySelector('.fs-volet') : page);
+  };
+  const ouvrirFiche = (f) => {
+    if (avecVolet && !lectureService) {
+      if (selected?.id === f.id) return;
+      preparerOuverture();
+      setSelected(f);
+      return;
+    }
+    if (!lectureService) preparerOuverture();
+    setSelected(f);
+    ficheQuitteeRef.current = f.id;
+    setEcran('fiche');
+  };
+  const fermerFiche = () => {
+    preparerOuverture();
+    if (avecVolet) setSelected(null);
+    else retourAccueil();
+  };
   React.useLayoutEffect(() => {
     if (ecran !== ECRAN_ACCUEIL || !ficheQuitteeRef.current) return;
     const carte = carteQuitteeRef.current;
@@ -210,15 +260,19 @@ const FichesSalle = ({ user, etablissement, lectureService = false, cartesServic
     if (r && (r.top < 0 || r.bottom > window.innerHeight)) carte.scrollIntoView({ block: 'center' });
     ficheQuitteeRef.current = null;
   }, [ecran]);
+  // La neuve est dans la page (et la liste revenue à sa place) : on joue.
+  const ficheChoisie = selected?.id || null;
+  React.useLayoutEffect(() => { apres({ fermeture: !ficheChoisie }); }, [ficheChoisie, ecran]);
 
   // Formulaire ouvert depuis le détail : Échap ne referme pas l'écran, la
   // saisie serait perdue (le crochet partagé ignore un Échap déjà annulé).
+  const pageActive = usePageActive();
   React.useEffect(() => {
-    if (ecran === ECRAN_ACCUEIL || !showForm) return undefined;
+    if (!pageActive || ecran === ECRAN_ACCUEIL || !showForm) return undefined;
     const garde = (e) => { if (e.key === 'Escape') e.preventDefault(); };
     document.addEventListener('keydown', garde, true);
     return () => document.removeEventListener('keydown', garde, true);
-  }, [ecran, showForm]);
+  }, [ecran, showForm, pageActive]);
 
   // Cartes (menus) - onglets de filtrage. '__all__' = toutes les fiches.
   const ALL_TAB = '__all__';
@@ -378,6 +432,11 @@ const FichesSalle = ({ user, etablissement, lectureService = false, cartesServic
   const cats = ['Tous', ...catsPresentes];
   const catFilterEff = cats.includes(catFilter) ? catFilter : 'Tous';
   const matchFiche = makeSearchMatcher(search);
+  // Au téléphone, une catégorie à la fois, comme la carte des recettes ; une
+  // recherche et le damier portent sur toute la carte.
+  const catVue = !telephone ? catFilterEff
+    : damier || matchFiche.active ? 'Tous'
+      : catsPresentes.includes(catFilter) ? catFilter : (catsPresentes[0] || 'Tous');
   const termesService = React.useMemo(() => {
     if (!lectureService || !search.trim()) return new Map();
     const parNom = new Map(plats.filter((p) => p.actif !== false).map((p) => [normalizeSearch(p.nom).trim(), p]));
@@ -396,7 +455,7 @@ const FichesSalle = ({ user, etablissement, lectureService = false, cartesServic
     }));
   }, [lectureService, search, fiches, plats, recettes, champs.allergenes]);
   const filtered = fichesCarte.filter(f =>
-    (catFilterEff === 'Tous' || categorieDuPlat(f) === catFilterEff) &&
+    (catVue === 'Tous' || categorieDuPlat(f) === catVue) &&
     (matchFiche(f.nom) || (termesService.has(f.id) && matchFiche(termesService.get(f.id))))
   );
 
@@ -457,7 +516,7 @@ const FichesSalle = ({ user, etablissement, lectureService = false, cartesServic
   };
 
   // Plan 15, lot 5 : publier une fiche en un geste, pour qui valide les fiches
-  // (réglage « Qui valide », sinon le droit Modifier).
+  // (réglage « Validation des fiches », sinon le droit Modifier).
   const publierFiche = async (f) => {
     if (!peutPublier || publication) return;
     setPublication(f.id);
@@ -523,19 +582,20 @@ const FichesSalle = ({ user, etablissement, lectureService = false, cartesServic
   // ── Suppression multiple des fiches salle sélectionnées ──
   const bulkDeleteFiches = async () => {
     if (sel.count === 0) return;
-    if (!confirmLegacy(`Supprimer ${sel.count} fiche(s) salle sélectionnée(s) ?`)) return;
+    if (!confirmLegacy(sel.count > 1 ? `Supprimer ${sel.count} fiches salle ?` : 'Supprimer cette fiche salle ?')) return;
     setSelBusy(true);
-    let ok = 0;
+    const faites = new Set();
     for (const id of Array.from(sel.ids)) {
       try {
         if (legacySB) await legacySB.db.deleteFicheSalle(id);
-        ok += 1;
+        faites.add(id);
       } catch (err) { console.error('[deleteFicheSalle]', err); }
     }
-    setFiches(prev => prev.filter(f => !sel.ids.has(f.id)));
+    const echecs = sel.count - faites.size;
+    setFiches(prev => prev.filter(f => !faites.has(f.id)));
     setSelBusy(false);
     sel.exit();
-    notifyLegacy(`${ok} fiche(s) salle supprimée(s).`, 'success');
+    notifyLegacy(echecs ? `Fiches salle supprimées : ${faites.size}. Échecs : ${echecs}.` : `Fiches salle supprimées : ${faites.size}.`, echecs ? 'warning' : 'success');
   };
 
   // ── Attribution en masse des fiches sélectionnées à une ou plusieurs cartes ──
@@ -568,8 +628,7 @@ const FichesSalle = ({ user, etablissement, lectureService = false, cartesServic
     notifyLegacy(
       updated.size === 0
         ? 'Aucune fiche rattachée.'
-        : `${updated.size} fiche(s) ${mode === 'replace' ? 'déplacée(s) vers' : 'rattachée(s) à'} ${noms || 'aucune carte'}`
-          + `${echecs ? `, ${echecs} échec(s)` : ''}.`,
+        : `${mode === 'replace' ? 'Fiches déplacées' : 'Fiches rattachées'} : ${updated.size}.${noms ? ` Carte : ${noms}.` : ' Aucune carte.'}${echecs ? ` Échecs : ${echecs}.` : ''}`,
       updated.size === 0 ? 'error' : 'success',
     );
   };
@@ -631,11 +690,11 @@ const FichesSalle = ({ user, etablissement, lectureService = false, cartesServic
       return;
     }
     if (!confirmLegacy(
-      `Générer ${targets.length} fiche(s) salle automatiquement ?\n\n`
+      `${targets.length > 1 ? `Générer ${targets.length} fiches salle` : 'Générer une fiche salle'} automatiquement ?\n\n`
       + (carteActive
         ? `Une fiche par plat fini de « ${carteActive.nom} », rattachée à cette carte. `
         : 'Une fiche par plat fini, rattachée aux cartes de son plat. ')
-      + `Cela effectue ${targets.length} rédaction(s) automatique(s). Les fiches sont créées en statut « Brouillon », à relire avant publication.`
+      + 'Chaque fiche est rédigée automatiquement et créée en « Brouillon ». Relisez-la avant de la publier.'
     )) return;
     bulkCancelRef.current = false;
     setBulkProgress({ done: 0, total: targets.length, created: 0 });
@@ -708,15 +767,14 @@ const FichesSalle = ({ user, etablissement, lectureService = false, cartesServic
     }
     setBulkProgress(null);
     notifyLegacy(
-      `Génération terminée : ${created} fiche(s) salle créée(s) sur ${done} traitée(s)`
-      + `${carteActive ? ` dans « ${carteActive.nom} »` : ''}`
-      + `${bulkCancelRef.current ? ', interrompu' : ''}.`,
+      `${bulkCancelRef.current ? 'Génération interrompue.' : 'Génération terminée.'} Fiches salle créées : ${created} sur ${done}.${carteActive ? ` Carte : ${carteActive.nom}.` : ''}`,
       created > 0 ? 'success' : 'info',
     );
   };
 
   // ── Détail fiche ──
-  if (ecran === 'fiche' && selected) return <FicheDetail fiche={selected} photo={photoDeFicheSalle(selected, plats, recettes)} user={user} canEdit={canEdit} onBack={retourAccueil} onEdit={()=>openEdit(selected)} onDelete={()=>{ deleteFiche(selected.id); }} showForm={showForm} editFiche={editFiche} setEditFiche={setEditFiche} setShowForm={setShowForm} saveFiche={saveFiche} recettes={recettes} plats={plats} cartes={cartes} champs={champs} peutPublier={peutPublier} onPublier={publierFiche} boutons={boutons} jourBoutons={jourBoutons}/>;
+  // Depuis la Caisse seulement ; le module lit la fiche dans son volet.
+  if (lectureService && ecran === 'fiche' && selected) return <FicheDetail fiche={selected} photo={photoDeFicheSalle(selected, plats, recettes)} user={user} canEdit={canEdit} onBack={retourAccueil} onEdit={()=>openEdit(selected)} onDelete={()=>{ deleteFiche(selected.id); }} showForm={showForm} editFiche={editFiche} setEditFiche={setEditFiche} setShowForm={setShowForm} saveFiche={saveFiche} recettes={recettes} plats={plats} cartes={cartes} champs={champs} peutPublier={peutPublier} onPublier={publierFiche} boutons={boutons} jourBoutons={jourBoutons}/>;
 
   if (lectureService) return (
     <div className="service-fiches">
@@ -748,7 +806,7 @@ const FichesSalle = ({ user, etablissement, lectureService = false, cartesServic
                 return <li key={f.id}><button type="button" ref={f.id === ficheQuitteeRef.current ? carteQuitteeRef : undefined} onClick={() => ouvrirFiche(f)}>
                   <span className="service-ligne-contenu">
                     <strong data-no-translate="">{f.nom}</strong>
-                    {allergenes.length > 0 && <small>{allergenes.join(' · ')}</small>}
+                    {allergenes.length > 0 && <small>{allergenes.join(', ')}</small>}
                   </span>
                   {f.statut === 'brouillon' && <span className="service-pastille">Brouillon</span>}
                   <ChevronRight size={17} aria-hidden="true" />
@@ -761,96 +819,281 @@ const FichesSalle = ({ user, etablissement, lectureService = false, cartesServic
     </div>
   );
 
+  // ── Le module : la carte en colonnes, la fiche du plat choisi à droite ──
+  // La fiche reste ouverte pendant une recherche ; changer de carte la referme.
+  const groupes = grouperParCategorie(filtered);
+  const lue = avecVolet ? fichesCarte.find(f => f.id === selected?.id) || null : null;
+  // Les cases du damier trient la liste : à droite au repos, ou ouvert par son
+  // bouton quand la fiche prend tout l'écran.
+  const trie = avecVolet ? allergenesChoisis.length > 0 : damier;
+  const basculerAllergene = (id) => setAllergenesChoisis((l) => (l.includes(id) ? l.filter((x) => x !== id) : [...l, id]));
+  // Au téléphone, la fiche ouverte reste lisible même si une relecture la
+  // sort de la liste.
+  const ficheSeule = !avecVolet && ecran === 'fiche' && selected ? (fiches.find(f => f.id === selected.id) || selected) : null;
+  const allergenesDe = (f) => (champs.allergenes ? allergenesDeFicheSalle(f, plats, recettes) : []);
+  // Les fiches par catégorie, dans l'ordre de service. En sélection, toucher
+  // une ligne la coche au lieu de l'ouvrir.
+  const colonnes = (
+    <ColonnesFiches
+      groupes={groupes}
+      titres={!telephone || catVue === 'Tous'}
+      largeur={largeurListe}
+      hauteur={(f, piste) => hauteurLigne({ nom: f.nom, detail: longueurAllergenes(allergenesDe(f)) }, piste)}
+    >
+      {(f) => (
+        <LigneFiche
+          key={f.id}
+          refLigne={f.id === ficheQuitteeRef.current ? carteQuitteeRef : undefined}
+          nom={f.nom}
+          precisions={<>
+            <TexteAllergenes ids={allergenesDe(f)} />
+            {f.statut === 'brouillon' && <span className="cf-detail cf-marque">Brouillon</span>}
+          </>}
+          onOuvrir={() => ouvrirFiche(f)}
+          onApproche={() => { const photo = photoDeFicheSalle(f, plats, recettes); if (photo) new Image().src = photo; }}
+          choisie={avecVolet ? f.id === lue?.id : null}
+          selection={sel.active ? { coche: sel.isSelected(f.id), onBasculer: () => sel.toggle(f.id) } : null}
+        />
+      )}
+    </ColonnesFiches>
+  );
+  const volet = (f, onRetour = null) => (
+    <VoletFiche
+      key={f.id}
+      fiche={f}
+      photo={photoDeFicheSalle(f, plats, recettes)}
+      allergenes={allergenesDe(f)}
+      enCause={trie ? allergenesEnCause(allergenesDe(f), allergenesChoisis) : []}
+      champs={champs}
+      plats={plats}
+      boutons={boutons}
+      jourBoutons={jourBoutons}
+      canEdit={canEdit}
+      peutPublier={peutPublier}
+      publicationEnCours={publication === f.id}
+      onPublier={() => publierFiche(f)}
+      onModifier={() => openEdit(f)}
+      onSupprimer={() => deleteFiche(f.id)}
+      onRetour={onRetour}
+      retour={avecVolet ? (champs.allergenes ? 'Allergènes' : 'Fermer') : damier ? 'Allergènes' : categorieDuPlat(f)}
+      seule={!avecVolet}
+    />
+  );
+  const sectionsAjouter = canEdit ? [{ titre: telephone ? 'Ajouter' : undefined, items: [
+    { titre: 'Nouvelle fiche', onClick: () => openEdit(null) },
+    { titre: 'Depuis une recette', detail: 'Nom, catégorie et allergènes repris de la recette.', onClick: () => setDepuisRecette(true) },
+    isConsultant && !bulkProgress && { titre: 'Générer les fiches', detail: 'Une fiche par plat de la carte, à relire ensuite.', onClick: genererFichesSalleIA },
+  ] }] : [];
+  const sectionsGerer = [
+    canEdit && fiches.length > 0 && { titre: 'Fiches', items: [
+      { titre: 'Sélectionner plusieurs fiches', detail: 'Suppression ou attribution à une carte', onClick: sel.enter },
+    ] },
+    canManageCartes && { titre: 'Cartes', items: [
+      { titre: 'Ajouter une carte', detail: 'Nouvelle carte vide', onClick: () => barreCartesRef.current?.creer() },
+      carteActive && {
+        titre: 'Modifier la carte',
+        detail: <><span data-no-translate="">{String(carteActive.nom ?? '').trim() || '?'}</span><span> : nom, dates, archiver, supprimer</span></>,
+        onClick: () => barreCartesRef.current?.modifier(carteActive),
+      },
+      archivedCartes.length > 0 && {
+        titre: 'Archives',
+        detail: <><span data-no-translate="">{archivedCartes.length}</span> <span>{archivedCartes.length > 1 ? 'cartes archivées, à restaurer' : 'carte archivée, à restaurer'}</span></>,
+        onClick: () => barreCartesRef.current?.archives(),
+      },
+    ] },
+    peutRegler && { titre: 'Réglages', items: [
+      { titre: 'Régler', detail: 'Validation, brouillons, champs visibles en salle', onClick: () => ouvrirCompte('fiches_salle') },
+    ] },
+  ].filter(Boolean);
+
   return (
-    <div style={fss.root}>
-      <div style={fss.toolbar}>
-        <div style={fss.left}>
-          {/* La carte (menu) filtre les fiches : une pilule déroulante, sur la
-              ligne de la recherche et des catégories. */}
-          <CarteTabBar
-            cartes={cartes}
-            activeId={activeCarteTab}
-            onSelect={setActiveCarteTab}
-            extraTabs={[{ id: ALL_TAB, label: 'Toutes les cartes' }]}
-            canManage={canManageCartes}
-            onAddCarte={addCarte}
-            onRenameCarte={renameCarte}
-            onDeleteCarte={deleteCarte}
-            archivedCartes={archivedCartes}
-            onArchiveCarte={archiveCarte}
-            commandesRef={barreCartesRef}
-          />
-          <SearchToggle value={search} onChange={setSearch} placeholder={lectureService ? "Plat, ingrédient ou allergène…" : "Je cherche un plat…"} />
-          {/* Une seule catégorie sur la carte : l'onglet ferait doublon avec
-              le titre de section. */}
-          {catsPresentes.length > 1 && (
-            <SegmentedTabs
-              size="sm"
-              active={catFilterEff}
-              onChange={setCatFilter}
-              tabs={cats.map(c => ({ id: c, label: c }))}
-              titre="Catégories"
-            />
-          )}
-        </div>
-        {!sel.active && (
-          /* Un seul menu : les fiches (nouvelle, générer, sélectionner) et
-             les cartes (ajouter, modifier, archives), chacune à sa garde. */
-          <div className="module-actions">
-            {!lectureService && <BoutonRegler section="fiches_salle" user={user} etablissement={etablissement} />}
-            {(canEdit || canManageCartes) && <BoutonActions
-              id="fiches-gerer"
-              label="Gérer"
-              style={fss.selectBtn}
-              titre="Gérer les fiches salle"
-              sections={[
-                canEdit && { titre: 'Fiches', items: [
-                  { titre: 'Nouvelle fiche', onClick: () => openEdit(null) },
-                  { titre: 'Depuis une recette', detail: 'Les plats sans fiche ; nom, catégorie et allergènes repris de la recette.', onClick: () => setDepuisRecette(true) },
-                  isConsultant && !bulkProgress && { titre: 'Générer les fiches', detail: 'Une fiche par plat de la carte, à relire ensuite.', onClick: genererFichesSalleIA },
-                  fiches.length > 0 && { titre: 'Sélectionner plusieurs fiches', detail: 'Pour les supprimer ou les exporter ensemble.', onClick: sel.enter },
-                ] },
-                canManageCartes && { titre: 'Cartes', items: [
-                  { titre: 'Ajouter une carte', detail: 'Un onglet de plus, à remplir de plats', onClick: () => barreCartesRef.current?.creer() },
-                  carteActive && {
-                    titre: 'Modifier la carte',
-                    detail: <><span data-no-translate="">{String(carteActive.nom ?? '').trim() || '?'}</span><span> : nom, dates, archiver, supprimer</span></>,
-                    onClick: () => barreCartesRef.current?.modifier(carteActive),
-                  },
-                  archivedCartes.length > 0 && {
-                    titre: 'Archives',
-                    detail: <><span data-no-translate="">{archivedCartes.length}</span> <span>{archivedCartes.length > 1 ? 'cartes archivées, à restaurer' : 'carte archivée, à restaurer'}</span></>,
-                    onClick: () => barreCartesRef.current?.archives(),
-                  },
-                ] },
-              ].filter(Boolean)}
-            />}
-          </div>
+    <div style={avecVolet ? { ...fss.page, height: '100%' } : fss.page}>
+      <div className="cf-page" ref={pageRef} data-volet={avecVolet ? '' : undefined} data-telephone={telephone ? '' : undefined} onClickCapture={retenirGeste}>
+        {ficheSeule ? volet(ficheSeule, fermerFiche) : (
+          <>
+            {damierSeul ? (
+              <header className="cf-tete">
+                <h2 className="al-titre cf-tete-nom" id="al-titre">Allergènes</h2>
+                <button type="button" className="cf-bouton" onClick={fermerDamier}>Fermer</button>
+              </header>
+            ) : <TeteFiches
+              nomImprime={carteActive?.nom || 'Toutes les cartes'}
+              choix={(
+                <CarteTabBar
+                  cartes={cartes}
+                  activeId={activeCarteTab}
+                  onSelect={setActiveCarteTab}
+                  extraTabs={[{ id: ALL_TAB, label: 'Toutes les cartes' }]}
+                  canManage={canManageCartes}
+                  onAddCarte={addCarte}
+                  onRenameCarte={renameCarte}
+                  onDeleteCarte={deleteCarte}
+                  archivedCartes={archivedCartes}
+                  onArchiveCarte={archiveCarte}
+                  commandesRef={barreCartesRef}
+                />
+              )}
+            >
+              {catsPresentes.length > 1 && (telephone ? !matchFiche.active && (
+                <RangeeChoix
+                  nom="Catégories"
+                  items={catsPresentes.map(c => ({ id: c, label: c, nombre: fichesCarte.filter(f => categorieDuPlat(f) === c).length }))}
+                  choisi={catVue}
+                  onChoisir={setCatFilter}
+                />
+              ) : (
+                <PiluleDeroulante
+                  className="cf-filtre"
+                  titre="Catégories"
+                  valeur={catFilterEff}
+                  onChange={setCatFilter}
+                  options={cats.map(c => ({ id: c, label: c === 'Tous' ? 'Tout' : c }))}
+                />
+              ))}
+              <RechercheFiches value={search} onChange={setSearch} placeholder="Chercher un plat" repliable={telephone} />
+              {champs.allergenes && !avecVolet && !sel.active && fichesVues.length > 0 && (
+                <button type="button" className="cf-bouton no-print" aria-pressed={telephone ? undefined : damier} onClick={() => (damier ? fermerDamier() : setDamier(true))}>Allergènes</button>
+              )}
+              {/* Au téléphone, « Ajouter » et « Gérer » tiennent dans un menu. */}
+              {!sel.active && telephone && sectionsAjouter.length + sectionsGerer.length > 0 && (
+                <BoutonActions
+                  id="fiches-gerer"
+                  className="cf-bouton cf-bouton--points no-print"
+                  ariaLabel="Gérer"
+                  label={<MoreHorizontal size={22} strokeWidth={2} aria-hidden="true" />}
+                  titre="Gérer les fiches salle"
+                  sections={[...sectionsAjouter, ...sectionsGerer]}
+                />
+              )}
+              {!sel.active && !telephone && canEdit && (
+                <BoutonActions
+                  id="fiches-ajouter"
+                  className="cf-bouton cf-bouton--fort no-print"
+                  label="Ajouter"
+                  titre="Ajouter"
+                  sections={sectionsAjouter}
+                />
+              )}
+              {!sel.active && !telephone && sectionsGerer.length > 0 && (
+                <BoutonActions
+                  id="fiches-gerer"
+                  className="cf-bouton no-print"
+                  label="Gérer"
+                  titre="Gérer les fiches salle"
+                  sections={sectionsGerer}
+                />
+              )}
+            </TeteFiches>}
+
+            <div className="fs-ecran">
+              <div className="fs-liste" ref={listeRef}>
+                {/* Barre de sélection multiple */}
+                {canEdit && sel.active && (
+                  <div className="cf-marge">
+                    <SelectionToolbar
+                      count={sel.count}
+                      total={filtered.length}
+                      allSelected={sel.count > 0 && sel.count === filtered.length}
+                      onToggleAll={() => (sel.count === filtered.length ? sel.clear() : sel.selectAll(filtered.map(f => f.id)))}
+                      onDelete={bulkDeleteFiches}
+                      onCancel={sel.exit}
+                      busy={selBusy}
+                    >
+                      {cartes.length > 0 && (
+                        <Btn small variant="primary" onClick={() => setShowBulkCartes(true)} disabled={sel.count === 0 || selBusy}>
+                          Attribuer à une carte ({sel.count})
+                        </Btn>
+                      )}
+                    </SelectionToolbar>
+                  </div>
+                )}
+
+                {/* Plan 15, lot 5 : les brouillons à valider, publiés en un geste. */}
+                {brouillonsAValider.length > 0 && !sel.active && !damierSeul && (
+                  <BandeauFiches titre={brouillonsAValider.length > 1 ? 'Fiches à valider' : 'Fiche à valider'} nombre={brouillonsAValider.length}>
+                    {(tousBrouillons ? brouillonsAValider : brouillonsAValider.slice(0, 4)).map(f => (
+                      <li key={f.id} className="cf-ligne" data-fiche-a-valider="">
+                        <button type="button" className="cf-lien" onClick={() => ouvrirFiche(f)}>{f.nom}</button>
+                        <button type="button" className="cf-ligne-bouton" onClick={() => publierFiche(f)} disabled={Boolean(publication)}>
+                          {publication === f.id ? 'Publication…' : 'Publier'}
+                        </button>
+                      </li>
+                    ))}
+                    {brouillonsAValider.length > 4 && (
+                      <li className="cf-ligne">
+                        <button type="button" className="cf-lien" onClick={() => setTousBrouillons(v => !v)}>
+                          {tousBrouillons ? <span>Réduire</span> : <><span>Voir les</span>{' '}<span data-no-translate="">{brouillonsAValider.length - 4}</span>{' '}<span>autres</span></>}
+                        </button>
+                      </li>
+                    )}
+                  </BandeauFiches>
+                )}
+
+                {!fichesLues ? (
+                  // Lecture en cours ou en échec : jamais annoncée comme une liste vide.
+                  <div className="fv-etat" role="status">
+                    <p className="fv-etat-titre">{statutLecture === 'error' ? 'Fiches indisponibles' : 'Chargement des fiches…'}</p>
+                    {statutLecture === 'error' && (
+                      <>
+                        <p className="fv-etat-texte">
+                          {online
+                            ? 'Connexion interrompue. Nouvel essai en cours.'
+                            : 'Hors ligne : les fiches s\'afficheront au retour du réseau.'}
+                        </p>
+                        <button type="button" className="fv-action" onClick={reessayerLecture}>Réessayer</button>
+                      </>
+                    )}
+                  </div>
+                ) : (
+                  <>
+                    {statutLecture === 'error' && <div className="cf-marge"><BandeauNonActualise onRetry={relireFiches} /></div>}
+                    {fichesVues.length === 0 ? (
+                      <div className="fv-etat">
+                        <p className="fv-etat-titre">Aucune fiche salle pour le moment.</p>
+                        {canEdit && <p className="fv-etat-texte">Touchez « Ajouter », puis « Nouvelle fiche ».</p>}
+                      </div>
+                    ) : filtered.length === 0 ? (
+                      <div className="fv-etat">
+                        <p className="fv-etat-texte">Aucune fiche pour ces critères.</p>
+                      </div>
+                    ) : avecVolet && trie && !sel.active ? (
+                      <div className="al">
+                        <TriAllergenes fiches={filtered} allergenesDe={allergenesDe} choisis={allergenesChoisis} lueId={lue?.id} onOuvrir={ouvrirFiche} refDe={() => undefined} />
+                      </div>
+                    ) : damier && !avecVolet && !sel.active ? (
+                      <DamierAllergenes
+                        fiches={filtered}
+                        allergenesDe={allergenesDe}
+                        choisis={allergenesChoisis}
+                        onChoisir={basculerAllergene}
+                        onOuvrir={ouvrirFiche}
+                        refDe={(f) => (f.id === ficheQuitteeRef.current ? carteQuitteeRef : undefined)}
+                        plis={telephone ? plis : null}
+                        onPlis={setPlis}
+                      >
+                        {colonnes}
+                      </DamierAllergenes>
+                    ) : colonnes}
+                  </>
+                )}
+              </div>
+              {avecVolet && fichesVues.length > 0 && (
+                <aside className="fs-volet" aria-label={lue ? 'Fiche du plat choisi' : 'Allergènes'}>
+                  {lue ? volet(lue, fermerFiche) : champs.allergenes ? (
+                    <div className="fs-repos" data-allergenes="">
+                      <div className="fs-repos-tete">
+                        <h2 className="al-titre" id="al-titre">Allergènes</h2>
+                        {allergenesChoisis.length > 0 && <button type="button" className="cf-bouton" onClick={() => setAllergenesChoisis([])}>Effacer</button>}
+                      </div>
+                      <CasesAllergenes choisis={allergenesChoisis} onChoisir={basculerAllergene} />
+                    </div>
+                  ) : <p className="fs-repos fs-repos--texte">Touchez un plat pour lire sa fiche.</p>}
+                </aside>
+              )}
+            </div>
+          </>
         )}
       </div>
-
-      {/* Plan 15, lot 5 : les brouillons à valider, publiés en un geste. */}
-      {brouillonsAValider.length > 0 && !sel.active && (
-        <section style={fss.aValider} data-cadre="" data-fiches-a-valider="">
-          <h3 style={fss.aValiderTitre}>
-            <span data-no-translate>{brouillonsAValider.length}</span>{' '}
-            <span>{brouillonsAValider.length > 1 ? 'fiches à valider' : 'fiche à valider'}</span>
-          </h3>
-          {(tousBrouillons ? brouillonsAValider : brouillonsAValider.slice(0, 4)).map(f => (
-            <div key={f.id} style={fss.aValiderLigne}>
-              <button type="button" style={fss.aValiderNom} onClick={() => ouvrirFiche(f)}>{f.nom}</button>
-              <Btn variant="ghost" onClick={() => publierFiche(f)} disabled={Boolean(publication)} style={{ minHeight: 44, flexShrink: 0 }}>
-                {publication === f.id ? 'Publication…' : 'Publier'}
-              </Btn>
-            </div>
-          ))}
-          {brouillonsAValider.length > 4 && (
-            <button type="button" style={fss.aValiderPlus} onClick={() => setTousBrouillons(v => !v)}>
-              {tousBrouillons ? <span>Réduire</span> : <><span>Voir les</span>{' '}<span data-no-translate>{brouillonsAValider.length - 4}</span>{' '}<span>autres</span></>}
-            </button>
-          )}
-        </section>
-      )}
 
       {/* Depuis une recette (plan 15, lot 5) */}
       {depuisRecette && (
@@ -859,7 +1102,7 @@ const FichesSalle = ({ user, etablissement, lectureService = false, cartesServic
             style={fss.fInput}
             value={filtreRecette}
             onChange={e => setFiltreRecette(e.target.value)}
-            placeholder="Je cherche un plat…"
+            placeholder="Chercher un plat"
             aria-label="Chercher un plat"
           />
           <div style={fss.listeRecettes}>
@@ -874,104 +1117,22 @@ const FichesSalle = ({ user, etablissement, lectureService = false, cartesServic
         </Fenetre>
       )}
 
-      {/* Barre de sélection multiple */}
-      {canEdit && sel.active && (
-        <SelectionToolbar
-          count={sel.count}
-          total={filtered.length}
-          allSelected={sel.count > 0 && sel.count === filtered.length}
-          onToggleAll={() => (sel.count === filtered.length ? sel.clear() : sel.selectAll(filtered.map(f => f.id)))}
-          onDelete={bulkDeleteFiches}
-          onCancel={sel.exit}
-          busy={selBusy}
-        >
-          {cartes.length > 0 && (
-            <Btn small variant="primary" onClick={() => setShowBulkCartes(true)} disabled={sel.count === 0 || selBusy}>
-              Attribuer à une carte ({sel.count})
-            </Btn>
-          )}
-        </SelectionToolbar>
-      )}
-
       {/* Progression de la génération IA des fiches salle */}
       {bulkProgress && (
         <div className="no-print" style={{position:'fixed',inset:0,zIndex:9000,background:'rgba(20,16,12,0.55)',display:'flex',alignItems:'center',justifyContent:'center',padding:16}}>
-          <div style={{background:'var(--surface)',border:'1px solid var(--border)',borderRadius: 'var(--r)',width:'min(420px,94vw)',padding:20,boxShadow:'0 24px 60px rgba(0,0,0,0.35)'}}>
-            <div style={{fontSize: 'var(--t2)',fontWeight: 'var(--g3)',fontFamily: 'var(--font)',color:'var(--text)',marginBottom:4}}>Génération des fiches salle</div>
-            <div style={{fontSize: 'var(--t2)',color:'var(--text2)'}}>
-              {bulkProgress.done} / {bulkProgress.total} plat(s), {bulkProgress.created} fiche(s) créée(s)
+          <div role="dialog" aria-modal="true" aria-label="Génération des fiches salle" style={{...fen.cadre,width:'min(420px,94vw)',padding:22}}>
+            <div style={fen.titre}>Génération des fiches salle</div>
+            <div style={fen.sousTitre}>
+              <span data-no-translate="">{bulkProgress.done} / {bulkProgress.total}</span> <span>{bulkProgress.total > 1 ? 'plats' : 'plat'}</span>, <span data-no-translate="">{bulkProgress.created}</span> <span>{bulkProgress.created > 1 ? 'fiches créées' : 'fiche créée'}</span>
             </div>
-            <div style={{height:10,background:'var(--bg)',borderRadius: 'var(--r)',margin:'12px 0',overflow:'hidden',border:'1px solid var(--border)'}}>
-              <div style={{height:'100%',width:`${bulkProgress.total?(bulkProgress.done/bulkProgress.total)*100:0}%`,background:'var(--accent)',transition:'width 0.2s'}}/>
+            <div style={{height:8,background:'var(--piste)',borderRadius: 'var(--r-rond)',margin:'16px 0 8px',overflow:'hidden'}}>
+              <div style={{height:'100%',width:`${bulkProgress.total?(bulkProgress.done/bulkProgress.total)*100:0}%`,background:'var(--accent)',transition:'width var(--mvt-2)'}}/>
             </div>
             <div style={{display:'flex',justifyContent:'flex-end'}}>
-              <button style={{...fss.cancelBtn,color:'var(--danger-strong)',borderColor:'var(--danger-bd)'}} onClick={()=>{bulkCancelRef.current=true;}}>Annuler</button>
+              <Btn variant="danger" onClick={()=>{bulkCancelRef.current=true;}}>Annuler</Btn>
             </div>
           </div>
         </div>
-      )}
-
-      {/* Pas de bandeau d'introduction pour le serveur : le titre du module le
-          dit, la place rendue va aux fiches. */}
-      {!fichesLues ? (
-        // Lecture en cours ou en échec : jamais annoncée comme une liste vide.
-        <div className="fv-etat" role="status">
-          <p className="fv-etat-titre">{statutLecture === 'error' ? 'Fiches indisponibles' : 'Chargement des fiches…'}</p>
-          {statutLecture === 'error' && (
-            <>
-              <p className="fv-etat-texte">
-                {online
-                  ? 'La connexion a été interrompue. Nouvel essai automatique en cours.'
-                  : 'Hors ligne : les fiches s\'afficheront au retour du réseau.'}
-              </p>
-              <button type="button" className="fv-action" onClick={reessayerLecture}>Réessayer</button>
-            </>
-          )}
-        </div>
-      ) : (
-        <>
-          {statutLecture === 'error' && <BandeauNonActualise onRetry={relireFiches} />}
-          {fichesVues.length === 0 ? (
-            <div className="fv-etat">
-              <p className="fv-etat-titre">Aucune fiche salle pour le moment.</p>
-              {canEdit && <p className="fv-etat-texte">La première se crée avec « Gérer », puis « Nouvelle fiche ».</p>}
-            </div>
-          ) : filtered.length === 0 ? (
-            <div className="fv-etat">
-              <p className="fv-etat-texte">Aucune fiche pour ces critères.</p>
-            </div>
-          ) : (
-            // Vignettes rangées par catégorie, dans l'ordre de service. En
-            // sélection, toucher une vignette la coche au lieu de l'ouvrir.
-            <GrilleFiches>
-              {grouperParCategorie(filtered).map(([cat, items]) => (
-                <SectionFiches key={cat} titre={cat} nombre={items.length}>
-                  {items.map(f => {
-                    const nbAccords = (f.accords || []).length;
-                    return (
-                      <VignetteFiche
-                        key={f.id}
-                        refVignette={f.id === ficheQuitteeRef.current ? carteQuitteeRef : undefined}
-                        titre={f.nom}
-                        photo={photoDeFicheSalle(f, plats, recettes)}
-                        categorie={categorieDuPlat(f)}
-                        texte={f.descriptionService}
-                        allergenes={champs.allergenes ? allergenesDeFicheSalle(f, plats, recettes) : []}
-                        meta={[
-                          champs.temps && f.tempsPreparation && { cle: 'temps', Icone: Clock, contenu: f.tempsPreparation },
-                          champs.accords && nbAccords > 0 && { cle: 'accords', Icone: Wine, contenu: <><span data-no-translate="">{nbAccords}</span> {nbAccords > 1 ? 'accords' : 'accord'}</> },
-                        ]}
-                        pastille={f.statut === 'brouillon' ? 'Brouillon' : null}
-                        onOuvrir={() => ouvrirFiche(f)}
-                        selection={sel.active ? { coche: sel.isSelected(f.id), onBasculer: () => sel.toggle(f.id) } : null}
-                      />
-                    );
-                  })}
-                </SectionFiches>
-              ))}
-            </GrilleFiches>
-          )}
-        </>
       )}
 
       {showForm && <FicheFormModal fiche={editFiche} setFiche={setEditFiche} onSave={saveFiche} onClose={()=>setShowForm(false)} recettes={recettes} plats={plats} cartes={cartes} peutPublier={peutPublier}/>}
@@ -990,32 +1151,6 @@ const FichesSalle = ({ user, etablissement, lectureService = false, cartesServic
 
 // ── Détail d'une fiche ──
 const FicheDetail = ({ fiche, photo = null, canEdit, onBack, onEdit, onDelete, showForm, editFiche, setEditFiche, setShowForm, saveFiche, recettes = [], plats = [], cartes = [], champs = { temps: true, accords: true, allergenes: true }, peutPublier = true, onPublier = null, boutons = {}, jourBoutons = '' }) => {
-  // Lot 15 du panel : chaque accord relié se résout sur les plats lus (nom
-  // actuel, retiré de la carte) et sur les ruptures de la Caisse.
-  const platsParId = React.useMemo(() => new Map((plats || []).filter(p => p && p.id).map(p => [p.id, p])), [plats]);
-  const resoudre = React.useCallback(a => resoudreAccord(a, platsParId, boutons, jourBoutons), [platsParId, boutons, jourBoutons]);
-  // Un onglet par famille réellement présente sur la fiche. Un type inconnu
-  // (import ancien, famille ajoutée plus tard) garde son propre onglet plutôt
-  // que d'être avalé : sans ça l'accord n'a pas d'onglet, donc il est invisible
-  // en salle - exactement ce qui arrivait aux cocktails et aux thés.
-  const groupes = React.useMemo(() => {
-    const parType = new Map();
-    (fiche.accords || []).forEach(a => {
-      const id = (a && a.type) || 'vin';
-      if (!parType.has(id)) parType.set(id, []);
-      parType.get(id).push(a);
-    });
-    const connus = ACCORD_TYPES
-      .filter(t => parType.has(t.id))
-      .map(t => ({ ...t, items: parType.get(t.id) }));
-    const inconnus = [...parType.keys()]
-      .filter(id => !ACCORD_TYPE_IDS.includes(id))
-      .map(id => ({ id, label: id, items: parType.get(id) }));
-    return [...connus, ...inconnus];
-  }, [fiche.accords]);
-  const [accordTab, setAccordTab] = React.useState(null);
-  const groupeActif = groupes.find(g => g.id === accordTab) || groupes[0] || null;
-
   // La fiche s'ouvre en haut de page (Retour, nom du plat), pas au défilement
   // laissé par la grille : ouverte depuis le bas de la grille, elle cachait
   // Retour.
@@ -1025,7 +1160,6 @@ const FicheDetail = ({ fiche, photo = null, canEdit, onBack, onEdit, onDelete, s
     if (window.scrollY > 0) window.scrollTo(0, 0);
   }, [fiche.id]);
 
-  const familles = (fiche.accordsGeneraux || []).map(g => String(g || '').trim()).filter(Boolean);
   // Température et temps écrits une seule fois, ici, en toutes lettres : la
   // génération les rédige en phrases (« Chaud, assiette chaude. Servir dans
   // les 2 minutes »), trop longues pour une ligne posée sur la photo.
@@ -1054,8 +1188,8 @@ const FicheDetail = ({ fiche, photo = null, canEdit, onBack, onEdit, onDelete, s
             {fiche.statut === 'brouillon' && peutPublier && onPublier && (
               <Btn variant="primary" onClick={() => onPublier(fiche)} style={{ minHeight: 44 }}>Publier la fiche</Btn>
             )}
-            <button style={fss.editBtn} onClick={onEdit}>Modifier</button>
-            <button style={fss.deleteBtn} onClick={onDelete}>Supprimer</button>
+            <Btn onClick={onEdit}>Modifier</Btn>
+            <Btn variant="danger" onClick={onDelete}>Supprimer</Btn>
           </div>
         )}
       </div>
@@ -1098,55 +1232,7 @@ const FicheDetail = ({ fiche, photo = null, canEdit, onBack, onEdit, onDelete, s
           </div>
         </div>
 
-        {/* Accords : un onglet par famille présente, le nombre dans son
-            propre nœud ; liste à filets, en deux colonnes dès 600 px. */}
-        {champs.accords && <section className="fv-bloc">
-          <h3 className="fv-titre-section">Accords mets & boissons</h3>
-          {familles.length > 0 && (
-            <p className="fv-familles">
-              <span>Familles recommandées :</span>{' '}
-              {familles.map((g, i) => (
-                <React.Fragment key={i}>{i > 0 && ', '}<span>{g}</span></React.Fragment>
-              ))}
-            </p>
-          )}
-          {groupeActif ? (
-            <>
-              <SegmentedTabs
-                size="sm"
-                active={groupeActif.id}
-                onChange={setAccordTab}
-                tabs={groupes.map(g => {
-                  const nbRupture = g.items.filter(a => resoudre(a).etat === 'rupture').length;
-                  return {
-                    id: g.id,
-                    label: <>{g.label}<span className="fv-onglet-nombre" data-no-translate="">{g.items.length}</span>{nbRupture > 0 && <span className="fv-onglet-rupture"><span data-no-translate="">{nbRupture}</span> <span>en rupture</span></span>}</>,
-                  };
-                })}
-              />
-              <ul className="fv-accords">
-                {groupeActif.items.map((a, i) => {
-                  // 'libre' : l'affichage d'avant le lot. Relié : le nom de
-                  // la boisson, nom propre jamais traduit. L'état se dit par
-                  // le texte ; le trait ne fait que l'appuyer.
-                  const r = resoudre(a);
-                  return (
-                    <li key={i} className={r.etat === 'rupture' ? 'fv-accord fv-accord--rupture' : 'fv-accord'}>
-                      {r.etat === 'libre'
-                        ? <span className="fv-accord-nom">{a.nom}</span>
-                        : <span className="fv-accord-nom" data-no-translate="">{r.nom}</span>}
-                      {r.etat === 'rupture' && <span className="fv-accord-etat">En rupture aujourd'hui</span>}
-                      {r.etat === 'retire' && canEdit && <span className="fv-accord-etat fv-accord-etat--retire">Cette boisson n'est plus à la carte.</span>}
-                      {a.region && <span className="fv-accord-region">{a.region}</span>}
-                      {a.alternative && <span className="fv-accord-alt">{a.alternative}</span>}
-                      {a.notes && <span className="fv-accord-notes">{a.notes}</span>}
-                    </li>
-                  );
-                })}
-              </ul>
-            </>
-          ) : <p className="fv-vide">Aucun accord renseigné.</p>}
-        </section>}
+        {champs.accords && <AccordsFiche fiche={fiche} plats={plats} boutons={boutons} jourBoutons={jourBoutons} canEdit={canEdit} />}
 
         {fiche.modifie && (
           <p className="fv-pied">Modifiée le <span data-no-translate="">{dateSuisse(fiche.modifie)}</span></p>
@@ -1160,7 +1246,6 @@ const FicheDetail = ({ fiche, photo = null, canEdit, onBack, onEdit, onDelete, s
 
 // ── Formulaire création/édition ──
 const FicheFormModal = ({ fiche, setFiche, onSave, onClose, recettes = [], plats = [], cartes = [], peutPublier = true }) => {
-  const allAllergs = ALLERGENE_IDS;
   const toggleAllerg = (a) => setFiche(f=>({...f,allergenes:(f.allergenes || []).includes(a)?f.allergenes.filter(x=>x!==a):[...f.allergenes,a]}));
   // Valeurs hors référentiel (texte libre d'un ancien import) : sans puce
   // dédiée elles n'ont aucun bouton et survivent à chaque enregistrement.
@@ -1222,16 +1307,17 @@ const FicheFormModal = ({ fiche, setFiche, onSave, onClose, recettes = [], plats
     }));
   };
 
+  // Au bout de la page : le module est isolé, sa fenêtre passerait sous la barre du haut.
   return (
-    <div className="modal-full-overlay" style={fss.overlay} onClick={onClose}>
+    <Portail><div className="modal-full-overlay" style={fss.overlay} onClick={onClose}>
       <div className="modal-full" style={{...fss.modal,width:620}} onClick={e=>e.stopPropagation()}>
         <div style={fss.modalHeader}>
           <div style={fss.modalTitle}>{fiche?.id?.startsWith('fs') && fiche?.nom?'Modifier la fiche':'Nouvelle fiche salle'}</div>
           <button type="button" className="ui-fermer" aria-label="Fermer" style={fss.closeBtn} onClick={onClose}>×</button>
         </div>
         <div style={fss.modalBody}>
-          <div style={{display:'flex',flexDirection:'column',gap:14}}>
-            <div style={{display:'grid',gridTemplateColumns:'1fr auto auto',gap:12,alignItems:'end'}}>
+          <div style={{display:'flex',flexDirection:'column',gap:16}}>
+            <div className="fs-form-tete">
               <div style={fss.field}><label style={fss.fLabel}>Nom du plat *</label><input style={fss.fInput} value={fiche?.nom||''} onChange={e=>setFiche(f=>({...f,nom:e.target.value}))}/></div>
               <div style={fss.field}><label style={fss.fLabel}>Catégorie</label>
                 <select style={fss.fInput} value={fiche?.categorie||'Plats'} onChange={e=>setFiche(f=>({...f,categorie:e.target.value}))}>
@@ -1259,22 +1345,14 @@ const FicheFormModal = ({ fiche, setFiche, onSave, onClose, recettes = [], plats
               </label>
               {cartes.length === 0 ? (
                 <div style={{ fontSize: 'var(--t1)', color: 'var(--text2)', fontStyle: 'italic' }}>
-                  Aucune carte. Créez-en dans « Cartes &amp; Recettes » pour pouvoir y rattacher cette fiche.
+                  Aucune carte. Créez-en une dans « Cartes &amp; Recettes ».
                 </div>
               ) : (
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 4 }}>
+                <div className="cases">
                   {cartes.map(c => {
                     const checked = (fiche?.carteIds || []).includes(c.id);
                     return (
-                      // touch-target : ce sont des <label>, la regle globale
-                      // des 44px sur pointer:coarse ne vise que les boutons.
-                      <label key={c.id} className="touch-target"
-                        style={{
-                          display: 'inline-flex', alignItems: 'center', gap: 6, padding: '7px 12px', minHeight: 36,
-                          border: '1.5px solid transparent', borderRadius: 20,
-                          background: checked ? 'var(--selection)' : 'var(--surface)',
-                          color: checked ? 'var(--accent)' : 'var(--text2)', fontSize: 'var(--t1)', cursor: 'pointer', fontWeight: checked ? 700 : 400,
-                        }}>
+                      <label key={c.id}>
                         <input
                           type="checkbox"
                           checked={checked}
@@ -1283,7 +1361,7 @@ const FicheFormModal = ({ fiche, setFiche, onSave, onClose, recettes = [], plats
                             return { ...f, carteIds: checked ? cur.filter(id => id !== c.id) : [...cur, c.id] };
                           })}
                         />
-                        {c.nom}
+                        <span data-no-translate="">{c.nom}</span>
                       </label>
                     );
                   })}
@@ -1292,7 +1370,7 @@ const FicheFormModal = ({ fiche, setFiche, onSave, onClose, recettes = [], plats
             </div>
 
             <div style={fss.field}><label style={fss.fLabel}>Description pour l'équipe salle *</label><textarea style={{...fss.fInput,minHeight:80,resize:'vertical'}} value={fiche?.descriptionService||''} onChange={e=>setFiche(f=>({...f,descriptionService:e.target.value}))}/></div>
-            <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:12}}>
+            <div className="fs-form-deux">
               <div style={fss.field}><label style={fss.fLabel}>Température de service</label><input style={fss.fInput} placeholder="ex. Chaud, servir immédiatement" value={fiche?.temperatureService||''} onChange={e=>setFiche(f=>({...f,temperatureService:e.target.value}))}/></div>
               <div style={fss.field}><label style={fss.fLabel}>Temps préparation</label><input style={fss.fInput} placeholder="ex. 12 min" value={fiche?.tempsPreparation||''} onChange={e=>setFiche(f=>({...f,tempsPreparation:e.target.value}))}/></div>
             </div>
@@ -1320,83 +1398,52 @@ const FicheFormModal = ({ fiche, setFiche, onSave, onClose, recettes = [], plats
               </div>
             )}
 
-            {/* Allergènes */}
+            {/* Allergènes : le damier commun, une case par allergène. */}
             <div style={fss.field}>
-              <label style={fss.fLabel}>
-                Allergènes
-                {fiche?.allergenes?.length > 0 && (
-                  <span style={{ marginLeft: 8, color: 'var(--warning-text)', fontWeight: 'var(--g3)' }}>
-                    {fiche.allergenes.length} actif{fiche.allergenes.length > 1 ? 's' : ''}
-                  </span>
-                )}
-              </label>
-              <div style={{display:'flex',flexWrap:'wrap',gap:6,marginTop:4}}>
-                {allAllergs.map(a=>{
-                  const sel = (fiche?.allergenes || []).includes(a);
-                  // Langage allergènes de l'app : jetons warning, lisibles
-                  // dans les deux thèmes.
-                  return <button key={a} onClick={()=>toggleAllerg(a)} style={{padding:'4px 10px',border:`1.5px solid ${sel?'var(--warning-bd)':'var(--border)'}`,borderRadius:20,background:sel?'var(--warning-bg)':'var(--surface)',color:sel?'var(--warning-text)':'var(--text2)',fontSize: 'var(--t1)',fontWeight:sel?700:400,cursor:'pointer',fontFamily:'var(--font)'}}>
-                    {ALLERGENES_LABELS[a]}
-                  </button>;
-                })}
-              </div>
+              <h3 style={fen.rubrique}><Compte titre="Allergènes" n={(fiche?.allergenes || []).length || ''} /></h3>
+              <ChoixAllergenes choisis={fiche?.allergenes} onBasculer={toggleAllerg} />
               {inconnus.length > 0 && (
                 <div style={{marginTop:10,...encadreStyle('alerte')}}>
                   <div style={{fontSize: 'var(--t1)',...encadreTitreStyle('alerte'),marginBottom:6}}>
-                    {inconnus.length} valeur{inconnus.length>1?'s':''} hors liste (import ancien), à convertir ou à retirer
+                    {inconnus.length > 1 ? `${inconnus.length} valeurs hors liste (import ancien), à convertir ou à retirer` : `${inconnus.length} valeur hors liste (import ancien), à convertir ou à retirer`}
                   </div>
-                  <div style={{display:'flex',flexWrap:'wrap',gap:6}}>
-                    {inconnus.map(v=>{
-                      const { ids } = normalizeAllergenes([v]);
-                      return (
-                        <span key={v} style={{display:'inline-flex',alignItems:'center',gap:6,padding:'4px 6px 4px 10px',border:'1.5px dashed var(--warning-bd)',borderRadius:20,background:'var(--surface)',fontSize: 'var(--t1)',color:'var(--warning-text)'}}>
-                          {v}
-                          {ids.length > 0 && (
-                            <button
-                              className="touch-target"
-                              onClick={()=>corrigerInconnu(v)}
-                              title={`Remplacer par ${ids.map(labelAllergene).join(' + ')}`}
-                              style={{border:'none',background:'none',color:'var(--warning-text)',fontSize: 'var(--t1)',fontWeight: 'var(--g3)',cursor:'pointer',fontFamily:'var(--font)',padding:'0 4px'}}
-                            >Remplacer par {ids.map(labelAllergene).join(', ')}</button>
-                          )}
-                          <button
-                            className="touch-target"
-                            onClick={()=>retirerInconnu(v)}
-                            title="Retirer cette valeur"
-                            aria-label={`Retirer ${v}`}
-                            style={{border:'none',background:'none',color:'var(--text2)',fontSize: 'var(--t2)',cursor:'pointer',fontFamily:'var(--font)',padding:'0 4px'}}
-                          >×</button>
-                        </span>
-                      );
-                    })}
-                  </div>
+                  {inconnus.map(v=>{
+                    const { ids } = normalizeAllergenes([v]);
+                    return (
+                      <div key={v} style={{display:'flex',flexWrap:'wrap',alignItems:'center',gap:'0 18px'}}>
+                        <span style={{flex:'1 1 140px',minWidth:0,color:'var(--text)',overflowWrap:'anywhere'}}>{v}</span>
+                        {ids.length > 0 && (
+                          <Btn onClick={()=>corrigerInconnu(v)}><span>Remplacer par {ids.map(labelAllergene).join(', ')}</span></Btn>
+                        )}
+                        <Btn onClick={()=>retirerInconnu(v)} aria-label={`Retirer ${v}`}>Retirer</Btn>
+                      </div>
+                    );
+                  })}
                 </div>
               )}
             </div>
 
             {/* Accords */}
             <div style={fss.field}>
-              <div style={{marginBottom:8}}>
-                <label style={fss.fLabel}>Accords mets & boissons</label>
-                {/* 5 familles : la ligne passe à la ligne plutôt que de forcer
-                    un défilement horizontal dans la modale. */}
-                <div style={{display:'flex',flexWrap:'wrap',gap:6,marginTop:6}}>
-                  {ACCORD_TYPES.map(t=>(
-                    <button key={t.id} style={fss.smallBtn} onClick={()=>addAccord(t.id)}>+ {t.label}</button>
-                  ))}
-                </div>
+              <h3 style={fen.rubrique}>Accords mets &amp; boissons</h3>
+              {/* Cinq familles : la rangée passe à la ligne plutôt que de forcer
+                  un défilement horizontal dans la fenêtre. */}
+              <div className="mots" role="group" aria-label="Ajouter un accord" style={{ marginBottom: 6 }}>
+                {ACCORD_TYPES.map(t=>(
+                  <button key={t.id} type="button" onClick={()=>addAccord(t.id)}><Plus size={16} strokeWidth={2} aria-hidden="true" /><span>{t.label}</span></button>
+                ))}
               </div>
               {(fiche?.accords||[]).map((a,i)=>(
-                <div key={i} style={{border:'1px solid var(--border)',borderRadius: 'var(--r)',padding:8,marginBottom:8}}>
-                  <div style={{display:'grid',gridTemplateColumns:'auto 1fr 110px 28px',gap:8,alignItems:'center'}}>
-                    <span style={{fontSize: 'var(--t1)',color:'var(--text2)'}}>{accordLabel(a.type)}</span>
+                <div key={i} style={fss.accord}>
+                  <div style={{display:'grid',gridTemplateColumns:'auto 1fr 110px 44px',gap:8,alignItems:'center'}}>
+                    <span style={{fontSize: 'var(--t2)',fontWeight:'var(--g3)',color:'var(--text)'}}>{accordLabel(a.type)}</span>
                     {typeof a.platId === 'string' && a.platId ? (
                       <span style={fss.accordLieNom} data-no-translate="">{nomDeBoisson(a)}</span>
                     ) : (
                       <input style={fss.fInput} placeholder="Nom (référence précise)" value={a.nom} onChange={e=>updateAccord(i,'nom',e.target.value)}/>
                     )}
                     <input style={fss.fInput} placeholder="Région" value={a.region} onChange={e=>updateAccord(i,'region',e.target.value)}/>
-                    <button style={{background:'none',border:'none',color:'var(--text2)',cursor:'pointer',fontSize: 'var(--t2)'}} onClick={()=>removeAccord(i)} aria-label="Retirer l'accord">×</button>
+                    <button type="button" className="ui-fermer" style={{...fen.fermer,marginTop:0}} onClick={()=>removeAccord(i)} aria-label="Retirer l'accord">×</button>
                   </div>
                   <div style={{display:'grid',gridTemplateColumns:'130px 1fr 1fr',gap:8,marginTop:6}}>
                     {/* Changer de famille sans devoir supprimer puis recréer. */}
@@ -1409,8 +1456,8 @@ const FicheFormModal = ({ fiche, setFiche, onSave, onClose, recettes = [], plats
                   {(boissons.length > 0 || (typeof a.platId === 'string' && a.platId)) && (
                     <div style={{marginTop:6}}>
                       <div style={fss.choixBoutons}>
-                        {boissons.length > 0 && <button type="button" style={fss.choixBtn} aria-expanded={choixOuvert === i} onClick={() => basculerChoix(i)}>Choisir dans la carte</button>}
-                        {typeof a.platId === 'string' && a.platId && <button type="button" style={fss.choixBtn} onClick={() => delier(i)}>Délier</button>}
+                        {boissons.length > 0 && <Btn aria-expanded={choixOuvert === i} onClick={() => basculerChoix(i)}>Choisir dans la carte</Btn>}
+                        {typeof a.platId === 'string' && a.platId && <Btn onClick={() => delier(i)}>Délier</Btn>}
                       </div>
                       {choixOuvert === i && (
                         <div style={fss.choixZone}>
@@ -1449,18 +1496,18 @@ const FicheFormModal = ({ fiche, setFiche, onSave, onClose, recettes = [], plats
                 onChange={e=>setFiche(f=>({...f,accordsGeneraux:e.target.value.split('\n')}))}
               />
               <div style={{fontSize: 'var(--t1)',color:'var(--text2)'}}>
-                Repli simple pour le service quand la référence précise n'est pas disponible.
+                Utilisés quand la référence précise manque.
               </div>
             </div>
           </div>
 
-          <div style={{display:'flex',gap:10,justifyContent:'flex-end',marginTop:18}}>
-            <button style={fss.cancelBtn} onClick={onClose}>Annuler</button>
-            <button style={fss.saveBtn} onClick={()=>onSave(fiche)}>Enregistrer la fiche</button>
+          <div style={fss.pied}>
+            <Btn onClick={onClose}>Annuler</Btn>
+            <Btn variant="primary" onClick={()=>onSave(fiche)}>Enregistrer la fiche</Btn>
           </div>
         </div>
       </div>
-    </div>
+    </div></Portail>
   );
 };
 
@@ -1475,47 +1522,37 @@ const BulkCartesModal = ({ cartes, count, busy, onApply, onClose }) => {
   const fermer = () => { if (!busy) onClose(); };
 
   return (
-    <div className="modal-sheet-overlay" style={fss.overlay} onClick={fermer}>
+    <Portail><div className="modal-sheet-overlay" style={fss.overlay} onClick={fermer}>
       <div className="modal-sheet" style={{ ...fss.modal, width: 460 }} onClick={e => e.stopPropagation()}>
         <div style={fss.modalHeader}>
-          <div style={fss.modalTitle}>Attribuer {count} fiche{count > 1 ? 's' : ''}</div>
+          <div style={fss.modalTitle}>{count > 1 ? `Attribuer ${count} fiches` : `Attribuer ${count} fiche`}</div>
           <button type="button" className="ui-fermer" aria-label="Fermer" style={fss.closeBtn} onClick={fermer}>×</button>
         </div>
         <div style={fss.modalBody}>
           <div style={{ ...fss.field, marginBottom: 16 }}>
             <label style={fss.fLabel}>Cartes (menus)</label>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 4 }}>
-              {cartes.map(c => {
-                const checked = ids.includes(c.id);
-                return (
-                  <label key={c.id} className="touch-target"
-                    style={{
-                      display: 'inline-flex', alignItems: 'center', gap: 6, padding: '7px 12px', minHeight: 36,
-                      border: '1.5px solid transparent', borderRadius: 20,
-                      background: checked ? 'var(--selection)' : 'var(--surface)',
-                      color: checked ? 'var(--accent)' : 'var(--text2)',
-                      fontSize: 'var(--t1)', cursor: 'pointer', fontWeight: checked ? 700 : 400,
-                    }}>
-                    <input type="checkbox" checked={checked} onChange={() => toggle(c.id)} />
-                    {c.nom}
-                  </label>
-                );
-              })}
+            <div className="cases">
+              {cartes.map(c => (
+                <label key={c.id}>
+                  <input type="checkbox" checked={ids.includes(c.id)} onChange={() => toggle(c.id)} />
+                  <span data-no-translate="">{c.nom}</span>
+                </label>
+              ))}
             </div>
           </div>
 
           <div style={fss.field}>
             <label style={fss.fLabel}>Mode</label>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 4 }}>
+            <div className="cases cases--une">
               {[
                 { id: 'add', titre: 'Ajouter', aide: 'Les cartes déjà rattachées sont conservées.' },
                 { id: 'replace', titre: 'Remplacer', aide: 'Les cartes actuelles des fiches sont écrasées.' },
               ].map(o => (
-                <label key={o.id} style={{ display: 'flex', alignItems: 'flex-start', gap: 8, cursor: 'pointer', fontSize: 'var(--t2)', color: 'var(--text)' }}>
-                  <input type="radio" name="bulk-cartes-mode" checked={mode === o.id} onChange={() => setMode(o.id)} style={{ marginTop: 2 }} />
+                <label key={o.id}>
+                  <input type="radio" name="bulk-cartes-mode" checked={mode === o.id} onChange={() => setMode(o.id)} />
                   <span>
                     {o.titre}
-                    <span style={{ display: 'block', fontSize: 'var(--t1)', color: 'var(--text2)', lineHeight: 1.3 }}>{o.aide}</span>
+                    <span className="cases-aide">{o.aide}</span>
                   </span>
                 </label>
               ))}
@@ -1524,77 +1561,56 @@ const BulkCartesModal = ({ cartes, count, busy, onApply, onClose }) => {
 
           {mode === 'replace' && ids.length === 0 && (
             <div style={{ marginTop: 12, ...encadreStyle('alerte'), fontSize: 'var(--t1)' }}>
-              Aucune carte cochée : les fiches seront retirées de toutes leurs cartes et ne resteront visibles que dans « Toutes ».
+              Aucune carte cochée : les fiches quittent leurs cartes et restent dans « Toutes ».
             </div>
           )}
 
-          <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end', marginTop: 18 }}>
-            <button style={fss.cancelBtn} onClick={fermer} disabled={busy}>Annuler</button>
-            <button
-              style={{ ...fss.saveBtn, opacity: busy || (mode === 'add' && ids.length === 0) ? 0.5 : 1 }}
-              onClick={() => onApply(ids, mode)}
-              disabled={busy || (mode === 'add' && ids.length === 0)}>
+          <div style={fss.pied}>
+            <Btn onClick={fermer} disabled={busy}>Annuler</Btn>
+            <Btn variant="primary" onClick={() => onApply(ids, mode)} disabled={busy || (mode === 'add' && ids.length === 0)}>
               {busy ? 'Attribution…' : 'Appliquer'}
-            </button>
+            </Btn>
           </div>
         </div>
       </div>
-    </div>
+    </div></Portail>
   );
 };
 
 const fss = {
-  root:{display:'flex',flexDirection:'column',gap:14},
-  toolbar:{display:'flex',alignItems:'center',justifyContent:'space-between',gap:10,flexWrap:'wrap'},
-  // Une seule ligne : loupe + onglets de catégories qui coulissent.
-  left:{display:'flex',alignItems:'center',gap:8,minWidth:0,maxWidth:'100%'},
-  addBtn:{padding:'8px 16px',background:'var(--accent)',color:'var(--on-accent)',border:'none',borderRadius: 'var(--r)',fontSize: 'var(--t2)',fontWeight: 'var(--g2)',cursor:'pointer',fontFamily:'var(--font)',flexShrink:0},
-  aiBtn:{padding:'8px 16px',background:'var(--ai-bg-soft)',color:'var(--ai-text)',border:'1px solid var(--ai-bd)',borderRadius: 'var(--r)',fontSize: 'var(--t2)',fontWeight: 'var(--g2)',cursor:'pointer',fontFamily:'var(--font)',flexShrink:0},
-  selectBtn:{padding:'8px 16px',background: 'var(--btn-fond)',color: 'var(--btn-texte)',borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--btn-bord)',borderRadius: 'var(--r)',fontSize: 'var(--t2)',fontWeight: 'var(--g2)',cursor:'pointer',fontFamily:'var(--font)',flexShrink:0},
-  // Liste et fiche en vitrine : vignettes, héros, sections et accords vivent
-  // dans src/components/fiches/fiches.css (classes .fv), hors de portée de la
-  // règle « Plus de carrés » qui aplatit les blocs posés en style inline.
+  // La page tient toute la hauteur : la liste et le volet y défilent.
+  page:{display:'flex',flexDirection:'column',minHeight:'100%',position:'relative',isolation:'isolate'},
   // Detail
   detailRoot:{display:'flex',flexDirection:'column',gap:16},
   // Barre du haut de la fiche : Retour à gauche, actions de gestion à droite.
   detailBarre:{display:'flex',alignItems:'center',gap:10,flexWrap:'wrap'},
   // 44 px au toucher comme à la souris, comme le Retour des écrans de tâche.
   retourBtn:{minHeight:44,flexShrink:0},
-  editBtn:{padding:'6px 14px',background: 'var(--btn-fond)',borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--btn-bord)',borderRadius: 'var(--r)',fontSize: 'var(--t1)',fontWeight: 'var(--g2)',color: 'var(--btn-texte)',cursor:'pointer',fontFamily:'var(--font)'},
-  deleteBtn:{padding:'6px 14px',background: 'var(--danger-bg-soft)',border: '1px solid transparent',borderRadius: 'var(--r)',fontSize: 'var(--t1)',fontWeight: 'var(--g2)',color:'var(--danger-strong)',cursor:'pointer',fontFamily:'var(--font)'},
   // Form modal
   overlay:{position:'fixed',inset:0,background:'rgba(0,0,0,0.45)',display:'flex',alignItems:'center',justifyContent:'center',zIndex:1000,padding:16},
-  modal:{background:'var(--surface)',borderRadius: 'var(--r)',maxWidth:'100%',boxShadow:'0 20px 60px rgba(0,0,0,0.2)',maxHeight:'90vh',overflowY:'auto'},
-  modalHeader:{display:'flex',alignItems:'center',justifyContent:'space-between',padding:'18px 22px',borderBottom:'1px solid var(--border)',position:'sticky',top:0,background:'var(--surface)',zIndex:2},
-  modalTitle:{fontWeight: 'var(--g3)',fontSize: 'var(--t3)',fontFamily: 'var(--font)',color:'var(--text)'},
-  closeBtn:{background:'none',border:'none',fontSize: 'var(--t3)',cursor:'pointer',color:'var(--text2)'},
-  modalBody:{padding:'20px 22px'},
+  modal:fen.cadreDefilant,
+  modalHeader:fen.enteteColle,
+  modalTitle:fen.titre,
+  closeBtn:fen.fermer,
+  modalBody:fen.corpsSuivi,
+  pied:{display:'flex',flexWrap:'wrap',alignItems:'center',justifyContent:'flex-end',gap:'6px 18px',marginTop:20},
   field:{display:'flex',flexDirection:'column',gap:6},
   fLabel:{fontSize: 'var(--t1)',fontWeight: 'var(--g2)',color:'var(--text2)'},
-  // Plan 15, lot 5 : brouillons à valider (carte blanche à filets doux) et
-  // liste des plats sans fiche.
-  aValider: { background: 'var(--zone)', borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--rule-soft)', borderRadius: 'var(--r-lg)', boxShadow: 'var(--sh)', padding: '12px 20px', marginBottom: 16, display: 'flex', flexDirection: 'column', minWidth: 0 },
-  aValiderTitre: { margin: '0 0 4px', fontSize: 'var(--t2)', fontWeight: 'var(--g3)', color: 'var(--text)' },
-  aValiderLigne: { display: 'flex', alignItems: 'center', gap: 12, minHeight: 48, borderBottomWidth: 1, borderBottomStyle: 'solid', borderBottomColor: 'var(--rule-soft)', minWidth: 0 },
-  aValiderNom: { flex: 1, minWidth: 0, minHeight: 44, textAlign: 'left', background: 'transparent', borderWidth: 0, borderRadius: 0, fontFamily: 'var(--font)', fontSize: 'var(--t2)', color: 'var(--text)', cursor: 'pointer', overflowWrap: 'anywhere' },
-  aValiderPlus: { alignSelf: 'flex-start', minHeight: 44, background: 'transparent', borderWidth: 0, fontFamily: 'var(--font)', fontSize: 'var(--t2)', fontWeight: 'var(--g3)', color: 'var(--lien)', cursor: 'pointer', padding: '0 4px' },
+  // Plan 15, lot 5 : liste des plats sans fiche.
   listeRecettes: { display: 'flex', flexDirection: 'column', marginTop: 10, maxHeight: '50vh', overflowY: 'auto', minWidth: 0 },
   ligneRecette: { display: 'flex', alignItems: 'center', gap: 10, minHeight: 48, width: '100%', textAlign: 'left', background: 'transparent', borderWidth: 0, borderBottomWidth: 1, borderBottomStyle: 'solid', borderBottomColor: 'var(--rule-soft)', borderRadius: 0, fontFamily: 'var(--font)', fontSize: 'var(--t2)', color: 'var(--text)', cursor: 'pointer', padding: '0 4px' },
   ligneRecetteCat: { fontSize: 'var(--t1)', color: 'var(--text2)', flexShrink: 0 },
   vide: { margin: '12px 0', fontSize: 'var(--t2)', color: 'var(--text2)' },
   fInput:{padding:'9px 12px',borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--champ-bord)',borderRadius: 'var(--r)',fontSize: 'var(--t2)',color:'var(--text)',background: 'var(--surface)',fontFamily:'var(--font)',outline:'none',width:'100%',boxSizing:'border-box'},
   // Lot 15 du panel : choix d'une boisson de la carte dans le bloc d'un accord.
-  choixBoutons:{display:'flex',flexWrap:'wrap',gap:8},
-  accordLieNom:{minWidth:0,overflowWrap:'anywhere',padding:'9px 12px',borderRadius:'var(--r)',background:'var(--piste)',fontSize:'var(--t2)',color:'var(--text)'},
-  choixBtn:{minHeight:44,padding:'0 14px',background:'var(--btn-fond)',borderWidth:1,borderStyle:'solid',borderColor:'var(--btn-bord)',borderRadius:'var(--r-full)',fontSize:'var(--t2)',fontWeight:'var(--g2)',color:'var(--btn-texte)',cursor:'pointer',fontFamily:'var(--font)',flexShrink:0},
+  accord:{padding:'10px 14px',marginBottom:8,borderRadius:'var(--r)',background:'var(--zone-demi)'},
+  choixBoutons:{display:'flex',flexWrap:'wrap',gap:'0 18px'},
+  accordLieNom:{minWidth:0,overflowWrap:'anywhere',padding:'9px 12px',borderRadius:'var(--r)',background:'var(--surface)',fontSize:'var(--t2)',color:'var(--text)'},
   choixZone:{display:'flex',flexDirection:'column',gap:6,marginTop:6,minWidth:0},
-  choixListe:{maxHeight:240,overflowY:'auto',overflowX:'hidden',borderRadius:'var(--r)',background:'var(--piste)'},
+  choixListe:{maxHeight:240,overflowY:'auto',overflowX:'hidden',borderRadius:'var(--r)',background:'var(--surface)'},
   choixCarte:{padding:'8px 12px 4px',fontSize:'var(--t1)',fontWeight:'var(--g2)',color:'var(--text3)'},
   choixLigne:{display:'block',width:'100%',minHeight:44,padding:'0 12px',textAlign:'left',background:'transparent',borderWidth:0,borderStyle:'none',borderRadius:0,fontSize:'var(--t2)',color:'var(--text)',cursor:'pointer',fontFamily:'var(--font)',overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'},
   choixVide:{margin:0,padding:12,fontSize:'var(--t2)',color:'var(--text2)'},
-  smallBtn:{padding:'4px 10px',background: 'var(--btn-fond)',borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--btn-bord)',borderRadius: 'var(--r)',fontSize: 'var(--t1)',fontWeight: 'var(--g2)',color: 'var(--btn-texte)',cursor:'pointer',fontFamily:'var(--font)'},
-  cancelBtn:{padding:'8px 16px',background: 'var(--btn-fond)',borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--btn-bord)',color: 'var(--btn-texte)',borderRadius: 'var(--r)',fontSize: 'var(--t2)',fontWeight: 'var(--g2)',cursor:'pointer',fontFamily:'var(--font)'},
-  saveBtn:{padding:'9px 20px',background:'var(--accent)',color:'var(--on-accent)',border:'none',borderRadius: 'var(--r)',fontSize: 'var(--t2)',fontWeight: 'var(--g2)',cursor:'pointer',fontFamily:'var(--font)'},
 };
 
 export default FichesSalle;

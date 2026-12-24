@@ -2,7 +2,6 @@ import React from 'react';
 import { Fenetre, st } from '../../components/ui/Fenetres.jsx';
 import { Btn } from '../../components/ui/index.jsx';
 import SegmentedTabs from '../../components/ui/SegmentedTabs.jsx';
-import { Puce } from '../dashboard/tableauUi.jsx';
 import { zurichAjouterJours } from '../../utils/zurichTime.js';
 import {
   PENSIONS, POLES, PRIORITES, STATUTS_DEMANDE, STATUTS_MENAGE, STATUTS_ORDRE, STATUTS_SEJOUR,
@@ -10,7 +9,7 @@ import {
 } from './hotelData.js';
 import { prochainSejour, sejoursPassesDeLaChambre } from './cockpit.js';
 import { STATUTS_CONTROLE } from '../etages/controles.js';
-import { h } from './hotelUi.jsx';
+import { DuAu, Puce, h } from './hotelUi.jsx';
 import { BlocVigilances } from '../../components/vigilance/Vigilance.jsx';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -43,25 +42,25 @@ const TECHNIQUE = { ok: 'Rien à signaler', signale: 'Intervention ouverte', hor
 
 const Nombre = ({ children }) => <span data-no-translate>{children}</span>;
 const Espace = () => <span aria-hidden="true"> </span>;
-const vide = { fontSize: 'var(--t2)', color: 'var(--text3)', padding: '8px 0' };
+const vide = { fontSize: 'var(--t2)', color: 'var(--text2)', padding: '8px 0' };
 const ligneFixe = { ...h.ligne, cursor: 'default', alignItems: 'flex-start' };
 
 function Paire({ label, children }) {
   return (
-    <div style={{ ...ligneFixe, flexWrap: 'nowrap' }}>
-      <span style={{ ...h.detail, flex: '0 0 132px', fontSize: 'var(--t2)' }}>{label}</span>
+    <div className="hotel-paire">
+      <span style={{ ...h.detail, flex: '0 0 148px' }}>{label}</span>
       <span style={{ flex: '1 1 auto', minWidth: 0, fontSize: 'var(--t2)', color: 'var(--text)' }}>{children}</span>
     </div>
   );
 }
 
 function Dates({ s }) {
-  return <Nombre>{dateCourte(s.arrivee)} - {dateCourte(s.depart)}</Nombre>;
+  return <DuAu du={s.arrivee} au={s.depart} />;
 }
 
 function ResumeSejour({ s, onOuvrir }) {
   return (
-    <button type="button" className="tdb-lien" style={h.ligne} onClick={() => onOuvrir(s.id)}>
+    <button type="button" className="hotel-ligne" style={h.ligne} onClick={() => onOuvrir(s.id)}>
       <span style={h.ligneGauche}>
         <span style={h.nomHote} data-no-translate>{s.nomHote}</span>
         <span style={h.detail}>
@@ -125,7 +124,7 @@ export default function FicheChambre({
         />
       )}
       {onglet === 'synthese' && (
-        <div className="hotel-liste">
+        <div>
           <Paire label="Occupation">{OCCUPATION[d.occupation]}</Paire>
           <Paire label="Ménage">{hs ? <span>Hors service</span> : <Puce ton={tonDe(STATUTS_MENAGE, d.menage)}>{libelleDe(STATUTS_MENAGE, d.menage)}</Puce>}</Paire>
           <Paire label="Technique">
@@ -153,7 +152,7 @@ export default function FicheChambre({
       {onglet === 'sejour' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
           {sejoursDuJour.length
-            ? <div className="hotel-liste">{sejoursDuJour.map((s) => <ResumeSejour key={s.id} s={s} onOuvrir={onOuvrirSejour} />)}</div>
+            ? <div className="bandes">{sejoursDuJour.map((s) => <ResumeSejour key={s.id} s={s} onOuvrir={onOuvrirSejour} />)}</div>
             : <div style={vide}>Aucun séjour dans cette chambre aujourd'hui.</div>}
           {libre && peutGerer && (
             <div>
@@ -168,7 +167,7 @@ export default function FicheChambre({
       {onglet === 'demandes' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
           {demandesChambre.length ? (
-            <div className="hotel-liste">
+            <div className="bandes">
               {demandesChambre.slice(0, 15).map((x) => (
                 <div key={x.id} style={ligneFixe}>
                   <span style={h.ligneGauche}>
@@ -189,14 +188,14 @@ export default function FicheChambre({
 
       {onglet === 'menage' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-          <div className="hotel-liste">
+          <div>
             <Paire label="État">{hs ? <span>Hors service</span> : <Puce ton={tonDe(STATUTS_MENAGE, d.menage)}>{libelleDe(STATUTS_MENAGE, d.menage)}</Puce>}</Paire>
             {c.attribueeA && <Paire label="Attribuée à"><span data-no-translate>{nomPersonne(c.attribueeA)}</span></Paire>}
           </div>
           {controlesChambre.length > 0 && (
             <>
               <div style={h.sousTitre}>Contrôles</div>
-              <div className="hotel-liste">
+              <div className="bandes">
                 {controlesChambre.map((k) => (
                   <div key={k.id} style={ligneFixe}>
                     <span style={h.ligneGauche}>
@@ -218,7 +217,7 @@ export default function FicheChambre({
           {journal.status === 'loading' && <div style={vide}>Chargement…</div>}
           {journal.status === 'error' && <div style={vide}>Le journal n'a pas pu être lu. Nouvel essai en cours…</div>}
           {journal.status === 'ready' && (journalChambre.length ? (
-            <div className="hotel-liste">
+            <div className="bandes">
               {journalChambre.map((x) => (
                 <div key={x.id} style={ligneFixe}>
                   <span style={h.ligneGauche}>
@@ -238,13 +237,13 @@ export default function FicheChambre({
       {onglet === 'technique' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
           {hs && (
-            <div className="hotel-liste">
+            <div>
               <Paire label="Hors service">{c.horsServiceMotif || <span>Sans motif noté</span>}</Paire>
               {c.horsServiceJusquAu && <Paire label="Retour prévu"><Nombre>{dateCourte(c.horsServiceJusquAu)}</Nombre></Paire>}
             </div>
           )}
           {ordresChambre.length ? (
-            <div className="hotel-liste">
+            <div className="bandes">
               {ordresChambre.slice(0, 15).map((o) => (
                 <div key={o.id} style={ligneFixe}>
                   <span style={h.ligneGauche}>
@@ -264,7 +263,7 @@ export default function FicheChambre({
       )}
 
       {onglet === 'historique' && (passes.length ? (
-        <div className="hotel-liste">{passes.map((s) => <ResumeSejour key={s.id} s={s} onOuvrir={onOuvrirSejour} />)}</div>
+        <div className="bandes">{passes.map((s) => <ResumeSejour key={s.id} s={s} onOuvrir={onOuvrirSejour} />)}</div>
       ) : <div style={vide}>Aucun séjour passé dans cette chambre.</div>)}
     </Fenetre>
   );

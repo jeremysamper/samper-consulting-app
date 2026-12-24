@@ -5,8 +5,8 @@ import EcranTache from '../../components/parcours/EcranTache.jsx';
 import { dateCH, estCompte } from './inventaireLignes.js';
 
 // ─────────────────────────────────────────────────────────────────────────────
-// « Quel périmètre ? » : quand l'établissement compte plusieurs périmètres, ou
-// qu'aucun inventaire n'est en cours, « Je compte » passe par ici. Une tuile
+// « Périmètre du comptage » : quand l'établissement compte plusieurs périmètres, ou
+// qu'aucun inventaire n'est en cours, « Compter le stock » passe par ici. Une tuile
 // par périmètre (grille partagée AccueilModule) avec l'état de sa pile :
 //   - un inventaire en cours : la tuile l'ouvre ;
 //   - le dernier est validé (ou la pile est vide) : la tuile ouvre la fenêtre
@@ -34,7 +34,7 @@ export default function ChoixPerimetre({ perimetres, pilesParPerimetre, onRetour
   ];
 
   return (
-    <EcranTache titre="Quel périmètre ?" onRetour={onRetour}>
+    <EcranTache titre="Périmètre du comptage" onRetour={onRetour}>
       <AccueilModule tuiles={tuiles} />
     </EcranTache>
   );

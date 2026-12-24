@@ -10,10 +10,12 @@
     --verre-lateral: 58%;
     --verre-barre: 52%;
     --verre-dialogue: 89%;
-    --verre-voile-haut: 28%;
-    --verre-voile-milieu: 17%;
-    --verre-voile-bas: 57%;
-    /* En thème clair on filtre davantage le décor derrière les libellés nus. */
+    /* Depuis les bandeaux (22.12.2026), les titres, les onglets et les lignes
+       d'aide sont posés sur la page, plus dans des cadres : le voile du décor
+       est assez dense pour les lire dans les deux thèmes. */
+    --verre-voile-haut: 80%;
+    --verre-voile-milieu: 78%;
+    --verre-voile-bas: 88%;
     --verre-base: #f4f6f7;
     --verre-fond: #edf1f3;
     --verre-base-laterale: #e9edef;
@@ -21,19 +23,17 @@
   }
 
   [data-theme="dark"] :is([data-jouanet-verre], [data-jouanet-verre-fenetre]) {
-    --verre-base: #0f1819;
-    --verre-fond: #111d22;
-    --verre-base-laterale: #131d20;
-    --verre-base-barre: #112b35;
-  }
-  [data-theme="light"] [data-jouanet-verre] {
-    --verre-voile-haut: 55%;
-    --verre-voile-milieu: 52%;
-    --verre-voile-bas: 72%;
+    --verre-base: #121417;
+    --verre-fond: #16181b;
+    --verre-base-laterale: #131518;
+    --verre-base-barre: #16181b;
   }
   [data-jouanet-verre="contraste"],
   [data-jouanet-verre-fenetre="contraste"] {
     --verre-cadre: 96.08%;
+    --verre-voile-haut: 94%;
+    --verre-voile-milieu: 93%;
+    --verre-voile-bas: 95%;
     --verre-lateral: 98.43%;
     --verre-barre: 98.43%;
     --verre-dialogue: 98%;
@@ -42,15 +42,9 @@
     --verre-base-barre: var(--glass-bg);
   }
   [data-theme="dark"] :is([data-jouanet-verre="contraste"], [data-jouanet-verre-fenetre="contraste"]) {
-    --verre-base: #182024;
-    --verre-base-laterale: #182329;
-    --verre-base-barre: #172830;
-    --verre-voile-milieu: 79%;
-  }
-  [data-theme="light"] [data-jouanet-verre="contraste"] {
-    --verre-voile-haut: 82%;
-    --verre-voile-milieu: 79%;
-    --verre-voile-bas: 86%;
+    --verre-base: #1a1d20;
+    --verre-base-laterale: #191c1f;
+    --verre-base-barre: #1a1d20;
   }
 
   /* Chaque teinte est un jeton déclaré sur l'élément qui la lit (le voile :
@@ -104,9 +98,9 @@
       [style*="background: var(--surface)"],
       [style*="background: var(--surface2)"]
     ):is([style*="box-shadow: var(--sh"], [style*="border: 1px solid var(--border)"]):not([style*="position: fixed"]),
-    .tdb-panneau, .tdb-chiffre, .tdb-widget-barre,
-    .haccp-carte, .haccp-controles-section, .grp-carte, .hotel-compteurs,
-    .inv-tableau, .caisse-plan-carte, .fv-vignette:not(button)
+    :is(.tdb-panneau, .tdb-chiffre):not(.tdb-bande *), .tdb-widget-barre,
+    .tdb-widget:is([data-ton="blanc"], [data-ton="page"]),
+    .caisse-plan-carte
   ):not(:is(.pdf-render-root, [role="dialog"], [role="menu"], [role="listbox"], .jouanet-service) *):not([data-verre-opaque], [role="dialog"], [role="menu"], [role="listbox"]) {
     --verre-teinte-cadre: color-mix(in srgb, var(--verre-base) var(--verre-cadre), transparent);
     background-color: var(--verre-teinte-cadre) !important;

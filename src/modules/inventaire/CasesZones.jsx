@@ -1,8 +1,8 @@
 import React from 'react';
 import { ZONES_PRINCIPALES } from './zones.js';
 
-// Cases de zone d'un produit : un tap range, un second tap retire. Plusieurs
-// cases peuvent être cochées (le même produit au froid positif et au froid
+// Zones d'un produit : un toucher range, un second toucher retire. Plusieurs
+// zones peuvent être choisies (le même produit au froid positif et au froid
 // négatif). Remplace la liste déroulante du mode « Ranger » : deux gestes et un
 // défilement de moins par produit.
 //
@@ -20,7 +20,7 @@ export default function CasesZones({ zones, onChange, nom, disabled = false, lib
     onChange(liste.filter(x => suite.includes(x)));
   };
   return (
-    <div role="group" {...(libelleIds ? { 'aria-labelledby': libelleIds } : { 'aria-label': `Zones - ${nom}` })} style={st.groupe}>
+    <div role="group" {...(libelleIds ? { 'aria-labelledby': libelleIds } : { 'aria-label': `Zones - ${nom}` })} className="mots cpt-zones">
       {liste.map(z => {
         const on = actives.includes(z);
         return (
@@ -30,7 +30,6 @@ export default function CasesZones({ zones, onChange, nom, disabled = false, lib
             aria-pressed={on}
             disabled={disabled}
             onClick={() => basculer(z)}
-            style={{ ...st.case, ...(on ? st.caseOn : {}) }}
           >
             {z}
           </button>
@@ -39,11 +38,3 @@ export default function CasesZones({ zones, onChange, nom, disabled = false, lib
     </div>
   );
 }
-
-const st = {
-  groupe: { display: 'flex', flexWrap: 'wrap', gap: 6 },
-  // 36 px : cible tactile tenable au doigt sur iPad, quatre cases sur une ligne de carte.
-  case: { minHeight: 36, padding: '0 10px', borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--btn-bord)', borderRadius: 'var(--r)', background: 'var(--btn-fond)', color: 'var(--btn-texte)', fontSize: 'var(--t1)', fontWeight: 'var(--g2)', fontFamily: 'var(--font)', cursor: 'pointer', whiteSpace: 'nowrap' },
-  // Case cochée : fond de sélection et trait d'encre, pas d'aplat d'accent.
-  caseOn: { borderColor: 'var(--onglet)', background: 'var(--selection)', fontWeight: 'var(--g3)' },
-};

@@ -6,7 +6,8 @@ import { makeSearchMatcher } from '../../utils/searchText.js';
 import BandeauNonActualise from './BandeauNonActualise.jsx';
 import ClientFiche from './ClientFiche.jsx';
 import { HABITUE } from './ficheClient.js';
-import { Panneau, ligneStyle } from '../../components/ui/index.jsx';
+import { Btn, ChoixFiltre, Rangee } from '../../components/ui/index.jsx';
+import ChampRecherche from '../../components/ui/ChampRecherche.jsx';
 
 // ═══════════════════════════════════════════════════════════════════════════
 // Onglet Clients du module Réservations : le fichier clients de
@@ -23,10 +24,11 @@ const dateCh = (iso) => {
   const [y, m, d] = String(iso).slice(0, 10).split('-');
   return `${d}.${m}.${y}`;
 };
-const pluriel = (n, mot) => `${n} ${mot}${n > 1 ? 's' : ''}`;
+
+const N = ({ children }) => <span data-no-translate="">{children}</span>;
 
 const FILTRES = [
-  { id: 'tous', label: 'Tous' },
+  { id: 'tous', label: 'Tous les clients' },
   { id: 'habitues', label: 'Habitués' },
   { id: 'emails', label: 'Acceptent les e-mails' },
   { id: 'archives', label: 'Archivés' },
@@ -93,111 +95,61 @@ export default function ClientsResa({ etablissementId, canEdit, peutEffacer = fa
   }, [liste, recherche, filtre]);
 
   return (
-    <div style={{ marginTop: 16 }}>
-      <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center', marginBottom: 10 }}>
-        <input
-          type="search"
-          value={recherche}
-          onChange={(e) => setRecherche(e.target.value)}
-          placeholder="Nom, e-mail ou téléphone…"
-          aria-label="Chercher un client"
-          autoComplete="off"
-          style={{
-            flex: '1 1 240px', minWidth: 0, minHeight: 44, padding: '10px 14px', boxSizing: 'border-box',
-            borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--champ-bord)', borderRadius: 'var(--r)',
-            background: 'var(--surface)', color: 'var(--text)', fontSize: 'var(--t3)', fontFamily: 'var(--font)',
-          }}
+    <div className="pile" style={{ marginTop: 16 }}>
+      {/* Une seule barre : chercher, filtrer, ajouter. */}
+      <div className="pile-tete">
+        <ChampRecherche value={recherche} onChange={setRecherche} placeholder="Nom, e-mail ou téléphone" libelle="Chercher un client" style={{ flex: '1 1 260px', maxWidth: 460 }} />
+        <ChoixFiltre
+          libelle="Clients affichés" valeur={filtre} onChange={setFiltre}
+          options={FILTRES.map((f) => ({ id: f.id, label: `${f.label} (${compte[f.id]})` }))}
         />
-        {canEdit && (
-          <button type="button" onClick={() => setOuverte('nouveau')} style={{
-            minHeight: 44, padding: '9px 16px', borderRadius: 'var(--r)',
-            borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--btn-bord)',
-            background: 'var(--btn-fond)', color: 'var(--btn-texte)', fontSize: 'var(--t2)', fontWeight: 'var(--g2)',
-            fontFamily: 'var(--font)', cursor: 'pointer',
-          }}>
-            Nouveau client
-          </button>
-        )}
-      </div>
-
-      <div style={{ display: 'flex', gap: 8, overflowX: 'auto', paddingBottom: 4, marginBottom: 12 }}>
-        {FILTRES.map((f) => {
-          const actif = filtre === f.id;
-          return (
-            <button key={f.id} type="button" aria-pressed={actif} onClick={() => setFiltre(f.id)} style={{
-              flexShrink: 0, minHeight: 36, padding: '6px 12px', borderRadius: 'var(--r)',
-              borderWidth: 1, borderStyle: 'solid', borderColor: actif ? 'var(--onglet)' : 'var(--btn-bord)',
-              background: actif ? 'var(--selection)' : 'var(--btn-fond)',
-              color: actif ? 'var(--text)' : 'var(--btn-texte)', fontSize: 'var(--t1)', fontWeight: 'var(--g2)',
-              fontFamily: 'var(--font)', cursor: 'pointer', whiteSpace: 'nowrap',
-            }}>
-              {f.label} <span style={{ opacity: 0.7, fontWeight: 'var(--g2)' }}>{compte[f.id]}</span>
-            </button>
-          );
-        })}
+        {canEdit && <Btn variant="primary" onClick={() => setOuverte('nouveau')}>Nouveau client</Btn>}
       </div>
 
       {nonActualise && <BandeauNonActualise onRetry={charger} />}
-      {erreur && (
-        <div style={{ padding: '10px 14px', borderRadius: 'var(--r)', background: 'var(--danger-bg-soft)', color: 'var(--danger-text)', fontSize: 'var(--t2)', marginBottom: 12 }}>
-          {erreur}
-        </div>
-      )}
-      {liste === null && !erreur && (
-        <div style={{ padding: 32, textAlign: 'center', color: 'var(--text3)', fontSize: 'var(--t2)' }}>Chargement des clients…</div>
-      )}
+      {erreur && <p className="phrase" data-ton="danger" role="alert">{erreur}</p>}
+      {liste === null && !erreur && <p className="phrase">Chargement des clients…</p>}
 
-      {liste !== null && visibles.length === 0 && (
-        <div style={{ padding: '40px 24px', textAlign: 'center' }}>
-          <div style={{ fontSize: 'var(--t2)', fontWeight: 'var(--g3)', color: 'var(--text)', fontFamily: 'var(--font)', marginBottom: 6 }}>
-            {(liste || []).length === 0 ? 'Le fichier clients est encore vide' : 'Aucun client trouvé'}
-          </div>
-          <div style={{ fontSize: 'var(--t2)', color: 'var(--text2)', maxWidth: 380, margin: '0 auto' }}>
-            {(liste || []).length === 0
-              ? 'Chaque réservation avec un e-mail ou un téléphone crée ou complète une fiche, automatiquement.'
-              : 'Essayez un autre mot ou un autre filtre.'}
-          </div>
-        </div>
-      )}
-
-      {visibles.length > 0 && (
-        <Panneau style={{ padding: 0, overflow: 'hidden' }}>
-          {visibles.map((c, i) => (
-            <button key={c.id} type="button" onClick={() => setOuverte(c.id)} style={{
-              borderWidth: 0,
-              ...ligneStyle({ derniere: i === visibles.length - 1 }),
-              width: '100%', textAlign: 'left',
-              padding: '10px 14px', minHeight: 56, background: 'transparent', cursor: 'pointer',
-              fontFamily: 'var(--font)',
-            }}>
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontSize: 'var(--t2)', fontWeight: 'var(--g3)', color: 'var(--text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} data-no-translate>
-                  {nomClient(c)}
-                </div>
-                <div style={{ fontSize: 'var(--t1)', color: 'var(--text2)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                  {[c.telephone, c.email].filter(Boolean).join(', ') || 'Pas de contact'}
-                </div>
-                {(c.allergies || c.preferences) && (
-                  <div style={{ fontSize: 'var(--t1)', color: c.allergies ? 'var(--danger-text)' : 'var(--text3)', marginTop: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} data-no-translate>
-                    {[c.allergies, c.preferences].filter(Boolean).join(' ; ')}
-                  </div>
-                )}
-              </div>
-              <div style={{ textAlign: 'right', flexShrink: 0 }}>
-                <div style={{ fontSize: 'var(--t2)', fontWeight: 'var(--g3)', color: c.nbVenues >= HABITUE ? 'var(--lien)' : 'var(--text)' }}>
-                  {pluriel(c.nbVenues, 'venue')}
-                </div>
-                <div style={{ fontSize: 'var(--t1)', color: 'var(--text3)' }}>
-                  {c.prochaine ? `prochaine ${dateCh(c.prochaine)}` : c.derniereVenue ? `dernière ${dateCh(c.derniereVenue)}` : ''}
-                  {c.nbNoShow ? `, ${pluriel(c.nbNoShow, 'no-show')}` : ''}
-                </div>
-                {c.consentementMarketing && c.email && (
-                  <div style={{ fontSize: 'var(--t1)', fontWeight: 'var(--g3)', color: 'var(--success-text)' }}>accepte les e-mails</div>
-                )}
-              </div>
-            </button>
+      {liste !== null && (
+        <div className="bandes">
+          {visibles.length === 0 && (
+            <p>
+              {(liste || []).length === 0
+                ? 'Aucun client. Une réservation avec un e-mail ou un téléphone crée une fiche.'
+                : 'Aucun client trouvé. Essayez un autre mot ou un autre filtre.'}
+            </p>
+          )}
+          {visibles.map((c) => (
+            <Rangee
+              key={c.id} className="resa-client" brut titre={nomClient(c)} onClick={() => setOuverte(c.id)}
+              detail={(
+                <>
+                  {/* Au téléphone, le numéro suffit : l'adresse se lit dans la fiche. */}
+                  <N>{c.telephone || c.email || ''}</N>
+                  {c.telephone && c.email && <span className="resa-client-mail">, <N>{c.email}</N></span>}
+                  {!c.telephone && !c.email && 'Pas de contact'}
+                  {(c.allergies || c.preferences) && (
+                    <span style={{ display: 'block' }}>
+                      {c.allergies && <span className="resa-allergie"><N>{c.allergies}</N></span>}
+                      {c.allergies && c.preferences ? ', ' : null}
+                      {c.preferences && <N>{c.preferences}</N>}
+                    </span>
+                  )}
+                </>
+              )}
+              droite={(
+                <>
+                  <N>{c.nbVenues}</N> <span>{c.nbVenues > 1 ? 'venues' : 'venue'}</span>
+                  <span className="rangee-detail">
+                    {c.prochaine && <><span>prochaine le</span> <N>{dateCh(c.prochaine)}</N></>}
+                    {!c.prochaine && c.derniereVenue && <><span>dernière le</span> <N>{dateCh(c.derniereVenue)}</N></>}
+                    {c.nbNoShow > 0 && <>, <N>{c.nbNoShow}</N> <span>{c.nbNoShow > 1 ? 'no-shows' : 'no-show'}</span></>}
+                  </span>
+                </>
+              )}
+            />
           ))}
-        </Panneau>
+        </div>
       )}
 
       {ouverte && (

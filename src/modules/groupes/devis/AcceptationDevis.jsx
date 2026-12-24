@@ -139,7 +139,12 @@ export default function AcceptationDevis({ devis, ctx, dejaAccepte, contexteTaux
   const choixGroupe = [
     peutCreer ? {
       v: 'creer', label: 'Créer le groupe au calendrier',
-      detail: `${libelleGroupe(devis.typeGroupe, devis.menuNumero)}, ${dateFr(devis.dateEvenement)}, ${devis.nbPax} personnes. Il arrive en cuisine (à lire) et dans Réservations.`,
+      detail: (
+        <>
+          <span>{libelleGroupe(devis.typeGroupe, devis.menuNumero)}</span>, <span data-no-translate="">{dateFr(devis.dateEvenement)}</span>, <span data-no-translate="">{devis.nbPax}</span> <span>personnes.</span>{' '}
+          <span>Envoyé en cuisine et dans Réservations.</span>
+        </>
+      ),
     } : null,
     proches.length ? { v: 'relier', label: 'Relier à un groupe déjà au calendrier' } : null,
     !dejaAccepte ? { v: 'sans', label: 'Accepter sans groupe pour l\'instant', detail: 'Le groupe se relie plus tard, depuis le devis.' } : null,
@@ -163,8 +168,8 @@ export default function AcceptationDevis({ devis, ctx, dejaAccepte, contexteTaux
           {proposees.length > 0 && (
             <div style={sf.encart('alerte')}>
               {proposees.length > 1
-                ? <><span data-no-translate>{proposees.length}</span> options sont encore proposées : elles seront refusées, sauf si vous les retenez ici.</>
-                : <>Une option est encore proposée : elle sera refusée, sauf si vous la retenez ici.</>}
+                ? <><span data-no-translate>{proposees.length}</span> options sans réponse. Retenez-les ici, sinon elles seront refusées.</>
+                : <>Une option sans réponse. Retenez-la ici, sinon elle sera refusée.</>}
             </div>
           )}
           <div>
@@ -195,14 +200,14 @@ export default function AcceptationDevis({ devis, ctx, dejaAccepte, contexteTaux
       <div style={s.bloc}>
         <span style={s.sousTitre}>Groupe</span>
         {!peutCreer && ctx.canEditGroupes && (
-          <div style={sf.encart('info')}>Pour créer le groupe, le devis doit porter le type, la date et le nombre de personnes.</div>
+          <div style={sf.encart('info')}>Pour créer le groupe, complétez le type, la date et le nombre de personnes du devis.</div>
         )}
         <Options nom="accepter" valeur={choix} onChange={setChoix} options={choixGroupe} />
         {choix === 'relier' && (
           <Champ label="Groupe">
-            <select data-no-translate style={sf.champ} value={groupeId} onChange={(e) => setGroupeId(e.target.value)}>
+            <select style={sf.champ} value={groupeId} onChange={(e) => setGroupeId(e.target.value)}>
               {proches.map((g) => (
-                <option key={g.id} value={g.id}>{`${dateFr(g.dateEvenement)}, ${libelleGroupe(g.typeGroupe, g.menuNumero)}, ${g.nom}, ${g.nbPax} pax`}</option>
+                <option data-no-translate="" key={g.id} value={g.id}>{`${dateFr(g.dateEvenement)}, ${libelleGroupe(g.typeGroupe, g.menuNumero)}, ${g.nom}, ${g.nbPax} couverts`}</option>
               ))}
             </select>
           </Champ>

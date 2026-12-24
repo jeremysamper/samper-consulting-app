@@ -1,10 +1,12 @@
 import React from 'react';
-import { ChevronLeft, ChevronRight, Search, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, SlidersHorizontal, X } from 'lucide-react';
 import SafeModule from '../../legacy/SafeModule.jsx';
 import { getBrowserWindow } from '../../legacy/legacyApi.js';
-import { Btn } from '../../components/ui/index.jsx';
+import { Btn, Etat, Rangee } from '../../components/ui/index.jsx';
+import ChampRecherche from '../../components/ui/ChampRecherche.jsx';
 import SegmentedTabs from '../../components/ui/SegmentedTabs.jsx';
 import { useBackLayer } from '../../hooks/useBackLayer.js';
+import { fenetreOuverte } from '../../components/ui/fenetreOuverte.js';
 import { useCartes } from '../../hooks/useCartes.js';
 import { goBack, quandRetoursArrives } from '../../services/historyNav.js';
 import { effacerCibleCompte, lireCibleCompte, navigateToPage, ouvrirCarteInteractive } from '../../services/navigationService.js';
@@ -13,45 +15,60 @@ import { getPermissionsForRole } from '../../data/demoData.js';
 import { readText, removeStorageKeys, UI_STORAGE_KEYS } from '../../utils/storage.js';
 import { allerAncre } from '../../utils/ancreReglage.js';
 import { MODULES, signauxDe } from './registreReglages.js';
-import { PORTEES, chercher, fratrieDe, navigationVisible, ongletDe, titreEntree, titreSection } from './navigationReglages.js';
+import { PORTEES, chercher, fratrieDe, navigationVisible, ongletDe, sujetDeSection, titreEntree, titreSection } from './navigationReglages.js';
 import { PICTO_CARTE, pictoDe } from './pictosReglages.js';
+import { accesRapide } from './etatsReglages.js';
+import { useEtatsReglages, useMemoireReglages } from './useEtatsReglages.js';
+import { CONTROLES, ChoixLangue, ChoixTexte, ChoixTheme } from './ControlesAppareil.jsx';
 import { EtatMiseAJour } from './sections/EtatMiseAJour.jsx';
 import './reglages.css';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // PAGE DES RÉGLAGES (page hors menu 'compte') : tout ce qui se règle dans
-// l'app, au même endroit. Née le 28.10.2026 comme espace Compte du consultant,
-// elle porte depuis le 12.11.2026 une section par réglage (registreReglages.js),
+// l'app, au même endroit. Une section par réglage (registreReglages.js),
 // chacune sous la garde de son module : chaque personne n'y voit que ce
 // qu'elle règle déjà ailleurs.
 //
-// Navigation (03.12.2026, navigationReglages.js) : Réglages → sujet →
-// destination utile. L'index montre la recherche, l'accès à Mon compte et
-// huit sujets au plus, chacun avec quelques exemples. Un sujet est une liste
-// pleine largeur ; une ligne ouvre la section de son domicile, au repère
-// précis quand elle en nomme un (« Pourboires », « Thème »). Une recherche
-// mène au réglage précis ; son retour retrouve la requête, le défilement et le
-// résultat qui avait le focus.
+// Dessin (23.12.2026) : la page répond avant qu'on l'interroge.
+//   À gauche, dès LARGEUR_VOLETS de contenu, la recherche et les rubriques
+//   restent en vue ; à droite, ce qui est ouvert. Plus étroit, un niveau
+//   remplace l'autre, comme avant : rubriques, rubrique, réglage.
+//   La vue d'ensemble dit ce qui manque à la maison (etatsReglages.js), laisse
+//   changer sur place les choix de l'appareil et rouvre les derniers réglages.
+//   Une rubrique dit où en est chaque réglage au bout de sa ligne. Les réglages
+//   de l'appareil (DIRECTES) s'y changent sans ouvrir un écran de plus, et dans
+//   un résultat de recherche aussi (CONTROLES).
+//
+// Navigation (navigationReglages.js) : une ligne ouvre la section de son
+// domicile, au repère précis quand elle en nomme un (« Pourboires »). Le
+// retour d'une recherche retrouve la requête, le défilement et le résultat qui
+// avait le focus.
 //
 // Retour : un niveau ouvert dans la page (sujet, choix de la carte, section)
 // est un calque d'historique, le geste retour et Échap le referment ; le fil
 // au-dessus du titre remonte d'un ou deux niveaux. Une section ouverte par le
 // raccourci d'un module (ouvrirCompte) s'ouvre directement : « Retour » et le
-// geste retour ramènent au module, « Tous les réglages » à l'index.
+// geste retour ramènent au module.
 //
 // Chaque section monte l'écran d'origine tel quel, dans un SafeModule. En la
 // quittant, la page signale son réglage : le module d'origine relit
-// (services/reglagesSignal.js). Rien ne se lit à la simple visite de l'index,
-// d'un sujet ou de la recherche : les écrans montent au choix d'une ligne.
+// (services/reglagesSignal.js). La recherche ne lit rien ; les états viennent
+// de lectures légères, gardées une minute (useEtatsReglages.js).
 //
 // Clé et événement inchangés : sc_compte_tab (ponctuelle), 'sc:compte-tab'.
 // ─────────────────────────────────────────────────────────────────────────────
 
-// La section ouverte ne se pose dans une carte qu'à partir de cette largeur de
-// contenu : en dessous, le retrait de la carte faisait perdre sa colonne à une
-// grille de section (réservation en ligne, deux colonnes de 340 px à la
-// tablette), mesuré au banc. La section reste alors posée sur la page.
-const LARGEUR_CARTE_SECTION = 1100;
+// Largeur de contenu à partir de laquelle les rubriques restent à gauche.
+const LARGEUR_VOLETS = 900;
+// Des écrans à deux colonnes, ou un plan : ils prennent toute la page tant que
+// le volet de gauche leur retirerait une colonne.
+const LARGES = new Set(['roles', 'parametres', 'plan_salle']);
+const LARGEUR_LARGES = 1240;
+// Les écrans qui posent leurs propres bandeaux ; les autres reçoivent un
+// bandeau blanc.
+const NUES = new Set(['roles', 'parametres', 'plan_salle', 'caisse']);
+// Les réglages de l'appareil, changés dans leur rubrique.
+const DIRECTES = new Set(['apparence', 'langue', 'demarrage_gestes', 'mise_a_jour', 'notifications']);
 
 // Le changement d'une section, signalé à ses lecteurs (son module d'origine).
 const signalerSection = (id) => signauxDe(id).forEach(signalerReglage);
@@ -76,8 +93,8 @@ function sectionDemandee(ids) {
 
 function largeurInitiale() {
   const w = getBrowserWindow();
-  // Avant la première mesure : la fenêtre moins la barre latérale et les marges.
-  return w ? w.innerWidth - 290 : LARGEUR_CARTE_SECTION;
+  // Avant la première mesure : la fenêtre moins le menu et les marges.
+  return w ? w.innerWidth - 150 : LARGEUR_VOLETS;
 }
 
 // Le parent qui défile (le contenu de la coque, ou la page) : son défilement
@@ -96,7 +113,7 @@ function parentDefilant(el) {
 // Rappels avant de modifier : la portée dit qui est concerné, le rappel dit
 // où le réglage se voit.
 const RAPPELS = {
-  logo: "Il s'affiche dans la barre latérale, sur la page d'accueil et sur les factures.",
+  logo: "Affiché dans le menu, sur la page d'accueil et sur les factures.",
 };
 
 let compteurOuvertures = 0;
@@ -112,7 +129,7 @@ export default function Compte({ user, etablissement, shellMode = 'ordinateur', 
   idsRef.current = ids;
   const maison = etablissement?.nom || '';
 
-  // Largeur du contenu : elle décide si la section ouverte se pose dans une carte.
+  // Largeur du contenu : elle décide des deux volets.
   const racineRef = React.useRef(null);
   const [largeur, setLargeur] = React.useState(largeurInitiale);
   React.useLayoutEffect(() => {
@@ -125,7 +142,7 @@ export default function Compte({ user, etablissement, shellMode = 'ordinateur', 
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
-  const enCarte = shellMode !== 'telephone' && largeur >= LARGEUR_CARTE_SECTION;
+  const large = shellMode !== 'telephone' && largeur >= LARGEUR_VOLETS;
 
   // La pile des niveaux ouverts au-dessus de l'index :
   //   { niveau: 'sujet', sujet }
@@ -133,6 +150,7 @@ export default function Compte({ user, etablissement, shellMode = 'ordinateur', 
   //   { niveau: 'section', id, cible, titre, depuis, n } (direct : raccourci)
   // `depuis` : 'index', 'recherche' ou 'sujet'. `n` remonte la section à
   // chaque ouverture précise (la cible l'emporte sur l'onglet d'avant).
+  // `parVolet` : ouvert depuis la colonne de gauche, qui garde le focus.
   const [pile, setPile] = React.useState(() => {
     const demandee = sectionDemandee(ids);
     return demandee ? [{ niveau: 'section', id: demandee, cible: lireCibleCompte(), direct: true, n: prochaine() }] : [];
@@ -170,6 +188,7 @@ export default function Compte({ user, etablissement, shellMode = 'ordinateur', 
   const haut = valide ? pile[pile.length - 1] || null : null;
   const direct = Boolean(pile[0]?.direct);
   const section = haut?.niveau === 'section' ? sections.find((s) => s.id === haut.id) || null : null;
+  const deux = large && !(section && LARGES.has(section.id) && largeur < LARGEUR_LARGES);
 
   // Section quittée (autre section, autre page, page démontée) : son module
   // d'origine relit, la nouvelle valeur s'y applique sans recharger l'app.
@@ -178,6 +197,11 @@ export default function Compte({ user, etablissement, shellMode = 'ordinateur', 
     if (!isActive || !actif) return undefined;
     return () => signalerSection(actif);
   }, [actif, isActive]);
+
+  // Ce que la page sait : où en est chaque réglage, ce qui manque, ce qui a
+  // été ouvert en dernier.
+  const { etats, conseils } = useEtatsReglages({ nav, user, etablissement, section: actif, isActive });
+  const { recents, retenir: retenirRecent, masques, masquer, toutMontrer } = useMemoireReglages(etablissement?.id || null);
 
   // Calques d'historique : un par niveau ouvert depuis la page (jamais pour un
   // raccourci, dont le retour est l'entrée du module).
@@ -218,7 +242,10 @@ export default function Compte({ user, etablissement, shellMode = 'ordinateur', 
     longueurAvant.current = pile.length;
     if (!isActive) return;
     const defilant = parentDefilant(racineRef.current);
+    if (haut?.parVolet) { if (defilant) defilant.scrollTop = 0; return; }
     if (pile.length < avant) {
+      // La recherche a refermé le niveau : le curseur reste dans son champ.
+      if (racineRef.current?.contains(document.activeElement) && document.activeElement === rechercheRef.current) return;
       const m = memoire.current[pile.length];
       if (!m) return;
       if (defilant) defilant.scrollTop = m.defilement;
@@ -233,13 +260,22 @@ export default function Compte({ user, etablissement, shellMode = 'ordinateur', 
     }
   }, [pile]);
 
+  // À l'ordinateur, le curseur attend dans la recherche : on tape, Entrée
+  // ouvre le premier résultat.
+  const attendRecherche = isActive && large && shellMode === 'ordinateur' && !pile.length;
+  React.useEffect(() => {
+    if (attendRecherche && document.activeElement === document.body) {
+      try { rechercheRef.current?.focus({ preventScroll: true }); } catch { /* focus refusé */ }
+    }
+  }, [attendRecherche]);
+
   // Échap : la recherche efface d'abord sa saisie (dans le champ) ; ailleurs,
   // il referme le niveau ouvert, sauf sous une fenêtre ou dans un champ.
   React.useEffect(() => {
     if (!isActive || !pile.length || direct) return undefined;
     const echap = (e) => {
       if (e.key !== 'Escape' || e.defaultPrevented) return;
-      if (document.querySelector('[data-fenetre], [role="dialog"]')) return;
+      if (fenetreOuverte()) return;
       if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target?.tagName || '') || e.target?.isContentEditable) return;
       remonter(pile.length - 1);
     };
@@ -258,14 +294,28 @@ export default function Compte({ user, etablissement, shellMode = 'ordinateur', 
     if (d.type === 'renvoi') { navigateToPage(d.page); return; }
     retenir(selecteur);
     if (d.type === 'sujet') { setPile([{ niveau: 'sujet', sujet: d.id }]); return; }
+    retenirRecent(d.id);
     if (d.type === 'carte') { empiler({ niveau: 'carte', dest: d.id, depuis }, depuis); return; }
     empiler({ niveau: 'section', id: d.section, cible: d.cible || null, titre: d.titre, depuis, n: prochaine() }, depuis);
   };
+  // Depuis la colonne de gauche : la recherche est finie, la rubrique s'ouvre à
+  // côté et la colonne garde le focus.
+  const ouvrirVolet = (niveau) => { setRequete(''); setPile(niveau ? [{ ...niveau, parVolet: true }] : []); };
   const choisirPilule = (id) => setPile((p) => {
     const dernier = p[p.length - 1];
     return [...p.slice(0, -1), { ...dernier, id, cible: null, titre: null, parPilule: true, n: prochaine() }];
   });
+  // Les résultats se lisent à la place de ce qui est ouvert à droite.
+  const saisir = (texte) => {
+    setRequete(texte);
+    if (texte.trim() && pile.length) { memoire.current = {}; setPile([]); }
+  };
   const effacer = () => { setRequete(''); rechercheRef.current?.focus(); };
+  const groupesTrouves = enRecherche ? chercher(nav.index, requete) : [];
+  const ouvrirPremier = () => {
+    const premier = groupesTrouves[0]?.items[0];
+    if (premier) ouvrir(premier, 'recherche', `[data-resultat="${premier.id}"]`);
+  };
 
   // ── Fil de navigation ──
   const libelleResultats = (
@@ -277,19 +327,24 @@ export default function Compte({ user, etablissement, shellMode = 'ordinateur', 
   const filDe = () => {
     if (!haut) return [];
     if (direct) return [{ cle: 'retour', libelle: 'Retour', action: retourModule }];
-    const premier = { cle: 'index', libelle: enRecherche ? libelleResultats : 'Réglages', action: () => remonter(0) };
-    if (haut.niveau !== 'sujet' && haut.depuis === 'sujet' && pile[0]?.niveau === 'sujet') {
-      return [{ ...premier, libelle: 'Réglages' }, { cle: 'sujet', libelle: sujetDe(pile[0].sujet)?.libelle, action: () => remonter(1) }];
+    const surSujet = haut.niveau !== 'sujet' && haut.depuis === 'sujet' && pile[0]?.niveau === 'sujet';
+    const versSujet = surSujet ? { cle: 'sujet', libelle: sujetDe(pile[0].sujet)?.libelle, action: () => remonter(1) } : null;
+    if (deux) {
+      if (versSujet) return [versSujet];
+      if (haut.parVolet || haut.niveau === 'sujet') return [];
+      return [{ cle: 'index', libelle: enRecherche ? libelleResultats : "Vue d'ensemble", action: () => remonter(0) }];
     }
-    return [premier];
+    const premier = { cle: 'index', libelle: enRecherche && !versSujet ? libelleResultats : 'Réglages', action: () => remonter(0) };
+    return versSujet ? [premier, versSujet] : [premier];
   };
-  const fil = (
-    <nav aria-label="Fil de navigation" className="no-print">
-      <ol style={st.fil}>
-        {filDe().map((item, i) => (
-          <li key={item.cle} style={st.filItem}>
-            {i > 0 && <span aria-hidden="true" style={st.filSep}>›</span>}
-            <button type="button" className="reglages-fil" style={st.filBouton} onClick={item.action}>
+  const etapes = filDe();
+  const fil = etapes.length > 0 && (
+    <nav aria-label="Fil de navigation">
+      <ol className="regl-fil">
+        {etapes.map((item, i) => (
+          <li key={item.cle}>
+            {i > 0 && <span aria-hidden="true">›</span>}
+            <button type="button" onClick={item.action}>
               {i === 0 && <ChevronLeft size={18} strokeWidth={1.75} aria-hidden="true" />}
               <span>{item.libelle}</span>
             </button>
@@ -301,132 +356,92 @@ export default function Compte({ user, etablissement, shellMode = 'ordinateur', 
 
   // ── Pièces ──
   const recherche = (
-    <div style={st.recherche} role="search" className="reglages-recherche">
-      <Search size={18} strokeWidth={1.75} aria-hidden="true" style={st.rechercheIcone} />
-      <input
-        ref={rechercheRef}
-        type="search"
-        value={requete}
-        onChange={(e) => setRequete(e.target.value)}
-        onKeyDown={(e) => { if (e.key === 'Escape' && requete) { e.stopPropagation(); e.preventDefault(); setRequete(''); } }}
-        placeholder="Chercher un réglage"
-        aria-label="Chercher un réglage"
-        style={st.rechercheChamp}
-        data-reglages-recherche=""
+    <div role="search" className="regl-recherche">
+      <ChampRecherche
+        ref={rechercheRef} value={requete} onChange={saisir} placeholder="Chercher un réglage" data-reglages-recherche=""
+        onKeyDown={(e) => {
+          if (e.key === 'Escape' && requete) { e.stopPropagation(); e.preventDefault(); setRequete(''); }
+          if (e.key === 'Enter' && enRecherche && !e.nativeEvent.isComposing) { e.preventDefault(); ouvrirPremier(); }
+        }}
       />
-      {enRecherche && (
-        <button type="button" onClick={effacer} aria-label="Effacer la recherche" style={st.rechercheEffacer}>
-          <X size={16} strokeWidth={1.75} aria-hidden="true" />
-        </button>
-      )}
     </div>
   );
-
-  const nomMaison = maison ? <span data-no-translate="">{maison}</span> : null;
-
-  const indexVue = (
-    <div className="reglages-index" data-reglages-liste="">
-      <div style={st.indexTete}>
-        {nomMaison && <p style={st.maison}><span>Établissement</span> {nomMaison}</p>}
-        {nav.compte && (
-          <button
-            type="button"
-            className="reglages-lien"
-            style={st.lienCompte}
-            data-dest="mon_compte"
-            onClick={() => ouvrir(nav.compte, 'index', '[data-dest="mon_compte"]')}
-          >
-            Mon compte
-          </button>
-        )}
-      </div>
-      {recherche}
-      {enRecherche ? (
-        <Resultats
-          requete={requete}
-          groupes={chercher(nav.index, requete)}
-          phraseVide={nav.sansReglage(requete)}
-          ouvrir={(d) => ouvrir(d, 'recherche', `[data-resultat="${d.id}"]`)}
-          effacer={effacer}
-          parcourir={() => { setRequete(''); }}
-        />
-      ) : (
-        <nav aria-label="Rubriques des réglages">
-          <ul className="reglages-sujets" data-cadre="" style={st.carteListe}>
-            {nav.sujets.map((s) => (
-              <li key={s.id}>
-                <button
-                  type="button"
-                  className="reglages-ligne"
-                  style={st.ligneSujet}
-                  data-sujet={s.id}
-                  onClick={() => ouvrir({ type: 'sujet', id: s.id }, 'index', `[data-sujet="${s.id}"]`)}
-                >
-                  <Picto Icone={pictoDe({ type: 'sujet', id: s.id })} grand />
-                  <span style={st.ligneTexte}>
-                    <span style={st.sujetTitre}>{s.libelle}</span>
-                    {s.exemples.length > 0 && <span style={st.ligneDetail}><Morceaux parties={s.exemples} /></span>}
-                  </span>
-                  <ChevronRight size={18} strokeWidth={1.75} aria-hidden="true" style={st.chevron} className="reglages-chevron" />
-                </button>
-              </li>
-            ))}
-          </ul>
-        </nav>
-      )}
-      {!enRecherche && <EtatMiseAJour />}
-    </div>
-  );
-
   const enTete = (titre, { portee = null, rappel = null } = {}) => (
-    <div style={st.enTete} className="no-print">
-      <div style={st.enTeteLigne}>
-        {fil}
-        {direct && <Btn variant="ghost" onClick={() => setPile([])} style={st.tous}>Tous les réglages</Btn>}
-      </div>
-      <h2 ref={titreRef} tabIndex={-1} style={st.titre}>{titre}</h2>
+    <div className="regl-tete no-print">
+      {direct && !deux
+        ? <div className="regl-tete-ligne">{fil}<Btn onClick={() => setPile([])}>Tous les réglages</Btn></div>
+        : fil}
+      <h2 ref={titreRef} tabIndex={-1}>{titre}</h2>
       {portee && <Portee portee={portee} maison={maison} />}
-      {rappel && <p style={st.rappel}>{rappel}</p>}
+      {rappel && <p>{rappel}</p>}
     </div>
   );
+  const props = { user, etablissement, permissions, shellMode };
+  const resultats = enRecherche && (
+    <Resultats
+      requete={requete} groupes={groupesTrouves} phraseVide={nav.sansReglage(requete)} etats={etats} {...props}
+      ouvrir={(d) => ouvrir(d, 'recherche', `[data-resultat="${d.id}"]`)}
+      effacer={effacer} parcourir={() => setRequete('')}
+    />
+  );
+  const visibles = conseils.filter((c) => !masques.includes(c.id));
+  const manques = visibles.length > 0 && (
+    <section className="bandeau ton-nuit regl-manques" aria-label="À compléter">
+      <h2 className="groupe-titre">À compléter</h2>
+      <div className={visibles.length > 1 ? 'deux-colonnes' : undefined}>
+        {visibles.map((c) => (
+          <Rangee
+            key={c.id} data-manque={c.id} titre={c.titre} detail={<Mots mots={c.detail} />}
+            onClick={() => ouvrir(nav.destination(c.dest), 'index', `[data-manque="${c.id}"] .rangee-bouton`)}
+            geste={(
+              <button type="button" className="picto" aria-label="Masquer ce rappel" title="Masquer ce rappel" onClick={() => masquer(c.id)}>
+                <X size={18} strokeWidth={1.75} aria-hidden="true" />
+              </button>
+            )}
+          />
+        ))}
+      </div>
+    </section>
+  );
+  const caches = conseils.length - visibles.length;
+  const rappelsMasques = caches > 0 && (
+    <div className="regl-masques">
+      <Btn onClick={toutMontrer}><span><span>Rappels masqués :</span> <span data-no-translate="">{caches}</span></span></Btn>
+    </div>
+  );
+  const surCetAppareil = (
+    <section className="bandeau" aria-label="Sur cet appareil">
+      <h2 className="groupe-titre">Sur cet appareil</h2>
+      <div className="regl-choix">
+        <span>Thème</span><ChoixTheme />
+        <span>Taille du texte</span><ChoixTexte />
+        <span>Langue</span><ChoixLangue etablissement={etablissement} />
+        <span>Mise à jour</span><EtatMiseAJour />
+      </div>
+    </section>
+  );
 
-  let corps = null;
+  // ── Vue de droite (ou seule vue) ──
+  let vue;
   if (haut?.niveau === 'sujet') {
     const sujet = sujetDe(haut.sujet);
-    corps = (
-      <div className="reglages-index" data-reglages-sujet={sujet.id}>
-        <div style={st.enTete} className="no-print">
-          <div style={st.enTeteLigne}>
-            {fil}
-            {nomMaison && <p style={{ ...st.maison, marginLeft: 'auto' }}><span>Établissement</span> {nomMaison}</p>}
-          </div>
-          <h2 ref={titreRef} tabIndex={-1} style={st.titre}>{sujet.libelle}</h2>
-        </div>
+    vue = (
+      <div className="regl-niveau" data-reglages-sujet={sujet.id}>
+        {enTete(sujet.libelle)}
         {sujet.groupes.map((g) => (
-          <section key={g.id} aria-label={g.libelle || sujet.libelle} style={st.groupe}>
-            {g.libelle && <h3 style={st.groupeTitre}>{g.libelle}</h3>}
-            {g.portee && <Portee portee={g.portee} maison={maison} petit />}
-            <ul data-cadre="" style={st.carteListe} className="reglages-lignes">
-              {g.items.map((d) => (
-                <li key={d.id}>
-                  <LigneDestination d={d} attribut={{ 'data-dest': d.id }} onClick={() => ouvrir(d, 'sujet', `[data-dest="${d.id}"]`)} />
-                </li>
-              ))}
-            </ul>
-          </section>
+          <Groupe
+            key={g.id} g={g} sujet={sujet} sections={sections} etats={etats} {...props}
+            ouvrir={(d) => ouvrir(d, 'sujet', `[data-dest="${d.id}"]`)}
+          />
         ))}
       </div>
     );
   } else if (haut?.niveau === 'carte') {
     const d = nav.destination(haut.dest);
-    corps = (
-      <div className="reglages-index" data-reglages-carte={d.id}>
+    vue = (
+      <div className="regl-niveau" data-reglages-carte={d.id}>
         {enTete(d.titre)}
-        <ChoixCarte
-          d={d}
-          etablissement={etablissement}
-          user={user}
-        />
+        <ChoixCarte d={d} etablissement={etablissement} user={user} />
       </div>
     );
   } else if (section) {
@@ -435,7 +450,7 @@ export default function Compte({ user, etablissement, shellMode = 'ordinateur', 
     const titre = plusieurs
       ? (section.groupe === 'modules' && section.module ? MODULES[section.module] : titreEntree(section.id))
       : (haut.titre || titreSection(section));
-    corps = (
+    vue = (
       <>
         {enTete(titre, { portee: section, rappel: RAPPELS[section.id] })}
         {plusieurs && (
@@ -448,109 +463,253 @@ export default function Compte({ user, etablissement, shellMode = 'ordinateur', 
         )}
         <SectionMontee
           key={`${section.id}:${haut.cible || ''}:${haut.n || 0}`}
-          section={section}
-          cible={haut.cible}
-          user={user}
-          etablissement={etablissement}
-          permissions={permissions}
-          shellMode={shellMode}
-          revenir={direct ? retourModule : undefined}
-          enCarte={enCarte}
+          section={section} cible={haut.cible} {...props} revenir={direct ? retourModule : undefined}
         />
       </>
     );
+  } else if (enRecherche) {
+    vue = deux ? resultats : <div className="regl-niveau" data-reglages-liste="">{recherche}{resultats}</div>;
+  } else if (deux) {
+    const rapides = accesRapide(recents, (id) => { const d = nav.destination(id); return Boolean(d) && d.type !== 'renvoi'; }, 8);
+    vue = (
+      <div className="regl-niveau regl-ensemble" data-reglages-liste="">
+        {manques}
+        {surCetAppareil}
+        {rapides.length > 0 && (
+          <section className="bandeau doux regl-rapide" aria-label="Accès rapide">
+            <h2 className="groupe-titre">Accès rapide</h2>
+            <div className="deux-colonnes">
+              {rapides.map((id) => {
+                const d = nav.destination(id);
+                return <LigneDestination key={id} d={d} etat={etats[id]} court attribut={{ 'data-rapide': id }} onClick={() => ouvrir(d, 'index', `[data-rapide="${id}"]`)} />;
+              })}
+            </div>
+          </section>
+        )}
+        {rappelsMasques}
+      </div>
+    );
+  } else {
+    vue = (
+      <div className="regl-niveau" data-reglages-liste="">
+        {recherche}
+        {manques}
+        <nav aria-label="Rubriques des réglages">
+          <ul className="bandes regl-rubriques">
+            {nav.compte && (
+              <li>
+                <LigneRubrique
+                  Icone={pictoDe(nav.compte)} titre="Mon compte" detail={<span data-no-translate="">{[user?.prenom, user?.nom].filter(Boolean).join(' ')}</span>}
+                  attribut={{ 'data-dest': 'mon_compte' }} onClick={() => ouvrir(nav.compte, 'index', '[data-dest="mon_compte"]')}
+                />
+              </li>
+            )}
+            {nav.sujets.map((s) => (
+              <li key={s.id}>
+                <LigneRubrique
+                  Icone={pictoDe({ type: 'sujet', id: s.id })} titre={s.libelle} detail={<Morceaux parties={s.exemples} />}
+                  attribut={{ 'data-sujet': s.id }} onClick={() => ouvrir({ type: 'sujet', id: s.id }, 'index', `[data-sujet="${s.id}"]`)}
+                />
+              </li>
+            ))}
+          </ul>
+        </nav>
+        {surCetAppareil}
+        {rappelsMasques}
+      </div>
+    );
   }
 
+  // La rubrique où l'on se trouve, quel que soit le chemin pris pour y venir.
+  const sujetCourant = pile[0]?.sujet || (haut && (nav.destination(haut.dest)?.sujet || sujetDeSection(haut.id))) || null;
+  const surCompte = section?.id === 'mon_compte';
+
   return (
-    <div ref={racineRef} style={st.racine} data-reglages={haut ? haut.niveau : 'index'}>
-      {haut ? corps : indexVue}
+    <div ref={racineRef} className="regl" data-reglages={haut ? haut.niveau : 'index'}>
+      <div className={`regl-corps${deux ? ' regl-corps--deux' : ''}`}>
+        {deux && (
+          <div className="regl-colonne no-print">
+            <div>
+              {recherche}
+              <nav aria-label="Rubriques des réglages">
+                <ul>
+                  <li>
+                    <LigneRubrique
+                      Icone={SlidersHorizontal} titre="Vue d'ensemble" choisie={!haut && !enRecherche}
+                      attribut={{ 'data-dest': 'ensemble' }} onClick={() => ouvrirVolet(null)}
+                    />
+                  </li>
+                  {nav.compte && (
+                    <li>
+                      <LigneRubrique
+                        Icone={pictoDe(nav.compte)} titre="Mon compte" choisie={surCompte}
+                        attribut={{ 'data-dest': 'mon_compte' }}
+                        onClick={() => ouvrirVolet({ niveau: 'section', id: 'mon_compte', cible: null, titre: 'Mon compte', depuis: 'index', n: prochaine() })}
+                      />
+                    </li>
+                  )}
+                  {nav.sujets.map((s) => (
+                    <li key={s.id}>
+                      <LigneRubrique
+                        Icone={pictoDe({ type: 'sujet', id: s.id })} titre={s.libelle} choisie={!surCompte && Boolean(haut) && sujetCourant === s.id}
+                        attribut={{ 'data-sujet': s.id }} onClick={() => ouvrirVolet({ niveau: 'sujet', sujet: s.id })}
+                      />
+                    </li>
+                  ))}
+                </ul>
+              </nav>
+            </div>
+          </div>
+        )}
+        <div className="regl-vue">{vue}</div>
+      </div>
     </div>
   );
 }
 
+// Une suite de mots, chacun dans son nœud : le traducteur prend l'un, laisse la
+// donnée (etatsReglages.js dit lesquels). La virgule colle au mot d'avant.
+function Mots({ mots }) {
+  return mots.map((m, i) => (
+    <React.Fragment key={i}>
+      {i > 0 && m !== ',' && ' '}
+      {typeof m === 'string' ? (m === ',' ? ',' : <span>{m}</span>) : <span data-no-translate="">{m.brut}</span>}
+    </React.Fragment>
+  ));
+}
+
+// Où en est un réglage : une encre calme, un point de couleur quand il demande
+// un geste ou qu'il est ouvert au public.
+function EtatReglage({ etat }) {
+  if (etat.ton) return <Etat ton={etat.ton}><Mots mots={etat.mots} /></Etat>;
+  return <span className="regl-etat"><Mots mots={etat.mots} /></span>;
+}
+
 // La portée avant le contrôle : qui est concerné par le changement.
-function Portee({ portee, maison, petit = false }) {
-  const valeur = typeof portee === 'string' ? portee : portee?.portee;
-  const id = typeof portee === 'string' ? null : portee?.id;
+function Portee({ portee, maison }) {
   const nom = maison ? <span data-no-translate="">{maison}</span> : null;
   let texte;
-  if (valeur === 'appareil') texte = <span>{"S'applique à cet appareil."}</span>;
-  else if (valeur === 'personne') {
-    texte = (id === 'menu_perso' || (petit && nom))
+  if (portee.portee === 'appareil') texte = <span>{"S'applique à cet appareil."}</span>;
+  else if (portee.portee === 'personne') {
+    texte = portee.id === 'menu_perso'
       ? <><span>Pour vous seul, dans</span> {nom}.</>
       : <span>Pour vous seul.</span>;
   } else texte = nom ? <><span>{"Pour toute l'équipe de"}</span> {nom}.</> : <span>{"Pour toute l'équipe."}</span>;
-  return <p style={petit ? st.porteePetite : st.portee} data-portee={valeur}>{texte}</p>;
+  return <p data-portee={portee.portee}>{texte}</p>;
 }
 
-// Une ligne de sujet ou de résultat : un seul bouton sur toute la largeur.
-function LigneDestination({ d, onClick, attribut, chemin = false }) {
-  const sous = d.scan || d.detail;
-  const action = d.action || (d.type === 'renvoi' ? 'Y aller' : null);
-  const montrerPortee = chemin && d.type !== 'sujet' && (d.sujet === 'apparence' || (d.portee && d.portee !== 'maison'));
+// Une rubrique, dans la colonne de gauche ou dans la liste du téléphone.
+function LigneRubrique({ Icone, titre, detail = null, choisie = false, onClick, attribut }) {
   return (
-    <button type="button" className="reglages-ligne" style={st.ligne} onClick={onClick} {...attribut}>
-      <Picto Icone={pictoDe(d)} />
-      <span style={st.ligneTexte}>
-        <span style={st.ligneTitre}>{chemin ? (d.resultat || d.titre) : d.titre}</span>
-        {sous && <span style={st.ligneDetail}>{Array.isArray(sous) ? <Morceaux parties={sous} /> : sous}</span>}
-        {chemin && d.chemin?.length > 0 && (
-          <span style={st.chemin}>
-            {d.chemin.map((c, i) => (
-              <React.Fragment key={`${c}-${i}`}>
-                {i > 0 && <span aria-hidden="true"> › </span>}
-                <span>{c}</span>
-              </React.Fragment>
-            ))}
-          </span>
-        )}
-        {/* data-cadre : la puce garde sa pilule (« Pastilles en texte » d'app.css). */}
-        {montrerPortee && <span style={st.puce} data-cadre="">{PORTEES[d.portee]?.court}</span>}
+    <button type="button" className="rangee regl-rubrique" aria-current={choisie ? 'page' : undefined} onClick={onClick} {...attribut}>
+      <Icone size={20} strokeWidth={1.5} aria-hidden="true" className="regl-picto" />
+      <span className="rangee-corps">
+        <span className="rangee-titre">{titre}</span>
+        {detail && <span className="rangee-detail">{detail}</span>}
       </span>
-      {action && !chemin && <span style={st.action} className="reglages-action">{action}</span>}
-      <ChevronRight size={18} strokeWidth={1.75} aria-hidden="true" style={st.chevron} className="reglages-chevron" />
+      {detail && <ChevronRight size={18} strokeWidth={1.75} aria-hidden="true" className="regl-chevron" />}
     </button>
   );
 }
 
-// Résultats d'une recherche, regroupés par sujet ; l'état vide propose
-// d'effacer ou de parcourir, sans inventer d'option.
-function Resultats({ requete, groupes, phraseVide = null, ouvrir, effacer, parcourir }) {
+// Un groupe d'une rubrique : ses réglages d'appareil, changés ici même, puis
+// ses lignes à ouvrir.
+function Groupe({ g, sujet, sections, etats, ouvrir, ...props }) {
+  const directs = g.items.filter((d) => DIRECTES.has(d.id));
+  const lignes = g.items.filter((d) => !DIRECTES.has(d.id));
+  return (
+    <section className="groupe" aria-label={g.libelle || sujet.libelle}>
+      {g.libelle && <div className="groupe-tete"><h3 className="groupe-titre">{g.libelle}</h3></div>}
+      {directs.length > 0 && (
+        <div className="bandeau regl-section">
+          {directs.flatMap((d) => fratrieDe(d.section, sections)).map((s) => <SectionDirecte key={s.id} section={s} {...props} />)}
+        </div>
+      )}
+      {lignes.length > 0 && (
+        <div className="bandes">
+          {lignes.map((d) => <LigneDestination key={d.id} d={d} etat={etats[d.id]} attribut={{ 'data-dest': d.id }} onClick={() => ouvrir(d)} />)}
+        </div>
+      )}
+    </section>
+  );
+}
+
+// Une ligne à ouvrir : son picto, son nom, ce qu'elle règle, et au bout où elle
+// en est. chemin : dans un résultat, où elle se range sous le titre du groupe
+// (une liste, vide quand le titre suffit). court : le nom et l'état.
+function LigneDestination({ d, etat = null, onClick, attribut, chemin = null, court = false }) {
+  const Icone = pictoDe(d);
+  const sous = court ? null : (d.scan || d.detail);
+  const action = !chemin && !court ? (d.action || (d.type === 'renvoi' ? 'Y aller' : null)) : null;
+  const montrerPortee = chemin && d.type !== 'sujet' && (d.sujet === 'apparence' || (d.portee && d.portee !== 'maison'));
+  const ou = [...(chemin || []), montrerPortee && PORTEES[d.portee]?.court].filter(Boolean);
+  return (
+    <button type="button" className="rangee regl-ouvre" onClick={onClick} {...attribut}>
+      <Icone size={20} strokeWidth={1.5} aria-hidden="true" className="regl-picto" />
+      <span className="rangee-corps">
+        <span className="rangee-titre">{chemin ? (d.resultat || d.titre) : d.titre}</span>
+        {sous && <span className="rangee-detail">{Array.isArray(sous) ? <Morceaux parties={sous} /> : sous}</span>}
+        {chemin && ou.length > 0 && <span className="regl-chemin"><Morceaux parties={ou} /></span>}
+      </span>
+      {etat && <span className="rangee-droite"><EtatReglage etat={etat} /></span>}
+      {!etat && action && <span className="rangee-droite regl-action">{action}</span>}
+      {!court && <ChevronRight size={18} strokeWidth={1.75} aria-hidden="true" className="regl-chevron" />}
+    </button>
+  );
+}
+
+// Résultats d'une recherche, regroupés par sujet. Un réglage de l'appareil se
+// change dans son résultat. L'état vide propose d'effacer ou de parcourir,
+// sans inventer d'option.
+function Resultats({ requete, groupes, phraseVide = null, etats, ouvrir, effacer, parcourir, shellMode, etablissement }) {
   const total = groupes.reduce((n, g) => n + g.items.length, 0);
   return (
-    <section aria-label="Résultats" style={st.resultats}>
-      <h2 style={st.resultatsTitre}>Résultats</h2>
-      <p aria-live="polite" style={st.compte}>
+    <section className="regl-niveau" aria-label="Résultats">
+      <p aria-live="polite" className="regl-compte">
         {total > 0 && <><span data-no-translate="">{total}</span> <span>{total > 1 ? 'résultats' : 'résultat'}</span></>}
       </p>
       {total === 0 && (
-        <div style={st.vide}>
+        <div className="regl-vide">
           {/* Un mot que l'on cherche ici sans qu'aucun réglage le porte
               (« imprimante ») : la phrase le dit, au lieu du refus nu. */}
           {phraseVide ? (
-            <p style={st.videTexte} data-sans-reglage="">{phraseVide}</p>
+            <p className="phrase" data-sans-reglage="">{phraseVide}</p>
           ) : (
-            <p style={st.videTexte}>
+            <p className="phrase">
               <span>Aucun réglage ne correspond à</span>
               {' « '}<span data-no-translate="">{requete.trim()}</span>{' ».'}
             </p>
           )}
-          <div style={st.videActions}>
-            <Btn variant="ghost" onClick={effacer} style={st.btn44}>Effacer la recherche</Btn>
-            <Btn variant="ghost" onClick={parcourir} style={st.btn44}>Parcourir les rubriques</Btn>
+          <div className="regl-gestes">
+            <Btn onClick={effacer}>Effacer la recherche</Btn>
+            <Btn onClick={parcourir}>Parcourir les rubriques</Btn>
           </div>
         </div>
       )}
       {groupes.map((g) => (
-        <section key={g.id} aria-label={g.libelle} style={st.groupe}>
-          <h3 style={st.groupeTitre}>{g.libelle}</h3>
-          <ul data-cadre="" style={st.carteListe} className="reglages-lignes">
-            {g.items.map((d) => (
-              <li key={d.cle}>
-                <LigneDestination d={d} chemin attribut={{ 'data-resultat': d.id }} onClick={() => ouvrir(d)} />
-              </li>
-            ))}
-          </ul>
+        <section key={g.id} className="groupe" aria-label={g.libelle}>
+          <div className="groupe-tete"><h3 className="groupe-titre">{g.libelle}</h3></div>
+          <div className="bandes">
+            {g.items.map((d) => {
+              const direct = CONTROLES[d.id];
+              if (!direct) {
+                return (
+                  <LigneDestination
+                    key={d.cle} d={d} etat={etats[d.id]} chemin={(d.chemin || []).filter((c) => c !== g.libelle && c !== 'Réglages')}
+                    attribut={{ 'data-resultat': d.id }} onClick={() => ouvrir(d)}
+                  />
+                );
+              }
+              const Icone = pictoDe(d);
+              return (
+                <div key={d.cle} className={`rangee regl-sur-place${direct.auBout ? ' regl-sur-place--bout' : ''}`} data-resultat={d.id}>
+                  <Icone size={20} strokeWidth={1.5} aria-hidden="true" className="regl-picto" />
+                  <span className="rangee-titre">{direct.titre || d.titre}</span>
+                  <direct.Controle shellMode={shellMode} etablissement={etablissement} />
+                </div>
+              );
+            })}
+          </div>
         </section>
       ))}
     </section>
@@ -566,63 +725,34 @@ function ChoixCarte({ d, etablissement, user }) {
   const { cartes, status, reload } = useCartes(etablissement?.id, { role: user?.role });
   const chevalet = d.id === 'qr_chevalet';
   return (
-    <div style={st.groupe}>
-      <p style={st.consigne}>
+    <>
+      <p className="phrase">
         {chevalet
-          ? "Les chevalets se trouvent dans la carte interactive. Choisissez la carte : ses QR des tables s'ouvrent, avec la salle et la table de chacun. Réimprimer garde le même QR."
-          : "Choisissez la carte à partager. Si elle n'est pas encore publiée, la carte interactive indique la marche à suivre."}
+          ? "Choisissez la carte pour ouvrir ses QR de table. Une réimpression garde le même QR."
+          : "Choisissez la carte à partager."}
       </p>
       {status === 'error' && !cartes.length && (
-        <div style={st.vide}>
-          <p style={st.videTexte}>Les cartes ne se lisent pas.</p>
-          <div style={st.videActions}><Btn variant="ghost" onClick={reload} style={st.btn44}>Réessayer</Btn></div>
-        </div>
+        <div className="regl-gestes"><span className="phrase" data-ton="danger">Les cartes ne se lisent pas.</span><Btn onClick={reload}>Réessayer</Btn></div>
       )}
-      {status === 'loading' && !cartes.length && <p style={st.attente}>Chargement…</p>}
+      {status === 'loading' && !cartes.length && <p className="phrase">Chargement…</p>}
       {status === 'ready' && !cartes.length && (
-        <div style={st.vide}>
-          <p style={st.videTexte}>{"Aucune carte dans cet établissement."}</p>
-          <div style={st.videActions}><Btn variant="ghost" onClick={() => navigateToPage('cartes')} style={st.btn44}>Ouvrir Cartes & Recettes</Btn></div>
-        </div>
+        <div className="regl-gestes"><span className="phrase">{'Aucune carte dans cet établissement.'}</span><Btn onClick={() => navigateToPage('cartes')}>Ouvrir Cartes & Recettes</Btn></div>
       )}
       {cartes.length > 0 && (
-        <ul data-cadre="" style={st.carteListe} className="reglages-lignes">
+        <div className="bandes">
           {cartes.map((c) => (
-            <li key={c.id}>
-              <button
-                type="button"
-                className="reglages-ligne"
-                style={st.ligne}
-                data-carte={c.id}
-                onClick={() => ouvrirCarteInteractive({ carteId: c.id, ancres: d.ancres })}
-              >
-                <Picto Icone={PICTO_CARTE} />
-                <span style={st.ligneTexte}>
-                  <span style={st.ligneTitre} data-no-translate="">{c.nom}</span>
-                  <span style={st.ligneDetail}>{chevalet ? 'QR des tables de cette carte' : 'Publication de cette carte'}</span>
-                </span>
-                <span style={st.action} className="reglages-action">Ouvrir</span>
-                <ChevronRight size={18} strokeWidth={1.75} aria-hidden="true" style={st.chevron} className="reglages-chevron" />
-              </button>
-            </li>
+            <button key={c.id} type="button" className="rangee regl-ouvre" data-carte={c.id} onClick={() => ouvrirCarteInteractive({ carteId: c.id, ancres: d.ancres })}>
+              <PICTO_CARTE size={20} strokeWidth={1.5} aria-hidden="true" className="regl-picto" />
+              <span className="rangee-corps">
+                <span className="rangee-titre" data-no-translate="">{c.nom}</span>
+                <span className="rangee-detail">{chevalet ? 'QR des tables de cette carte' : 'Publication de cette carte'}</span>
+              </span>
+              <ChevronRight size={18} strokeWidth={1.75} aria-hidden="true" className="regl-chevron" />
+            </button>
           ))}
-        </ul>
+        </div>
       )}
-    </div>
-  );
-}
-
-// Le picto d'une ligne (pictosReglages.js), au trait fin et sans cercle,
-// comme la maquette : il aide à reconnaître la ligne, le libellé reste seul
-// porteur du sens (aria-hidden). Sa taille suit le texte de la ligne :
-// 24 px pour un sujet de l'index (titre en --t3), 20 px ailleurs (--t2).
-function Picto({ Icone, grand = false }) {
-  if (!Icone) return null;
-  const taille = grand ? 24 : 20;
-  return (
-    <span style={{ ...st.picto, width: taille }} className="reglages-picto" aria-hidden="true">
-      <Icone size={taille} strokeWidth={1.5} />
-    </span>
+    </>
   );
 }
 
@@ -637,6 +767,20 @@ function Morceaux({ parties }) {
   ));
 }
 
+// Un réglage de l'appareil posé dans sa rubrique ; le quitter prévient ses
+// lecteurs, comme une section ouverte.
+function SectionDirecte({ section, ...props }) {
+  const Composant = composantDe(section);
+  React.useEffect(() => () => signalerSection(section.id), [section.id]);
+  return (
+    <SafeModule name={section.libelle}>
+      <React.Suspense fallback={<p className="phrase">Chargement…</p>}>
+        <Composant {...props} signaler={() => signalerSection(section.id)} />
+      </React.Suspense>
+    </SafeModule>
+  );
+}
+
 // La section : l'écran d'origine, isolé (un écran qui plante ne fait pas
 // tomber la page). Une section dont l'écran est une fenêtre la pose elle-même
 // en ligne (EnSection, Fenetres.jsx) ; les fenêtres que les autres écrans
@@ -645,117 +789,18 @@ function Morceaux({ parties }) {
 // d'origine (« Enregistrer » des textes de facture) y ramène. `cible` : le
 // repère où amener la personne (data-reglage-ancre), que l'écran peut aussi
 // lire (Caisse : la sous-section à ouvrir).
-function SectionMontee({ section, cible = null, user, etablissement, permissions, shellMode, revenir, enCarte = false }) {
+function SectionMontee({ section, cible = null, revenir, ...props }) {
   const Composant = composantDe(section);
   const signaler = React.useCallback(() => signalerSection(section.id), [section.id]);
   const ref = React.useRef(null);
   React.useEffect(() => (cible ? allerAncre(ref.current, cible) : undefined), [cible]);
   return (
-    <div
-      ref={ref}
-      style={enCarte ? st.sectionCarte : st.section}
-      className={enCarte ? 'reglages-section' : undefined}
-      data-cadre={enCarte ? '' : undefined}
-      data-section={section.id}
-    >
+    <div ref={ref} className={NUES.has(section.id) ? 'regl-section regl-section--nue' : 'bandeau regl-section'} data-section={section.id}>
       <SafeModule name={section.libelle}>
-        <React.Suspense fallback={<p style={st.attente}>Chargement…</p>}>
-          <Composant
-            user={user}
-            etablissement={etablissement}
-            permissions={permissions}
-            shellMode={shellMode}
-            signaler={signaler}
-            revenir={revenir}
-            cible={cible}
-          />
+        <React.Suspense fallback={<p className="phrase">Chargement…</p>}>
+          <Composant {...props} signaler={signaler} revenir={revenir} cible={cible} />
         </React.Suspense>
       </SafeModule>
     </div>
   );
 }
-
-const carte = {
-  background: 'var(--zone)', borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--rule-soft)',
-  borderRadius: 'var(--r-lg)', boxShadow: 'var(--sh)', boxSizing: 'border-box', minWidth: 0,
-};
-
-const st = {
-  racine: { display: 'flex', flexDirection: 'column', gap: 16, minWidth: 0, width: '100%' },
-  // En-tête de l'index : l'établissement, et Mon compte à droite.
-  indexTete: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', minWidth: 0 },
-  maison: { margin: 0, fontSize: 'var(--t2)', color: 'var(--text2)', lineHeight: 1.4, overflowWrap: 'anywhere' },
-  lienCompte: {
-    minHeight: 44, padding: '0 12px', marginLeft: 'auto', borderWidth: 0, borderStyle: 'none',
-    borderRadius: 'var(--r-full)', color: 'var(--lien)', fontFamily: 'var(--font)', fontSize: 'var(--t2)', fontWeight: 'var(--g3)', cursor: 'pointer',
-  },
-  // Recherche : une pilule pleine largeur, comme le modèle.
-  recherche: {
-    display: 'flex', alignItems: 'center', gap: 8, minHeight: 48, padding: '0 6px 0 14px', boxSizing: 'border-box',
-    width: '100%',
-    background: 'var(--surface)', borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--champ-bord)', borderRadius: 'var(--r-full)',
-    flexShrink: 0,
-  },
-  rechercheIcone: { flexShrink: 0, color: 'var(--text3)' },
-  rechercheChamp: {
-    flex: 1, minWidth: 0, minHeight: 44, padding: 0, background: 'transparent', borderWidth: 0, borderStyle: 'none',
-    outline: 'none', color: 'var(--text)', fontFamily: 'var(--font)', fontSize: 'var(--t2)',
-  },
-  rechercheEffacer: {
-    width: 40, height: 40, flexShrink: 0, display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-    background: 'transparent', borderWidth: 0, borderStyle: 'none', borderRadius: 'var(--r-full)', color: 'var(--text2)', cursor: 'pointer',
-  },
-  // Une liste : une carte blanche, ses lignes séparées par un filet doux
-  // (reglages.css), une ligne est un bouton pleine largeur.
-  carteListe: { ...carte, listStyle: 'none', margin: 0, padding: '4px 0', overflow: 'hidden' },
-  ligneSujet: {
-    display: 'flex', alignItems: 'center', gap: 20, width: '100%', minHeight: 72, padding: '14px 20px', boxSizing: 'border-box',
-    borderWidth: 0, borderStyle: 'none', color: 'var(--text)', fontFamily: 'var(--font)', textAlign: 'left', cursor: 'pointer',
-  },
-  ligne: {
-    display: 'flex', alignItems: 'center', gap: 14, width: '100%', minHeight: 'var(--ligne-aeree)', padding: '12px 20px', boxSizing: 'border-box',
-    borderWidth: 0, borderStyle: 'none', color: 'var(--text)', fontFamily: 'var(--font)', textAlign: 'left', cursor: 'pointer',
-  },
-  ligneTexte: { flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 3 },
-  sujetTitre: { fontSize: 'var(--t3)', fontWeight: 'var(--g2)', lineHeight: 1.25, overflowWrap: 'anywhere' },
-  ligneTitre: { fontSize: 'var(--t2)', fontWeight: 'var(--g2)', lineHeight: 1.3, overflowWrap: 'anywhere' },
-  ligneDetail: { fontSize: 'var(--t2)', fontWeight: 'var(--g1)', color: 'var(--text2)', lineHeight: 1.4, overflowWrap: 'anywhere' },
-  chemin: { fontSize: 'var(--t1)', color: 'var(--text3)', lineHeight: 1.4, overflowWrap: 'anywhere' },
-  puce: {
-    display: 'inline-block', marginTop: 4, padding: '2px 10px', borderRadius: 'var(--r-full)', background: 'var(--piste)',
-    color: 'var(--text2)', fontSize: 'var(--t1)', fontWeight: 'var(--g2)', lineHeight: 1.5,
-  },
-  action: { flexShrink: 0, maxWidth: '45%', textAlign: 'right', fontSize: 'var(--t2)', fontWeight: 'var(--g2)', color: 'var(--lien)', lineHeight: 1.3 },
-  chevron: { flexShrink: 0, color: 'var(--text3)' },
-  picto: { display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, color: 'var(--text2)' },
-  // Un groupe : son titre posé sur la page, sa portée, sa liste.
-  groupe: { display: 'flex', flexDirection: 'column', gap: 10, minWidth: 0 },
-  groupeTitre: { margin: '4px 0 0', fontSize: 'var(--t2)', fontWeight: 'var(--g3)', fontFamily: 'var(--font)', color: 'var(--lien)', lineHeight: 1.3 },
-  resultats: { display: 'flex', flexDirection: 'column', gap: 16, minWidth: 0 },
-  resultatsTitre: { margin: 0, fontSize: 'var(--t3)', fontWeight: 'var(--g2)', fontFamily: 'var(--font)', color: 'var(--text)', lineHeight: 1.25 },
-  compte: { position: 'absolute', width: 1, height: 1, margin: -1, padding: 0, overflow: 'hidden', clip: 'rect(0 0 0 0)', whiteSpace: 'nowrap' },
-  vide: { display: 'flex', flexDirection: 'column', gap: 12, alignItems: 'flex-start' },
-  videTexte: { margin: 0, fontSize: 'var(--t2)', color: 'var(--text2)', lineHeight: 1.5, overflowWrap: 'anywhere' },
-  videActions: { display: 'flex', gap: 8, flexWrap: 'wrap' },
-  consigne: { margin: 0, fontSize: 'var(--t2)', color: 'var(--text2)', lineHeight: 1.5, maxWidth: 720 },
-  // En-tête d'un niveau : le fil, le titre, la portée.
-  enTete: { display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0 },
-  enTeteLigne: { display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', minWidth: 0 },
-  fil: { display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 2, listStyle: 'none', margin: 0, padding: 0, minWidth: 0 },
-  filItem: { display: 'inline-flex', alignItems: 'center', gap: 2, minWidth: 0 },
-  filSep: { color: 'var(--text3)', fontSize: 'var(--t2)', padding: '0 2px' },
-  filBouton: {
-    display: 'inline-flex', alignItems: 'center', gap: 4, minHeight: 44, padding: '0 8px', marginLeft: -8,
-    borderWidth: 0, borderStyle: 'none', borderRadius: 'var(--r-full)',
-    color: 'var(--lien)', fontFamily: 'var(--font)', fontSize: 'var(--t2)', fontWeight: 'var(--g2)', textAlign: 'left', cursor: 'pointer',
-  },
-  titre: { margin: 0, fontSize: 'var(--t5)', fontWeight: 'var(--g2)', fontFamily: 'var(--font)', color: 'var(--text)', lineHeight: 1.15, outline: 'none', overflowWrap: 'anywhere' },
-  portee: { margin: '2px 0 0', fontSize: 'var(--t2)', color: 'var(--text2)', lineHeight: 1.45, overflowWrap: 'anywhere' },
-  porteePetite: { margin: '-4px 0 0', fontSize: 'var(--t1)', color: 'var(--text3)', lineHeight: 1.45, overflowWrap: 'anywhere' },
-  rappel: { margin: 0, fontSize: 'var(--t2)', color: 'var(--text2)', lineHeight: 1.45 },
-  tous: { minHeight: 44, flexShrink: 0, marginLeft: 'auto' },
-  btn44: { minHeight: 44 },
-  section: { display: 'flex', flexDirection: 'column', minWidth: 0, width: '100%' },
-  sectionCarte: { ...carte, display: 'flex', flexDirection: 'column', width: '100%', padding: '20px 22px' },
-  attente: { margin: 0, fontSize: 'var(--t2)', color: 'var(--text2)' },
-};

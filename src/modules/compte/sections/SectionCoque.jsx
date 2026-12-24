@@ -25,7 +25,7 @@ export function SectionLogo() {
             : <SamperMark size={64} radius={0} title="Jouanet" style={{ width: '100%', height: '100%', display: 'block' }} />}
         </div>
         <p style={st.texte}>
-          <span>Le logo de</span> <span data-no-translate="">{logo.nom || ''}</span> <span>dans la barre latérale, sur la page d'accueil et sur les factures.</span>
+          <span>Le logo de</span> <span data-no-translate="">{logo.nom || ''}</span> <span>s&apos;affiche dans le menu, sur la page d&apos;accueil et sur les factures.</span>
         </p>
       </div>
       <input ref={fichierRef} type="file" accept="image/*" style={{ display: 'none' }} onChange={logo.onUpload} />

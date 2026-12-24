@@ -1,0 +1,120 @@
+/* Accueils des quatre espaces : une tête posée sur la page, puis une pile de
+   bandeaux de toute la largeur (.bandeaux et .paire, app.css). La mise en page
+   suit la largeur du conteneur (.esp-page), jamais celle de la fenêtre. */
+.esp-page { container-type: inline-size; width: 100%; min-width: 0; }
+.esp-tete { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 20px; padding-bottom: 20px; }
+.esp-titre { flex: 0 1 auto; margin: 0; color: var(--text); font-size: var(--t6); font-weight: var(--g2); line-height: 1.2; }
+.esp-choix { display: flex; flex-wrap: wrap; align-items: center; gap: 0 14px; min-width: 0; }
+.esp-gestes { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-left: auto; }
+.esp-gestes .ui-btn--primary { min-height: 48px; padding-inline: 20px; font-size: var(--t3); }
+.esp-large { display: none; }
+.esp-muet { margin: 0; color: var(--text3); font-size: var(--t2); line-height: 1.45; }
+.esp-page > .tdb-panneau { margin-bottom: 20px; }
+
+/* ── Un bandeau : son titre, puis son contenu. Seul sur sa ligne et sur un
+   grand écran, le titre se range à gauche, comme au tableau de bord. ── */
+.esp-carte-tete { display: flex; align-items: center; gap: 10px; min-height: 34px; }
+.esp-carte-titre { display: flex; align-items: baseline; gap: 8px; flex: 1; min-width: 0; margin: 0; color: var(--text); font-size: var(--t3); font-weight: var(--g3); line-height: 1.3; }
+.esp-compte { color: var(--text2); font-family: var(--font-num); font-size: var(--t2); font-weight: var(--g1); }
+.esp-corps { min-width: 0; padding-top: 6px; }
+.esp-echec { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+
+/* Les chiffres d'un bandeau : le total d'abord, en grand, puis ses parts. Tous
+   posés sur la même ligne, chacun son mot dessous, en quatre colonnes
+   régulières comme les repères de la salle et des chambres. */
+.esp-chiffres { display: grid; grid-template-columns: repeat(4, minmax(0, 260px)); align-items: baseline; gap: 20px 24px; padding-top: 10px; }
+.esp-chiffre { display: flex; flex-direction: column; gap: 8px; min-width: 0; color: var(--text2); font-size: var(--t2); line-height: 1.3; }
+.esp-chiffre-valeur { color: var(--text); font-family: var(--font-num); font-size: var(--t6); font-variant-numeric: tabular-nums; line-height: 1; }
+.esp-chiffre--total .esp-chiffre-valeur { font-size: calc(var(--t6) * 1.7); letter-spacing: -0.02em; }
+.esp-chiffre--total:only-child { grid-column: 1 / -1; }
+.esp-chiffres + .esp-muet { margin-top: 12px; }
+
+.esp-liste { margin: 0; padding: 0; list-style: none; }
+.esp-ligne { display: flex; align-items: center; gap: 12px; width: 100%; min-height: var(--ligne-aeree); padding: 6px 0; color: var(--text); font-family: var(--font); font-size: var(--t2); line-height: 1.35; text-align: left; }
+button.esp-ligne--bouton { border: 0; border-radius: 0; background: transparent; cursor: pointer; }
+.esp-ligne-repere { flex: 0 0 auto; min-width: 46px; font-family: var(--font-num); color: var(--text2); overflow-wrap: anywhere; }
+.esp-ligne-corps { display: flex; flex: 1; flex-direction: column; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+.esp-ligne-titre { font-size: calc(var(--t2) + 1px); font-weight: var(--g2); }
+.esp-ligne-detail { color: var(--text2); font-size: var(--t2); font-weight: var(--g1); overflow-wrap: anywhere; }
+.esp-ligne-droite { flex: 0 1 auto; max-width: 48%; color: var(--text2); text-align: right; }
+.esp-nombre { font-family: var(--font-num); }
+.esp-etat { display: inline-flex; align-items: center; gap: 6px; color: var(--text2); font-size: var(--t2); font-weight: var(--g2); }
+.esp-point { width: 8px; height: 8px; flex-shrink: 0; border-radius: 50%; background: var(--text3); }
+.esp-etat[data-ton='succes'] .esp-point { background: var(--success-strong); }
+.esp-etat[data-ton='alerte'] .esp-point { background: var(--warning-strong); }
+.esp-etat[data-ton='danger'] .esp-point { background: var(--danger-strong); }
+.esp-etat[data-ton='info'] .esp-point { background: var(--info-strong); }
+.esp-depli { min-height: 44px; padding: 0; border: 0; background: transparent; color: var(--lien); font-family: var(--font); font-size: var(--t2); font-weight: var(--g3); cursor: pointer; }
+
+/* ── Tables de la salle et chambres : 3, 6 ou 8 de front sur le fond du
+   bandeau, chacune avec son état en mots. L'alignement les sépare. ── */
+.esp-tables { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: minmax(84px, auto); }
+.esp-table { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; padding: 10px 14px 10px 0; border: 0; border-radius: 0; background: transparent; color: var(--text); font-family: var(--font); text-align: left; cursor: pointer; }
+.esp-table:disabled { cursor: default; opacity: 1; }
+.esp-table-nom { font-family: var(--font-num); font-size: var(--t4); line-height: 1.15; }
+.esp-table[data-etat='libre'] .esp-etat { color: var(--text3); font-weight: var(--g1); }
+.esp-table .esp-etat { align-items: baseline; line-height: 1.25; text-align: left; }
+.esp-table .esp-point { translate: 0 -1px; }
+
+/* ── Mise en place : un poste par colonne, ses listes, leurs préparations. ── */
+.esp-postes { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr)); gap: 18px 40px; }
+/* Un seul poste : ses préparations se rangent sur plusieurs colonnes. */
+.esp-postes:has(> :only-child) { grid-template-columns: minmax(0, 1fr); }
+.esp-postes:has(> :only-child) .esp-liste { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr)); gap: 0 40px; }
+.esp-poste-tete { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.esp-poste-nom { margin: 0; color: var(--text); font-size: var(--t3); font-weight: var(--g3); }
+.esp-liste-nom { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0; border: 0; background: transparent; color: var(--text2); font-family: var(--font); font-size: var(--t2); font-weight: var(--g2); text-align: left; cursor: pointer; }
+.esp-preparation { display: flex; align-items: center; gap: 8px; min-height: var(--ligne-aeree); }
+.esp-preparation-case { display: flex; flex: 1; align-items: center; gap: 12px; min-width: 0; min-height: 44px; color: var(--text); font-size: calc(var(--t2) + 1px); overflow-wrap: anywhere; cursor: pointer; }
+.esp-preparation-case input { width: 20px; height: 20px; flex-shrink: 0; accent-color: var(--accent-encre); }
+.esp-preparation[data-fait='oui'] .esp-preparation-case { color: var(--text3); text-decoration: line-through; }
+.esp-quantite { width: 72px; min-height: var(--controle); padding: 0 10px; border: 1px solid var(--champ-bord); border-radius: var(--r); background: var(--surface); color: var(--text); font-family: var(--font-num); font-size: var(--t2); text-align: right; }
+.esp-unite { width: 82px; color: var(--text2); font-size: var(--t2); overflow-wrap: anywhere; }
+/* Les bons du passe : autant de colonnes que la largeur en tient. */
+.esp-bons .esp-liste { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 0 40px; }
+
+/* ── Les modules de l'espace (.accueil-tuile, app.css). ── */
+.esp-outils { padding-top: 26px; }
+.esp-sous-titre { margin: 0 0 12px; color: var(--text); font-size: var(--t3); font-weight: var(--g3); }
+
+@media (hover: hover) {
+  .esp-ligne--bouton:hover .esp-ligne-titre, .esp-liste-nom:hover span:first-child, .esp-depli:hover { text-decoration: underline; text-underline-offset: 3px; }
+  .esp-table:not(:disabled):hover .esp-table-nom { text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 2px; }
+}
+.esp-page :is(.esp-ligne--bouton, .esp-depli, .esp-liste-nom, .esp-quantite, input[type='checkbox']):focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+.esp-table:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: -4px; }
+
+/* Repères : deux de front, puis quatre sur une ligne. Entre un chiffre et son
+   mot, le même écart que dans .esp-chiffres. */
+.esp-reperes { --rep-pas: 8px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 24px; }
+@container (max-width: 559.98px) {
+  /* Au téléphone, le total prend sa ligne et ses parts la suivante. */
+  .esp-chiffres { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 16px; }
+  .esp-chiffres:has(> :nth-child(3)) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .esp-chiffres:has(> :nth-child(3)) > .esp-chiffre--total { grid-column: 1 / -1; }
+  .esp-reperes .ui-repere-icone { display: none !important; }
+  .esp-gestes { width: 100%; margin: 10px 0 0; }
+  .esp-gestes .ui-btn--primary { flex: 1; justify-content: center; }
+}
+@container (min-width: 560px) { .esp-large { display: inline; } }
+@container (min-width: 560px) and (max-width: 729.98px) {
+  /* Trop étroit pour une seule ligne : le geste reste à côté du titre, les
+     choix passent dessous. */
+  .esp-tete > .esp-choix { order: 1; width: 100%; }
+}
+@container (min-width: 700px) {
+  .esp-tables { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .esp-reperes { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+@container (min-width: 1080px) {
+  .bandeaux > .esp-carte { display: grid; grid-template-columns: 248px minmax(0, 1fr); gap: 0 40px; align-items: start; }
+  .bandeaux > .esp-carte > .esp-corps { padding-top: 0; }
+  .bandeaux > .esp-carte .ui-fleche { margin-right: 0; }
+  .bandeaux > .esp-carte .esp-carte-titre { flex: 0 1 auto; }
+  /* Le titre se pose sur la ligne des chiffres. */
+  .bandeaux > .esp-carte:has(.esp-chiffres) { align-items: baseline; }
+  .bandeaux > .esp-carte .esp-chiffres { padding-top: 0; }
+}
+@container (min-width: 1180px) {
+  .esp-tables { grid-template-columns: repeat(8, minmax(0, 1fr)); }
+}

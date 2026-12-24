@@ -1,7 +1,7 @@
 // node --test : ventes de la Comptabilité (ventesCompta.js).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ventesParJour, totauxVentes, joursSansChiffre, couvertureVentes, resumeVentes, notesCouvrentJours } from './ventesCompta.js';
+import { ventesParJour, totauxVentes, joursSansChiffre, couvertureVentes, resumeVentes, notesCouvrentJours, tranchesVentes } from './ventesCompta.js';
 
 test('la saisie à la main du jour remplace la caisse ; la caisse seule compte à 8,1', () => {
   const parJour = ventesParJour({
@@ -170,6 +170,25 @@ test('clôture de la caisse native : le jour est dit caisse, par taux ; une sais
   // Un jour clôturé est un jour couvert.
   const c = couvertureVentes({ parJour, joursOuverts: new Set(), debut: '2026-11-03', finEffective: '2026-11-05', aujourdhui: '2026-11-10' });
   assert.deepEqual(c, { avec: 3, attendus: 3, manquants: [] });
+});
+
+// Les barres de l'accueil.
+test('tranchesVentes : par semaine, par mois ou par trimestre, sans tranche à venir', () => {
+  const jour = (j, ttc) => ({ jour: j, source: 'manuel', parTaux: { 8.1: ttc } });
+  const decembre = { type: 'mois', debut: '2026-12-01', fin: '2026-12-31' };
+  const semaines = tranchesVentes([jour('2026-12-01', 1081), jour('2026-12-06', 1081), jour('2026-12-22', 2162)], decembre, '2026-12-23');
+  assert.deepEqual(semaines, [
+    { debut: '2026-12-01', fin: '2026-12-06', genre: 'semaine', ht: 2000 },
+    { debut: '2026-12-07', fin: '2026-12-13', genre: 'semaine', ht: null },
+    { debut: '2026-12-14', fin: '2026-12-20', genre: 'semaine', ht: null },
+    { debut: '2026-12-21', fin: '2026-12-27', genre: 'semaine', ht: 2000 },
+  ]);
+  // La somme des barres est le chiffre d'affaires hors TVA de la période.
+  const trimestre = tranchesVentes([jour('2026-10-31', 1081), jour('2026-11-01', 1081)], { type: 'trimestre', debut: '2026-10-01', fin: '2026-12-31' }, '2026-12-23');
+  assert.deepEqual(trimestre.map(t => [t.debut, t.fin, t.ht]), [['2026-10-01', '2026-10-31', 1000], ['2026-11-01', '2026-11-30', 1000], ['2026-12-01', '2026-12-31', null]]);
+  const annee = tranchesVentes([], { type: 'annee', debut: '2026-01-01', fin: '2026-12-31' }, '2026-08-02');
+  assert.deepEqual(annee.map(t => [t.genre, t.debut, t.fin]), [['trimestre', '2026-01-01', '2026-03-31'], ['trimestre', '2026-04-01', '2026-06-30'], ['trimestre', '2026-07-01', '2026-09-30']]);
+  assert.deepEqual(tranchesVentes([], null, '2026-08-02'), []);
 });
 
 // Lot 05 du panel : un repas porté sur la chambre est déjà dans les ventes de la Caisse.

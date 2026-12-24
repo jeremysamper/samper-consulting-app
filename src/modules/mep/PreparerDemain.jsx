@@ -1,6 +1,7 @@
 import React from 'react';
 import { supabase } from '../../services/supabase.js';
 import { notify } from '../../components/toast/index.js';
+import { Btn, Compte, Precisions, Rangee } from '../../components/ui/index.jsx';
 import { Fenetre, st as fs } from '../../components/ui/Fenetres.jsx';
 import { useReglagesModule } from '../../hooks/useReglagesModule.js';
 import { useVentesDemain } from './useVentesDemain.js';
@@ -27,7 +28,6 @@ export default function PreparerDemain({ etablissement, user, onClose, onCreee }
   const { reglages } = useReglagesModule(etabId, 'mep');
   const postes = reglages?.postes || [];
   const ventes = useVentesDemain(etablissement);
-  const [sansFicheOuvert, setSansFicheOuvert] = React.useState(false);
   const [modeles, setModeles] = React.useState([]);
   const [prevision, setPrevision] = React.useState({ prevus: null, reference: null });
   const [poste, setPoste] = React.useState('');
@@ -99,93 +99,83 @@ export default function PreparerDemain({ etablissement, user, onClose, onCreee }
       largeur={560}
       pied={(
         <>
-          <button type="button" style={fs.secondaire} onClick={onClose}>Annuler</button>
-          <button type="button" style={{ ...fs.primaire, opacity: enCours ? 0.6 : 1 }} disabled={enCours || proposition.lignes.length === 0} onClick={creer}>Créer la liste</button>
+          <Btn onClick={onClose}>Annuler</Btn>
+          <Btn variant="primary" disabled={enCours || proposition.lignes.length === 0} onClick={creer}>Créer la liste</Btn>
         </>
       )}
     >
-      {postes.length > 0 && (
-        <label style={fs.section}>
-          <span style={fs.label}>Poste</span>
-          <select style={fs.champ} value={poste} onChange={(e) => { setPoste(e.target.value); setModeleId(''); }}>
-            <option value="">Tous les postes</option>
-            {postes.map((p) => <option key={p} value={p}>{p}</option>)}
-          </select>
-        </label>
+      {(postes.length > 0 || modelesDuPoste.length > 0) && (
+        <div style={st.choix}>
+          {postes.length > 0 && (
+            <label>
+              <span style={fs.label}>Poste</span>
+              <select style={fs.champ} value={poste} onChange={(e) => { setPoste(e.target.value); setModeleId(''); }}>
+                <option value="">Tous les postes</option>
+                {postes.map((p) => <option key={p} value={p}>{p}</option>)}
+              </select>
+            </label>
+          )}
+          {modelesDuPoste.length > 0 && (
+            <label>
+              <span style={fs.label}>Modèle de liste</span>
+              <select style={fs.champ} value={modeleId} onChange={(e) => setModeleId(e.target.value)}>
+                <option value="">Sans modèle</option>
+                {modelesDuPoste.map((m) => <option key={m.id} value={m.id}>{m.nom}</option>)}
+              </select>
+            </label>
+          )}
+        </div>
       )}
-      {modelesDuPoste.length > 0 && (
-        <label style={fs.section}>
-          <span style={fs.label}>Modèle de liste</span>
-          <select style={fs.champ} value={modeleId} onChange={(e) => setModeleId(e.target.value)}>
-            <option value="">Sans modèle</option>
-            {modelesDuPoste.map((m) => <option key={m.id} value={m.id}>{m.nom}</option>)}
-          </select>
-        </label>
+      {ventes.error && !ventes.loading && (
+        <div className="bandeau-alerte">
+          <span>Ventes non lues. Seules les lignes du modèle sont proposées.</span>
+          <Btn onClick={ventes.reload}>Réessayer</Btn>
+        </div>
       )}
-      <div style={fs.section}>
-        <span style={fs.remarque} data-mep-source={ventes.source || (ventes.error ? 'erreur' : 'aucune')}>
-          {ventes.loading ? <span>Lecture des ventes…</span>
-            : ventes.error ? <span>Les ventes n'ont pas pu être lues. Seules les lignes du modèle sont proposées.</span>
-              : ventes.source === 'caisse' ? (
-                <>
-                  <span>Quantités tirées des ventes de la Caisse, sur les 14 derniers jours.</span>{' '}
-                  {ventes.joursComparables >= 2
-                    ? <span style={st.insecable}><span>Jours comparables trouvés :</span> <span data-no-translate="">{ventes.joursComparables}</span></span>
-                    : <span>Moins de deux jours comparables : la moyenne porte sur tous les jours vendus.</span>}
-                </>
-              ) : ventes.source === 'pos' ? (
-                <>
-                  <span>Quantités tirées de la caisse Lightspeed, sur les 14 derniers jours.</span>
-                  {ventes.nonRelies > 0 && <>{' '}<span style={st.insecable}><span>Articles de la caisse sans fiche reliée :</span> <span data-no-translate="">{ventes.nonRelies}</span></span></>}
-                </>
-              ) : <span>Il n'y a pas encore de ventes à comparer. Seules les lignes du modèle sont proposées.</span>}
-          </span>
-        {proposition.facteur !== 1 && (
-          <span style={fs.remarque}>Ajustées à la prévision : <span data-no-translate="">{prevision.prevus}</span> couverts attendus contre <span data-no-translate="">{prevision.reference}</span> d'habitude.</span>
-        )}
-        {ventes.error && !ventes.loading && (
-          <button type="button" style={{ ...fs.secondaire, alignSelf: 'flex-start' }} onClick={ventes.reload}>Réessayer</button>
-        )}
-        {ventes.source === 'caisse' && ventes.sansFiche.length > 0 && (
-          <>
-            <button type="button" style={st.deplier} aria-expanded={sansFicheOuvert} onClick={() => setSansFicheOuvert((v) => !v)}>
-              <span>Articles vendus sans fiche reliée :</span> <span data-no-translate="">{ventes.sansFiche.length}</span>
-            </button>
-            {sansFicheOuvert && (
-              <div style={st.sansFiche}>
-                {ventes.sansFiche.map((a, i, tous) => (
-                  <div key={a.platId} style={i === tous.length - 1 ? { ...st.ligne, borderBottomColor: 'transparent' } : st.ligne}>
-                    <span style={st.nom} data-no-translate="">{a.nom}</span>
-                    <span style={st.qte} data-no-translate="">{a.qty}</span>
-                  </div>
-                ))}
-              </div>
-            )}
-          </>
-        )}
-        {proposition.lignes.length === 0 ? (
-          <span style={fs.remarque}>Rien à proposer pour demain. Choisissez un modèle, ou créez une liste à la main.</span>
-        ) : (
-          <div style={st.liste}>
+      {proposition.lignes.length === 0 ? (
+        <p className="phrase">{ventes.loading ? 'Lecture des ventes…' : 'Rien à proposer pour demain. Choisissez un modèle, ou créez une liste à la main.'}</p>
+      ) : (
+        <section className="fenetre-bandes" style={{ paddingTop: 18 }}>
+          <h3 className="groupe-titre" style={{ paddingBottom: 10 }}><Compte titre="Quantités proposées" n={proposition.lignes.length} /></h3>
+          <div className="bandes">
             {proposition.lignes.map((l) => (
-              <div key={l.cle} style={st.ligne}>
-                <span style={st.nom} data-no-translate="">{l.label}</span>
-                <span style={st.qte} data-no-translate="">{l.quantite ?? ''}{l.unite ? ` ${l.unite}` : ''}</span>
-              </div>
+              <Rangee key={l.cle} brut titre={l.label} droite={<span data-no-translate="">{l.quantite ?? ''}{l.unite ? ` ${l.unite}` : ''}</span>} />
             ))}
           </div>
-        )}
-      </div>
+        </section>
+      )}
+      {!ventes.error && !ventes.loading && (
+        <div data-mep-source={ventes.source || 'aucune'}>
+          <Precisions titre="Calcul des quantités">
+            {ventes.source === 'caisse' ? (
+              <p>
+                <span>Des ventes de la Caisse, sur les 14 derniers jours.</span>{' '}
+                {ventes.joursComparables >= 2
+                  ? <><span>Jours comparables trouvés :</span> <span data-no-translate="">{ventes.joursComparables}</span>.</>
+                  : <span>Moyenne calculée sur tous les jours vendus.</span>}
+              </p>
+            ) : ventes.source === 'pos' ? (
+              <p>
+                <span>De la caisse Lightspeed, sur les 14 derniers jours.</span>
+                {ventes.nonRelies > 0 && <>{' '}<span>Articles de la caisse sans fiche reliée :</span> <span data-no-translate="">{ventes.nonRelies}</span>.</>}
+              </p>
+            ) : <p>Aucune vente à comparer. Seules les lignes du modèle sont proposées.</p>}
+            {proposition.facteur !== 1 && (
+              <p><span>Elles suivent la prévision :</span> <span data-no-translate="">{prevision.prevus}</span> <span>couverts attendus, contre</span> <span data-no-translate="">{prevision.reference}</span> <span>d'habitude.</span></p>
+            )}
+            {ventes.source === 'caisse' && ventes.sansFiche.length > 0 && (
+              <p>
+                <span>Vendus sans fiche reliée, donc absents de la liste :</span>{' '}
+                <span data-no-translate="">{ventes.sansFiche.map((a) => `${a.nom} (${a.qty})`).join(', ')}</span>.
+              </p>
+            )}
+          </Precisions>
+        </div>
+      )}
     </Fenetre>
   );
 }
 
 const st = {
-  liste: { display: 'flex', flexDirection: 'column' },
-  ligne: { display: 'flex', alignItems: 'center', gap: 12, minHeight: 40, borderBottomWidth: 1, borderBottomStyle: 'solid', borderBottomColor: 'var(--rule-soft)' },
-  nom: { flex: 1, minWidth: 0, fontSize: 'var(--t2)', color: 'var(--text)' },
-  qte: { fontSize: 'var(--t2)', color: 'var(--text2)', fontFamily: 'var(--font-num)', whiteSpace: 'nowrap' },
-  insecable: { whiteSpace: 'nowrap' },
-  sansFiche: { display: 'flex', flexDirection: 'column', background: 'var(--piste)', borderRadius: 'var(--r)', padding: '2px 14px' },
-  deplier: { alignSelf: 'flex-start', minHeight: 44, padding: '0 2px', background: 'transparent', borderWidth: 0, borderStyle: 'none', color: 'var(--lien)', fontSize: 'var(--t1)', fontFamily: 'var(--font)', textAlign: 'left', cursor: 'pointer', textDecoration: 'underline', textUnderlineOffset: 3 },
+  choix: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 200px), 1fr))', gap: 14 },
 };

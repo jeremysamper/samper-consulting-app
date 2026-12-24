@@ -1,17 +1,23 @@
 import { useState, useRef, useEffect } from 'react';
+import { ChevronDown } from 'lucide-react';
 import { notify } from '../../components/toast/index.js';
+import { Btn } from '../../components/ui/index.jsx';
+import { Fenetre, fen, st } from '../../components/ui/Fenetres.jsx';
+import { LigneInterrupteur } from '../roles/Interrupteur.jsx';
+import { jouer } from '../../utils/mouvement.js';
 import { useReservations } from '../../hooks/useReservations.js';
 import { useReservationTags } from '../../hooks/useReservationTags.js';
 import { useResaClients } from '../../hooks/useResaClients.js';
 import { useIsMobile } from '../../hooks/useIsMobile.js';
 import { useBackLayer } from '../../hooks/useBackLayer.js';
 import { zurichToday } from '../../utils/zurichTime.js';
-import { addDays, isoDate, formatDateLongue, parseLocalDate } from '../../utils/dateHelpers.js';
+import { parseLocalDate } from '../../utils/dateHelpers.js';
 import { serviceParDefaut } from './statutsReservation.js';
 import { useParametresEnLigne, envoyerConfirmation } from './reservationEnLigne.js';
 import ReservationTagSelector from './ReservationTagSelector.jsx';
-import { BandeJours, GrilleCouverts, caseStyle, dateResumee } from './SaisieMobile.jsx';
+import { BandeJours, GrilleCouverts, dateResumee } from './SaisieMobile.jsx';
 import SuggestionsClients, { useFichesClients, fichesCorrespondantes, detailsClient } from './SuggestionsClients.jsx';
+import './reservations.css';
 
 // Heures proposées : celles de la réservation en ligne (Prévisions, réglages
 // de la réservation en ligne : « Heures d'arrivée proposées » par jour et
@@ -51,12 +57,13 @@ function heuresProposees(parametres, date, service) {
 // personne ne réserve à 19:00 par défaut, on vise 20:00.
 const HEURE_DEFAUT = { midi: '12:30', soir: '20:00', brunch: '11:00' };
 
-// Canal (reservations.origine) choisi par l'équipe. 'en_ligne' n'en fait pas
-// partie : il n'est posé que par la page publique, et une réservation venue
-// du site garde son origine quoi qu'on modifie.
-const CANAUX = [
-  { id: 'equipe',  label: 'Équipe' },
-  { id: 'passage', label: 'Passage' },
+// Canal (reservations.origine) : 'equipe', ou 'passage' pour un client venu
+// sans réserver. 'en_ligne' n'est posé que par la page publique, et une
+// réservation venue du site garde son origine quoi qu'on modifie.
+const SERVICES = [
+  { id: 'midi', label: 'Midi' },
+  { id: 'soir', label: 'Soir' },
+  { id: 'brunch', label: 'Brunch' },
 ];
 
 // `zurichToday` et non `new Date()` : l'heure du device peut être n'importe
@@ -142,8 +149,9 @@ export default function ReservationForm({
   )));
 
   // Retour (geste, glissé du bord, Alt+←) : referme le formulaire au lieu de
-  // quitter la page. En plein écran sur le téléphone, c'est le premier réflexe.
-  useBackLayer(true, onClose, 'reservation-form');
+  // quitter la page. En plein écran sur le téléphone, c'est le premier réflexe ;
+  // ailleurs, Fenetre pose déjà cette couche.
+  useBackLayer(isMobile, onClose, 'reservation-form');
 
   // Heures proposées changées (réglages chargés, autre jour, autre service) :
   // l'heure retenue doit rester visible. Nouvelle résa : heure habituelle du
@@ -253,16 +261,6 @@ export default function ReservationForm({
   const quitterChamp = (champ) => setChampActif((c) => (c === champ ? null : c));
 
   const aujourdhui = zurichToday();
-  // parseLocalDate d'abord : addDays fait new Date(str), qui parse une chaîne
-  // ISO en UTC et peut donc rendre la veille selon l'heure.
-  const demain     = isoDate(addDays(parseLocalDate(aujourdhui), 1));
-  // Raccourcis de date : une réservation se prend presque toujours pour
-  // aujourd'hui ou demain. Le sélecteur natif reste pour le reste - il est
-  // large et lent au doigt, ce n'est pas le chemin par défaut.
-  const RACCOURCIS = [
-    { id: aujourdhui, label: "Aujourd'hui" },
-    { id: demain,     label: 'Demain' },
-  ];
 
   // Accord du client pour les actualités et bons cadeaux, recueilli par
   // l'équipe (au téléphone, sur place). Il vit sur sa fiche client, que la
@@ -280,7 +278,11 @@ export default function ReservationForm({
 
   async function submit(keepOpen) {
     const { ok, errors } = validateForm(form);
-    if (!ok) { errors.forEach((e) => notify(e, 'error')); return; }
+    if (!ok) {
+      errors.forEach((e) => notify(e, 'error'));
+      if (!form.nom.trim()) { jouer(nomRef.current, 'secousse'); nomRef.current?.focus(); }
+      return;
+    }
     const envoye = form;
 
     setLoading(true);
@@ -325,7 +327,7 @@ export default function ReservationForm({
         const mail = change && maj?.statut === 'confirme' && !passage
           ? await envoyerConfirmation(maj, avant.email ? 'modification' : 'creation')
           : { suffixe: '', ton: 'success' };
-        notify(`Résa ${form.nom.trim()} (${form.couverts} pax, ${form.heure.slice(0, 5)}) modifiée.${mail.suffixe}`, mail.ton);
+        notify(`Résa ${form.nom.trim()} (${form.couverts} couverts, ${form.heure.slice(0, 5)}) modifiée.${mail.suffixe}`, mail.ton);
         onSaved?.();
         if (ouvertRef.current) onClose();
       } else {
@@ -353,14 +355,14 @@ export default function ReservationForm({
                 'error'
               );
             } else {
-              echec(eTags || "Les étiquettes n'ont pas été enregistrées : réservation annulée.");
+              echec(eTags || "Étiquettes non enregistrées, réservation annulée.");
             }
             return;
           }
         }
         const h = resa.heure_arrivee?.slice(0, 5) ?? form.heure;
         const mail = passage ? { suffixe: '', ton: 'success' } : await envoyerConfirmation(resa, 'creation');
-        notify(`Résa ${resa.nom} (${resa.nb_couverts} pax, ${h}) enregistrée.${mail.suffixe}`, mail.ton);
+        notify(`Résa ${resa.nom} (${resa.nb_couverts} couverts, ${h}) enregistrée.${mail.suffixe}`, mail.ton);
         onSaved?.(resa);
         if (!ouvertRef.current) return;
         if (!keepOpen) { onClose(); return; }
@@ -383,112 +385,174 @@ export default function ReservationForm({
       setLoading(false);
     }
   }
+  const anneeAutre = String(form.date || '').slice(0, 4) !== aujourdhui.slice(0, 4) ? ` ${String(form.date).slice(0, 4)}` : '';
+  const optionnel = <span style={{ fontWeight: 'var(--g1)' }}>(facultatif)</span>;
+  const champ = { ...st.champ, marginTop: 5 };
 
-  const inp = {
-    width: '100%', padding: '9px 12px', border: '1px solid var(--border)', borderRadius: 'var(--r)',
-    background: 'var(--bg)', color: 'var(--text)', fontFamily: 'var(--font)', fontSize: 'var(--t2)',
-    boxSizing: 'border-box',
-  };
-  const lbl = { fontSize: 'var(--t1)', fontWeight: 'var(--g3)', color: 'var(--text2)', marginBottom: 5, display: 'block' };
+  // ── Quand et combien : tout se touche, rien ne s'écrit. ──
+  const quand = (
+    <div className="resa-form-col">
+      {/* L'année ne s'écrit que si ce n'est pas celle d'aujourd'hui : « mars »
+          pris au calendrier en octobre, c'est l'an prochain, et ça doit se
+          lire. */}
+      <BandeJours
+        date={form.date}
+        aujourdhui={aujourdhui}
+        annee={anneeAutre}
+        passeAutorise={Boolean(initialResa)}
+        onChange={changeDate}
+      />
 
-  // ── Blocs placés différemment selon l'écran : sur le téléphone, l'e-mail,
-  //    les notes, groupe et passeport passent sous « Plus de détails ». ──
-  const blocEmail = (
-    <>
-      {/* E-mail : complète la fiche client (rattachée par e-mail ou
-          téléphone) et permet de lui écrire. */}
-      <div>
-        <label style={lbl}>
-          E-mail{' '}
-          <span style={{ fontWeight: 'var(--g1)', color: 'var(--text3)' }}>(optionnel)</span>
-        </label>
-        <input type="email" inputMode="email" placeholder="client@exemple.ch" value={form.email}
-          onChange={(e) => set('email', e.target.value)} style={inp} autoComplete="off" />
+      <div className="touches resa-cases resa-services" style={{ '--n': SERVICES.length }} role="group" aria-label="Service">
+        {SERVICES.map((s) => (
+          <button key={s.id} type="button" aria-pressed={form.service === s.id} onClick={() => changeService(s.id)}>{s.label}</button>
+        ))}
       </div>
 
-      {form.email.trim() !== '' && (
-        <label style={{ display: 'flex', alignItems: 'center', gap: 10, minHeight: 44, cursor: 'pointer' }}>
+      <div>
+        <div style={{ ...st.label, marginBottom: 5 }}>Heure d'arrivée</div>
+        {!form.heureCustom ? (
+          // « Autre heure » termine la dernière rangée.
+          <div className="touches resa-cases" style={{ '--n': 4 }} role="group" aria-label="Heure d'arrivée">
+            {suggestions.map((h) => (
+              <button key={h} type="button" aria-pressed={form.heure === h} onClick={() => set('heure', h)}>{h}</button>
+            ))}
+            <button
+              type="button" data-doux="" style={{ gridColumn: `span ${4 - (suggestions.length % 4)}` }}
+              onClick={() => setForm((p) => ({ ...p, heureCustom: true, heureCustomAuto: false }))}
+            >
+              Autre heure
+            </button>
+          </div>
+        ) : (
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+            <input type="time" aria-label="Heure d'arrivée" value={form.heure} onChange={(e) => set('heure', e.target.value)} style={{ ...st.champ, width: 'auto' }} />
+            <Btn onClick={() => setForm((p) => ({ ...p, heureCustom: false, heure: suggestions[0] }))}>Retour aux suggestions</Btn>
+          </div>
+        )}
+      </div>
+
+      <div>
+        <div style={{ ...st.label, marginBottom: 5 }}>Nombre de couverts</div>
+        <GrilleCouverts value={form.couverts} onChange={(v) => set('couverts', v)} />
+      </div>
+    </div>
+  );
+
+  // ── Qui. Pas de focus d'office au téléphone : le clavier cacherait le jour et
+  //    l'heure, qui se choisissent d'abord. « Suivant » du clavier passe au
+  //    numéro. ──
+  const contact = (
+    <>
+      <div>
+        <label>
+          <span style={st.label}>Nom</span>
           <input
-            type="checkbox"
-            checked={form.accordActus}
-            onChange={(e) => set('accordActus', e.target.checked)}
-            style={{ width: 20, height: 20, accentColor: 'var(--accent)', flexShrink: 0 }}
+            ref={nomRef}
+            autoFocus={!isMobile && !initialResa}
+            type="text"
+            placeholder="Dupont, Famille Martin…"
+            value={form.nom}
+            autoComplete="off"
+            autoCapitalize="words"
+            autoCorrect="off"
+            spellCheck={false}
+            enterKeyHint="next"
+            onFocus={() => setChampActif('nom')}
+            onBlur={() => quitterChamp('nom')}
+            onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); telRef.current?.focus(); } }}
+            onChange={(e) => saisirContact('nom', e.target.value)}
+            style={champ}
           />
-          <span style={{ fontSize: 'var(--t2)', color: 'var(--text)' }}>
-            Le client accepte de recevoir les actualités et les bons cadeaux par e-mail
-          </span>
         </label>
+        {champActif === 'nom' && <SuggestionsClients fiches={clientsProposes} onChoisir={choisirClient} />}
+      </div>
+
+      <div>
+        <label>
+          <span style={st.label}>Téléphone {optionnel}</span>
+          <input
+            ref={telRef} type="tel" inputMode="tel" placeholder="+41 79 123 45 67" value={form.telephone}
+            autoComplete="off" enterKeyHint="done"
+            onFocus={() => setChampActif('telephone')}
+            onBlur={() => quitterChamp('telephone')}
+            onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }}
+            onChange={(e) => saisirContact('telephone', e.target.value)} style={champ}
+          />
+        </label>
+        {champActif === 'telephone' && <SuggestionsClients fiches={clientsProposes} onChoisir={choisirClient} />}
+      </div>
+
+      {/* Fiche reprise : ce qu'elle sait des allergies se lit avant de les
+          cocher. */}
+      {clientChoisi && (
+        <div className="resa-fiche-reprise">
+          <div><span>Fiche client</span> : {detailsClient(clientChoisi)}</div>
+          {clientChoisi.allergies && (
+            <div className="resa-allergie"><span>Allergies notées sur la fiche</span> : <span data-no-translate="">{clientChoisi.allergies}</span></div>
+          )}
+          {clientChoisi.preferences && <div><span>Préférences</span> : <span data-no-translate="">{clientChoisi.preferences}</span></div>}
+        </div>
       )}
     </>
   );
 
-  // Passeport gourmand : la réservation est encadrée en vert dans l'agenda.
-  // Bouton à bascule, vert quand il est actif.
-  const boutonPasseport = (
-    <button
-      type="button"
-      aria-pressed={form.passeport}
-      onClick={() => set('passeport', !form.passeport)}
-      style={{
-        alignSelf: 'flex-start', minHeight: 44, padding: '8px 16px', borderRadius: 'var(--r)',
-        borderWidth: 2, borderStyle: 'solid',
-        borderColor: form.passeport ? 'var(--success-text)' : 'var(--btn-bord)',
-        background: form.passeport ? 'var(--success-bg-soft)' : 'var(--surface)',
-        color: form.passeport ? 'var(--success-text)' : 'var(--text2)',
-        fontSize: 'var(--t2)', fontWeight: 'var(--g2)', fontFamily: 'var(--font)', cursor: 'pointer',
-      }}
-    >
-      Passeport gourmand
-    </button>
+  // E-mail : complète la fiche client (rattachée par e-mail ou téléphone) et
+  // permet de lui écrire.
+  const email = (
+    <>
+      <label>
+        <span style={st.label}>E-mail {optionnel}</span>
+        <input
+          type="email" inputMode="email" placeholder="client@exemple.ch" value={form.email}
+          onChange={(e) => set('email', e.target.value)} style={champ} autoComplete="off"
+        />
+      </label>
+      {form.email.trim() !== '' && (
+        <LigneInterrupteur checked={form.accordActus} onChange={() => set('accordActus', !form.accordActus)} label="Accepte les actualités par e-mail">
+          Le client accepte de recevoir les actualités et les bons cadeaux par e-mail
+        </LigneInterrupteur>
+      )}
+    </>
   );
 
-  const blocNotes = (
-    <div>
-      <label style={lbl}>
-        Notes{' '}
-        <span style={{ fontWeight: 'var(--g1)', color: 'var(--text3)' }}>(optionnel)</span>
-      </label>
+  const notes = (
+    <label>
+      <span style={st.label}>Notes {optionnel}</span>
       <textarea
-        placeholder="Table près de la fenêtre, allergie sévère, etc."
+        placeholder="Table près de la fenêtre, allergie sévère…"
         value={form.notes}
         onChange={(e) => set('notes', e.target.value)}
-        rows={3}
-        style={{ ...inp, resize: 'vertical', minHeight: 70 }}
+        rows={2}
+        style={{ ...champ, resize: 'vertical', minHeight: 64 }}
       />
+    </label>
+  );
+
+  // Trois oui ou non. Une réservation venue du site garde son origine : elle
+  // n'est jamais un passage.
+  const precisions = (
+    <div className="resa-form-oui">
+      <LigneInterrupteur checked={form.groupe} onChange={() => set('groupe', !form.groupe)} label="Groupe">Groupe</LigneInterrupteur>
+      <LigneInterrupteur checked={form.passeport} onChange={() => set('passeport', !form.passeport)} label="Passeport gourmand">Passeport gourmand</LigneInterrupteur>
+      {!enLigne && (
+        <LigneInterrupteur
+          checked={form.canal === 'passage'} label="Client de passage"
+          onChange={() => set('canal', form.canal === 'passage' ? 'equipe' : 'passage')}
+          detail={form.canal === 'passage'
+            ? (initialResa ? 'Sans confirmation envoyée' : 'Noté arrivé, sans confirmation envoyée')
+            : null}
+        >
+          Client de passage
+        </LigneInterrupteur>
+      )}
     </div>
   );
 
-  // Canal : saisie de l'équipe, ou client de passage. Une réservation venue
-  // du site le dit, sans sélecteur.
-  const blocCanal = enLigne ? (
+  const savoir = (
     <div>
-      <label style={lbl}>Canal</label>
-      <div style={{ fontSize: 'var(--t2)', color: 'var(--text)' }}>Réservée en ligne</div>
-    </div>
-  ) : (
-    <div>
-      <label style={lbl}>Canal</label>
-      <div style={{ display: 'flex', borderRadius: 'var(--r)', border: '1px solid var(--border)', overflow: 'hidden' }}>
-        {CANAUX.map((c) => (
-          <button key={c.id} type="button" aria-pressed={form.canal === c.id} onClick={() => set('canal', c.id)}
-            style={{
-              flex: 1, minHeight: 40, padding: '9px 2px', border: 'none', cursor: 'pointer',
-              fontSize: isMobile ? 'var(--t2)' : 'var(--t1)', fontWeight: 'var(--g3)', fontFamily: 'var(--font)', transition: 'all 0.15s',
-              background: form.canal === c.id ? 'var(--selection)' : 'var(--bg)',
-              color:      form.canal === c.id ? 'var(--text)' : 'var(--text2)',
-              boxShadow:  form.canal === c.id ? 'inset 0 -2px 0 var(--onglet)' : 'none',
-            }}>
-            {c.label}
-          </button>
-        ))}
-      </div>
-      {form.canal === 'passage' && (
-        <div style={{ fontSize: 'var(--t1)', color: 'var(--text2)', marginTop: 5 }}>
-          {initialResa
-            ? 'Client venu sans réserver. Aucune confirmation ne lui est envoyée.'
-            : 'Client venu sans réserver : enregistré arrivé, sans confirmation envoyée.'}
-        </div>
-      )}
+      <div style={{ ...st.label, marginBottom: 6 }}>Allergies, régimes, occasions</div>
+      <ReservationTagSelector value={form.tags} onChange={(v) => set('tags', v)} />
     </div>
   );
 
@@ -500,431 +564,82 @@ export default function ReservationForm({
     form.passeport && 'passeport gourmand',
   ].filter(Boolean);
 
-  // L'année ne s'écrit que si ce n'est pas celle d'aujourd'hui : « mars »
-  // pris au calendrier en octobre, c'est l'an prochain, et ça doit se lire.
-  const anneeAutre = String(form.date || '').slice(0, 4) !== aujourdhui.slice(0, 4) ? ` ${String(form.date).slice(0, 4)}` : '';
-
   // Rappel de la barre du bas : ce qui part si on enregistre maintenant.
   const nbCouverts = Number(form.couverts) || 0;
   const resume = `${dateResumee(form.date)}${anneeAutre}, ${form.service}, ${String(form.heure || '').slice(0, 5) || 'heure ?'}, ${nbCouverts} couvert${nbCouverts > 1 ? 's' : ''}`;
 
+  const titre = initialResa ? 'Modifier la réservation' : 'Nouvelle réservation';
+  const gestes = (
+    <>
+      {/* La fermeture n'est jamais bloquée, même pendant l'enregistrement (voir
+          ouvertRef). L'écriture partie ne s'arrête pas : le bouton dit alors
+          « Fermer », « Annuler » ferait croire la résa abandonnée. */}
+      {initialResa
+        ? <Btn onClick={onClose}>{loading ? 'Fermer' : 'Annuler'}</Btn>
+        : <Btn disabled={loading} onClick={() => submit(true)}>Réserver, puis une autre</Btn>}
+      <Btn variant="primary" disabled={loading} onClick={() => submit(false)}>
+        {loading ? 'Enregistrement…' : initialResa ? 'Enregistrer' : 'Réserver'}
+      </Btn>
+    </>
+  );
+
+  if (!isMobile) {
+    return (
+      <Fenetre
+        id="reservation-form" titre={titre} sousTitre={enLigne ? 'Réservée en ligne par le client' : null}
+        largeur={900} onClose={onClose}
+        pied={<><span className="resa-resume">{resume}</span>{gestes}</>}
+      >
+        <div className="resa-form">
+          <div className="resa-form-grille">
+            {quand}
+            <div className="resa-form-col">
+              {contact}
+              {email}
+              {notes}
+            </div>
+            <div className="resa-form-large">{savoir}</div>
+            <div className="resa-form-large">{precisions}</div>
+          </div>
+        </div>
+      </Fenetre>
+    );
+  }
+
+  // Téléphone : plein écran, pour garder toute la hauteur quand le clavier
+  // s'ouvre. Pas de role="dialog" : la règle mobile globale lui impose une marge
+  // de 8 px.
   return (
-    <div
-      style={{
-        position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.45)',
-        display: 'flex', alignItems: isMobile ? 'stretch' : 'center',
-        justifyContent: 'center', zIndex: 1000, padding: isMobile ? 0 : 16,
-      }}
-      onClick={onClose}>
-      {/* Téléphone : plein écran, sans la classe modal-sheet (elle bornerait la
-          hauteur à 85 % et ferait défiler tout le bloc, barre du bas comprise).
-          Pas de role="dialog" non plus : la règle mobile globale lui impose une
-          marge de 8 px. */}
-      <div
-        className={isMobile ? undefined : 'modal-sheet'}
-        style={{
-          background: 'var(--surface)', width: isMobile ? '100%' : 520, maxWidth: '100%',
-          height: isMobile ? '100%' : undefined,
-          maxHeight: isMobile ? '100%' : '90vh',
-          borderRadius: isMobile ? 0 : 14,
-          display: 'flex', flexDirection: 'column',
-          boxShadow: '0 20px 60px rgba(0,0,0,0.2)',
-        }}
-        onClick={(e) => e.stopPropagation()}>
-
-        {/* ── Header. data-cadre : la règle « plus de carrés » lui retirait ses
-               marges latérales, le titre touchait le bord. ── */}
-        <div data-cadre style={{
-          display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-          padding: isMobile ? '6px 8px 6px 16px' : '16px 20px',
-          paddingTop: isMobile ? 'max(6px, env(safe-area-inset-top))' : undefined,
-          borderBottom: '1px solid var(--border)',
-          background: 'var(--surface)',
-          borderRadius: isMobile ? 0 : '14px 14px 0 0',
-        }}>
-          <div style={{ fontWeight: 'var(--g3)', fontSize: isMobile ? 'var(--t3)' : 'var(--t2)', fontFamily: 'var(--font)', color: 'var(--text)' }}>
-            {initialResa ? 'Modifier la réservation' : 'Nouvelle réservation'}
-          </div>
-          <button type="button" onClick={onClose} aria-label="Fermer" className="ui-fermer"
-            style={{
-              background: 'none', border: 'none', fontSize: isMobile ? 'var(--t6)' : 'var(--t4)', cursor: 'pointer',
-              color: 'var(--text2)', padding: 4, lineHeight: 1,
-              minWidth: isMobile ? 44 : undefined, minHeight: isMobile ? 44 : undefined,
-            }}>
-            ×
-          </button>
+    <div className="resa-plein" data-cadre="">
+      <div style={{ ...fen.entete, paddingTop: 'max(12px, env(safe-area-inset-top))' }}>
+        <div style={{ minWidth: 0 }}>
+          <div style={fen.titre}>{titre}</div>
+          {enLigne && <div style={fen.sousTitre}>Réservée en ligne par le client</div>}
         </div>
+        <button type="button" onClick={onClose} aria-label="Fermer" className="ui-fermer" style={{ ...fen.fermer, marginTop: -4 }}>×</button>
+      </div>
 
-        {/* ── Corps scrollable ── */}
-        <div style={{
-          flex: 1, overflowY: 'auto', overscrollBehavior: 'contain',
-          padding: isMobile ? '14px 16px 20px' : '18px 20px',
-          display: 'flex', flexDirection: 'column', gap: isMobile ? 18 : 16,
-        }}>
+      <div className="resa-plein-corps">
+        {quand}
+        {contact}
+        {/* Les allergies avant les détails : c'est la question qu'on pose au
+            bout du fil. */}
+        {savoir}
+        <button type="button" className="resa-plus" aria-expanded={detailsOuverts} onClick={() => setDetailsOuverts((o) => !o)}>
+          <span>
+            <strong>Plus de détails</strong>
+            <small>{detailsRenseignes.length ? `Renseigné : ${detailsRenseignes.join(', ')}` : 'E-mail, notes, groupe, passeport gourmand'}</small>
+          </span>
+          <ChevronDown size={20} strokeWidth={1.75} aria-hidden="true" />
+        </button>
+        {detailsOuverts && <>{precisions}{email}{notes}</>}
+      </div>
 
-          {/* Date. Téléphone : les deux prochaines semaines d'un toucher, le
-              calendrier pour le reste de l'année. Ordinateur : deux raccourcis
-              et le sélectionneur natif. La date choisie est rappelée en toutes
-              lettres - « 2026-08-23 » ne dit pas si c'est un samedi, et c'est
-              ce que demande la personne au bout du fil. */}
-          <div>
-            <label style={lbl}>Date</label>
-            {isMobile ? (
-              <BandeJours
-                date={form.date}
-                aujourdhui={aujourdhui}
-                passeAutorise={Boolean(initialResa)}
-                onChange={changeDate}
-              />
-            ) : (
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 8 }}>
-              {RACCOURCIS.map((r) => {
-                const actif = form.date === r.id;
-                return (
-                  <button key={r.id} type="button" onClick={() => changeDate(r.id)}
-                    style={{
-                      padding: '9px 14px', borderRadius: 'var(--r)', cursor: 'pointer', minHeight: 44,
-                      fontSize: 'var(--t2)', fontFamily: 'var(--font)', fontWeight: 'var(--g2)',
-                      borderWidth: 1, borderStyle: 'solid',
-                      borderColor: actif ? 'var(--onglet)' : 'var(--btn-bord)',
-                      background:  actif ? 'var(--selection)' : 'var(--btn-fond)',
-                      color:       actif ? 'var(--text)' : 'var(--btn-texte)',
-                    }}>
-                    {r.label}
-                  </button>
-                );
-              })}
-              <input
-                type="date" value={form.date}
-                onChange={(e) => e.target.value && changeDate(e.target.value)}
-                aria-label="Autre date"
-                style={{ ...inp, width: 'auto', flex: '1 1 200px', minHeight: 44 }}
-              />
-            </div>
-            )}
-            <div style={{ fontSize: 'var(--t1)', color: 'var(--text2)', fontWeight: 'var(--g2)', marginTop: isMobile ? 6 : 0 }}>
-              {formatDateLongue(form.date)}{anneeAutre}
-            </div>
-          </div>
-
-          <div>
-            <div>
-              <label style={lbl}>Service</label>
-              <div style={{ display: 'flex', borderRadius: 'var(--r)', border: '1px solid var(--border)', overflow: 'hidden' }}>
-                {['midi', 'soir', 'brunch'].map((s) => (
-                  <button key={s} type="button" onClick={() => changeService(s)}
-                    style={{
-                      flex: 1, padding: '9px 2px', border: 'none', cursor: 'pointer',
-                      fontSize: isMobile ? 'var(--t2)' : 'var(--t1)', fontWeight: 'var(--g3)', fontFamily: 'var(--font)', transition: 'all 0.15s',
-                      background: form.service === s ? 'var(--selection)' : 'var(--bg)',
-                      color:      form.service === s ? 'var(--text)' : 'var(--text2)',
-                      boxShadow:  form.service === s ? 'inset 0 -2px 0 var(--onglet)' : 'none',
-                    }}>
-                    {s.charAt(0).toUpperCase() + s.slice(1)}
-                  </button>
-                ))}
-              </div>
-            </div>
-          </div>
-
-          {/* Ordinateur : le canal sous le service. Téléphone : dans « Plus de
-              détails », la saisie rapide d'une réservation ne s'allonge pas
-              (un passage se compte d'abord par « + Passage » du mode service). */}
-          {!isMobile && blocCanal}
-
-          {/* Heure */}
-          <div>
-            <label style={lbl}>Heure d'arrivée</label>
-            {!form.heureCustom ? (
-              // Téléphone : grille de 4 colonnes en grandes cases, « Autre
-              // heure » termine la dernière rangée.
-              <div style={isMobile
-                ? { display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 6 }
-                : { display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-                {suggestions.map((h) => (
-                  <button key={h} type="button" aria-pressed={form.heure === h} onClick={() => set('heure', h)}
-                    style={isMobile ? caseStyle(form.heure === h, { fontFamily: 'var(--font-num)' }) : {
-                      padding: '8px 14px', borderRadius: 'var(--r)', cursor: 'pointer',
-                      fontSize: 'var(--t2)', fontFamily: 'var(--font)', fontWeight: 'var(--g2)', transition: 'all 0.15s',
-                      border: '1px solid transparent',
-                      background:  form.heure === h ? 'var(--selection)' : 'var(--bg)',
-                      color:       'var(--text)',
-                      boxShadow:   form.heure === h ? 'inset 0 0 0 1px var(--onglet)' : 'none',
-                    }}>
-                    {h}
-                  </button>
-                ))}
-                <button type="button" onClick={() => setForm((p) => ({ ...p, heureCustom: true, heureCustomAuto: false }))}
-                  style={isMobile
-                    ? caseStyle(false, { gridColumn: `span ${4 - (suggestions.length % 4)}`, borderStyle: 'dashed', color: 'var(--text2)', fontSize: 'var(--t2)' })
-                    : { padding: '8px 14px', borderRadius: 'var(--r)', border: '1px dashed var(--border)', background: 'var(--bg)', color: 'var(--text2)', cursor: 'pointer', fontSize: 'var(--t1)', fontFamily: 'var(--font)' }}>
-                  Autre heure
-                </button>
-              </div>
-            ) : (
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                <input type="time" value={form.heure} onChange={(e) => set('heure', e.target.value)} style={{ ...inp, width: 'auto' }} />
-                <button type="button"
-                  onClick={() => setForm((p) => ({ ...p, heureCustom: false, heure: suggestions[0] }))}
-                  style={{ fontSize: 'var(--t1)', color: 'var(--text2)', background: 'none', border: 'none', cursor: 'pointer', fontFamily: 'var(--font)' }}>
-                  Retour aux suggestions
-                </button>
-              </div>
-            )}
-          </div>
-
-          {/* Nb couverts */}
-          <div>
-            <label style={lbl}>Nombre de couverts</label>
-            {isMobile ? (
-              <GrilleCouverts value={form.couverts} onChange={(v) => set('couverts', v)} />
-            ) : (
-            <div style={{ display: 'flex', alignItems: 'center', width: 'fit-content', border: '1px solid var(--border)', borderRadius: 'var(--r)', overflow: 'hidden' }}>
-              <button type="button" aria-label="Diminuer"
-                onClick={() => set('couverts', Math.max(1, (Number(form.couverts) || 0) - 1))}
-                style={{ width: 44, height: 44, fontSize: 'var(--t4)', fontWeight: 'var(--g3)', background: 'var(--bg)', border: 'none', cursor: 'pointer', color: 'var(--text)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                −
-              </button>
-              {/* Saisie au clavier : une tablée de 18 se tape, elle ne se
-                  clique pas seize fois. Chiffres seulement ; le champ peut
-                  rester vide le temps de la frappe, la validation le refuse
-                  ensuite. Tout est sélectionné au toucher pour remplacer d'un
-                  coup. 17 px : en dessous, iOS zoome sur le champ. */}
-              <input
-                type="text"
-                inputMode="numeric"
-                pattern="[0-9]*"
-                aria-label="Nombre de couverts"
-                value={form.couverts}
-                onFocus={(e) => e.target.select()}
-                onChange={(e) => {
-                  const chiffres = e.target.value.replace(/\D/g, '').slice(0, 2);
-                  set('couverts', chiffres === '' ? '' : Number(chiffres));
-                }}
-                onBlur={() => { if (form.couverts === '' || form.couverts < 1) set('couverts', 1); }}
-                style={{
-                  width: 52, height: 44, textAlign: 'center', fontWeight: 'var(--g3)', fontSize: 'var(--t3)',
-                  color: 'var(--text)', fontFamily: 'var(--font-num)',
-                  background: 'transparent', border: 'none', padding: 0, minWidth: 0,
-                }}
-              />
-              <button type="button" aria-label="Augmenter"
-                onClick={() => set('couverts', Math.min(50, (Number(form.couverts) || 0) + 1))}
-                style={{ width: 44, height: 44, fontSize: 'var(--t4)', fontWeight: 'var(--g3)', background: 'var(--bg)', border: 'none', cursor: 'pointer', color: 'var(--text)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                +
-              </button>
-            </div>
-            )}
-          </div>
-
-          {/* Nom. Pas de focus d'office au téléphone : le clavier cacherait le
-              jour et l'heure, qui se choisissent d'abord. « Suivant » du
-              clavier passe au téléphone. */}
-          <div>
-            <label style={lbl}>Nom *</label>
-            <input
-              ref={nomRef}
-              autoFocus={!isMobile}
-              type="text"
-              placeholder="Dupont, Famille Martin…"
-              value={form.nom}
-              autoComplete="off"
-              autoCapitalize="words"
-              autoCorrect="off"
-              spellCheck={false}
-              enterKeyHint="next"
-              onFocus={() => setChampActif('nom')}
-              onBlur={() => quitterChamp('nom')}
-              onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); telRef.current?.focus(); } }}
-              onChange={(e) => saisirContact('nom', e.target.value)}
-              style={inp}
-            />
-            {champActif === 'nom' && <SuggestionsClients fiches={clientsProposes} onChoisir={choisirClient} />}
-          </div>
-
-          {/* Téléphone */}
-          <div>
-            <label style={lbl}>
-              Téléphone{' '}
-              <span style={{ fontWeight: 'var(--g1)', color: 'var(--text3)' }}>(optionnel)</span>
-            </label>
-            <input ref={telRef} type="tel" inputMode="tel" placeholder="+41 79 123 45 67" value={form.telephone}
-              autoComplete="off" enterKeyHint="done"
-              onFocus={() => setChampActif('telephone')}
-              onBlur={() => quitterChamp('telephone')}
-              onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }}
-              onChange={(e) => saisirContact('telephone', e.target.value)} style={inp} />
-            {champActif === 'telephone' && <SuggestionsClients fiches={clientsProposes} onChoisir={choisirClient} />}
-          </div>
-
-          {/* Fiche reprise : ce qu'elle sait des allergies se lit avant de
-              poser les tags. */}
-          {clientChoisi && (
-            <div style={{ fontSize: 'var(--t1)', color: 'var(--text2)', lineHeight: 1.5, marginTop: -6 }}>
-              <div>Fiche client : {detailsClient(clientChoisi)}</div>
-              {clientChoisi.allergies && (
-                <div style={{ color: 'var(--danger-text)', fontWeight: 'var(--g2)' }}>
-                  Allergies notées sur la fiche : {clientChoisi.allergies}
-                </div>
-              )}
-              {clientChoisi.preferences && <div>Préférences : {clientChoisi.preferences}</div>}
-            </div>
-          )}
-
-          {isMobile ? (
-            <>
-              {/* Allergies et régimes avant les détails : c'est la question
-                  qu'on pose au bout du fil. */}
-              <div>
-                <label style={lbl}>Allergies, régimes, occasions</label>
-                <ReservationTagSelector compact value={form.tags} onChange={(v) => set('tags', v)} />
-              </div>
-
-              <button
-                type="button"
-                aria-expanded={detailsOuverts}
-                onClick={() => setDetailsOuverts((o) => !o)}
-                style={{
-                  display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10,
-                  width: '100%', minHeight: 52, padding: '10px 0', textAlign: 'left', cursor: 'pointer',
-                  background: 'none', borderWidth: '1px 0 0', borderStyle: 'solid', borderColor: 'var(--btn-bord)',
-                  fontFamily: 'var(--font)', color: 'var(--btn-texte)',
-                }}>
-                <span style={{ minWidth: 0 }}>
-                  <span style={{ display: 'block', fontSize: 'var(--t2)', fontWeight: 'var(--g3)' }}>Plus de détails</span>
-                  <span style={{ display: 'block', fontSize: 'var(--t1)', marginTop: 2, color: detailsRenseignes.length ? 'var(--lien)' : 'var(--text3)' }}>
-                    {detailsRenseignes.length
-                      ? `Renseigné : ${detailsRenseignes.join(', ')}`
-                      : 'E-mail, notes, canal, groupe, passeport gourmand'}
-                  </span>
-                </span>
-                <span aria-hidden="true" style={{
-                  fontSize: 'var(--t3)', color: 'var(--text2)', flexShrink: 0,
-                  transform: detailsOuverts ? 'rotate(180deg)' : 'none', transition: 'transform 0.15s',
-                }}>
-                  ▾
-                </span>
-              </button>
-
-              {detailsOuverts && (
-                <>
-                  {blocCanal}
-                  {blocEmail}
-                  {/* Groupe et passeport en boutons à bascule côte à côte.
-                      L'interrupteur de l'ordinateur, étiré à 44 px de haut par
-                      la règle tactile globale, ne se lisait plus. */}
-                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-                    <button
-                      type="button"
-                      aria-pressed={form.groupe}
-                      onClick={() => set('groupe', !form.groupe)}
-                      style={{
-                        minHeight: 44, padding: '8px 16px', borderRadius: 'var(--r)',
-                        borderWidth: 2, borderStyle: 'solid',
-                        borderColor: form.groupe ? 'var(--onglet)' : 'var(--btn-bord)',
-                        background: form.groupe ? 'var(--selection)' : 'var(--btn-fond)',
-                        color: form.groupe ? 'var(--text)' : 'var(--btn-texte)',
-                        fontSize: 'var(--t2)', fontWeight: 'var(--g2)', fontFamily: 'var(--font)', cursor: 'pointer',
-                      }}>
-                      Groupe
-                    </button>
-                    {boutonPasseport}
-                  </div>
-                  {blocNotes}
-                </>
-              )}
-            </>
-          ) : (
-            <>
-              {blocEmail}
-
-              {/* Groupe toggle */}
-              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                <button type="button" aria-label="Groupe" onClick={() => set('groupe', !form.groupe)}
-                  style={{
-                    width: 40, height: 22, borderRadius: 'var(--r)', border: 'none', cursor: 'pointer',
-                    transition: 'background 0.2s', flexShrink: 0, position: 'relative',
-                    background: form.groupe ? 'var(--accent)' : 'var(--border)',
-                  }}>
-                  <span style={{
-                    position: 'absolute', top: 2, left: form.groupe ? 20 : 2, width: 18, height: 18,
-                    borderRadius: '50%', background: '#fff', transition: 'left 0.2s',
-                    boxShadow: '0 1px 3px rgba(0,0,0,0.2)',
-                  }} />
-                </button>
-                <span style={{ fontSize: 'var(--t2)', color: 'var(--text)', fontFamily: 'var(--font)' }}>Groupe</span>
-              </div>
-
-              {boutonPasseport}
-
-              {/* Tags */}
-              <div>
-                <label style={lbl}>
-                  Tags{' '}
-                  <span style={{ fontWeight: 'var(--g1)', color: 'var(--text3)' }}>(allergènes, régimes, occasions)</span>
-                </label>
-                <ReservationTagSelector value={form.tags} onChange={(v) => set('tags', v)} />
-              </div>
-
-              {blocNotes}
-            </>
-          )}
-        </div>
-
-        {/* ── Footer fixe. Téléphone : le rappel de la saisie au-dessus de deux
-               grands boutons ; × ferme (il reste actif pendant l'écriture). ── */}
-        {isMobile ? (
-          <div style={{
-            padding: '10px 16px', paddingBottom: 'max(12px, env(safe-area-inset-bottom))',
-            borderTop: '1px solid var(--border)', background: 'var(--surface)',
-          }}>
-            <div style={{ fontSize: 'var(--t1)', color: 'var(--text2)', fontWeight: 'var(--g2)', marginBottom: 8 }}>
-              {resume}
-            </div>
-            <div style={{ display: 'flex', gap: 8 }}>
-              {initialResa ? (
-                <button type="button" onClick={onClose}
-                  style={{ flex: 1, minHeight: 48, borderRadius: 'var(--r)', borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--btn-bord)', background: 'var(--btn-fond)', color: 'var(--btn-texte)', cursor: 'pointer', fontFamily: 'var(--font)', fontSize: 'var(--t2)', fontWeight: 'var(--g2)' }}>
-                  {loading ? 'Fermer' : 'Annuler'}
-                </button>
-              ) : (
-                <button type="button" disabled={loading} onClick={() => submit(true)}
-                  style={{ flex: 1, minHeight: 48, borderRadius: 'var(--r)', borderWidth: 0, background: 'var(--surface2)', color: 'var(--lien)', cursor: loading ? 'not-allowed' : 'pointer', fontFamily: 'var(--font)', fontSize: 'var(--t2)', fontWeight: 'var(--g3)', opacity: loading ? 0.5 : 1, padding: '0 8px' }}>
-                  Saisir une autre
-                </button>
-              )}
-              <button type="button" disabled={loading} onClick={() => submit(false)}
-                style={{ flex: 1.2, minHeight: 48, borderRadius: 'var(--r)', borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--accent)', background: 'var(--accent)', color: 'var(--on-accent)', cursor: loading ? 'not-allowed' : 'pointer', fontFamily: 'var(--font)', fontSize: 'var(--t2)', fontWeight: 'var(--g3)', opacity: loading ? 0.7 : 1 }}>
-                {loading ? 'Enregistrement…' : 'Enregistrer'}
-              </button>
-            </div>
-          </div>
-        ) : (
-        <div style={{
-          padding: '12px 20px', borderTop: '1px solid var(--border)', background: 'var(--surface)',
-          display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap',
-        }}>
-          {!initialResa && (
-            <button type="button" disabled={loading} onClick={() => submit(true)}
-              style={{ background: 'none', border: 'none', cursor: loading ? 'not-allowed' : 'pointer', fontSize: 'var(--t1)', color: 'var(--lien)', fontFamily: 'var(--font)', fontWeight: 'var(--g2)', padding: 0, opacity: loading ? 0.5 : 1 }}>
-              Saisir une autre
-            </button>
-          )}
-          <div style={{ display: 'flex', gap: 8 }}>
-            {/* Jamais désactivé, même pendant l'enregistrement (voir ouvertRef).
-                L'écriture partie ne s'arrête pas : le bouton dit alors
-                « Fermer », « Annuler » ferait croire la résa abandonnée. */}
-            <button type="button" onClick={onClose}
-              style={{ padding: '10px 18px', borderRadius: 'var(--r)', borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--btn-bord)', background: 'var(--btn-fond)', color: 'var(--btn-texte)', cursor: 'pointer', fontFamily: 'var(--font)', fontSize: 'var(--t2)', fontWeight: 'var(--g2)' }}>
-              {loading ? 'Fermer' : 'Annuler'}
-            </button>
-            <button type="button" disabled={loading} onClick={() => submit(false)}
-              style={{ padding: '10px 20px', borderRadius: 'var(--r)', border: '1px solid var(--accent)', background: 'var(--accent)', color: 'var(--on-accent)', cursor: loading ? 'not-allowed' : 'pointer', fontFamily: 'var(--font)', fontSize: 'var(--t2)', fontWeight: 'var(--g3)', opacity: loading ? 0.7 : 1 }}>
-              {loading ? 'Enregistrement…' : 'Enregistrer'}
-            </button>
-          </div>
-        </div>
-        )}
+      {/* Le rappel de la saisie au-dessus des deux gestes ; × ferme (il reste
+          actif pendant l'écriture). */}
+      <div className="resa-plein-pied">
+        <div className="resa-resume">{resume}</div>
+        <div>{gestes}</div>
       </div>
     </div>
   );

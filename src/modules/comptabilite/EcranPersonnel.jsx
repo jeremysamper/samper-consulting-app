@@ -1,11 +1,12 @@
 import React from 'react';
 import EcranTache from '../../components/parcours/EcranTache.jsx';
-import { BoutonActions } from '../../components/ui/Fenetres.jsx';
+import { BoutonActions, st as fs } from '../../components/ui/Fenetres.jsx';
+import { Precisions, Rangee } from '../../components/ui/index.jsx';
 import { userDisplayName } from '../../utils/userDisplay.js';
 import EtatAbsent from './EtatAbsent.jsx';
 import FenetreSalaire from './FenetreSalaire.jsx';
 import { ajouterJours } from './periodesCompta.js';
-import { Chf, pluriel, st as ui } from './comptaUi.jsx';
+import { Chf, pluriel } from './comptaUi.jsx';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Personnel (consultant et patron) : le coût estimé de chaque personne sur la
@@ -69,62 +70,54 @@ export default function EcranPersonnel({ etabId, libelle, periode, aujourdhui, p
 
   return (
     <EcranTache titre="Personnel" etat={etatEcran} onRetour={onRetour}>
-      <div style={ui.page}>
-        {etat === 'absente' ? <EtatAbsent />
-          : etat === 'loading' ? <p style={ui.remarque}>Chargement…</p>
-            : etat === 'error' || !personnel ? <p style={{ ...ui.remarque, color: 'var(--danger-text)' }}>Lecture du personnel impossible pour l'instant. Nouvel essai en cours.</p>
-              : (
-                <>
-                  {!lignes.length && <p style={ui.remarque}>Aucune personne avec un contrat, un salaire ou un horaire sur la période.</p>}
-                  <div data-personnel="">
-                    {lignes.map((l) => {
-                      const salaire = l.salaire || dernierSalaire(l.userId);
-                      const items = !salaire
-                        ? [{ titre: 'Saisir le salaire', detail: 'Salaire mensuel ou horaire, brut.', onClick: () => ouvrir('nouveau', l) }]
-                        : [
-                          { titre: 'Modifier le salaire', detail: 'Montant, 13e salaire, dates.', onClick: () => ouvrir('modifier', { ...l, salaire }) },
-                          salaire.fin
-                            ? { titre: 'Saisir un nouveau salaire', detail: 'Après la fin du salaire précédent.', onClick: () => ouvrir('nouveau', { ...l, salaire }) }
-                            : { titre: 'Nouveau salaire dès une date', detail: 'L\'ancien reste pour les mois passés.', onClick: () => ouvrir('changer', { ...l, salaire }) },
-                        ];
-                      const total = l.heures + l.heuresPrevues;
-                      return (
-                        <div key={l.userId} style={ui.ligne} data-personne={l.userId}>
-                          <span style={ui.ligneGauche}>
-                            <span style={ui.ligneTitre} data-no-translate>{l.nom}</span>
-                            <span style={ui.ligneDetail}>
-                              <Source l={l} coutMoyen={personnel.coutMoyen} />, <Heures h={total} />
-                              {l.heuresPrevues > 0 && <>, <span>dont</span> <Heures h={l.heuresPrevues} /> <span>prévues non pointées</span></>}
-                              {l.heuresNonChiffrees > 0 && <>, <Heures h={l.heuresNonChiffrees} /> <span>non chiffrées</span></>}
-                              {l.apresMinuit > 0 && <>, <span>{l.apresMinuit}</span> <span>{pluriel(l.apresMinuit, 'horaire après minuit non compté', 'horaires après minuit non comptés')}</span></>}
-                            </span>
-                          </span>
-                          <span style={st.droite}>
-                            <span style={ui.num}>{l.cout == null ? <span style={{ color: 'var(--text2)' }}>non chiffré</span> : <Chf v={l.cout} />}</span>
-                            <BoutonActions
-                              id={`compta-salaire-${l.userId}`}
-                              label="Gérer"
-                              style={st.gerer}
-                              titre={l.nom}
-                              sections={[{ items }]}
-                            />
-                          </span>
-                        </div>
-                      );
-                    })}
-                  </div>
-                  {personnel.heuresNonChiffrees > 0 && (
-                    <p style={{ ...ui.texte, color: 'var(--warning-text)', margin: 0 }} data-non-chiffrees="">
-                      <span>Sans salaire ni coût moyen :</span> <Heures h={personnel.heuresNonChiffrees} /> <span>non chiffrées</span>
-                    </p>
-                  )}
-                  <p style={{ ...ui.remarque, margin: 0 }}>
-                    Heures pointées, comme le relevé du Planning ; un horaire passé non pointé compte ses heures prévues. Charges sociales et coût horaire moyen : dans les Réglages.
+      {etat === 'absente' ? <EtatAbsent />
+        : etat === 'loading' ? <p className="phrase">Chargement…</p>
+          : etat === 'error' || !personnel ? <p className="phrase" data-ton="danger">Lecture du personnel impossible pour l'instant. Nouvel essai en cours.</p>
+            : (
+              <div className="pile">
+                {!lignes.length && <p className="phrase">Aucun contrat, salaire ni horaire sur cette période.</p>}
+                {personnel.heuresNonChiffrees > 0 && (
+                  <p className="phrase" data-ton="warning" data-non-chiffrees="">
+                    <span>Sans salaire ni coût moyen :</span> <Heures h={personnel.heuresNonChiffrees} /> <span>non chiffrées</span>
                   </p>
-                </>
-              )}
-        <p style={st.pied} data-pied-personnel="">{PIED}</p>
-      </div>
+                )}
+                <div className="bandes" data-personnel="">
+                  {lignes.map((l) => {
+                    const salaire = l.salaire || dernierSalaire(l.userId);
+                    const items = !salaire
+                      ? [{ titre: 'Saisir le salaire', detail: 'Salaire mensuel ou horaire, brut.', onClick: () => ouvrir('nouveau', l) }]
+                      : [
+                        { titre: 'Modifier le salaire', detail: 'Montant, 13e salaire, dates.', onClick: () => ouvrir('modifier', { ...l, salaire }) },
+                        salaire.fin
+                          ? { titre: 'Saisir un nouveau salaire', detail: 'Après la fin du salaire précédent.', onClick: () => ouvrir('nouveau', { ...l, salaire }) }
+                          : { titre: 'Nouveau salaire dès une date', detail: 'L\'ancien reste pour les mois passés.', onClick: () => ouvrir('changer', { ...l, salaire }) },
+                      ];
+                    const total = l.heures + l.heuresPrevues;
+                    return (
+                      <Rangee
+                        key={l.userId} brut titre={l.nom} data-personne={l.userId}
+                        detail={(
+                          <>
+                            <Source l={l} coutMoyen={personnel.coutMoyen} />, <Heures h={total} />
+                            {l.heuresPrevues > 0 && <>, <span>dont</span> <Heures h={l.heuresPrevues} /> <span>prévues non pointées</span></>}
+                            {l.heuresNonChiffrees > 0 && <>, <Heures h={l.heuresNonChiffrees} /> <span>non chiffrées</span></>}
+                            {l.apresMinuit > 0 && <>, <span>{l.apresMinuit}</span> <span>{pluriel(l.apresMinuit, 'horaire après minuit non compté', 'horaires après minuit non comptés')}</span></>}
+                          </>
+                        )}
+                        droite={l.cout == null ? <span style={{ color: 'var(--text2)' }}>non chiffré</span> : <Chf v={l.cout} />}
+                        geste={(
+                          <BoutonActions id={`compta-salaire-${l.userId}`} label="Gérer" style={fs.secondaire} brut titre={l.nom} sections={[{ items }]} />
+                        )}
+                      />
+                    );
+                  })}
+                </div>
+                <Precisions data-pied-personnel="">
+                  <p>Heures pointées. Sans pointage, les heures prévues sont comptées. Charges sociales et coût horaire moyen se règlent dans les Réglages.</p>
+                  <p>{PIED}</p>
+                </Precisions>
+              </div>
+            )}
 
       {fenetre && (
         <FenetreSalaire
@@ -140,12 +133,3 @@ export default function EcranPersonnel({ etabId, libelle, periode, aujourdhui, p
     </EcranTache>
   );
 }
-
-const st = {
-  droite: { display: 'flex', alignItems: 'center', gap: 10, marginLeft: 'auto', flexShrink: 0 },
-  gerer: {
-    minHeight: 44, padding: '8px 14px', borderRadius: 'var(--r-sm)', border: '1px solid var(--border)', flexShrink: 0,
-    background: 'var(--surface)', color: 'var(--text)', fontFamily: 'var(--font)', fontSize: 'var(--t2)', fontWeight: 'var(--g2)', cursor: 'pointer',
-  },
-  pied: { margin: '4px 0 0', fontSize: 'var(--t1)', color: 'var(--text3)', lineHeight: 1.5, maxWidth: 640 },
-};

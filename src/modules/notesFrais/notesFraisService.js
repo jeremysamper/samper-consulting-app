@@ -44,7 +44,7 @@ export function messageNote(error, repli = "L'enregistrement n'a pas abouti. Ré
   if (!error) return null;
   console.error('[notesFrais]', error);
   const code = String(error.code || '');
-  if (RELATION_ABSENTE.has(code)) return "Les notes de frais ne sont pas encore installées sur la base de données.";
+  if (RELATION_ABSENTE.has(code)) return "Notes de frais indisponibles pour le moment.";
   if (code === '42501' || error.refus) return "Vous n'avez pas le droit de faire ce geste sur cette note.";
   if (code === '23514') return 'Le montant doit être plus grand que zéro.';
   if (error.photo) return error.photo;
@@ -150,13 +150,13 @@ async function envoyerPhoto(etabId, fichier) {
     prepare = await preparerFichier(fichier);
   } catch (e) {
     console.error('[notesFrais] préparation de la photo', e);
-    return { chemin: null, error: { photo: "La photo n'a pas pu être lue. Reprenez-la ou choisissez-en une autre." } };
+    return { chemin: null, error: { photo: "Photo non lue. Reprenez-la ou choisissez-en une autre." } };
   }
   const chemin = `${etabId}/${nouvelId()}.${prepare.ext}`;
   const { error } = await supabase.storage.from(BUCKET).upload(chemin, prepare.corps, { contentType: prepare.type, upsert: false });
   if (error) {
     console.error('[notesFrais] envoi de la photo', error);
-    return { chemin: null, error: { photo: "La photo n'a pas pu être envoyée. Vérifiez le réseau et réessayez." } };
+    return { chemin: null, error: { photo: "Photo non envoyée. Vérifiez le réseau, puis réessayez." } };
   }
   return { chemin, error: null };
 }

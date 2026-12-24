@@ -74,7 +74,7 @@ test('libellés chiffrés, les mêmes dans toutes les langues', () => {
   const [j] = tranchesDe('2026-11-11', '2026-11-11', 'jour');
   assert.equal(libelleTranche(j), '11.11.2026');
   assert.equal(libelleTranche(j, { court: true }), '11.11');
-  assert.equal(bornesTranche(tranchesDe('2026-11-11', '2026-11-24', 'semaine')[1]), '16.11.2026 → 22.11.2026');
+  assert.equal(bornesTranche(tranchesDe('2026-11-11', '2026-11-24', 'semaine')[1]), '16.11.2026 - 22.11.2026');
   assert.equal(trancheEntiere('2026-11-01', '2026-11-30').pas, 'periode');
 });
 

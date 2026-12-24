@@ -3,7 +3,7 @@ import { Btn } from '../../components/ui/index.jsx';
 import { notify } from '../../components/toast/index.js';
 import { supabase } from '../../services/supabase.js';
 import { Ligne, ui } from '../compte/sections/reglagesUi.jsx';
-import { CaseReglage, EtatModule } from '../compte/sections/reglagesModulesUi.jsx';
+import { EtatModule } from '../compte/sections/reglagesModulesUi.jsx';
 import { CATEGORIES_CHARGES } from '../comptabilite/chargesFixes.js';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -70,11 +70,17 @@ export default function SectionCategoriesCharges({ user, etablissement, signaler
 
   return (
     <div style={ui.liste} data-section-reglages="achats_categories">
-      <Ligne colonne derniere titre="Catégories de charges" aide="Les catégories proposées pour une charge fixe, et leur nom dans la maison. Une charge déjà saisie garde sa catégorie.">
+      <Ligne colonne titre="Catégories de charges" aide="Cochez les catégories proposées et renommez-les. Une charge déjà saisie garde la sienne.">
         <div style={st.liste}>
           {lignes.map((l) => (
             <div key={l.id} style={st.ligne}>
-              <CaseReglage libelle="Proposée" coche={l.actif} desactive={enCours || l.id === 'autre'} onChange={(v) => maj(l.id, 'actif', v)} />
+              <label style={st.case}>
+                <input
+                  type="checkbox" checked={l.actif} disabled={enCours || l.id === 'autre'}
+                  aria-label={`Proposer ${CATEGORIES_CHARGES.find((c) => c.id === l.id)?.label}`}
+                  onChange={(e) => maj(l.id, 'actif', e.target.checked)} style={st.coche}
+                />
+              </label>
               <input
                 type="text" value={l.label} maxLength={60} disabled={enCours}
                 aria-label={CATEGORIES_CHARGES.find((c) => c.id === l.id)?.label}
@@ -97,8 +103,10 @@ export default function SectionCategoriesCharges({ user, etablissement, signaler
 }
 
 const st = {
-  liste: { display: 'flex', flexDirection: 'column', gap: 4 },
-  ligne: { display: 'flex', alignItems: 'center', gap: 4, minWidth: 0 },
+  liste: { display: 'flex', flexDirection: 'column', gap: 8 },
+  ligne: { display: 'flex', alignItems: 'center', minWidth: 0 },
+  case: { display: 'inline-flex', alignItems: 'center', flex: 'none', width: 40, minHeight: 44, cursor: 'pointer' },
+  coche: { width: 20, height: 20, margin: 0, accentColor: 'var(--accent)', cursor: 'inherit' },
   champ: {
     flex: '1 1 220px', maxWidth: 360, minWidth: 0, minHeight: 44, boxSizing: 'border-box', padding: '0 12px',
     borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--champ-bord)', borderRadius: 'var(--r)',

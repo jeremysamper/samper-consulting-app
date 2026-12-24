@@ -3,7 +3,6 @@ import { ChoixFiltre } from '../../components/ui/index.jsx';
 import { EnSection } from '../../components/ui/Fenetres.jsx';
 import { notify } from '../../components/toast/index.js';
 import { Ligne, ui } from '../compte/sections/reglagesUi.jsx';
-import { CaseReglage } from '../compte/sections/reglagesModulesUi.jsx';
 import FenetreReglages from './FenetreReglages.jsx';
 import { CARTES_ACCUEIL, REGLAGES_DEFAUT, enregistrerAffichageCompta, useTableCompta } from './comptaService.js';
 
@@ -45,7 +44,7 @@ function ExerciceEtAccueil({ etabId, userId, reglages, onEnregistre }) {
   };
   return (
     <div style={{ ...ui.liste, marginTop: 24 }} data-compta-exercice="">
-      <Ligne titre="Début de l'exercice" aide="La période « Année » suit l'exercice de la maison, du 1er de ce mois au dernier jour du mois qui le précède.">
+      <Ligne titre="Début de l'exercice" aide="Premier mois de la période « Année ».">
         <ChoixFiltre
           libelle="Début de l'exercice"
           valeur={String(reglages.exerciceDebutMois || 1)}
@@ -53,10 +52,13 @@ function ExerciceEtAccueil({ etabId, userId, reglages, onEnregistre }) {
           onChange={(v) => ecrire({ exerciceDebutMois: Number(v) })}
         />
       </Ligne>
-      <Ligne colonne derniere titre="Cartes de l'accueil" aide="Les grands chiffres en tête de la Comptabilité. Les tuiles et les écrans restent tous ouverts.">
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0 16px' }}>
+      <Ligne colonne titre="Cartes de l'accueil" aide="Chiffres affichés en haut de la Comptabilité.">
+        <div className="cases" role="group" aria-label="Cartes de l'accueil">
           {CARTES_ACCUEIL.map((id) => (
-            <CaseReglage key={id} libelle={LIBELLES_CARTES[id]} coche={cartes.includes(id)} desactive={enCours} onChange={(c) => basculer(id, c)} />
+            <label key={id}>
+              <input type="checkbox" checked={cartes.includes(id)} disabled={enCours} onChange={(e) => basculer(id, e.target.checked)} />
+              <span>{LIBELLES_CARTES[id]}</span>
+            </label>
           ))}
         </div>
       </Ligne>

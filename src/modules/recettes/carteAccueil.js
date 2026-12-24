@@ -6,8 +6,8 @@ import { dbService } from '../../services/dbService.js';
 // le module. Préférence de la personne, par établissement (user_settings,
 // clé cartes_default:<etab>, cache hydraté à la connexion).
 //
-// Un seul endroit depuis le 18.11.2026 : le bouton « Définir par défaut » de
-// la carte affichée (Recettes.jsx). La recherche des réglages y renvoie.
+// Elle se choisit dans Réglages, Cartes & Recettes (SectionReglagesCartes.jsx) ;
+// le module la lit à l'arrivée.
 // ─────────────────────────────────────────────────────────────────────────────
 
 const cle = (etabId) => 'cartes_default:' + etabId;

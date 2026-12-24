@@ -22,12 +22,12 @@ export const familleInventaire = {
     {
       id: 'inventaire.stock', libelle: 'Valeur du stock', unite: 'chf', nature: 'stock',
       valeur: (p) => p.stock,
-      phrase: 'Somme du dernier inventaire validé de chaque périmètre, connu à la fin du pas : produits comptés fois prix unitaire.',
+      phrase: 'Dernier inventaire validé de chaque périmètre : quantités comptées fois prix unitaire.',
     },
     {
       id: 'inventaire.comptages', libelle: 'Inventaires validés', unite: 'nombre', nature: 'flux',
       valeur: (p) => (p.inventaires ? p.inventaires : null),
-      phrase: 'Nombre d\'inventaires validés datés dans le pas, tous périmètres.',
+      phrase: 'Nombre d\'inventaires validés, tous périmètres.',
     },
   ],
 };

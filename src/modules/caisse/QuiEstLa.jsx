@@ -1,13 +1,13 @@
 import React from 'react';
 import { CalendarCheck, ContactRound, Footprints } from 'lucide-react';
 import { Btn, Input } from '../../components/ui/index.jsx';
-import { useBackLayer } from '../../hooks/useBackLayer.js';
+import { Fenetre } from '../../components/ui/Fenetres.jsx';
 import { makeSearchMatcher } from '../../utils/searchText.js';
 import * as caisse from '../../services/caisseService.js';
 import { COUVERTS_MAX, COUVERTS_RAPIDES, allergiesDe, estSurTable, heureCourte } from './clients.js';
 
 // ─────────────────────────────────────────────────────────────────────────────
-// « Qui est à cette table ? » : la feuille qui s'ouvre au tap sur une table
+// « Client de la table » : la feuille qui s'ouvre au tap sur une table
 // libre (v5). Trois réponses, en gros boutons :
 //   - une réservation du jour. Celles posées sur cette table sont proposées
 //     d'emblée, en tête : table réservée ouverte en deux gestes (la table,
@@ -73,9 +73,11 @@ export function ListeReservations({ reservations, tableId, disabled, onChoisir, 
       )}
       {!reservations.length && <p style={st.vide}>{vide}</p>}
       {reservations.length > 0 && !visibles.length && <p style={st.vide}>Aucune réservation à ce nom.</p>}
-      {visibles.map((r) => (
-        <RangReservation key={r.id} resa={r} tableId={tableId} disabled={disabled} onClick={() => onChoisir(r)} />
-      ))}
+      <div className="caisse-choix">
+        {visibles.map((r) => (
+          <RangReservation key={r.id} resa={r} tableId={tableId} disabled={disabled} onClick={() => onChoisir(r)} />
+        ))}
+      </div>
     </div>
   );
 }
@@ -87,7 +89,7 @@ export function CasesCouverts({ disabled, onChoisir }) {
   const n = Math.min(COUVERTS_MAX, Number(autre) || 0);
   return (
     <div style={st.colonne}>
-      <div style={st.cases}>
+      <div className="touches">
         {COUVERTS_RAPIDES.map((c) => (
           <button
             key={c}
@@ -96,7 +98,7 @@ export function CasesCouverts({ disabled, onChoisir }) {
             data-couverts={c}
             disabled={disabled}
             onClick={() => onChoisir(c)}
-            style={{ ...st.case, opacity: disabled ? 0.6 : 1 }}
+            style={st.case}
           >
             {c}
           </button>
@@ -107,7 +109,8 @@ export function CasesCouverts({ disabled, onChoisir }) {
           disabled={disabled}
           onClick={() => setPlus(true)}
           aria-label="Plus de 8 couverts"
-          style={{ ...st.case, ...(plus ? st.caseActive : null) }}
+          aria-pressed={plus}
+          style={st.case}
         >
           +
         </button>
@@ -138,18 +141,6 @@ export default function QuiEstLa({ table, tableIds = null, etablissementId, rese
   const [rechercheClient, setRechercheClient] = React.useState('');
   const [client, setClient] = React.useState(null);
 
-  useBackLayer(true, onClose, 'caisse-qui');
-  React.useEffect(() => {
-    const echap = (e) => {
-      if (e.key !== 'Escape' || e.defaultPrevented) return;
-      if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target?.tagName || '')) return;
-      e.preventDefault();
-      onClose();
-    };
-    document.addEventListener('keydown', echap, true);
-    return () => document.removeEventListener('keydown', echap, true);
-  }, [onClose]);
-
   // Le fichier clients n'est lu que si on en a besoin.
   React.useEffect(() => {
     if (etape !== 'compte' || clients || !etablissementId) return undefined;
@@ -169,40 +160,46 @@ export default function QuiEstLa({ table, tableIds = null, etablissementId, rese
     ? (clients || []).filter((c) => match(c.nom, c.prenom, nomFiche(c))).slice(0, 30)
     : [];
 
-  const retour = <Btn variant="ghost" onClick={() => setEtape('menu')} style={st.btn44}>Retour</Btn>;
+  // Depuis un choix, « Retour » revient à la question ; depuis les couverts d'une
+  // fiche, à la recherche.
+  const retour = etape === 'menu' ? null : (
+    <Btn onClick={() => setEtape(etape === 'compteCouverts' ? 'compte' : 'menu')} style={{ marginRight: 'auto' }}>Retour</Btn>
+  );
 
   return (
-    <div className="modal-sheet-overlay" data-fenetre="" style={st.overlay} onClick={onClose}>
-      <div className="modal-sheet" role="region" aria-label="Qui est à cette table ?" data-caisse-qui={etape} style={st.feuille} onClick={(e) => e.stopPropagation()}>
-        <div style={st.enTete}>
-          <div style={{ minWidth: 0 }}>
-            <div style={st.titre}>Qui est à cette table ?</div>
-            <div style={st.sousTitre}><span>Table</span> <span data-no-translate>{table.nom}</span></div>
-          </div>
-          <Btn variant="ghost" onClick={onClose} style={st.btn44}>Fermer</Btn>
-        </div>
-
+    <Fenetre
+      id="caisse-qui"
+      titre="Client de la table"
+      sousTitre={<><span>Table</span> <span data-no-translate>{table.nom}</span></>}
+      largeur={560}
+      onClose={onClose}
+      pied={retour}
+    >
+      <div data-caisse-qui={etape}>
         {etape === 'menu' && (
           <div style={st.colonne}>
             {surTable.length > 0 && (
               <>
                 <div style={st.rangTitre}>Réservée pour cette table</div>
-                {surTable.map((r) => (
-                  <RangReservation
-                    key={r.id}
-                    resa={r}
-                    principal={surTable.length === 1}
-                    disabled={enCours}
-                    onClick={() => onChoisir({ qui: 'reservation', reservationId: r.id })}
-                  />
-                ))}
+                <div className="caisse-choix">
+                  {surTable.map((r) => (
+                    <RangReservation
+                      key={r.id}
+                      resa={r}
+                      principal={surTable.length === 1}
+                      disabled={enCours}
+                      onClick={() => onChoisir({ qui: 'reservation', reservationId: r.id })}
+                    />
+                  ))}
+                </div>
                 <div style={st.rangTitre}>Ou bien</div>
               </>
             )}
+            <div className="caisse-choix">
             <button type="button" data-cadre="" data-qui="reservation" style={st.choix} onClick={() => setEtape('reservations')}>
               <CalendarCheck size={26} strokeWidth={1.75} aria-hidden="true" style={{ flexShrink: 0 }} />
               <span style={st.choixCorps}>
-                <span style={st.choixNom}>Une réservation</span>
+                <span style={st.choixNom}>Réservation</span>
                 <span style={st.choixEtat}><span style={st.num}>{reservations.length}</span> <span>attendues aujourd'hui</span></span>
               </span>
             </button>
@@ -217,9 +214,10 @@ export default function QuiEstLa({ table, tableIds = null, etablissementId, rese
               <ContactRound size={26} strokeWidth={1.75} aria-hidden="true" style={{ flexShrink: 0 }} />
               <span style={st.choixCorps}>
                 <span style={st.choixNom}>Compte client</span>
-                <span style={st.choixEtat}>Une fiche du fichier clients</span>
+                <span style={st.choixEtat}>Fichier clients</span>
               </span>
             </button>
+            </div>
           </div>
         )}
 
@@ -232,15 +230,13 @@ export default function QuiEstLa({ table, tableIds = null, etablissementId, rese
               disabled={enCours}
               onChoisir={(r) => onChoisir({ qui: 'reservation', reservationId: r.id })}
             />
-            <div>{retour}</div>
           </div>
         )}
 
         {etape === 'passage' && (
           <div style={st.colonne}>
-            <div style={st.rangTitre}>Combien de couverts ?</div>
+            <div style={st.rangTitre}>Couverts</div>
             <CasesCouverts disabled={enCours} onChoisir={(n) => onChoisir({ qui: 'passage', couverts: n })} />
-            <div>{retour}</div>
           </div>
         )}
 
@@ -258,6 +254,7 @@ export default function QuiEstLa({ table, tableIds = null, etablissementId, rese
             {!erreurClients && !clients && <p style={st.vide}>Chargement…</p>}
             {clients && rechercheClient.trim().length < 2 && <p style={st.vide}>Tapez au moins deux lettres.</p>}
             {clients && rechercheClient.trim().length >= 2 && !trouves.length && <p style={st.vide}>Aucune fiche à ce nom.</p>}
+            <div className="caisse-choix">
             {trouves.map((c) => (
               <button
                 key={c.id}
@@ -275,79 +272,54 @@ export default function QuiEstLa({ table, tableIds = null, etablissementId, rese
                 </span>
               </button>
             ))}
-            <div>{retour}</div>
+            </div>
           </div>
         )}
 
         {etape === 'compteCouverts' && client && (
           <div style={st.colonne}>
             <div style={st.rangTitre}>
-              <span>Combien de couverts pour</span> <span data-no-translate>{nomFiche(client)}</span> <span>?</span>
+              <span>Couverts pour</span> <span data-no-translate>{nomFiche(client)}</span> <span>?</span>
             </div>
             {client.allergies && (
               <p style={st.vide}><span>Allergies :</span> <span data-no-translate>{client.allergies}</span></p>
             )}
             <CasesCouverts disabled={enCours} onChoisir={(n) => onChoisir({ qui: 'compte', clientId: client.id, couverts: n })} />
-            <div><Btn variant="ghost" onClick={() => setEtape('compte')} style={st.btn44}>Retour</Btn></div>
           </div>
         )}
       </div>
-    </div>
+    </Fenetre>
   );
 }
 
 export const st = {
-  overlay: {
-    position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.45)',
-    display: 'flex', alignItems: 'center', justifyContent: 'center',
-    zIndex: 1200, padding: 16,
-  },
-  feuille: {
-    background: 'var(--surface)',
-    borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--border)',
-    borderRadius: 'var(--r-lg)', padding: '20px 22px', width: 560, maxWidth: '100%',
-    maxHeight: '90vh', overflowY: 'auto', overflowX: 'hidden',
-    boxShadow: 'var(--sh-lg)', boxSizing: 'border-box',
-    display: 'flex', flexDirection: 'column', gap: 12,
-  },
-  enTete: { display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12 },
-  titre: { fontSize: 20, fontWeight: 500, fontFamily: 'var(--font-serif)', color: 'var(--text)', lineHeight: 1.2 },
-  sousTitre: { fontSize: 13, color: 'var(--text2)', marginTop: 2 },
   colonne: { display: 'flex', flexDirection: 'column', gap: 8, minWidth: 0 },
   ligne: { display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' },
-  rangTitre: { fontSize: 13, fontWeight: 600, color: 'var(--text2)', margin: '6px 0 0' },
-  vide: { color: 'var(--text2)', fontSize: 14, margin: 0 },
+  rangTitre: { margin: '6px 0 0', color: 'var(--text)', fontSize: 'var(--t2)', fontWeight: 'var(--g3)' },
+  vide: { margin: 0, color: 'var(--text2)', fontSize: 'var(--t2)', lineHeight: 1.45 },
   num: { fontFamily: 'var(--font-num)' },
   btn44: { minHeight: 44, flexShrink: 0 },
   // Gros boutons des trois choix.
   choix: {
-    display: 'flex', alignItems: 'center', gap: 14, minHeight: 68, width: '100%', padding: '12px 16px',
-    borderRadius: 'var(--r-lg)', background: 'var(--surface)', color: 'var(--accent)', border: 'none',
+    display: 'flex', alignItems: 'center', gap: 16, minHeight: 72, width: '100%', padding: '12px 18px',
+    color: 'var(--text)', border: 'none', borderRadius: 0,
     cursor: 'pointer', fontFamily: 'var(--font)', textAlign: 'left', boxSizing: 'border-box',
-    boxShadow: 'inset 0 0 0 1px var(--btn-bord)',
   },
   choixCorps: { display: 'flex', flexDirection: 'column', gap: 3, minWidth: 0 },
-  choixNom: { fontSize: 17, fontWeight: 500, lineHeight: 1.2 },
-  choixEtat: { fontSize: 13, color: 'var(--text2)', lineHeight: 1.3 },
+  choixNom: { fontSize: 'var(--t3)', fontWeight: 'var(--g3)', lineHeight: 1.2 },
+  choixEtat: { fontSize: 'var(--t2)', color: 'var(--text2)', lineHeight: 1.3 },
   // Une réservation en rang tappable.
   rang: {
-    display: 'flex', alignItems: 'center', gap: 14, minHeight: 60, width: '100%', padding: '10px 14px',
-    borderRadius: 'var(--r-lg)', background: 'var(--surface)', color: 'var(--text)', border: 'none',
-    cursor: 'pointer', fontFamily: 'var(--font)', fontSize: 15, textAlign: 'left', boxSizing: 'border-box',
-    boxShadow: 'inset 0 0 0 1px var(--btn-bord)',
+    display: 'flex', alignItems: 'center', gap: 14, minHeight: 60, width: '100%', padding: '10px 18px',
+    color: 'var(--text)', border: 'none', borderRadius: 0,
+    cursor: 'pointer', fontFamily: 'var(--font)', fontSize: 'var(--t2)', textAlign: 'left', boxSizing: 'border-box',
   },
-  rangPrincipal: { background: 'var(--accent)', color: 'var(--on-accent)', minHeight: 72, boxShadow: 'none' },
-  rangHeure: { fontFamily: 'var(--font-num)', fontSize: 18, fontWeight: 600, flexShrink: 0, minWidth: 52 },
+  rangPrincipal: { background: 'var(--accent)', color: 'var(--on-accent)', minHeight: 72 },
+  rangHeure: { fontFamily: 'var(--font-num)', fontSize: 'var(--t3)', fontWeight: 'var(--g2)', flexShrink: 0, minWidth: 52 },
   rangCorps: { display: 'flex', flexDirection: 'column', gap: 2, flex: 1, minWidth: 0 },
-  rangNom: { fontSize: 16, fontWeight: 600, lineHeight: 1.2, overflowWrap: 'anywhere' },
-  rangDetail: { display: 'flex', flexWrap: 'wrap', gap: '2px 10px', fontSize: 13, color: 'var(--text2)', lineHeight: 1.3 },
+  rangNom: { fontSize: 'calc(var(--t2) + 1px)', fontWeight: 'var(--g3)', lineHeight: 1.25, overflowWrap: 'anywhere' },
+  rangDetail: { display: 'flex', flexWrap: 'wrap', gap: '2px 10px', fontSize: 'var(--t2)', color: 'var(--text2)', lineHeight: 1.3 },
   detailPrincipal: { color: 'var(--on-accent)' },
   // Cases de couverts : 1 à 8, puis « + ».
-  cases: { display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 8 },
-  case: {
-    minHeight: 60, borderRadius: 'var(--r-lg)', background: 'var(--surface)', color: 'var(--text)', border: 'none',
-    cursor: 'pointer', fontFamily: 'var(--font-num)', fontSize: 22, fontWeight: 600,
-    boxShadow: 'inset 0 0 0 1px var(--btn-bord)',
-  },
-  caseActive: { background: 'var(--accent)', color: 'var(--on-accent)', boxShadow: 'none' },
+  case: { fontFamily: 'var(--font-num)' },
 };

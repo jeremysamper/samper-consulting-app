@@ -1,7 +1,7 @@
 import React from 'react';
 import { Clock, LayoutGrid } from 'lucide-react';
 import { heureParlee } from './tableauLogique.js';
-import { Duree, Mots, Parties } from './tableauBriques.jsx';
+import { Duree, Parties } from './tableauBriques.jsx';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // En-tête du jour : posé sur la page, sans carte (direction Galet).
@@ -18,7 +18,7 @@ export function EnTete({ date, salutation, prenom, pret, service, onAssistant, o
     <header className="tdb-hero" style={s.hero}>
       <div style={{ minWidth: 0 }}>
         <div style={s.ligneHaut}>
-          <p style={s.date}><Mots texte={date} /></p>
+          <p style={s.date}>{date}</p>
           {(onAssistant || onPersonnaliser) && (
             <span style={s.actions}>
               {onAssistant && (
@@ -63,7 +63,7 @@ const COMPTE_A_REBOURS_MAX = 180;
 function Couverts({ n }) {
   if (n == null) return null;
   if (!n) return <span>Aucune réservation pour l&apos;instant.</span>;
-  return <><span data-no-translate>{n}</span>{' '}<span>{n === 1 ? 'couvert réservé.' : 'couverts réservés.'}</span></>;
+  return <><span data-no-translate>{n}</span>{' '}<span>{n > 1 ? 'couverts réservés.' : 'couvert réservé.'}</span></>;
 }
 
 // La ligne d'état du service (etatDuService, tableauLogique.js), en nœuds.

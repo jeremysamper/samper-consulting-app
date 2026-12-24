@@ -29,14 +29,14 @@ const MESSAGES_ERREUR = {
   '23503': 'Élément lié introuvable (client ou soin supprimé entre-temps ?).',
   '23505': 'Cet enregistrement existe déjà.',
   '23514': 'Une des valeurs saisies est refusée (e-mail, durée ou date).',
-  '42501': "Tu n'as pas les droits pour cette action.",
+  '42501': "Vous n'avez pas les droits pour cette action.",
 };
 
 export function messageErreur(error) {
   if (!error) return null;
   console.error('[spa] erreur Supabase', error);
   if (RELATION_ABSENTE.has(error.code)) return "Le module Spa n'est pas encore activé sur la base de données.";
-  return MESSAGES_ERREUR[String(error.code || '')] || 'Erreur technique. Réessaie ou contacte le support.';
+  return MESSAGES_ERREUR[String(error.code || '')] || 'Erreur technique. Réessayez ou contactez le support.';
 }
 
 const texte = (v) => { const t = String(v ?? '').trim(); return t || null; };
@@ -337,7 +337,7 @@ export function useSpaTable(table, etabId, { map, filtres = [], cle = '', order 
       async supprimer(id) {
         const { data, error } = await supabase.from(table).delete().eq('id', id).select('id');
         if (error) return { error: messageErreur(error) };
-        if (!data || !data.length) return { error: "Suppression impossible : ton rôle ne le permet pas, ou l'élément n'existe plus." };
+        if (!data || !data.length) return { error: "Suppression impossible : votre rôle ne le permet pas, ou l'élément n'existe plus." };
         setRows((liste) => liste.filter((x) => x.id !== id));
         return { error: null };
       },
@@ -399,12 +399,12 @@ export async function appelerMailer(action, charge = {}) {
       if (!message && /Failed to send|not found|404/i.test(String(error.message || ''))) {
         message = "Le service d'envoi d'e-mails n'est pas encore déployé.";
       }
-      return { data: null, error: message || "Le service d'e-mails n'a pas répondu. Réessaie." };
+      return { data: null, error: message || "Le service d'e-mails n'a pas répondu. Réessayez." };
     }
     if (data?.error) return { data: null, error: data.error };
     return { data, error: null };
   } catch (e) {
     console.error('[spa] appel spa-mailer', e);
-    return { data: null, error: "Le service d'e-mails n'a pas répondu. Réessaie." };
+    return { data: null, error: "Le service d'e-mails n'a pas répondu. Réessayez." };
   }
 }

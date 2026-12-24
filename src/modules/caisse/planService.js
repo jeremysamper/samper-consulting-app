@@ -24,7 +24,7 @@ export const serviceDuMoment = (minutesZurich) => (minutesZurich < BASCULE_SOIR_
 
 // Une réservation posée sur une table s'ouvre d'un seul toucher à partir de
 // 45 minutes avant son heure : plus tôt, la table peut accueillir un passage
-// avant elle, et la fiche « Qui est à cette table ? » reste le chemin.
+// avant elle, et la fiche « Client de la table » reste le chemin.
 export const FENETRE_ARRIVEE_MIN = 45;
 
 // Une table ouverte sans rien envoyé en cuisine depuis 10 minutes : la table
@@ -131,7 +131,7 @@ export function reservationsPosees(reservations, { jour, service, tableIds, tick
 // La réservation qu'un toucher sur une tablée libre ouvre sans fiche : la seule
 // réservation posée sur elle pour ce service, dès 45 minutes avant son heure
 // (déjà arrivée : tout de suite). Deux réservations ou plus, ou aucune : null,
-// la fiche « Qui est à cette table ? » choisit.
+// la fiche « Client de la table » choisit.
 export function reservationDirecte(reservations, { jour, service, tableIds, tickets = [], maintenantMinutes }) {
   const posees = reservationsPosees(reservations, { jour, service, tableIds, tickets });
   if (posees.length !== 1) return null;

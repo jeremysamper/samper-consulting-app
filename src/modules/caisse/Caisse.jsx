@@ -9,6 +9,7 @@ import { BoutonActions } from '../../components/ui/Fenetres.jsx';
 import { notify } from '../../components/toast/index.js';
 import { dbService } from '../../services/dbService.js';
 import { useReglageModifie } from '../../services/reglagesSignal.js';
+import { useDemandeEcran } from '../../services/demandeEcran.js';
 import { usePlanSalle } from '../../hooks/usePlanSalle.js';
 import { zurichAjouterJours, zurichDateHeure, zurichNowMinutes, zurichToday } from '../../utils/zurichTime.js';
 import * as caisse from '../../services/caisseService.js';
@@ -79,7 +80,7 @@ const FichesEnService = React.lazy(() => import('../fiches-salle/FichesSalle.jsx
 // les défauts du code donnent une caisse complète.
 //
 // v5 : la caisse sait qui est à la table. Un tap sur une table libre ouvre la
-// feuille « Qui est à cette table ? » (réservation du jour, client de passage,
+// feuille « Client de la table » (réservation du jour, client de passage,
 // compte client) ; le ticket est créé par la RPC caisse_ouvrir_ticket, qui
 // passe la réservation à « arrivé » ou crée celle du passage. La vente directe
 // reste anonyme et garde son chemin d'avant. L'accueil propose les
@@ -175,20 +176,29 @@ export default function Caisse({ user, etablissement, legacyVersion, fichesAutor
   // Formats de vente des boissons (plat_id -> formats), en temps réel : un prix
   // de format changé dans la Carte des boissons arrive sur tous les postes.
   const [formats, setFormats] = React.useState(() => new Map());
+  const [formatsLus, setFormatsLus] = React.useState(false);
   const rechargerFormats = React.useCallback(async () => {
     if (!etabId) return;
     const { data, error } = await listFormats(etabId);
     // Lecture en échec : les formats connus restent.
-    if (!error) setFormats(formatsParPlat(data));
+    if (error) return;
+    setFormats(formatsParPlat(data));
+    setFormatsLus(true);
   }, [etabId]);
+  // Première lecture en échec : on réessaie, sinon les boissons restent sans prix.
+  React.useEffect(() => {
+    if (formatsLus || !etabId) return undefined;
+    const id = setInterval(rechargerFormats, 10000);
+    return () => clearInterval(id);
+  }, [formatsLus, etabId, rechargerFormats]);
   // Allergènes des fiches (recette_id -> ids), pour l'alerte à la commande.
   const [allergenesFiches, setAllergenesFiches] = React.useState(() => new Map());
   // Réservations d'aujourd'hui et de la veille (v5), et la table dont la
-  // feuille « Qui est à cette table ? » est ouverte.
+  // feuille « Client de la table » est ouverte.
   const [reservations, setReservations] = React.useState([]);
   const [erreurReservations, setErreurReservations] = React.useState(null);
   const [quiTable, setQuiTable] = React.useState(null);
-  // Feuille « Qui retire la commande ? » d'une vente directe (lot 01).
+  // Feuille « Retrait de la commande » d'une vente directe (lot 01).
   const [quiRetire, setQuiRetire] = React.useState(false);
   const [ouverture, setOuverture] = React.useState(false);
   const verrouOuverture = React.useRef(false);
@@ -423,6 +433,28 @@ export default function Caisse({ user, etablissement, legacyVersion, fichesAutor
     return () => { vivant = false; };
   }, [etabId, legacyVersion]);
 
+  // Realtime : un prix corrigé ou un plat ajouté pendant le service. La base
+  // vend déjà au nouveau prix, la case doit le dire. En échec, les plats restent.
+  const lecturePlats = React.useRef(0);
+  React.useEffect(() => () => { lecturePlats.current += 1; }, [etabId]); // une réponse de l'ancienne maison se perd
+  const rechargerPlats = React.useCallback(async () => {
+    const db = dbService.getDb();
+    if (!etabId || !db) return;
+    lecturePlats.current += 1;
+    const rang = lecturePlats.current;
+    try {
+      const lus = (await db.listPlats(etabId, { strict: true })) || [];
+      if (rang === lecturePlats.current) setPlats(lus);
+    } catch (err) {
+      console.error('[Caisse plats]', err);
+    }
+  }, [etabId]);
+  React.useEffect(() => {
+    const rt = dbService.getRealtime();
+    if (!rt?.subscribeReload || !etabId) return undefined;
+    return rt.subscribeReload(['plats'], rechargerPlats);
+  }, [etabId, rechargerPlats]);
+
   // Réservations du jour et de la veille. Une lecture en échec garde les
   // dernières connues : la caisse reste utilisable (passage, vente directe).
   const rechargerReservations = React.useCallback(async () => {
@@ -538,6 +570,18 @@ export default function Caisse({ user, etablissement, legacyVersion, fichesAutor
   React.useEffect(() => {
     if (ecran === 'ticket' && ticketId && !ticket) retourAccueil();
   }, [ecran, ticketId, ticket, retourAccueil]);
+
+  // Ticket demandé par une autre page (accueil de l'espace Salle) : il s'ouvre
+  // dès que la liste le contient. Clos entre-temps, la caisse reste sur le plan.
+  const [ticketDemande, setTicketDemande] = React.useState(null);
+  const servirDemande = React.useCallback((d) => { if (d?.ticketId) setTicketDemande(d.ticketId); }, []);
+  useDemandeEcran('caisse', servirDemande);
+  React.useEffect(() => {
+    if (!ticketDemande || !tickets.some((t) => t.id === ticketDemande)) return;
+    setTicketDemande(null);
+    setTicketId(ticketDemande);
+    setEcran('ticket');
+  }, [ticketDemande, tickets, setEcran]);
 
   // Un ticket couvre sa tablée et les tables de sa réservation.
   const ticketsParTable = ticketsSurPlan(tickets, tablees, reservations);
@@ -681,6 +725,22 @@ export default function Caisse({ user, etablissement, legacyVersion, fichesAutor
     setQuiTable(table);
   }
 
+  // Commande QR d'une table libre où une réservation est attendue : le ticket
+  // s'ouvre d'abord à son nom, comme au toucher de la table. Sinon le bon
+  // partirait au nom d'un client de passage, sans les allergies.
+  async function avantCommandeQr(c) {
+    if (c.au_bar || !c.table_id || ticketsParTable[c.table_id]) return null;
+    const membres = tablees.get(c.table_id)?.membres || [{ id: c.table_id }];
+    const directe = reservationDirecte(reservations, {
+      jour, service, tableIds: membres.map((m) => m.id), tickets, maintenantMinutes: zurichNowMinutes(),
+    });
+    if (!directe) return null;
+    const { error } = await caisse.ouvrirTicket({
+      etablissementId: etabId, tableId: c.table_id, qui: 'reservation', reservationId: directe.id,
+    });
+    return error || null;
+  }
+
   // Glisser un ticket sur une autre table du plan : il y passe, si elle est
   // libre (deux tickets se fusionnent depuis le ticket).
   async function transfererTicket(ticketT, tableCible) {
@@ -728,7 +788,7 @@ export default function Caisse({ user, etablissement, legacyVersion, fichesAutor
     rechargerPlan();
   }
 
-  // Réponse de la feuille « Qui est à cette table ? ».
+  // Réponse de la feuille « Client de la table ».
   async function ouvrirPour(choix) {
     if (!quiTable) return;
     await ouvrirSur(quiTable, choix);
@@ -794,7 +854,7 @@ export default function Caisse({ user, etablissement, legacyVersion, fichesAutor
       setEcran('ticket');
       return;
     }
-    // Lot 01 : hors mode test, la feuille « Qui retire la commande ? ».
+    // Lot 01 : hors mode test, la feuille « Retrait de la commande ».
     setQuiRetire(true);
   }
 
@@ -839,7 +899,7 @@ export default function Caisse({ user, etablissement, legacyVersion, fichesAutor
 
   const bandeauTest = modeTest && !enFormation && (
     serviceMobile
-      ? <p className="service-test-label" role="status">Mode test · Ventes d’exercice</p>
+      ? <p className="service-test-label" role="status">Mode test, ventes d'exercice</p>
       : <BandeauTest onQuitter={quitterModeTest} enCours={testEnCours} />
   );
 
@@ -870,6 +930,16 @@ export default function Caisse({ user, etablissement, legacyVersion, fichesAutor
   );
   // barreCaisse : la barre d'actions de l'accueil, que le plan pose sur sa
   // ligne à lui (salle et gestes du plan) hors téléphone.
+  // L3 : commandes QR à valider, dans la colonne du plan quand elle existe,
+  // sinon au-dessus du plan.
+  const rendreCommandesQr = () => (
+    <BandeauCommandesQr
+      commandes={commandesQr.commandes}
+      maintenant={commandesQr.maintenant}
+      avantAccepter={avantCommandeQr}
+      onTraitee={() => Promise.all([commandesQr.recharger(), rechargerTickets()])}
+    />
+  );
   const vuePlan = (barreCaisse = null) => (
     <PlanTables
       barreCaisse={serviceMobile ? null : barreCaisse}
@@ -901,6 +971,7 @@ export default function Caisse({ user, etablissement, legacyVersion, fichesAutor
       maintenantAppels={appelsTable.maintenant}
       reglagesCaisse={reglages}
       rendreBandeau={deplacement || serviceMobile ? null : rendreBandeau}
+      rendreAlerte={deplacement || serviceMobile || modeTest ? null : rendreCommandesQr}
     />
   );
 
@@ -963,9 +1034,9 @@ export default function Caisse({ user, etablissement, legacyVersion, fichesAutor
       <>
         {bandeauTest}
         {proposerVider && peutActiverTest && !modeTest && (
-          <div style={st.propositionVider} data-cadre="" data-caisse-vider-tests="">
+          <div className="caisse-avis" data-caisse-vider-tests="">
             <p style={st.propositionTexte}>
-              Les tickets de test restent en base jusqu'à leur purge automatique, sous 24 heures. Vous pouvez les vider maintenant.
+              Les tickets de test s&apos;effacent en 24 heures. Vous pouvez les vider maintenant.
             </p>
             <span style={st.propositionActions}>
               <Btn disabled={testEnCours} onClick={viderLesTests} style={st.btn44}>Vider les tickets de test</Btn>
@@ -982,7 +1053,7 @@ export default function Caisse({ user, etablissement, legacyVersion, fichesAutor
         {/* Jour non clôturé : la clôture s'ouvre par « Clôture de caisse »,
             dans la barre, pour les mêmes rôles. */}
         {enRetard.length > 0 && (
-          <div style={st.propositionVider} data-cadre="" data-caisse-non-cloturee="">
+          <div className="caisse-avis" data-caisse-non-cloturee="">
             <p style={st.propositionTexte}>
               <span>La caisse du</span> <span style={st.num}>{dateCH(enRetard[0].jour)}</span> <span>n'est pas clôturée.</span>
               {enRetard.length > 1 && <>{' '}<span style={st.num}>{enRetard.length}</span> <span>jours attendent leur clôture.</span></>}
@@ -992,7 +1063,7 @@ export default function Caisse({ user, etablissement, legacyVersion, fichesAutor
         {/* Coordonnées légales : à compléter avant le premier vrai ticket,
             l'encaissement les réclame (Encaissement.jsx). */}
         {!modeTest && formationLue && manquesLegal.length > 0 && (
-          <div style={st.propositionVider} data-cadre="" data-caisse-legal-manquant="">
+          <div className="caisse-avis" data-caisse-legal-manquant="">
             <p style={st.propositionTexte}>
               <span>Avant le premier vrai ticket, complétez les coordonnées de la maison imprimées sur la quittance.</span>
               {' '}<span>Il manque :</span> <ListeManques manques={manquesLegal} />.{' '}
@@ -1004,14 +1075,6 @@ export default function Caisse({ user, etablissement, legacyVersion, fichesAutor
         )}
         {/* Hors mode test : un poste en essai ne s'abonne à rien. */}
         {!modeTest && <InvitationAvisPret user={user} etablissement={etablissement} />}
-        {/* L3 : commandes QR à valider, en carte flottante en bas à droite. */}
-        {!modeTest && !serviceMobile && (
-          <BandeauCommandesQr
-            commandes={commandesQr.commandes}
-            maintenant={commandesQr.maintenant}
-            onTraitee={() => Promise.all([commandesQr.recharger(), rechargerTickets()])}
-          />
-        )}
         {/* Barre (26.11.2026) : l'action principale, les tickets ouverts, et
             le reste dans « Plus », au téléphone comme à l'ordinateur. Les
             réservations en retard vivent dans le bandeau du service. Avec un
@@ -1025,7 +1088,8 @@ export default function Caisse({ user, etablissement, legacyVersion, fichesAutor
             </div>
             {/* Sans plan dessiné, le bandeau du service se pose seul. */}
             {!serviceMobile && reservations.length > 0 && rendreBandeau()}
-            <p style={st.vide}>Aucune table dans le plan de salle. Dessinez la salle dans Réservations, ou vendez sans table par « Vente directe ».</p>
+            {!modeTest && !serviceMobile && rendreCommandesQr()}
+            <p style={st.vide}>Aucune table. Dessinez la salle dans Réservations, ou utilisez « Vente directe ».</p>
           </>
         )}
         {quiTable && (
@@ -1105,7 +1169,7 @@ export default function Caisse({ user, etablissement, legacyVersion, fichesAutor
   // ── Fin de journée des compteurs de portions (lot 20 du panel) ──
   if (ecran === 'fin_journee' && !modeTest && peutHabiller) {
     return (
-      <EcranTache titre="Fin de journée" etat="Les portions qui restent aujourd'hui" onRetour={retourAccueil}>
+      <EcranTache titre="Fin de journée" etat="Portions restantes" onRetour={retourAccueil}>
         <FinDeJournee etablissement={etablissement} user={user} boutons={boutons} plats={plats} onChange={rechargerBoutons} />
       </EcranTache>
     );
@@ -1118,7 +1182,7 @@ export default function Caisse({ user, etablissement, legacyVersion, fichesAutor
       {bandeauTest}
       <EcranTache titre={serviceMobile ? null : modeTest ? 'Tickets de test ouverts' : 'Tickets ouverts'} onRetour={serviceMobile ? null : retourAccueil}>
         {serviceMobile && !modeTest && <BandeauCommandesQr
-          commandes={commandesQr.commandes} maintenant={commandesQr.maintenant}
+          commandes={commandesQr.commandes} maintenant={commandesQr.maintenant} avantAccepter={avantCommandeQr}
           onTraitee={() => Promise.all([commandesQr.recharger(), rechargerTickets()])} />}
         {!modeTest && (
           <VentesEnAttente
@@ -1130,7 +1194,7 @@ export default function Caisse({ user, etablissement, legacyVersion, fichesAutor
         {!tickets.length && <p style={st.vide}>{serviceMobile ? 'Choisissez une table pour ouvrir une commande.' : 'Aucun ticket ouvert.'}</p>}
         {serviceMobile && !tickets.length && <Btn variant="ghost" onClick={retourAccueil} style={st.btn44}>Voir les tables</Btn>}
         {tickets.length > 0 && (
-        <div className="caisse-liste" data-cadre="" style={st.listeTickets}>
+        <div className="caisse-liste">
           {tickets.map((t) => {
             const nom = nomTable(t);
             const e = etatTicket(t, maintenant, { boissons: boissonsEnVente, rangerTourReclame: reglages.ranger_tour_reclame === true });
@@ -1151,7 +1215,7 @@ export default function Caisse({ user, etablissement, legacyVersion, fichesAutor
                   {nomsTables[t.table_id] && !nomsTables[t.table_id].attendu && (
                     <span style={st.ticketClient} data-no-translate>{nomsTables[t.table_id].nom}</span>
                   )}
-                  <span><span>{(t.lignes || []).length}</span> <span>articles</span></span>
+                  <span><span>{(t.lignes || []).length}</span> <span>{(t.lignes || []).length > 1 ? 'articles' : 'article'}</span></span>
                   {e.minutes != null && (
                     <span><span>Dernier envoi il y a</span> <span style={st.num}>{e.minutes}</span> <span>min</span></span>
                   )}
@@ -1169,8 +1233,10 @@ export default function Caisse({ user, etablissement, legacyVersion, fichesAutor
                   )}
                   {e.prets > 0 && <DetailPrets groupes={e.groupesPrets} reglages={reglages} />}
                 </span>
-                <span style={st.ticketHeure}>{zurichDateHeure(t.created_at).heure}</span>
-                <span style={st.ticketTotal}><span>{chf(totalTicket(t))}</span> <span>CHF</span></span>
+                <span style={st.ticketFin}>
+                  <span style={st.ticketTotal}><span>{chf(totalTicket(t))}</span> <span>CHF</span></span>
+                  <span style={st.ticketHeure}>{zurichDateHeure(t.created_at).heure}</span>
+                </span>
               </button>
             );
           })}
@@ -1197,6 +1263,7 @@ export default function Caisse({ user, etablissement, legacyVersion, fichesAutor
         bandeau={bandeauTest}
         ticket={ticket}
         articles={articles}
+        formatsLus={formatsLus}
         formules={formules}
         allergenesFiches={allergenesFiches}
         boutons={boutons}
@@ -1293,36 +1360,23 @@ const st = {
     borderRadius: 'var(--r-full)', background: 'var(--btn-fond)', color: 'var(--btn-texte)',
     borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--btn-bord)',
   },
-  // Liste dans une carte blanche (direction Galet) : les lignes se séparent
-  // par leur filet doux, la dernière n'en porte pas (caisse.css).
-  listeTickets: {
-    display: 'flex', flexDirection: 'column', marginTop: 12, maxWidth: 640, minWidth: 0, padding: '4px 18px', boxSizing: 'border-box',
-    background: 'var(--zone)', borderRadius: 'var(--r-lg)', boxShadow: 'var(--sh)',
-    borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--rule-soft)',
-  },
   ticketRow: {
-    display: 'flex', alignItems: 'baseline', gap: 12, minHeight: 56, padding: '10px 0', boxSizing: 'border-box',
-    borderRadius: 0, background: 'transparent', color: 'var(--text)',
-    borderWidth: 0, borderBottomWidth: 1, borderStyle: 'solid', borderColor: 'var(--rule-soft)',
+    display: 'flex', alignItems: 'baseline', gap: 16, minHeight: 56, paddingBlock: 12, boxSizing: 'border-box',
+    borderRadius: 0, borderWidth: 0, color: 'var(--text)',
     cursor: 'pointer', fontFamily: 'var(--font)', fontSize: 'var(--t2)', textAlign: 'left', width: '100%',
   },
-  ticketTable: { fontWeight: 'var(--g3)', flexShrink: 0, minWidth: 70 },
-  ticketInfos: { color: 'var(--text2)', fontSize: 'var(--t1)', flex: 1, display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 },
+  ticketTable: { fontWeight: 'var(--g3)', flexShrink: 0, minWidth: 40 },
+  ticketInfos: { color: 'var(--text2)', fontSize: 'var(--t2)', flex: 1, display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 },
   ticketSuivre: { display: 'inline-flex', alignItems: 'center', gap: 5, color: 'var(--text)', fontWeight: 'var(--g3)' },
   ticketClient: { color: 'var(--text)', fontWeight: 'var(--g3)', fontSize: 'var(--t2)', overflowWrap: 'anywhere' },
   num: { fontFamily: 'var(--font-num)' },
   ticketPret: { display: 'inline-flex', alignItems: 'center', gap: 5, color: 'var(--success-text)', fontWeight: 'var(--g3)' },
   // Après la sortie du mode test : proposition de vider, pour un responsable.
-  // Bandeau en carte blanche (direction Galet) : jour non clôturé, tickets
-  // de test à vider.
-  propositionVider: {
-    display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 10, padding: '12px 14px 12px 18px', marginBottom: 12, minWidth: 0,
-    boxSizing: 'border-box', borderRadius: 'var(--r-lg)', background: 'var(--zone)', boxShadow: 'var(--sh)', color: 'var(--text)',
-    borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--rule-soft)',
-  },
   propositionTexte: { margin: 0, fontSize: 'var(--t2)', lineHeight: 1.4, flex: '1 1 260px', minWidth: 0 },
   propositionActions: { display: 'flex', gap: 8, flexWrap: 'wrap' },
-  ticketHeure: { color: 'var(--text2)', fontSize: 'var(--t1)', fontFamily: 'var(--font-num)' },
-  ticketTotal: { fontFamily: 'var(--font-num)', fontWeight: 'var(--g-chiffre)' },
+  // Le montant et l'heure l'un sous l'autre : au téléphone, le milieu garde la largeur.
+  ticketFin: { display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 2, flexShrink: 0 },
+  ticketHeure: { color: 'var(--text2)', fontSize: 'var(--t2)', fontFamily: 'var(--font-num)' },
+  ticketTotal: { fontFamily: 'var(--font-num)', fontWeight: 'var(--g-chiffre)', fontSize: 'var(--t3)', whiteSpace: 'nowrap' },
 };
-st.pleinActif = { ...st.plein, background: 'var(--accent)', color: 'var(--on-accent)', borderColor: 'var(--accent)' };
+st.pleinActif = { ...st.plein, '--choisi': 1 };

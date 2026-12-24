@@ -9,9 +9,9 @@ import {
 import './borne.css';
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Écran de la borne de pointage (lot L6, 22.11.2026), d'après l'écran 48 du
-// labo : l'heure en grand sur la carte nuit, le pavé à côté (au-dessous au
-// téléphone), puis le nom et la confirmation. Il s'ouvre en plein écran au
+// Écran de la borne de pointage (lot L6, 22.11.2026) : l'heure en grand sur le
+// bandeau nuit, le pavé à côté (au-dessous au téléphone), puis le nom et la
+// confirmation. Il s'ouvre en plein écran au
 // lancement de l'app sur l'appareil déclaré (main.jsx), sans session.
 //
 // Il ne montre aucune donnée de l'équipe, hors la personne qui vient de
@@ -19,12 +19,15 @@ import './borne.css';
 // ─────────────────────────────────────────────────────────────────────────────
 
 const DUREE_REPONSE_MS = 5000;
-const LOCALES = { fr: 'fr-CH', en: 'en-GB', es: 'es-ES', de: 'de-CH' };
+const LOCALES = { fr: 'fr-CH', en: 'en-GB', es: 'es-ES', de: 'de-CH', it: 'it-CH', pt: 'pt-PT' };
 const TOUCHES = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'effacer', '0', 'corriger'];
 
-const dateDuJour = (lang) => new Intl.DateTimeFormat(LOCALES[lang] || 'fr-CH', {
-  timeZone: 'Europe/Zurich', weekday: 'long', day: 'numeric', month: 'long',
-}).format(new Date());
+const dateDuJour = (lang) => {
+  const d = new Intl.DateTimeFormat(LOCALES[lang] || 'fr-CH', {
+    timeZone: 'Europe/Zurich', weekday: 'long', day: 'numeric', month: 'long',
+  }).format(new Date());
+  return d.charAt(0).toUpperCase() + d.slice(1);
+};
 
 function Resultat({ reponse }) {
   const Icone = reponse.ton === 'succes' ? Check : reponse.ton === 'info' ? Info : X;
@@ -155,7 +158,7 @@ export default function Borne() {
 
   return (
     <main className="borne" aria-label="Borne de pointage">
-      <section className="borne-heure" data-cadre>
+      <section className="borne-heure">
         <p className="borne-lieu" data-no-translate>
           {[borne?.etablissementNom, borne?.nom].filter(Boolean).join(', ')}
         </p>
@@ -175,14 +178,14 @@ export default function Borne() {
         </div>
       </section>
 
-      <section className="borne-pave" data-cadre>
+      <section className="borne-pave">
         {quitter ? (
           <div className="borne-quitter-fenetre" role="dialog" aria-modal="true" aria-labelledby="borne-quitter-titre">
             <p id="borne-quitter-titre" className="borne-pave-titre">Ouvrir l'application sur cet appareil ?</p>
-            <p className="borne-quitter-texte">Il faudra vous connecter. La borne reste déclarée et revient au prochain lancement.</p>
+            <p className="borne-quitter-texte">Une connexion sera demandée. La borne revient au prochain lancement.</p>
             <div className="borne-quitter-actions">
-              <button type="button" className="borne-btn borne-btn--principal" onClick={ouvrirApp}>Ouvrir l'application</button>
               <button type="button" className="borne-btn" onClick={() => setQuitter(false)}>Rester sur la borne</button>
+              <button type="button" className="borne-btn borne-btn--principal" onClick={ouvrirApp}>Ouvrir l'application</button>
             </div>
           </div>
         ) : oubliee ? (
@@ -196,7 +199,7 @@ export default function Borne() {
           </button>
         ) : (
           <>
-            <p className="borne-pave-titre">{enAttente ? "Trop d'essais" : envoi ? 'Un instant' : 'Votre code personnel'}</p>
+            <p className="borne-pave-titre">{enAttente ? "Trop d'essais" : envoi ? 'Un instant' : 'Code personnel'}</p>
             {enAttente ? (
               <p className="borne-pave-attente">
                 <span>Réessayez dans</span>

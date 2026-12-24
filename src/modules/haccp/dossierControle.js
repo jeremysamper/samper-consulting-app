@@ -243,14 +243,14 @@ function assemblerDlc(recettes, etiquettesPerso) {
 // ─── Ce que l'app ne contient pas ────────────────────────────────────────────
 // Phrases au vous, complètes : la page sert de liste de contrôle à l'équipe.
 export const A_FOURNIR_TOUJOURS = [
-  { titre: 'Analyse des dangers', detail: 'L\'analyse des dangers et des points critiques de l\'établissement, avec les mesures prévues pour chacun.' },
-  { titre: 'Plan de nettoyage et de désinfection', detail: 'Ce qui est nettoyé, à quelle fréquence, avec quel produit et par qui. Les contrôles cochés dans l\'app figurent dans ce dossier, le plan lui-même n\'y est pas.' },
-  { titre: 'Formation du personnel', detail: 'Les attestations de formation à l\'hygiène de chaque collaborateur.' },
+  { titre: 'Analyse des dangers', detail: 'Dangers et points critiques de l\'établissement, avec les mesures prévues.' },
+  { titre: 'Plan de nettoyage et de désinfection', detail: 'Zones, fréquence, produits et responsables. Ce dossier contient seulement les contrôles faits.' },
+  { titre: 'Formation du personnel', detail: 'Attestations de formation à l\'hygiène de chaque collaborateur.' },
   { titre: 'Lutte contre les nuisibles', detail: 'Le contrat ou le plan de lutte, et les rapports de passage.' },
-  { titre: 'Entretien des appareils et des thermomètres', detail: 'Les dates d\'entretien des appareils de froid et la vérification des thermomètres.' },
-  { titre: 'Fournisseurs et bons de livraison', detail: 'La liste des fournisseurs et les bons de livraison de la période.' },
-  { titre: 'Retrait et rappel des produits', detail: 'La marche à suivre quand un produit doit être retiré de la vente ou rappelé.' },
-  { titre: 'Information sur les allergènes', detail: 'L\'information sur les allergènes donnée aux clients. Les fiches recettes de l\'app la contiennent, ce dossier ne la reprend pas.' },
+  { titre: 'Entretien des appareils et des thermomètres', detail: 'Dates d\'entretien des appareils de froid et vérification des thermomètres.' },
+  { titre: 'Fournisseurs et bons de livraison', detail: 'Liste des fournisseurs et bons de livraison de la période.' },
+  { titre: 'Retrait et rappel des produits', detail: 'Procédure de retrait et de rappel d\'un produit.' },
+  { titre: 'Information sur les allergènes', detail: 'Information donnée aux clients. Elle figure sur les fiches recettes, pas dans ce dossier.' },
 ];
 
 // ─── Assemblage du dossier ───────────────────────────────────────────────────
@@ -300,20 +300,20 @@ export function assemblerDossier({
   // Rubriques sans donnée : elles ne s'écrivent pas, elles passent ici.
   const manquants = [];
   if (!rel.total) {
-    manquants.push({ titre: 'Relevés de températures', detail: 'Aucun relevé n\'est enregistré dans l\'app pour cette période. Joignez vos relevés papier s\'il y en a.' });
+    manquants.push({ titre: 'Relevés de températures', detail: 'Aucun relevé sur cette période. Joignez vos relevés papier.' });
   }
   if (!ctl.total) {
-    manquants.push({ titre: 'Contrôles du jour', detail: 'Aucun contrôle n\'est enregistré dans l\'app pour cette période. Joignez vos fiches de contrôle papier s\'il y en a.' });
+    manquants.push({ titre: 'Contrôles du jour', detail: 'Aucun contrôle sur cette période. Joignez vos fiches papier.' });
   }
   if (!lectTrac) {
-    manquants.push({ titre: 'Traçabilité des produits reçus', detail: 'Les photos d\'étiquettes n\'ont pas pu être lues au moment de l\'édition. Refaites le dossier, ou montrez-les dans l\'app, écran des photos.' });
+    manquants.push({ titre: 'Traçabilité des produits reçus', detail: 'Photos non lues lors de l\'édition. Refaites le dossier ou montrez-les dans l\'app.' });
   } else if (!trac.length) {
-    manquants.push({ titre: 'Traçabilité des produits reçus', detail: 'Aucune photo d\'étiquette n\'est enregistrée dans l\'app pour cette période. Joignez les étiquettes ou les bons gardés.' });
+    manquants.push({ titre: 'Traçabilité des produits reçus', detail: 'Aucune photo d\'étiquette sur cette période. Joignez les étiquettes ou les bons gardés.' });
   }
   if (!lectEtiq) {
-    manquants.push({ titre: 'Durées de vie des préparations', detail: 'Les fiches n\'ont pas pu être lues au moment de l\'édition. Refaites le dossier.' });
+    manquants.push({ titre: 'Durées de vie des préparations', detail: 'Fiches non lues lors de l\'édition. Refaites le dossier.' });
   } else if (!dlc.lignes.length) {
-    manquants.push({ titre: 'Durées de vie des préparations', detail: 'Aucune durée de vie n\'est saisie sur les fiches de l\'app. Joignez la liste des durées que vous appliquez.' });
+    manquants.push({ titre: 'Durées de vie des préparations', detail: 'Aucune durée de vie saisie. Joignez la liste des durées appliquées.' });
   }
 
   const sections = [];

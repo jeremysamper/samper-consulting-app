@@ -10,7 +10,7 @@
 import { INVENTAIRE_MODELE as M, rgb } from '../../design/brandTokens.js';
 import { LARGEURS } from './exportXlsxInventaire.js';
 
-const ENTETES = ['Zone', 'Catégorie', 'Produit', 'Conditionnement', 'Qté reçue', 'Unité', 'Sortie', 'Stock actuel',
+const ENTETES = ['Zone', 'Catégorie', 'Produit', 'Conditionnement', 'Qté reçue', 'Unité', 'Sortie', 'Stock actuel', // titre-libre : en-tête du document exporté
   "Valeur d'achat (CHF)", 'PU moyen (CHF)', 'Valeur stock (CHF)', 'Fournisseur(s) et documents'];
 
 // Colonnes à fond crème sur les lignes impaires, comme dans le classeur (les

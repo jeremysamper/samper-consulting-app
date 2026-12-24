@@ -1,6 +1,7 @@
 import React from 'react';
-import { Btn, SegmentedTabs } from '../../components/ui/index.jsx';
+import { Btn } from '../../components/ui/index.jsx';
 import { notify } from '../../components/toast/index.js';
+import { ChoixPilules, Ligne, ui } from '../compte/sections/reglagesUi.jsx';
 import { PHRASES_REGLE, refusReglePourboires, versConfigPourboires } from './pourboires.js';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -54,14 +55,14 @@ export default function SectionPourboires({ reglages, regler, groupes = [], stat
     setRefus(null);
   }, [cleRegle, cleGroupes]);
 
-  if (statutGroupes === 'loading') return <p style={st.aide}>Lecture des catégories de l'équipe…</p>;
+  if (statutGroupes === 'loading') return <p className="phrase">Lecture des catégories de l'équipe…</p>;
   if (statutGroupes === 'error') {
-    return <p style={st.aide}>Les catégories de l'équipe n'ont pas pu être lues. La règle de partage ne peut pas se régler pour le moment.</p>;
+    return <p className="phrase" data-ton="danger">Catégories de l&apos;équipe non lues. Réessayez plus tard.</p>;
   }
   if (statutGroupes === 'absent' || !groupes.length) {
     return (
-      <div style={st.bloc}>
-        <p style={st.aide}>La règle de partage s'appuie sur les catégories de l'équipe, Salle et Cuisine par exemple. Créez-les d'abord dans Réglages, Établissement et équipe, Catégories de l'équipe.</p>
+      <div>
+        <p className="phrase">Créez d&apos;abord les catégories de l&apos;équipe, par exemple Salle et Cuisine : Réglages, Établissement et équipe, Catégories de l&apos;équipe.</p>
       </div>
     );
   }
@@ -107,87 +108,72 @@ export default function SectionPourboires({ reglages, regler, groupes = [], stat
   }
 
   return (
-    <div style={st.bloc} data-reglage-pourboires="">
-      <p style={st.aide}>
-        Les pourboires saisis à l'encaissement sont partagés dans le rapport de la caisse, onglet Pourboires. Ils restent hors chiffre d'affaires. Rien n'est versé ni écrit en comptabilité.
+    <div style={ui.liste} data-reglage-pourboires="">
+      <p className="phrase">
+        <span>Le partage se lit dans les rapports de la caisse, onglet Pourboires. Il reste hors chiffre d&apos;affaires.</span>
+        {!regle && <>{' '}<span>Aucune règle n'est réglée : le rapport ne propose aucun partage.</span></>}
       </p>
-      {!regle && <p style={st.aide}>Aucune règle n'est réglée : le rapport ne propose aucun partage.</p>}
 
-      <div style={st.sousTitre}>Comment les pourboires sont partagés</div>
-      <SegmentedTabs tabs={MODES} active={brouillon.mode} onChange={(m) => { setRefus(null); setBrouillon((b) => ({ ...b, mode: m })); }} retourLigne />
-      <p style={st.aide}>{PHRASES_REGLE[brouillon.mode]}</p>
+      <Ligne colonne titre="Partage des pourboires" aide={PHRASES_REGLE[brouillon.mode]}>
+        <ChoixPilules
+          label="Partage des pourboires" valeur={brouillon.mode} options={MODES}
+          onChange={(m) => { setRefus(null); setBrouillon((b) => ({ ...b, mode: m })); }}
+        />
+      </Ligne>
 
-      <div style={st.sousTitre}>{brouillon.mode === 'cle' ? 'Catégories qui partagent, et la part de chacune' : 'Catégories qui partagent'}</div>
-      <div style={st.liste}>
-        {groupes.map((g) => {
-          const e = brouillon.groupes[g.id] || { coche: false, part: '' };
-          return (
-            <div key={g.id} style={st.ligne}>
-              <label style={st.caseLigne}>
-                <input
-                  type="checkbox"
-                  checked={e.coche}
-                  onChange={(ev) => changerGroupe(g.id, { coche: ev.target.checked })}
-                  style={st.case}
-                />
-                <span style={st.nom} data-no-translate>{g.nom}</span>
-              </label>
-              {brouillon.mode === 'cle' && e.coche && (
-                <span style={st.part}>
-                  <input
-                    type="number"
-                    inputMode="numeric"
-                    min={0}
-                    max={100}
-                    step={1}
-                    value={e.part}
-                    aria-label="Part de la catégorie en pour cent"
-                    onChange={(ev) => changerGroupe(g.id, { part: ev.target.value.replace(/[^\d]/g, '').slice(0, 3) })}
-                    style={st.champ}
-                  />
-                  <span>%</span>
-                </span>
-              )}
-            </div>
-          );
-        })}
-      </div>
-      {brouillon.mode === 'cle' && (
-        <div style={st.total} data-pourboires-total="">
-          <span>Total des parts :</span> <span style={st.num}>{totalParts}</span> <span>%</span>
+      <Ligne
+        colonne titre="Catégories concernées"
+        aide={brouillon.mode === 'cle' ? (
+          <span data-pourboires-total="">
+            <span>La part de chacune, sur 100. Total des parts :</span> <span data-no-translate="">{totalParts}</span> <span>%</span>
+          </span>
+        ) : null}
+      >
+        <div className="cases" style={brouillon.mode === 'cle' ? st.parts : undefined}>
+          {groupes.map((g) => {
+            const e = brouillon.groupes[g.id] || { coche: false, part: '' };
+            return (
+              <React.Fragment key={g.id}>
+                <label>
+                  <input type="checkbox" checked={e.coche} onChange={(ev) => changerGroupe(g.id, { coche: ev.target.checked })} />
+                  <span data-no-translate>{g.nom}</span>
+                </label>
+                {brouillon.mode === 'cle' && (
+                  <span style={st.part}>
+                    {e.coche && (
+                      <>
+                        <input
+                          type="text" inputMode="numeric" value={e.part} aria-label="Part de la catégorie en pour cent"
+                          onChange={(ev) => changerGroupe(g.id, { part: ev.target.value.replace(/[^\d]/g, '').slice(0, 3) })}
+                          style={st.champ}
+                        />
+                        <span>%</span>
+                      </>
+                    )}
+                  </span>
+                )}
+              </React.Fragment>
+            );
+          })}
         </div>
-      )}
-      {refus && <p style={st.refus} role="alert">{refus}</p>}
+      </Ligne>
 
-      <div style={st.rang}>
-        <Btn variant="primary" onClick={enregistrer} disabled={enCours} style={st.btn44}>Enregistrer la règle</Btn>
-        {regle && <Btn variant="ghost" onClick={retirer} disabled={enCours} style={st.btn44}>Retirer la règle</Btn>}
+      {refus && <p className="phrase" data-ton="danger" role="alert">{refus}</p>}
+      <div className="regl-gestes" style={{ paddingTop: 14 }}>
+        <Btn variant="primary" onClick={enregistrer} disabled={enCours}>Enregistrer la règle</Btn>
+        {regle && <Btn onClick={retirer} disabled={enCours}>Retirer la règle</Btn>}
       </div>
     </div>
   );
 }
 
 const st = {
-  bloc: { display: 'flex', flexDirection: 'column', gap: 10, minWidth: 0 },
-  sousTitre: { fontSize: 'var(--t2)', fontWeight: 'var(--g3)', color: 'var(--text2)', marginTop: 6 },
-  aide: { fontSize: 'var(--t2)', color: 'var(--text2)', margin: 0, lineHeight: 1.4 },
-  liste: { display: 'flex', flexDirection: 'column', minWidth: 0 },
-  ligne: {
-    display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 10, minHeight: 'var(--ligne)', padding: '4px 0', minWidth: 0,
-    borderBottomWidth: 1, borderBottomStyle: 'solid', borderBottomColor: 'var(--rule-soft)',
-  },
-  caseLigne: { display: 'flex', alignItems: 'center', gap: 12, minHeight: 44, flex: '1 1 160px', minWidth: 0, cursor: 'pointer' },
-  case: { width: 24, height: 24, flexShrink: 0, accentColor: 'var(--accent)' },
-  nom: { fontSize: 'var(--t2)', color: 'var(--text)', overflowWrap: 'anywhere' },
-  part: { display: 'inline-flex', alignItems: 'center', gap: 6, flexShrink: 0, fontSize: 'var(--t2)', color: 'var(--text)' },
+  // La part se saisit sur la ligne de sa catégorie, au téléphone aussi.
+  parts: { gridTemplateColumns: 'minmax(0, 240px) auto', justifyContent: 'start' },
+  part: { display: 'inline-flex', alignItems: 'center', gap: 8, minHeight: 52, fontSize: 'var(--t2)', color: 'var(--text)' },
   champ: {
     width: 84, minHeight: 44, boxSizing: 'border-box', padding: '0 10px', textAlign: 'right',
     fontFamily: 'var(--font-num)', fontSize: 'var(--t3)', color: 'var(--text)', background: 'var(--surface)', borderRadius: 'var(--r)',
     borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--champ-bord)',
   },
-  total: { fontSize: 'var(--t2)', color: 'var(--text)' },
-  num: { fontFamily: 'var(--font-num)' },
-  refus: { fontSize: 'var(--t2)', color: 'var(--danger-text)', margin: 0, lineHeight: 1.4 },
-  rang: { display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' },
-  btn44: { minHeight: 44, flexShrink: 0 },
 };

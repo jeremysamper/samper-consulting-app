@@ -4,8 +4,8 @@ import { zurichClock } from '../../utils/zurichTime.js';
 import { gesteDuJour } from './gestePointage.js';
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Pointage du jour, partagé par le tableau de bord (« Mon service ») et le
-// module Planning (tuile « J'arrive » / « Je pars »).
+// Pointage du jour, partagé par le tableau de bord (« Mon service du jour ») et le
+// module Planning (tuile « Pointer l'arrivée » / « Pointer le départ »).
 //
 // Arrivée sans horaire prévu : l'horaire du jour est créé au nom de
 // l'équipier (RPC pointer_hors_planning), identifiant généré ici pour que la

@@ -1,0 +1,99 @@
+/* ─────────────────────────────────────────────────────────────────────────────
+   Plan de salle des réservations (PlanSalle.jsx, PlanListe.jsx).
+   La salle est posée sur un bandeau au second ton, jusqu'au bord de la page ;
+   les réservations du service sont à sa droite, sur blanc. Même composition que
+   le plan de la caisse. Sous 900 px, l'un ou l'autre.
+   ───────────────────────────────────────────────────────────────────────────── */
+.plan-page { display: flex; flex-direction: column; min-width: 0; }
+.plan-barre { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 22px; min-width: 0; min-height: 56px; }
+.plan-barre > .module-actions { flex-wrap: nowrap; margin-left: auto; }
+
+.plan-corps { min-width: 0; margin-inline: calc(-1 * var(--debord, 0px)); }
+.plan-corps[data-colonnes="2"] { display: grid; grid-template-columns: minmax(0, 1fr) clamp(300px, 31%, 380px); align-items: stretch; }
+.plan-sol { position: relative; box-sizing: border-box; min-width: 0; padding: 4px max(14px, var(--debord, 14px)) 14px; background: var(--ton-doux); }
+.plan-corps[data-colonnes="2"] > .plan-sol { padding-right: 14px; }
+.plan-cote { position: relative; min-width: 0; min-height: 320px; background: var(--zone); }
+.plan-liste { box-sizing: border-box; min-width: 0; padding-bottom: 12px; background: var(--zone); overflow-y: auto; --cote: 20px; }
+.plan-cote > .plan-liste { position: absolute; inset: 0; }
+.plan-corps[data-colonnes="1"] > .plan-liste { --cote: max(14px, var(--debord, 14px)); }
+
+/* La tête du plan : la salle montrée, ce qui est libre ou pris, l'heure. Elle a
+   la hauteur du bandeau d'une réservation choisie : choisir ne fait pas sauter
+   le plan sous le doigt. */
+.plan-tete { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 22px; min-width: 0; min-height: 56px; }
+.plan-comptes { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; min-width: 0; }
+.plan-heure { display: flex; flex: 1 1 200px; align-items: center; gap: 12px; min-width: 0; max-width: 460px; min-height: 44px; }
+.plan-heure > span { color: var(--text2); font-size: var(--t2); white-space: nowrap; }
+.plan-heure strong { color: var(--text); font-family: var(--font-num); font-weight: var(--g2); }
+.plan-heure > input { flex: 1; min-width: 80px; min-height: 32px; accent-color: var(--accent-encre); }
+.plan-tete > .picto { margin-left: auto; }
+.plan-choix { display: flex; flex-wrap: wrap; align-items: center; gap: 0 12px; box-sizing: border-box; min-width: 0; min-height: 60px; margin: -4px calc(-1 * max(14px, var(--debord, 14px))) 0; padding: 6px 14px 6px max(14px, var(--debord, 14px)); background: var(--zone); color: var(--text); font-size: var(--t2); line-height: 1.4; }
+.plan-corps[data-colonnes="2"] .plan-choix { margin-right: -14px; }
+.plan-choix > :first-child { flex: 1 1 220px; min-width: 0; }
+.plan-choix strong { font-weight: var(--g3); }
+.plan-choix > .module-actions { flex-wrap: nowrap; margin-left: auto; }
+
+.plan-fenetre { position: relative; user-select: none; -webkit-user-select: none; }
+.plan-fenetre[data-plan-sol] { overflow: hidden; }
+.plan-fenetre[data-plan-fenetre] { overflow: auto; touch-action: pan-x pan-y; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+.plan-fenetre[data-plan-fenetre]::-webkit-scrollbar { display: none; }
+/* Téléphone : la salle qu'on parcourt au doigt touche les deux bords. */
+@media (max-width: 559px) { .plan-mesure { margin-inline: calc(-1 * max(14px, var(--debord, 14px))); } }
+.plan-zoom { position: absolute; right: 14px; bottom: 14px; z-index: 3; display: flex; border-radius: var(--r); background: var(--zone); box-shadow: var(--sh-lg); }
+.plan-zoom > .picto { width: 44px; height: 44px; }
+.plan-aide { margin: 10px 0 0; color: var(--text2); font-size: var(--t2); line-height: 1.45; }
+
+/* Dessin de la salle : ce qu'on ajoute, ou les gestes de l'élément choisi. */
+.plan-outils { display: flex; align-items: center; gap: 0 14px; min-width: 0; min-height: 52px; overflow-x: auto; scrollbar-width: none; }
+.plan-outils::-webkit-scrollbar { display: none; }
+.plan-outils > * { flex: none; }
+.plan-outils > .ui-btn { margin-inline: 0 !important; }
+.plan-outils > strong { color: var(--text); font-size: var(--t2); font-weight: var(--g3); white-space: nowrap; }
+.plan-outils > strong > small { color: var(--text2); font-size: inherit; font-weight: var(--g1); }
+.plan-outils > .plan-heure { flex: 1 1 260px; }
+.plan-outils > .plan-outils-fin { margin-left: auto !important; }
+
+/* Les réservations du service : un bandeau par quart d'heure ou par état. */
+.plan-liste-tete { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 16px; padding: 6px var(--cote) 8px; }
+.plan-liste-reste { display: inline-flex; flex-wrap: wrap; gap: 2px 14px; font-size: var(--t2); }
+.plan-liste-reste > strong { color: var(--text); font-weight: var(--g3); }
+.plan-liste-vide { padding-inline: var(--cote) !important; }
+.plan-groupe { padding: 6px var(--cote) 8px; }
+.plan-groupe:nth-of-type(odd) { background: var(--ton-doux); }
+.plan-groupe-tete { display: flex; align-items: center; gap: 10px; min-height: 36px; margin: 0; color: var(--text); font-size: var(--t2); font-weight: var(--g3); }
+.plan-groupe-heure { font-family: var(--font-num); font-size: var(--t3); font-weight: var(--g2); }
+.plan-groupe-n { color: var(--text2); font-weight: var(--g1); }
+.plan-groupe-couverts { margin-left: auto; color: var(--text2); font-weight: var(--g1); white-space: nowrap; }
+.plan-groupe-tete[data-encours] > .plan-groupe-heure { box-shadow: inset 0 -3px 0 var(--accent-encre); }
+.plan-rythme { flex: 1; min-width: 24px; height: 4px; border-radius: 2px; background: var(--piste); overflow: hidden; }
+.plan-groupe:nth-of-type(odd) .plan-rythme { background: var(--zone); }
+.plan-rythme > span { display: block; height: 100%; border-radius: 2px; background: var(--text3); }
+.plan-groupe-tete[data-encours] .plan-rythme > span { background: var(--accent-encre); }
+.plan-ligne { display: flex; align-items: center; gap: 6px; min-width: 0; min-height: 52px; margin-inline: calc(-1 * var(--cote)); padding: 3px var(--cote); }
+.plan-ligne[data-choisie] { background: var(--piste); }
+.plan-ligne[data-choisie] .plan-ligne-nom { padding-bottom: 3px; box-shadow: inset 0 -3px 0 var(--accent-encre); }
+.plan-ligne:is([data-etat="parti"], [data-etat="no_show"]) { opacity: 0.7; }
+.plan-ligne[data-etat="no_show"] .plan-ligne-nom { text-decoration: line-through; }
+.plan-ligne-poignee { display: flex; flex: none; align-items: center; justify-content: center; width: 24px; height: 44px; margin-left: -8px; color: var(--text3); cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
+.plan-ligne-corps { flex: 1; min-width: 0; padding: 4px 0; border: 0; border-radius: 0; background: transparent; color: var(--text); font: inherit; font-size: var(--t2); line-height: 1.4; text-align: left; cursor: pointer; }
+.plan-ligne-corps:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+.plan-ligne-titre { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.plan-ligne-heure { flex: none; color: var(--text2); font-family: var(--font-num); }
+.plan-ligne-heure[data-retard] { color: var(--warning-text); }
+.plan-ligne-nom { min-width: 0; overflow: hidden; font-weight: var(--g3); text-overflow: ellipsis; white-space: nowrap; }
+.plan-ligne-nb { flex: none; color: var(--text2); }
+.plan-ligne-details { display: flex; flex-wrap: wrap; gap: 0 10px; min-width: 0; color: var(--text2); }
+.plan-ligne-details > strong { color: var(--text); font-weight: var(--g2); }
+.plan-ligne-note { display: block; overflow: hidden; color: var(--text2); text-overflow: ellipsis; white-space: nowrap; }
+:is(.plan-ligne-details, .plan-liste-reste) > strong[data-ton="warning"], .plan-groupe-tete[data-ton="warning"] { color: var(--warning-text); }
+.plan-ligne-details > strong[data-ton="danger"] { color: var(--danger-text); font-weight: var(--g3); }
+.plan-ligne-details > strong[data-ton="success"] { color: var(--success-text); }
+.plan-termines { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; padding: 0; border: 0; background: transparent; color: var(--text2); font: inherit; font-size: var(--t2); font-weight: var(--g3); text-align: left; cursor: pointer; }
+.plan-retrait { margin: 0; padding: 14px var(--cote); background: var(--accent); color: var(--on-accent); font-size: var(--t2); font-weight: var(--g3); text-align: center; }
+.plan-bilan { margin: 0; padding: 14px var(--cote) 4px; color: var(--text2); font-size: var(--t2); }
+.plan-vide { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; margin-inline: calc(-1 * var(--debord, 0px)); padding: 28px max(14px, var(--debord, 14px)); background: var(--zone); }
+.plan-vide > h3 { margin: 0; color: var(--text); font-size: var(--t3); font-weight: var(--g3); }
+.plan-vide > p { max-width: 62ch; margin: 0; color: var(--text2); font-size: var(--t2); line-height: 1.5; }
+
+/* ── Le nom d'une réservation qu'on traîne ─────────────────────────────────── */
+.plan-fantome { position: fixed; z-index: 2000; padding: 8px 14px; border-radius: var(--r); background: var(--accent); color: var(--on-accent); box-shadow: var(--sh-lg); font-size: var(--t2); font-weight: var(--g3); white-space: nowrap; transform: translate(-50%, -140%); pointer-events: none; }

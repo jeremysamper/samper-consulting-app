@@ -1,7 +1,8 @@
 import React from 'react';
-import { Btn, CarteRepere } from '../../components/ui/index.jsx';
+import { CarteRepere, Compte, GroupeListe, NavPeriode, Rangee } from '../../components/ui/index.jsx';
+import { BoutonActions, st } from '../../components/ui/Fenetres.jsx';
 import { zurichToday } from '../../utils/zurichTime.js';
-import { CarteHotel, Vide, h } from './hotelUi.jsx';
+import { DuAu, Vide } from './hotelUi.jsx';
 import {
   PIECES_IDENTITE, REGLAGES_DEFAUT, chf, dateCourte, finDuMois, libelleDe, premierDuMois, registreDuMois, statsMois, telechargerTexte, versCsv,
 } from './hotelData.js';
@@ -17,7 +18,8 @@ import { lectureTronquee } from './registreReprise.js';
 // Lot 13 du panel : le décompte de la taxe de séjour du mois (nuitées par
 // classe, exonérés par motif, taxe due, écart avec les notes), en carte et en
 // PDF d'une page, et la classe, le motif et les nuitées dans le CSV. Le
-// décompte ne s'affiche que sur trois lectures abouties (etat 'pret').
+// décompte ne s'affiche que sur trois lectures abouties (etat 'pret'). Les
+// trois fichiers sont dans « Exporter », au bout de la barre du mois.
 // ─────────────────────────────────────────────────────────────────────────────
 
 const pct = (x) => `${Math.round(x * 100)} %`;
@@ -33,6 +35,12 @@ const moisEnLettres = (mois) => {
   const [y, m] = mois.split('-').map(Number);
   return new Date(Date.UTC(y, m - 1, 15)).toLocaleDateString('fr-CH', { month: 'long', year: 'numeric', timeZone: 'UTC' });
 };
+
+const moisDecale = (mois, n) => {
+  const [y, m] = mois.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1 + n, 15)).toISOString().slice(0, 7);
+};
+const majuscule = (t) => t.charAt(0).toUpperCase() + t.slice(1);
 
 export default function RegistreMois({ sejours, chambres, occupants, lignes, reglages, etat = 'pret', etablissement }) {
   const [mois, setMois] = React.useState(() => zurichToday().slice(0, 7));
@@ -81,24 +89,30 @@ export default function RegistreMois({ sejours, chambres, occupants, lignes, reg
     }
   };
 
-  // Un chiffre du mois : une petite carte de repère (direction Galet).
   const Chiffre = ({ libelle, valeur, detail }) => (
-    <CarteRepere valeur={valeur} libelle={libelle} detail={detail} style={{ padding: '14px 16px' }} />
+    <CarteRepere valeur={valeur} libelle={libelle} detail={detail} />
   );
 
   return (
-    <section style={{ display: 'flex', flexDirection: 'column', gap: 16, minWidth: 0 }}>
-      <div className="module-actions">
-        <label style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 13, color: 'var(--text2)' }}>
-          <span>Mois</span>
-          <input type="month" data-saisie-libre="" style={{ ...h.saisie, width: 'auto' }} value={mois} onChange={(ev) => ev.target.value && setMois(ev.target.value)} />
-        </label>
-        <Btn onClick={exporterRegistre} disabled={!registre.length}>Exporter le registre (CSV)</Btn>
-        <Btn onClick={exporterHesta} disabled={!stats.parPays.length}>Exporter HESTA (CSV)</Btn>
-        <Btn onClick={exporterDecompte} disabled={!pret || !avecNuitees}>Décompte de la taxe (PDF)</Btn>
-      </div>
+    <section className="pile hotel-registre">
+      <NavPeriode
+        className="pile-tete"
+        titre={<span data-no-translate>{majuscule(moisEnLettres(mois))}</span>} precedent="Mois précédent" suivant="Mois suivant"
+        onPrecedent={() => setMois((m) => moisDecale(m, -1))} onSuivant={() => setMois((m) => moisDecale(m, 1))}
+        onAujourdhui={mois !== zurichToday().slice(0, 7) ? () => setMois(zurichToday().slice(0, 7)) : undefined} aujourdhui="Ce mois"
+      >
+        <BoutonActions
+          id="registre-exporter" label="Exporter" titre="Exporter" style={{ ...st.secondaire, marginLeft: 'auto' }}
+          sections={[{ items: [
+            { titre: 'Registre des nuitées', detail: 'Un fichier CSV, une ligne par personne.', onClick: exporterRegistre, disabled: !registre.length },
+            { titre: 'Statistique HESTA', detail: 'Un fichier CSV, une ligne par pays de domicile.', onClick: exporterHesta, disabled: !stats.parPays.length },
+            { titre: 'Décompte de la taxe de séjour', detail: 'Un PDF d\'une page, pour la commune.', onClick: exporterDecompte, disabled: !pret || !avecNuitees },
+          ] }]}
+        />
+      </NavPeriode>
+      {erreurPdf && <p className="phrase" data-ton="danger" role="alert">{erreurPdf}</p>}
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 160px), 1fr))', gap: 12 }}>
+      <div className="hotel-chiffres">
         <Chiffre libelle="Nuitées chambres" valeur={stats.nuiteesChambres} />
         <Chiffre libelle="Nuitées personnes" valeur={stats.nuiteesPersonnes} />
         <Chiffre libelle="Arrivées" valeur={stats.arrivees} detail={<><span>{stats.arriveesPersonnes}</span> <span>personnes</span></>} />
@@ -109,94 +123,81 @@ export default function RegistreMois({ sejours, chambres, occupants, lignes, reg
         <Chiffre libelle="Taxe d'hébergement du mois" valeur={`CHF ${chf(stats.taxes.hebergement)}`} />
       </div>
 
-      <CarteHotel titre="Décompte de la taxe de séjour" sousTitre={regl.commune ? <><span>Commune de</span> <span data-no-translate>{regl.commune}</span></> : null}>
-        {!pret && <div style={h.detail}>{MESSAGES_ETAT[etat] || MESSAGES_ETAT.chargement}</div>}
-        {pret && !avecNuitees && <div style={h.detail}>Aucune nuitée ce mois.</div>}
-        {pret && avecNuitees && <Decompte d={decompte} />}
-        {pret && tronque && <div style={h.erreur}>Le registre est trop long pour être lu en entier. Vérifiez les chiffres.</div>}
-        {erreurPdf && <div style={h.erreur} role="alert">{erreurPdf}</div>}
-      </CarteHotel>
+      <GroupeListe titre="Décompte de la taxe de séjour" outils={regl.commune ? <span className="couleur-sous"><span>Commune de</span> <span data-no-translate>{regl.commune}</span></span> : null}>
+        {pret && avecNuitees ? lignesDecompte(decompte) : null}
+      </GroupeListe>
+      {!pret && <Vide>{MESSAGES_ETAT[etat] || MESSAGES_ETAT.chargement}</Vide>}
+      {pret && !avecNuitees && <Vide>Aucune nuitée ce mois.</Vide>}
+      {pret && avecNuitees && <NotesDecompte d={decompte} />}
+      {pret && tronque && <p className="phrase" data-ton="danger">Le registre est trop long pour être lu en entier. Vérifiez les chiffres.</p>}
 
-      <CarteHotel titre="Nuitées par pays de domicile (HESTA)">
-        {!stats.parPays.length && <div style={h.detail}>Aucune nuitée ce mois.</div>}
-        {stats.parPays.length > 0 && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-            {stats.parPays.map((p) => (
-              <div key={p.pays} style={r.ligne}>
-                <span style={{ flex: '1 1 120px' }} data-no-translate={p.pays === 'Non renseigné' ? undefined : ''}>{p.pays}</span>
-                <span style={r.nombre}><span data-no-translate>{p.arrivees}</span> <span>{p.arrivees > 1 ? 'arrivées' : 'arrivée'}</span></span>
-                <span style={r.nombre}><span data-no-translate>{p.nuitees}</span> <span>{p.nuitees > 1 ? 'nuitées' : 'nuitée'}</span></span>
-              </div>
-            ))}
-          </div>
-        )}
-      </CarteHotel>
+      {stats.parPays.length > 0 && (
+        <GroupeListe titre="Nuitées par pays de domicile (HESTA)">
+          {stats.parPays.map((p) => (
+            <Rangee
+              key={p.pays} titre={<span data-no-translate={p.pays === 'Non renseigné' ? undefined : ''}>{p.pays}</span>}
+              detail={<><span data-no-translate>{p.arrivees}</span> <span>{p.arrivees > 1 ? 'arrivées' : 'arrivée'}</span></>} droite={nuiteesDe(p.nuitees)}
+            />
+          ))}
+        </GroupeListe>
+      )}
 
-      <CarteHotel titre="Registre des nuitées" sousTitre={<><span>{registre.length}</span> <span>{registre.length > 1 ? 'personnes hébergées' : 'personne hébergée'}</span></>}>
-        {!registre.length && <div style={h.detail}>Personne n'est inscrite au registre pour ce mois. Les personnes s'ajoutent depuis la fiche d'un séjour.</div>}
-        {registre.length > 0 && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-            {registre.map((o) => (
-              <div key={o.id} style={r.ligne}>
-                <span style={{ ...h.detail, flex: '0 0 150px' }} data-no-translate>{dateCourte(o.arrivee)} - {dateCourte(o.depart)}</span>
-                <span style={{ flex: '1 1 160px', minWidth: 0 }} data-no-translate>{`${o.nom} ${o.prenom}`.trim()}{o.dateNaissance ? `, ${dateCourte(o.dateNaissance)}` : ''}</span>
-                <span style={{ ...h.detail, flex: '1 1 160px', minWidth: 0 }} data-no-translate>{[o.nationalite, [o.domicileLocalite, o.domicilePays].filter(Boolean).join(', '), o.pieceType ? `${libelleDe(PIECES_IDENTITE, o.pieceType)} ${o.pieceNumero}`.trim() : ''].filter(Boolean).join(' / ')}</span>
-                <span style={{ ...h.detail, flex: '0 0 80px' }}>{o.chambre ? <><span>Ch.</span> <span data-no-translate>{o.chambre}</span></> : null}</span>
-              </div>
-            ))}
-          </div>
-        )}
-      </CarteHotel>
+      <GroupeListe titre={<Compte titre="Registre des nuitées" n={registre.length} />}>
+        {registre.map((o) => (
+          <Rangee
+            key={o.id} brut titre={`${o.nom} ${o.prenom}`.trim()}
+            detail={<span data-no-translate>{[o.dateNaissance ? dateCourte(o.dateNaissance) : '', o.nationalite, o.domicileLocalite, o.domicilePays !== o.nationalite ? o.domicilePays : '', o.pieceType ? `${libelleDe(PIECES_IDENTITE, o.pieceType)} ${o.pieceNumero}`.trim() : ''].filter(Boolean).join(', ')}</span>}
+            droite={(
+              <>
+                <span className="hotel-registre-dates"><DuAu du={o.arrivee} au={o.depart} /></span>
+                {o.chambre && <span className="rangee-detail"><span>Chambre</span> <span data-no-translate>{o.chambre}</span></span>}
+              </>
+            )}
+          />
+        ))}
+      </GroupeListe>
+      {!registre.length && <Vide>Aucune inscription ce mois-ci. Ajoutez les personnes depuis la fiche d&apos;un séjour.</Vide>}
       {!sejours.length && <Vide>Aucun séjour enregistré pour l'instant.</Vide>}
     </section>
   );
 }
-
-// Carte du décompte : classes avec leurs nuitées, motifs, taxes dues, taxes
-// des notes et écart. Chaque nombre dans son propre noeud non traduit.
+// Le décompte, ligne par ligne : ce qui est compté, à quel taux, ce qui est dû.
+// Chaque nombre a son propre noeud non traduit.
 const nuiteesDe = (n) => <><span data-no-translate>{n}</span> <span>{n > 1 ? 'nuitées' : 'nuitée'}</span></>;
 const montantDe = (x) => <span data-no-translate>{`CHF ${chf(x)}`}</span>;
-function LigneDecompte({ libelle, n, taux, total, retrait, fort }) {
-  return (
-    <div style={{ ...r.ligne, ...(retrait ? { paddingLeft: 16 } : null), ...(fort ? { fontWeight: 'var(--g2)' } : null) }}>
-      <span style={{ flex: '1 1 160px', minWidth: 0 }}>{libelle}</span>
-      {n != null && <span style={r.nombre}>{nuiteesDe(n)}</span>}
-      {taux != null && <span style={{ ...r.nombre, color: 'var(--text2)' }}>{montantDe(taux)}</span>}
-      {total != null && <span style={r.nombre}>{montantDe(total)}</span>}
-    </div>
-  );
+const auTaux = (n, taux) => <>{nuiteesDe(n)} <span>à</span> {montantDe(taux)}</>;
+const surLesNotes = (note, ecart) => <><span>sur les notes</span> {montantDe(note)}, <span>écart</span> {montantDe(ecart)}</>;
+function lignesDecompte(d) {
+  return [
+    <Rangee key="adultes" titre="Adultes" detail={auTaux(d.nuitees.adultes, d.taux.adulte)} droite={montantDe(d.du.adultes)} />,
+    <Rangee key="enfants" titre="Enfant au tarif réduit" detail={auTaux(d.nuitees.enfants, d.taux.enfant)} droite={montantDe(d.du.enfants)} />,
+    <Rangee key="age" titre="Enfant exonéré par l'âge" droite={nuiteesDe(d.nuitees.exonereAge)} />,
+    <Rangee
+      key="motif" titre="Exonéré par motif" droite={nuiteesDe(d.nuitees.exonereMotif)}
+      detail={d.motifs.length ? d.motifs.map((m, i) => (
+        <React.Fragment key={m.motif}>{i > 0 && ', '}<span data-no-translate={m.motif === MOTIF_NON_RENSEIGNE ? undefined : ''}>{m.motif}</span> <span data-no-translate>{m.nuitees}</span></React.Fragment>
+      )) : null}
+    />,
+    <Rangee key="total" titre="Nuitées personnes" droite={nuiteesDe(d.nuitees.total)} />,
+    <Rangee key="sejour" titre="Taxe de séjour due" detail={surLesNotes(d.notes.sejour, d.ecart.sejour)} droite={<span className="hotel-registre-du">{montantDe(d.du.sejour)}</span>} />,
+    <Rangee
+      key="hebergement" titre="Taxe d'hébergement due" droite={<span className="hotel-registre-du">{montantDe(d.du.hebergement)}</span>}
+      detail={<>{auTaux(d.nuitees.assujetties, d.taux.hebergement)}, {surLesNotes(d.notes.hebergement, d.ecart.hebergement)}</>}
+    />,
+  ];
 }
-function Decompte({ d }) {
+function NotesDecompte({ d }) {
   const ecartNonNul = d.ecart.sejour !== 0 || d.ecart.hebergement !== 0;
   const nbSans = d.sansInscrit.sejours;
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-      <LigneDecompte libelle="Adultes" n={d.nuitees.adultes} taux={d.taux.adulte} total={d.du.adultes} />
-      <LigneDecompte libelle="Enfant au tarif réduit" n={d.nuitees.enfants} taux={d.taux.enfant} total={d.du.enfants} />
-      <LigneDecompte libelle="Enfant exonéré par l'âge" n={d.nuitees.exonereAge} />
-      <LigneDecompte libelle="Exonéré par motif" n={d.nuitees.exonereMotif} />
-      {d.motifs.map((m) => (
-        <LigneDecompte key={m.motif} retrait libelle={<span data-no-translate={m.motif === MOTIF_NON_RENSEIGNE ? undefined : ''}>{m.motif}</span>} n={m.nuitees} />
-      ))}
-      <LigneDecompte fort libelle="Nuitées personnes" n={d.nuitees.total} />
-      <LigneDecompte fort libelle="Taxe de séjour due" total={d.du.sejour} />
-      <LigneDecompte libelle="Taxe de séjour des notes" total={d.notes.sejour} />
-      <LigneDecompte libelle="Écart avec les notes" total={d.ecart.sejour} />
-      <LigneDecompte fort libelle="Taxe d'hébergement due" n={d.nuitees.assujetties} taux={d.taux.hebergement} total={d.du.hebergement} />
-      <LigneDecompte libelle="Taxe d'hébergement des notes" total={d.notes.hebergement} />
-      <LigneDecompte libelle="Écart avec les notes" total={d.ecart.hebergement} />
-      {ecartNonNul && <div style={{ ...h.detail, marginTop: 6 }}>{PHRASE_ECART}</div>}
+    <>
+      {ecartNonNul && <p className="phrase">{PHRASE_ECART}</p>}
       {nbSans > 0 && (
-        <div style={{ ...h.detail, marginTop: 6 }}>
+        <p className="phrase">
           <span data-no-translate>{nbSans}</span> <span>{nbSans > 1 ? 'séjours n\'ont aucune personne inscrite au registre.' : 'séjour n\'a aucune personne inscrite au registre.'}</span>
           {' '}<span>{nbSans > 1 ? 'Leurs nuitées sont comptées d\'après le nombre de personnes du séjour.' : 'Ses nuitées sont comptées d\'après le nombre de personnes du séjour.'}</span>
-        </div>
+        </p>
       )}
-    </div>
+    </>
   );
 }
-
-const r = {
-  ligne: { display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', padding: '6px 0', borderBottomWidth: 1, borderBottomStyle: 'solid', borderBottomColor: 'var(--rule-soft)', fontSize: 'var(--t2)', color: 'var(--text)' },
-  nombre: { flex: '0 0 110px', textAlign: 'right', fontVariantNumeric: 'tabular-nums' },
-};

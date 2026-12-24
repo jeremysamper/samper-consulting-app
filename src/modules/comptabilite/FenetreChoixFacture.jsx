@@ -1,5 +1,6 @@
 import React from 'react';
-import { Fenetre, st as fs } from '../../components/ui/Fenetres.jsx';
+import { Btn } from '../../components/ui/index.jsx';
+import { Fenetre, Options, st as fs } from '../../components/ui/Fenetres.jsx';
 import { facturesProches } from './rapprochement.js';
 import { Chf, dateCH } from './comptaUi.jsx';
 import { DescFacture, DescLigne } from './LigneBanque.jsx';
@@ -44,39 +45,28 @@ export default function FenetreChoixFacture({ ligne, docs, lignes, enCours, onCh
       )}
     >
       {!proches.length ? <p style={fs.apercu}>Aucune facture à rapprocher.</p> : (
-        <div role="radiogroup" aria-label="Factures" style={st.liste}>
-          {visibles.map(({ facture: f, ecart }) => {
-            const actif = f.id === choix;
-            return (
-              <button
-                key={f.id}
-                type="button"
-                role="radio"
-                aria-checked={actif}
-                data-cadre=""
-                data-facture={f.id}
-                onClick={() => setChoix(f.id)}
-                style={{ ...st.choix, ...(actif ? st.choixActif : null) }}
-              >
-                <span style={st.haut}>
-                  <span style={{ minWidth: 0 }}><DescFacture facture={f} /></span>
-                  <Chf v={f.totalTTC} />
-                </span>
-                <span style={st.bas}>
+        <>
+          <Options
+            nom="Factures" valeur={choix} onChange={setChoix}
+            options={visibles.map(({ facture: f, ecart }) => ({
+              v: f.id,
+              label: <span style={st.haut} data-facture={f.id}><span style={{ minWidth: 0 }}><DescFacture facture={f} /></span><Chf v={f.totalTTC} /></span>,
+              detail: (
+                <>
                   {f.dateDocument && <><span>facture du</span> <span>{dateCH(f.dateDocument)}</span></>}
                   {ecart != null && ecart > 0 && <>, <span>écart</span> <Chf v={ecart} /></>}
                   {ecart === 0 && <>, <span>même montant</span></>}
                   {ecart == null && <>, <span>TTC à saisir</span></>}
-                </span>
-              </button>
-            );
-          })}
+                </>
+              ),
+            }))}
+          />
           {!tout && proches.length > PREMIERES && (
-            <button type="button" style={st.lien} onClick={() => setTout(true)}>
+            <Btn onClick={() => setTout(true)} style={{ alignSelf: 'flex-start' }}>
               <span>Afficher toutes les factures</span> <span>({proches.length})</span>
-            </button>
+            </Btn>
           )}
-        </div>
+        </>
       )}
       {facture && !facture.regleLe && (
         <p style={{ ...fs.remarque, color: 'var(--text)' }} data-sera-reglee="">
@@ -86,16 +76,6 @@ export default function FenetreChoixFacture({ ligne, docs, lignes, enCours, onCh
     </Fenetre>
   );
 }
-
 const st = {
-  liste: { display: 'flex', flexDirection: 'column', gap: 6 },
-  choix: {
-    display: 'flex', flexDirection: 'column', gap: 4, width: '100%', minHeight: 52, padding: '10px 12px', textAlign: 'left',
-    borderRadius: 10, borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--border)', background: 'var(--bg)',
-    color: 'var(--text)', fontFamily: 'var(--font)', fontSize: 'var(--t2)', cursor: 'pointer', boxSizing: 'border-box',
-  },
-  choixActif: { borderColor: 'var(--accent)', background: 'var(--accent-light)' },
-  haut: { display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 10, minWidth: 0 },
-  bas: { fontSize: 'var(--t1)', color: 'var(--text2)' },
-  lien: { background: 'none', border: 'none', padding: '8px 0', minHeight: 44, color: 'var(--accent)', textDecoration: 'underline', cursor: 'pointer', fontFamily: 'var(--font)', fontSize: 'var(--t2)', textAlign: 'left' },
+  haut: { display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 12, minWidth: 0 },
 };

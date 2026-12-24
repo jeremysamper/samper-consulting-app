@@ -5,8 +5,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { ALLERGENES } from '../utils/allergenes.js';
 import {
-  LIMITES, composerMessage, erreurQuestion, etiquettesDepuisNotes, lignesReponses, nettoyerQuestions, questionsSansReponse,
+  LIMITES, composerMessage, erreurQuestion, etiquettesDepuisNotes, ligneAllergies, lignesReponses, nettoyerQuestions, questionsSansReponse,
 } from './questionsEnLigne.js';
 
 const Q = (libelle, choix, extra = {}) => ({ id: 'formule', libelle, choix, obligatoire: false, ...extra });
@@ -105,4 +106,18 @@ test('accord avec la migration : limite, type et déclencheur', () => {
   assert.match(sql, new RegExp(`between 1 and ${LIMITES.longueur}\\b`));
   assert.ok(sql.includes("'autre'"));
   assert.ok(sql.includes('trg_resa_tags_questions_en_ligne'));
+});
+
+test('chaque allergène coché en ligne donne une étiquette que la base accepte', () => {
+  const sql = readFileSync(fileURLToPath(new URL('../../supabase/migrations/20261117_resa_allergenes_en_ligne.sql', import.meta.url)), 'utf8');
+  const autorises = [...sql.match(/v_autorises constant text\[\] := array\[([^\]]+)\]/)[1].matchAll(/'([^']+)'/g)].map((m) => m[1]);
+  assert.equal(autorises.length, 14);
+  for (const { id, label } of ALLERGENES) {
+    const ligne = ligneAllergies([id]);
+    const valeurs = ligne.match(/^Allergies : ([^\n]+)/)[1].split(',').map((v) => v.trim().toLowerCase());
+    assert.equal(valeurs.filter((v) => autorises.includes(v)).length, 1, label);
+    assert.equal(valeurs[0], label.toLowerCase());
+  }
+  assert.equal(ligneAllergies(['gluten', 'lactose']), 'Allergies : Gluten, Lait, lactose');
+  assert.equal(ligneAllergies([]), '');
 });

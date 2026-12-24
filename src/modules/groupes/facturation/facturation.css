@@ -9,39 +9,6 @@
   container-name: fac;
   min-width: 0;
 }
-.fac-reperes {
-  display: grid;
-  gap: 10px;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  min-width: 0;
-  margin-bottom: 16px;
-}
-.fac-page .ui-repere { padding: 12px; }
-.fac-page .ui-repere-icone { display: none !important; }
-.fac-barre {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 12px;
-  min-width: 0;
-}
-.fac-filtres {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  min-width: 0;
-}
-.fac-liste > :last-child { border-bottom-width: 0 !important; }
-.fac-ligne-meta { display: none; }
-
-@container fac (min-width: 560px) {
-  .fac-page .ui-repere { padding: 14px 16px; }
-  .fac-page .ui-repere-icone { display: inline-flex !important; }
-  .fac-reperes { gap: 12px; grid-template-columns: repeat(4, minmax(0, 1fr)); margin-bottom: 24px; }
-  .fac-ligne-meta { display: block; }
-}
-
 /* Éditeur de lignes : une ligne par rangée à l'ordinateur, une petite grille
    par ligne au téléphone. */
 .fac-lignes {
@@ -59,9 +26,6 @@
     "tva mont mont";
   gap: 6px;
   padding: 10px 0;
-  border-bottom-width: 1px;
-  border-bottom-style: solid;
-  border-bottom-color: var(--rule-soft);
   min-width: 0;
 }
 .fac-ligne-entete { display: none; }
@@ -86,9 +50,6 @@
     grid-template-columns: minmax(0, 1fr) 76px 100px 108px 96px 40px;
     gap: 6px;
     padding-bottom: 4px;
-    border-bottom-width: 1px;
-    border-bottom-style: solid;
-    border-bottom-color: var(--rule-soft);
   }
 }
 
@@ -98,6 +59,11 @@
   gap: 10px;
   min-width: 0;
 }
+/* Réglages : l'adresse de l'émetteur, un nombre et son unité. */
+.fac-adresse { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 14px 12px; max-width: 620px; }
+.fac-adresse > * { grid-column: 1 / -1; }
+.fac-nombre { display: inline-flex; align-items: center; gap: 8px; color: var(--text2); font-size: var(--t2); }
+.fac-nombre > input { width: 84px !important; }
 .fac-fenetre {
   container-type: inline-size;
   container-name: facfen;

@@ -63,13 +63,13 @@ import { NON_REPRISES, REPRENABLES, idsSources } from './reprise/repriseReglages
 // ─────────────────────────────────────────────────────────────────────────────
 
 // Ordre d'affichage : ce qui concerne chacun d'abord (son compte, son poste),
-// puis la maison, puis les modules. Rôles & accès, rangé dans « La maison »,
+// puis la maison, puis les modules. Rôles & accès, rangé dans « Établissement »,
 // reste au-dessus de la liste des modules.
 export const GROUPES = [
-  { id: 'moi', label: 'Moi' },
+  { id: 'moi', label: 'Mon compte' },
   { id: 'appareil', label: 'Cet appareil' },
-  { id: 'maison', label: 'La maison' },
-  { id: 'modules', label: 'Les modules' },
+  { id: 'maison', label: 'Établissement' },
+  { id: 'modules', label: 'Modules' },
 ];
 
 // Les modules qui ont des réglages, avec le nom de leur entrée.
@@ -124,7 +124,7 @@ export const SECTIONS = [
     // 02.12.2026 : le menu de la personne dans l'établissement ouvert
     // (user_settings), pour tout compte. Il l'emporte sur celui de la maison.
     id: 'menu_perso', libelle: 'Mon menu', detail: "L'ordre des modules et vos catégories, pour vous seul",
-    motsCles: 'organiser ranger ordre catégories rubriques barre latérale', groupe: 'moi', portee: 'personne',
+    motsCles: 'organiser ranger ordre catégories rubriques barre latérale espaces cuisine salle chambres administratif démarrage', groupe: 'moi', portee: 'personne',
     garde: (ctx) => Boolean(ctx.etablissement?.id),
     charger: () => import('./sections/SectionMenu.jsx').then((m) => ({ default: m.SectionMenuPerso })),
   },
@@ -153,7 +153,7 @@ export const SECTIONS = [
   // L'app se met à jour seule à 4 h du matin (src/pwa/majAuto.js) : ici, on
   // cherche ou on installe sans attendre la nuit.
   {
-    id: 'mise_a_jour', libelle: "Mise à jour de l'app", detail: "Rechercher une nouvelle version, l'installer sans attendre la nuit",
+    id: 'mise_a_jour', libelle: 'Mise à jour', detail: "Rechercher une nouvelle version, l'installer sans attendre la nuit",
     motsCles: 'version actualiser rafraîchir recharger forcer installer nouveauté écran blanc bug', groupe: 'appareil', portee: 'appareil', garde: toutLeMonde,
     charger: () => import('./sections/SectionMiseAJour.jsx'),
   },
@@ -197,9 +197,22 @@ export const SECTIONS = [
     charger: () => import('./connexions/SectionConnexions.jsx'),
   },
   {
-    id: 'roles', libelle: 'Rôles & accès', detail: 'Qui fait quoi : personnes, rôles, droits',
+    id: 'roles', libelle: 'Rôles & accès', detail: 'Personnes, rôles et droits',
     motsCles: 'équipe personnes droits permissions', groupe: 'maison', portee: 'maison', garde: administre,
     charger: () => import('./sections/SectionRoles.jsx'),
+  },
+  // Première configuration (22.12.2026) : consultant et patron, comme la page.
+  {
+    id: 'premiere_configuration', libelle: 'Mise en route', detail: "Configurer l'établissement, reprendre là où vous vous êtes arrêté",
+    motsCles: 'première configuration commencer démarrer installation priorités type établissement', groupe: 'maison', portee: 'maison',
+    garde: (ctx) => Boolean(ctx.etablissement?.id) && estDirectionMaison(ctx.user?.role),
+    charger: () => import('./sections/SectionConfiguration.jsx'),
+  },
+  {
+    id: 'taxes_maison', libelle: 'TVA et taxes', detail: 'Statut, taux datés par prestation, taxes locales',
+    motsCles: 'tva taxe séjour hébergement taux assujetti commune impôt', groupe: 'maison', portee: 'maison',
+    garde: (ctx) => Boolean(ctx.etablissement?.id) && estDirectionMaison(ctx.user?.role),
+    charger: () => import('./sections/SectionTaxes.jsx'),
   },
   // Réglages de la maison (18.11.2026, table reglages_maison) : direction,
   // comme la RLS de la table. Lus par l'évaluateur d'alertes, le planning, le
@@ -237,7 +250,7 @@ export const SECTIONS = [
     // 02.12.2026 : le menu de l'établissement (reglages_maison.menu, écrit par
     // consultant et patron : RLS de la table), sur tous les appareils.
     id: 'menu_maison', libelle: "Menu de l'établissement", detail: "L'ordre des modules et les catégories, pour toute l'équipe",
-    motsCles: 'organiser ranger ordre catégories rubriques barre latérale', groupe: 'maison', portee: 'maison',
+    motsCles: 'organiser ranger ordre catégories rubriques barre latérale quatre espaces cuisine salle chambres administratif démarrage', groupe: 'maison', portee: 'maison',
     garde: (ctx) => Boolean(ctx.etablissement?.id) && estDirectionMaison(ctx.user?.role),
     charger: () => import('./sections/SectionMenu.jsx').then((m) => ({ default: m.SectionMenuMaison })),
   },
@@ -393,7 +406,7 @@ export const SECTIONS = [
     signaux: ['table:sops'],
   },
   {
-    id: 'fiches_salle', libelle: "Fiches salle", detail: "Qui valide, brouillons, ce que la salle voit",
+    id: 'fiches_salle', libelle: "Fiches salle", detail: "Validation, brouillons, champs visibles en salle",
     motsCles: "brouillon valider accords allergènes temps", groupe: 'modules', portee: 'maison', module: 'fiches_salle',
     garde: (ctx) => ouvreLeModule('fiches_salle')(ctx) && estDirectionModules(ctx.user?.role),
     charger: () => import('../fiches-salle/SectionReglagesFichesSalle.jsx'),
@@ -498,14 +511,14 @@ export const SECTIONS = [
     signaux: ['table:forfaits', 'table:forfait_droits'],
   },
   {
-    id: 'passations_taches', libelle: 'Passations : tâches récurrentes', detail: 'Les tâches qui reviennent, par pôle',
+    id: 'passations_taches', libelle: 'Passations : tâches récurrentes', detail: 'Tâches régulières, par pôle',
     groupe: 'modules', portee: 'maison', module: 'passations',
     garde: (ctx) => ouvreLeModule('passations')(ctx) && peutGererPassations(ctx.user?.role),
     charger: () => import('../passations/SectionTachesRecurrentes.jsx'),
     signaux: ['table:taches_recurrentes'],
   },
   {
-    id: 'technique_equipements', libelle: 'Technique : équipements', onglet: 'Équipements', detail: 'Les équipements suivis par la technique',
+    id: 'technique_equipements', libelle: 'Technique : équipements', onglet: 'Équipements', detail: 'Équipements suivis par la technique',
     groupe: 'modules', portee: 'maison', module: 'technique',
     garde: (ctx) => ouvreLeModule('technique')(ctx) && peutGererTechnique(ctx.user?.role),
     charger: () => import('../technique/SectionEquipements.jsx'),

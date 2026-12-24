@@ -13,7 +13,7 @@ import { PHRASES_REPERE, cadragePlan, entreeDe, reperesTable } from './choixTabl
 // moquent). Le visiteur se repère à l'entrée (pastille à la porte), aux
 // baies vitrées (trait bleuté), à la terrasse (salle ou zone nommée), au bar
 // et à l'accueil ; une étoile marque les tables les plus demandées. La table
-// touchée se décrit sous le plan par ses places et ses repères.
+// touchée se décrit dans la barre du bas, par ses places et ses repères.
 //
 // Au téléphone, la salle tient dans la largeur tant que ses tables restent
 // touchables (44 px) ; sinon elle garde une taille lisible et glisse sous le
@@ -55,36 +55,27 @@ export default function PlanChoixTable({ salles, choisie, onChoisir }) {
   const aDesBaies = (salle?.decor || []).some((d) => d.type === 'baie');
   const aDesDemandees = (salle?.tables || []).some((t) => t.libre && t.demandee);
 
-  const choix = useMemo(() => {
-    for (const s of salles) {
-      const t = s.tables.find((x) => x.id && x.id === choisie);
-      if (t) return { t, phrases: phrasesDe(t, s) };
-    }
-    return null;
-  }, [salles, choisie]);
-
   return (
     <div>
       {salles.length > 1 && (
-        <div className="rt-salles" role="tablist" aria-label="Salle">
+        <div className="pub-mots" role="tablist" aria-label="Salle">
           {salles.map((s) => (
             <button
               key={s.id}
               type="button"
               role="tab"
               aria-selected={s.id === salle?.id}
-              data-actif={s.id === salle?.id ? '1' : undefined}
-              className="rt-choix rt-salle"
+              className="pub-mot"
               onClick={() => setSalleId(s.id)}
             >
               <span data-no-translate>{s.nom}</span>
-              <span className="rt-salle-compte"><span data-no-translate>{libres(s)}</span> {libres(s) > 1 ? 'libres' : 'libre'}</span>
+              <small><span data-no-translate>{libres(s)}</span> {libres(s) > 1 ? 'libres' : 'libre'}</small>
             </button>
           ))}
         </div>
       )}
 
-      <div ref={boite} className="rt-plan-cadre" data-defile={c?.defile ? '1' : undefined}>
+      <div ref={boite} className="rt-plan-cadre pub-pleine" data-defile={c?.defile ? '1' : undefined}>
         {c && (
           <div className="rt-plan" style={{ width: c.largeur, height: c.hauteur }}>
             {(salle.decor || []).map((d, i) => {
@@ -120,7 +111,7 @@ export default function PlanChoixTable({ salles, choisie, onChoisir }) {
                   top: (entree.y + entree.hauteur / 2 - c.y0) * c.k,
                 }}
               >
-                <DoorOpen size={15} strokeWidth={2} />
+                <DoorOpen size={20} strokeWidth={1.8} />
               </span>
             )}
             {salle.tables.map((t, i) => {
@@ -151,12 +142,12 @@ export default function PlanChoixTable({ salles, choisie, onChoisir }) {
                   data-etat={actif ? 'choisie' : 'libre'}
                   aria-pressed={actif}
                   style={style}
-                  onClick={() => onChoisir({ id: t.id, nom: t.nom, places: t.places, reperes: reperesTable(t, salle).map((k) => PHRASES_REPERE[k]) })}
+                  onClick={() => onChoisir({ id: t.id, nom: t.nom, places: t.places, demandee: !!t.demandee, reperes: reperesTable(t, salle).map((k) => PHRASES_REPERE[k]) })}
                 >
                   {sieges}
                   {/* Nom accessible : places, puis repères, chacun traduit seul. */}
-                  <span className="rt-vh"><span data-no-translate>{t.places}</span> places</span>
-                  {phrases.map((p) => <span key={p} className="rt-vh">, {p}</span>)}
+                  <span className="pub-vh"><span data-no-translate>{t.places}</span> {t.places > 1 ? 'places' : 'place'}</span>
+                  {phrases.map((p) => <span key={p} className="pub-vh">, {p}</span>)}
                   {actif && <Check className="rt-table-coche" size={Math.max(14, Math.min(22, Math.round(Math.min(w, h) * 0.4)))} strokeWidth={2.4} aria-hidden="true" />}
                   {t.demandee && (
                     <span className="rt-demandee" aria-hidden="true"><Star size={10} strokeWidth={2} fill="currentColor" /></span>
@@ -167,7 +158,7 @@ export default function PlanChoixTable({ salles, choisie, onChoisir }) {
           </div>
         )}
       </div>
-      {c?.defile && <p className="rt-plan-aide">Faites glisser le plan pour voir toute la salle.</p>}
+      {c?.defile && <p className="pub-note rt-plan-aide">Faites glisser le plan pour voir toute la salle.</p>}
 
       <div className="rt-legende" aria-hidden="true">
         <span><i data-etat="libre" />Libre</span>
@@ -175,18 +166,8 @@ export default function PlanChoixTable({ salles, choisie, onChoisir }) {
         <span><i data-etat="prise" />Indisponible</span>
         {aDesDemandees && <span><b className="rt-demandee rt-demandee-legende"><Star size={10} strokeWidth={2} fill="currentColor" /></b>Très demandée</span>}
         {aDesBaies && <span><i data-etat="vitre" />Baie vitrée</span>}
-        {entree && <span><b className="rt-repere-entree rt-repere-legende"><DoorOpen size={12} strokeWidth={2} /></b>Entrée principale</span>}
+        {entree && <span><b className="rt-repere-entree rt-repere-legende"><DoorOpen size={16} strokeWidth={1.8} /></b>Entrée principale</span>}
       </div>
-
-      {choix && (
-        <div className="rt-plan-choix rt-apparait">
-          <span className="rt-plan-choix-titre">Votre table</span>
-          <span className="rt-repere-puce"><span data-no-translate>{choix.t.places}</span> places</span>
-          {choix.phrases.map((p) => (
-            <span key={p} className="rt-repere-puce" data-ton={p === 'Très demandée' ? 'demandee' : undefined}>{p}</span>
-          ))}
-        </div>
-      )}
     </div>
   );
 }

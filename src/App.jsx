@@ -20,6 +20,7 @@ import { loadLegacyModules } from './legacy/loadLegacyModules.js';
 import { getHydrateFromSupabase, removeLegacyGlobal, writeLegacyGlobal } from './legacy/legacyApi.js';
 import { getPermissionsForRole } from './data/demoData.js';
 import { getConsultantToolsTabForPage, isModuleActiveForEtab, normalizePage, pageAccueil, peutOuvrirPage } from './modules/moduleConfig.js';
+import { espacesActifsPour, pageAccueilDe } from './services/espacesActifs.js';
 import { bonEnAttente, oublierBonEnAttente, retenirBonDuLien } from './modules/caisse/bonsCadeaux/bonEnAttente.js';
 import { readText, UI_STORAGE_KEYS, writeText } from './utils/storage.js';
 import { pageDeDemarrage } from './services/preferencesAppareil.js';
@@ -31,6 +32,7 @@ import { startInventaireSync } from './services/offline/inventaireSync.js';
 import { startHaccpReleveSync } from './services/offline/haccpReleveSync.js';
 import { startEtagesSync } from './services/offline/etagesSync.js';
 import { startCaisseSync } from './services/offline/caisseSync.js';
+import { startDemandesSync } from './services/offline/demandesGroupesSync.js';
 import { purgeEtabDataCaches } from './services/offline/offlineCaches.js';
 import { purgerSessionAppareil } from './services/sessionAppareil.js';
 import { changerDePersonne, installerNettoyageMarquePin, lirePoste, sessionPinAFermer, surveillerFinSessionPin } from './services/postePartage.js';
@@ -178,6 +180,7 @@ export default function App() {
     startHaccpReleveSync();
     startEtagesSync();
     startCaisseSync();
+    startDemandesSync();
   }, []);
 
   useEffect(() => {
@@ -247,6 +250,13 @@ export default function App() {
     pushPage(normalized, options?.parDessus ? { parDessus: true } : undefined);
   }
   setPageRef.current = setPage;
+  // Redirection : la page demandée est remplacée, « retour » ne la rejoue pas.
+  const remplacerPage = useCallback((suivante) => {
+    const normalized = normalizePage(suivante);
+    setPageState(normalized);
+    writeText(UI_STORAGE_KEYS.page, normalized);
+    replacePage(normalized);
+  }, []);
 
   // Retour / avancer du navigateur (geste Android, glissé depuis le bord,
   // Alt+←, boutons de souris) : on affiche la page de l'entrée atteinte, sans
@@ -268,14 +278,12 @@ export default function App() {
   useEffect(() => {
     if (!etabCourant || !roleCourant) return;
     if (page !== 'dashboard' && page !== 'accueil') return;
-    if (page === 'accueil' && shellMode !== 'ordinateur') return;
+    if (page === 'accueil' && (shellMode !== 'ordinateur' || espacesActifsPour(etabCourant.id))) return;
     if (isModuleActiveForEtab(etabCourant, 'dashboard')) return;
     const accueil = pageAccueil(etabCourant, getPermissionsForRole(roleCourant), shellMode);
     if (accueil === page) return;
-    setPageState(accueil);
-    writeText(UI_STORAGE_KEYS.page, accueil);
-    replacePage(accueil);
-  }, [page, etabCourant, roleCourant, shellMode]);
+    remplacerPage(accueil);
+  }, [page, etabCourant, roleCourant, shellMode, remplacerPage]);
 
   // Bon cadeau ouvert depuis son QR : la Caisse l'ouvre sur sa fiche, pour un
   // compte qui a la caisse dans cet établissement ; sinon le module Bons
@@ -350,7 +358,7 @@ export default function App() {
       await purgerSessionAppareil();
       // Page mémorisée pour la prochaine connexion sur cet appareil : la page
       // d'accueil de la coque (gros boutons en tactile, tableau de bord sinon).
-      setPage(pageAccueil(currentEtablissement.current, getPermissionsForRole(auth.profile?.role), shellMode));
+      setPage(pageAccueilDe(currentEtablissement.current, getPermissionsForRole(auth.profile?.role), shellMode));
       notify('Déconnexion effectuée.', 'info');
       if (pendingPunches > 0) {
         notify(pendingPunches > 1
@@ -420,6 +428,7 @@ export default function App() {
         user={profil}
         currentPage={page}
         setPage={setPage}
+        remplacerPage={remplacerPage}
         onLogout={handleLogout}
         etablissements={currentEtablissement.etablissements}
         etablissement={currentEtablissement.current}
@@ -464,7 +473,7 @@ export default function App() {
   const changerDeVue = (role) => {
     vue.choisir(role);
     const voulu = role === 'consultant' ? auth.profile?.role : role;
-    setPage(pageAccueil(currentEtablissement.current, getPermissionsForRole(voulu), shellMode));
+    setPage(pageAccueilDe(currentEtablissement.current, getPermissionsForRole(voulu), shellMode));
   };
   const boutonVue = vue.possible && content && !recovery.active && auth.profile?.actif !== false && !legacyState.loading && !legacyState.error
     ? <VueRole roleVu={vue.roleVu} autreVue={vue.autreVue} onChoisir={changerDeVue} />
@@ -509,9 +518,8 @@ function DisabledAccount({ onLogout }) {
   return (
     <main className="migration-page">
       <section className="migration-panel">
-        <p className="eyebrow">Compte désactivé</p>
         <h1>Accès suspendu</h1>
-        <p className="intro">Contactez votre consultant pour réactiver l'accès.</p>
+        <p className="intro">Votre compte est désactivé. Contactez votre consultant pour le réactiver.</p>
         <Btn variant="primary" onClick={onLogout} style={{ marginTop: 20 }}>Se déconnecter</Btn>
       </section>
     </main>

@@ -1,7 +1,8 @@
 import React from 'react';
 import { Fenetre } from './planningUi.jsx';
+import { Btn } from '../../components/ui/index.jsx';
 import { pls } from './Planning.styles.js';
-import { filetType, TYPES_HORAIRE } from './planningModeles.js';
+import { TYPES_HORAIRE } from './planningModeles.js';
 import { calcHeures } from './soldesHeures.js';
 import { metaMotif } from '../../utils/absences.js';
 import { BandeauRemplacer } from '../remplacements/index.js';
@@ -60,7 +61,7 @@ export default function FenetreHoraire({
     // Chevauchement : la règle de la saisie groupée (controleHoraire.js). La
     // fenêtre reste ouverte et le dit sous les champs.
     if (controleHoraire({ horaire: editForm, existants: planningEtab, absences: absencesVisibles }).conflit) {
-      notifyLegacy('Ce créneau chevauche un autre horaire de la même personne ce jour-là.', 'warning');
+      notifyLegacy('Chevauche un autre horaire de cette personne.', 'warning');
       return;
     }
     // Revenir sans enregistrer : la fenêtre de saisie reste ouverte.
@@ -99,9 +100,9 @@ export default function FenetreHoraire({
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }} data-horaire-a-verifier="">
               <DetailAVerifier shift={enregistre} />
               {canWrite && canPointShift(enregistre) && (
-                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                  <GarderPointage shift={enregistre} moi={moi} onGarde={surGarde} boutonStyle={pls.exportBtn} />
-                  <button type="button" style={pls.exportBtn} onClick={() => ouvrirCorrection(enregistre)}>Corriger manuellement</button>
+                <div style={{ ...pls.pied, justifyContent: 'flex-start', marginTop: 0 }}>
+                  <GarderPointage shift={enregistre} moi={moi} onGarde={surGarde} />
+                  <Btn onClick={() => ouvrirCorrection(enregistre)}>Corriger manuellement</Btn>
                 </div>
               )}
             </div>
@@ -118,7 +119,7 @@ export default function FenetreHoraire({
             <label id={`${idPl}h-type`} style={pls.fieldLabel}>Type de service</label>
             {/* Le type règle aussi les heures, d'après le premier modèle de ce
                 type de l'établissement ; elles restent modifiables dessous. */}
-            <div role="group" aria-labelledby={`${idPl}h-type`} style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+            <div role="group" aria-labelledby={`${idPl}h-type`} className="mots">
               {Object.entries(TYPES_HORAIRE).map(([id, t]) => {
                 const actif = (editForm.typeShift || 'simple') === id;
                 return (
@@ -126,16 +127,8 @@ export default function FenetreHoraire({
                     onClick={() => {
                       const seg = modeles.flatMap(m => m.segments).find(s => s.typeShift === id);
                       setEditForm({ ...editForm, typeShift: id, ...(seg && !editForm.id ? { debut: seg.debut, fin: seg.fin, pause: seg.pause } : null) });
-                    }}
-                    style={{
-                      flex: '1 1 90px', padding: '10px 8px', minHeight: 44, borderRadius: 'var(--r)', fontSize: 'var(--t2)',
-                      background: actif ? 'var(--selection)' : 'var(--surface)',
-                      boxShadow: filetType(t),
-                      borderWidth: 1, borderStyle: 'solid',
-                      borderColor: actif ? 'var(--onglet)' : 'var(--border)',
-                      color: actif ? 'var(--text)' : 'var(--text2)',
-                      fontWeight: 'var(--g2)', cursor: 'pointer', fontFamily: 'var(--font)',
                     }}>
+                    <span className="pg-point" style={{ color: t.teinte }} aria-hidden="true" />
                     {t.label}
                   </button>
                 );
@@ -154,12 +147,12 @@ export default function FenetreHoraire({
             </select></div>
           </div>
           <div><label htmlFor={`${idPl}h-poste`} style={pls.fieldLabel}>Poste / Tâche</label><input id={`${idPl}h-poste`} type="text" style={pls.fieldInput} value={editForm.poste} placeholder="Ex : Cuisine, Salle…" onChange={e => setEditForm({ ...editForm, poste: e.target.value })} /></div>
-          <div style={{ fontSize: 'var(--t1)', color: 'var(--text2)' }}>Durée : <strong>{dureeLisible(calcHeures(editForm.debut, editForm.fin, editForm.pause))}</strong></div>
+          <div style={{ fontSize: 'var(--t2)', color: 'var(--text)' }}>Durée : <strong>{dureeLisible(calcHeures(editForm.debut, editForm.fin, editForm.pause))}</strong></div>
           {/* Contrôle de la saisie (controleHoraire.js) : un chevauchement est
               refusé à l'enregistrement, une absence est dite avant. */}
           {controleSaisie?.conflit && (
             <div style={pls.saisieConflit} role="status" data-saisie-conflit="">
-              <span>Ce créneau chevauche un autre horaire de la même personne ce jour-là.</span>{' '}
+              <span>Chevauche un autre horaire de cette personne.</span>{' '}
               <span data-no-translate>{controleSaisie.conflit.debut}-{controleSaisie.conflit.fin}</span>
             </div>
           )}
@@ -172,16 +165,13 @@ export default function FenetreHoraire({
           {editForm.id && peutRemplacerShift(editForm) && (
             <BandeauRemplacer onClick={() => { setShowEditModal(false); setRemplacerShiftId(editForm.id); }} />
           )}
-          <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', alignItems: 'center', marginTop: 4 }}>
+          <div style={pls.pied}>
             {/* Suppression contextuelle de l'horaire en cours d'édition (pas un raccourci grille) */}
             {editForm.id && canWrite && (
-              <button
-                style={{ ...pls.exportBtn, color: 'var(--danger-strong)', borderColor: 'var(--danger-bd)', marginRight: 'auto' }}
-                onClick={() => { setShowEditModal(false); deleteShift(editForm.id); }}
-              >Supprimer</button>
+              <Btn variant="danger" style={{ marginRight: 'auto' }} onClick={() => { setShowEditModal(false); deleteShift(editForm.id); }}>Supprimer</Btn>
             )}
-            <button style={pls.exportBtn} onClick={() => setShowEditModal(false)}>Annuler</button>
-            <button style={editionPrete ? pls.addBtn : { ...pls.addBtn, opacity: 0.5 }} onClick={saveShift} disabled={!editionPrete}>{controleSaisie?.absence && !controleSaisie.conflit ? 'Enregistrer quand même' : editForm.id ? 'Enregistrer' : 'Créer'}</button>
+            <Btn onClick={() => setShowEditModal(false)}>Annuler</Btn>
+            <Btn variant="primary" onClick={saveShift} disabled={!editionPrete}>{controleSaisie?.absence && !controleSaisie.conflit ? 'Enregistrer quand même' : editForm.id ? 'Enregistrer' : 'Créer'}</Btn>
           </div>
         </div>
     </Fenetre>

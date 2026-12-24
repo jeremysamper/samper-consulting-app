@@ -2,76 +2,72 @@
    Tableau de bord (restaurants et hôtels)
    ────────────────────────────────────────────────────────────────────────────
    Feuille limitée à .tdb, chargée avec le chunk du module. Elle ne porte que ce
-   que les styles inline ne savent pas faire : mise en page et tailles par
-   largeur du conteneur, filets entre les lignes, survol, focus clavier, onglets,
-   point « en poste » et mouvement réduit. Couleurs : jetons de app.css
-   seulement (aucune valeur en dur, lisible dans les deux thèmes et à la capture).
+   que les styles inline ne savent pas faire : bandeaux et tailles par largeur
+   du conteneur, survol, focus clavier, onglets, point « en poste » et
+   mouvement réduit. Couleurs : jetons de app.css seulement (aucune valeur en
+   dur, lisible dans les deux thèmes et à la capture).
    ════════════════════════════════════════════════════════════════════════════ */
 
 /* Par la largeur réellement disponible (barre latérale ouverte ou non), pas
-   par celle de l'écran : requêtes de conteneur. Points de rupture 560, 760 et
-   1080 px. */
-.tdb { container-type: inline-size; container-name: tdb; gap: 24px; }
-@media (min-width: 600px) {
-  .tdb { gap: 32px; }
+   par celle de l'écran : requêtes de conteneur. Points de rupture 560, 860 et
+   1080 px.
+   --tdb-bord : la marge de la page, posée par la coque (--bord-page,
+   AppLayout.jsx) et lue par les bandeaux seuls, qui vont d'un bord à l'autre
+   de l'écran. --tdb-titre : la colonne des titres d'un bandeau large. */
+.tdb {
+  container-type: inline-size;
+  container-name: tdb;
+  --tdb-bord: var(--bord-page, 20px);
+  --tdb-titre: 248px;
 }
+.tdb-marge { padding: 0 var(--tdb-bord) 20px; }
 
 /* ── En-tête du jour (direction Galet) ───────────────────────────────────────
    La date, le bonjour et l'état du service sont posés sur la page, en grand ;
-   « Personnaliser » à droite de la date. Les repères du jour sont des widgets
-   de la grille. */
+   « Personnaliser » à droite de la date. */
 .tdb-hero {
   display: grid;
   gap: 16px;
   grid-template-columns: minmax(0, 1fr);
-  padding: 0;
+  padding: 0 var(--tdb-bord) 24px;
 }
 .tdb-hero-salut { font-size: var(--t6); }
-/* La carte de repère est une primitive (CarteRepere) : ici, son retrait.
-   Vide (rien à compter, lecture en échec) dans un widget compacté (voir la
-   grille) : le picto et la phrase sur une ligne. */
-.tdb .tdb-repere-carte { padding: 14px 16px; }
-.tdb .tdb-widget:not(.tdb-widget--petit) .tdb-repere-carte[data-vide] { flex-direction: row !important; align-items: center !important; gap: 12px !important; }
-.tdb .tdb-widget:not(.tdb-widget--petit) .tdb-repere-carte[data-vide] > span:last-child { margin-top: 0 !important; }
 
-/* ── Grille des widgets (lot W) ──────────────────────────────────────────────
-   Comme l'écran d'accueil d'un téléphone : des cellules rangées dans l'ordre
-   de la disposition, en comblant les trous (dense). Deux colonnes au
-   téléphone et quand le conteneur est étroit, quatre dès 760 px. Tailles :
-   petit 1 sur 1, moyen 2 sur 1, grand 2 sur 2, pleine largeur à la hauteur de
-   son contenu. La rangée a une hauteur minimale ; un contenu plus haut la fait
-   grandir : jamais de barre de défilement dans un widget, jamais de texte
-   coupé. La grille est un enfant du conteneur de requêtes (.tdb).
-   Demi-rangées (02.12.2026) : la grille compte en demi-rangées (deux font
-   une rangée, écart compris), pour qu'un widget vide aujourd'hui (data-vide
-   à la racine de son contenu : « Aucune réservation aujourd'hui »,
-   « Personne au planning aujourd'hui ») se compacte à une demi-rangée sans
-   laisser de trou. Un petit widget ne se compacte pas : sa voisine de
-   rangée garde sa hauteur, il laisserait un trou à côté d'elle. Sans widget
-   vide, la grille est la même qu'avant. */
-.tdb-grille {
-  --tdb-rang: 148px;
-  --tdb-ecart: 16px;
-  --tdb-demi: calc((var(--tdb-rang) - var(--tdb-ecart)) / 2);
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  grid-auto-rows: minmax(var(--tdb-demi), auto);
-  grid-auto-flow: row dense;
-  gap: var(--tdb-ecart);
-  min-width: 0;
-}
+/* ── Bandeaux (22.12.2026) ───────────────────────────────────────────────────
+   Demandé par Jérémy : des rectangles, mais de toute la largeur de l'écran, à
+   l'ordinateur, à la tablette et au téléphone. La page est une pile de
+   bandeaux qui se touchent (enBandes, dispositionLogique.js). Un bandeau porte
+   un widget « pleine largeur », ou se partage entre plusieurs cases.
+   Ni ombre, ni contour, ni filet : le fond d'une case (data-ton) dit où elle
+   s'arrête, et deux voisines n'ont jamais le même. La section posée dedans
+   n'a donc ni fond ni retrait à elle.
+   Dans une rangée, les cases ont la même largeur de contenu (content-box) :
+   les bords de page des deux cases du bout ne rognent pas leur contenu sur un
+   très grand écran. */
+.tdb-bandeaux { display: flex; flex-direction: column; min-width: 0; }
+.tdb-bande { display: flex; min-width: 0; }
 .tdb-widget {
   container: widget / inline-size;
+  flex: 1 1 0;
+  box-sizing: content-box;
   display: flex;
   flex-direction: column;
   min-width: 0;
-  grid-column: span 1;
-  grid-row: span 2;
+  padding: 24px var(--marge);
 }
-.tdb-widget--moyen { grid-column: span 2; }
-.tdb-widget--grand { grid-column: span 2; grid-row: span 4; }
-.tdb-widget--pleine { grid-column: 1 / -1; }
-.tdb-widget:not(.tdb-widget--petit):has(> .tdb-widget-contenu > [data-vide]) { grid-row: span 1; }
+.tdb-widget--moyen, .tdb-widget--grand { flex-grow: 2; }
+.tdb-widget:first-child { padding-left: var(--tdb-bord); }
+.tdb-widget:last-child { padding-right: var(--tdb-bord); }
+.tdb-widget[data-ton="blanc"] { background: var(--zone); }
+.tdb-widget[data-ton="doux"] { background: var(--selection); }
+html[data-theme="dark"] .tdb-widget[data-ton="doux"] { background: var(--damier); }
+.tdb-widget[data-ton="doux"] .ui-repere-icone { background: var(--zone) !important; }
+/* Une tuile posée dans une case : grise sur le blanc, blanche ailleurs. */
+.tdb-widget { --tdb-tuile: var(--zone); }
+.tdb-widget[data-ton="blanc"] { --tdb-tuile: var(--piste); }
+.tdb-widget[data-ton="nuit"] { background: var(--degrade-nuit, var(--carte-nuit)); }
+.tdb-widget:has(> .tdb-widget-contenu > [data-carte-avant="soleil"]) { background: var(--degrade-soleil, var(--carte-soleil)); }
+.tdb-widget:has(> .tdb-widget-contenu > [data-carte-avant="ciel"]) { background: var(--degrade-ciel, var(--carte-ciel)); }
 .tdb-widget-contenu {
   flex: 1 1 auto;
   display: flex;
@@ -79,25 +75,169 @@
   min-width: 0;
 }
 .tdb-widget-contenu > * { flex: 1 1 auto; min-width: 0; box-sizing: border-box; }
+.tdb .tdb-widget-contenu > * {
+  padding: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
 /* Une brique qui ne rend rien (table absente de l'établissement) ne laisse
    pas de case vide. */
 .tdb-widget:not(:has(.tdb-widget-contenu > *)) { display: none; }
 .tdb-widget--ouvrable { cursor: pointer; }
 
-@container tdb (min-width: 560px) {
-  .tdb-grille { --tdb-rang: 132px; --tdb-ecart: 24px; }
+/* Tablette : deux cases de front, la dernière d'un nombre impair prend la
+   ligne ; trois tiennent ensemble dès 860 px. */
+@container tdb (max-width: 1079.98px) {
+  .tdb-bande--rangee { flex-wrap: wrap; }
+  .tdb-widget { box-sizing: border-box; flex: 1 1 40%; padding-inline: var(--marge); }
 }
-@container tdb (min-width: 760px) {
-  .tdb-grille { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@container tdb (min-width: 860px) and (max-width: 1079.98px) {
+  .tdb-bande[data-n="3"] > .tdb-widget { flex-basis: 28%; }
+}
+@container tdb (max-width: 559.98px) {
+  .tdb-widget { padding-block: 18px; }
+  .tdb-widget:is(.tdb-widget--moyen, .tdb-widget--grand) { flex-basis: 100%; }
+  .tdb-bande[data-n="3"] > .tdb-widget:nth-child(3)[data-ton] { background: transparent; }
 }
 
-/* ── Sections ─────────────────────────────────────────────────────────────── */
+/* ── Sections ─────────────────────────────────────────────────────────────────
+   Une section : son titre, puis son contenu. Sur un bandeau large, le titre
+   se range dans une colonne à gauche, la même pour tous : les contenus
+   s'alignent d'un bandeau à l'autre. */
+.tdb-section { display: flex; flex-direction: column; gap: 12px; }
+.tdb-corps { flex: 1 1 auto; display: flex; flex-direction: column; min-width: 0; }
 .tdb-titre { font-size: var(--t4); }
+.tdb-bande--rangee .tdb-titre { font-size: var(--t3); }
 .tdb-citation { font-size: var(--t3); }
 .tdb-chiffre-valeur { font-size: var(--t6); }
+@container tdb (min-width: 560px) {
+  .tdb-citation { font-size: var(--t4); }
+}
+@container tdb (min-width: 1080px) {
+  .tdb-bande--pleine .tdb-section.tdb-panneau {
+    display: grid;
+    grid-template-columns: var(--tdb-titre) minmax(0, 1fr);
+    gap: 0 40px;
+    align-items: start;
+  }
+}
+/* Titre, sous-titre et lien au-dessus du contenu : le lien se cale au bout de
+   la ligne du titre. */
+.tdb-tete--double, .tdb-tete--simple { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 16px; align-items: center; }
+.tdb-tete--double > p { grid-column: 1; }
+.tdb-tete--double > .tdb-lien { grid-column: 2; grid-row: 1 / span 2; }
+.tdb-nuit > .tdb-tete--double > p { grid-column: 2; }
+@container tdb (min-width: 1080px) {
+  .tdb-bande--pleine .tdb-panneau > .tdb-tete { display: block; }
+  .tdb-bande--pleine .tdb-panneau > .tdb-tete .tdb-lien { margin: 4px 0 0 -6px; }
+}
+/* La flèche d'une carte se range au bout de la ligne du titre, sans aplat : la
+   case entière s'ouvre au toucher, et quatre carrés sombres de front pesaient
+   plus que les chiffres. Sa cible garde 44 px. */
+.tdb-bandeaux .ui-fleche {
+  align-self: flex-start;
+  margin: -10px -12px -10px 0;
+  background: transparent !important;
+  color: inherit !important;
+}
+@media (hover: hover) and (pointer: fine) {
+  .tdb-bandeaux .ui-fleche:hover { opacity: 0.7; }
+}
+.tdb-bandeaux [data-carte-avant] > div:first-child { align-items: flex-start !important; }
+.tdb-bande--pleine [data-carte] h2 { font-size: var(--t4) !important; }
+/* L'encre claire de la bande sombre : les jetons du texte, des pictos et des
+   boutons prennent ceux de la carte nuit pour tout ce qui vit dedans. */
+.tdb-nuit {
+  --text: var(--carte-nuit-texte);
+  --text2: var(--carte-nuit-doux);
+  --text3: var(--carte-nuit-doux);
+  --lien: var(--carte-nuit-texte);
+  --icone: var(--carte-nuit-texte);
+  --piste: var(--carte-nuit-tuile);
+  --selection: var(--carte-nuit-tuile);
+  --danger-text: var(--carte-nuit-danger);
+  --warning-text: var(--carte-nuit-alerte);
+  --success-strong: var(--carte-nuit-succes);
+  --btn-fond: var(--carte-nuit-tuile);
+  --btn-texte: var(--carte-nuit-texte);
+  --btn-bord: var(--carte-nuit-tuile);
+  --focus-ring: var(--carte-nuit-texte);
+  color: var(--text);
+}
+
+/* ── À faire maintenant : deux colonnes dès que la place le permet, lues de
+   gauche à droite ─────────────────────────────────────────────────────────── */
+.tdb-afaire { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px 40px; min-width: 0; }
+.tdb-nuit .tdb-titre { font-size: var(--t5); }
+@container widget (min-width: 720px) {
+  .tdb-afaire { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* ── Votre service : les services du jour côte à côte quand la place le
+   permet, chacun à la largeur de son bouton ───────────────────────────────── */
+.tdb-services {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+  gap: 20px 40px;
+  align-items: start;
+}
+.tdb-services > * { max-width: 440px; }
+
+/* ── Mes horaires : un rectangle par jour, sept de front partout. Jour
+   travaillé : la case blanche. Le nom du jour, sa date en grand, les heures.
+   Étroit, le début au-dessus de la fin. ───────────────────────────────────── */
+.tdb-horaires {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tdb-horaire {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  min-height: 112px;
+  box-sizing: border-box;
+  padding: 12px 14px;
+  border-radius: var(--r-sm);
+  color: var(--text2);
+  font-size: var(--t2);
+  line-height: 1.35;
+}
+.tdb-horaire[data-travaille] { background: var(--zone); color: var(--text); }
+.tdb-horaire-tete { display: flex; flex-direction: column; margin-bottom: 4px; }
+.tdb-horaire-long, .tdb-horaire-court { font-weight: var(--g2); }
+.tdb-horaire[data-actuel] :is(.tdb-horaire-long, .tdb-horaire-court) { font-weight: var(--g3); color: var(--text); }
+.tdb-horaire-court { display: none; }
+.tdb-horaire-date { font-family: var(--font-num); font-size: var(--t5); line-height: 1.2; font-variant-numeric: tabular-nums; }
+.tdb-horaire-heures { font-weight: var(--g3); font-variant-numeric: tabular-nums; }
+.tdb-horaire-motif { color: var(--text); overflow-wrap: anywhere; }
+@container widget (min-width: 1160px) {
+  .tdb-horaire-heures { font-size: var(--t3); }
+}
+@container widget (max-width: 799.98px) {
+  .tdb-horaire { padding: 10px 6px; align-items: center; text-align: center; }
+  .tdb-horaire-tete { align-items: center; }
+  .tdb-horaire-heures + .tdb-horaire-heures { margin-top: 6px; }
+  .tdb-horaire-court { display: inline; }
+  .tdb-horaire-long { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .tdb-horaire-heures { display: flex; flex-direction: column; }
+  .tdb-horaire-a { display: none; }
+}
+@container widget (max-width: 559.98px) {
+  .tdb-horaires { gap: 2px; }
+  .tdb-horaire { padding: 8px 2px; font-size: var(--t1); min-height: 84px; }
+  .tdb-horaire-vide { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
+
+/* ── Qui travaille aujourd'hui ──────────────────────────────────────────────── */
 .tdb-equipe-services {
   display: grid;
-  gap: 10px 28px;
+  gap: 16px 40px;
   grid-template-columns: minmax(0, 1fr);
   align-items: start;
 }
@@ -105,60 +245,87 @@
    N autres personnes » (!important : la ligne pose son display en style
    inline). Jamais un service coupé ailleurs : son compte reste vrai. */
 .tdb .tdb-hors-groupe { display: none !important; }
+/* L'équipe en deux colonnes : Midi à gauche, Soir puis les absences à droite,
+   dès que le widget est assez large. */
+@container widget (min-width: 760px) {
+  .tdb-equipe-services--deux {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-auto-flow: row dense;
+  }
+  .tdb-equipe-services--deux > .tdb-equipe-groupe:first-child { grid-row: span 2; }
+  .tdb-equipe-services--deux > button { grid-column: 1 / -1; }
+}
+
+/* ── Récapitulatif : trois cases qui se touchent, du plus clair au plus
+   soutenu (aujourd'hui, demain, la semaine). Leur bandeau n'a de marge qu'en
+   haut ; en onglets (téléphone), il garde la sienne. ──────────────────────── */
+.tdb-widget[data-widget="a-venir"]:has(.tdb-jours) { padding: 24px 0 0; }
+.tdb-widget[data-widget="a-venir"]:has(.tdb-jours) .tdb-section > .tdb-tete { padding: 0 var(--tdb-bord); }
+.tdb-widget[data-widget="a-venir"]:has(.tdb-jours) > .tdb-widget-barre { margin-inline: var(--tdb-bord); }
+.tdb-jours { flex: 1 1 auto; display: flex; flex-wrap: wrap; min-width: 0; }
+.tdb-jour { flex: 1 1 40%; box-sizing: border-box; min-width: 0; padding: 20px var(--marge) 24px; }
+.tdb-jour--actuel { background: var(--zone); }
+/* Trois tons qui se suivent dans les deux thèmes : --piste rejoint --selection
+   en sombre, « Demain » prend donc le ton d'entre la carte et la page. */
+.tdb-jour--demain { background: var(--zone-demi); }
+.tdb-jour-semaine { background: var(--selection); }
+html[data-theme="dark"] .tdb-jour-semaine { background: var(--damier); }
+.tdb-jour-semaine .tdb-personne-avatar > * { background: var(--zone) !important; }
+.tdb-jour > .tdb-tete { margin-bottom: 14px; }
 .tdb-semaine {
   display: flex;
   flex-direction: column;
   gap: 18px;
   min-width: 0;
 }
-.tdb-jours {
-  display: grid;
-  gap: 28px;
-  grid-template-columns: minmax(0, 1fr);
-  align-items: start;
+@container tdb (max-width: 1079.98px) {
+  .tdb-jour-semaine { flex-basis: 100%; }
+  /* La semaine sur toute la largeur : barres et absences à gauche, groupes à
+     venir à droite. */
+  .tdb-jour-semaine .tdb-semaine {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-auto-flow: row dense;
+    gap: 18px 40px;
+    align-items: start;
+  }
+  .tdb-jour-semaine .tdb-semaine > .tdb-semaine-groupes:not(:only-child) { grid-column: 2; grid-row: span 2; }
+  .tdb-jour-semaine .tdb-semaine > :only-child { grid-column: 1 / -1; }
 }
+@container tdb (min-width: 1080px) {
+  .tdb-jours { flex-wrap: nowrap; }
+  .tdb-jour { flex: 1 1 0; box-sizing: content-box; }
+  .tdb-jour:first-child { padding-left: var(--tdb-bord); }
+  .tdb-jour:last-child { padding-right: var(--tdb-bord); }
+}
+/* Sous-titres (Midi, Soir, Réservations, Groupes...) : plus petits et plus
+   doux que le titre du bloc. */
+.tdb-sous-tete { margin-bottom: 4px; }
+.tdb .tdb-sous-tete :is(h3, h4) { color: var(--text2); }
 
-/* ── Panneaux : chaque section et chaque colonne sur son fond ────────────────
-   Retour de Jérémy (30.10.2026) : sans limite visible, on ne distinguait plus
-   Aujourd'hui, Demain et Cette semaine, ni le mot du consultant de l'équipe,
-   ni Midi de Soir. Une teinte sur le mot du consultant a été essayée : il
-   ressemblait au fond de page, donc moins détaché ; fond de surface pour tous. Un fond de surface, un filet fin et des coins doux posent
-   les limites sans revenir aux encadrés épais ; le titre se sépare du contenu
-   par un filet. Classes seulement : la règle globale « Plus de carrés »
-   (app.css) ne lit que les styles inline et ne les aplatit pas.
-   Direction Galet : le panneau est une carte blanche (--zone), au rayon des
-   cartes, avec l'ombre douce --sh et un filet fin qui la porte en thème
-   sombre. */
-.tdb-panneau {
-  background: var(--zone);
-  border-radius: var(--r-lg);
-  box-shadow: 0 0 0 1px var(--rule-soft), var(--sh);
-  padding: 14px 14px 10px;
-  min-width: 0;
-}
-.tdb-panneau > .tdb-tete {
-  padding-bottom: 10px;
-  border-bottom: 1px solid var(--rule-soft);
-}
-
-/* ── Cartes de mise en avant (CartesModele.jsx) ──────────────────────────────
-   Une carte sombre à tuiles (l'équipe du jour par état) et deux cartes pastel
-   à graphique (les couverts de la semaine, les couverts du jour par service) :
-   au plus une sombre et deux pastel dans la disposition d'origine. Les cartes
-   écrivent leurs couleurs elles-mêmes (primitives CarteAvant, Anneau, Barres,
-   Arc et BoutonFleche de src/components/ui/) ; cette feuille ne règle que
-   leur mise en page, par la largeur du widget. */
+/* ── Cartes à chiffres (CartesModele.jsx) ────────────────────────────────────
+   L'équipe du jour par état et deux cartes pastel à graphique (les couverts
+   de la semaine, les couverts du jour par service). Les cartes écrivent leurs
+   couleurs elles-mêmes (primitives CarteAvant, Anneau, Barres, Arc et
+   BoutonFleche de src/components/ui/) ; cette feuille ne règle que leur mise
+   en page, par la largeur du widget. */
 .tdb-tuiles {
   display: grid;
-  gap: 10px;
+  gap: 4px;
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
-/* La carte sombre prend la hauteur de sa cellule : ses tuiles s'étirent. */
-.tdb-widget [data-carte-avant="nuit"] > .tdb-tuiles { flex: 1 1 auto; grid-auto-rows: 1fr; }
 /* Les quatre tuiles sur une ligne seulement quand chacune garde son libellé
    sur une ligne ; plus étroit, deux rangées. */
 @container widget (min-width: 600px) {
   .tdb-tuiles { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+@container tdb (min-width: 1080px) {
+  .tdb-bande--pleine .tdb-widget-contenu > [data-carte="equipe"]:not([data-vide]) {
+    display: grid !important;
+    grid-template-columns: var(--tdb-titre) minmax(0, 1fr);
+    gap: 0 40px !important;
+    align-items: center;
+  }
 }
 /* Jours de la carte de la semaine : l'abréviation, ou le jour du mois quand
    la carte est trop étroite pour que les abréviations ne se touchent pas. */
@@ -167,39 +334,12 @@
   .tdb-jour-long { display: none; }
   .tdb-jour-court { display: inline; }
 }
-.tdb-jour.tdb-panneau > .tdb-tete { margin-bottom: 14px; }
-/* La colonne du jour : un liseré en haut, à l'encre de l'onglet actif
-   (--onglet). C'est un marqueur d'état : il change de couleur avec la
-   direction Office, il ne s'éteint pas. Plus spécifique que .tdb-panneau,
-   il garde son ombre quand le panneau pose la sienne. */
-.tdb .tdb-jour--actuel {
-  box-shadow: inset 0 3px 0 var(--onglet), 0 0 0 1px var(--rule-soft), var(--sh);
-}
-/* Sous-titres (Midi, Soir, Réservations, Groupes...) sur un bandeau teinté. */
-.tdb-sous-tete {
-  background: var(--selection);
-  border-radius: var(--r-sm);
-  padding: 0 4px 0 10px;
-  margin-bottom: 6px;
-}
-.tdb-equipe-services { row-gap: 16px; }
 
-
-/* Lignes de liste : un filet entre deux lignes, pas de boîte. Les boutons
-   perdent leur bordure et leur fond d'agent utilisateur par la classe, pas
-   par le style inline : le filet peut se poser et le survol s'applique. */
+/* Les boutons perdent leur bordure et leur fond d'agent utilisateur par la
+   classe, pas par le style inline : le survol s'applique. */
 .tdb button.tdb-lien { border: 0; background: transparent; }
-.tdb .tdb-filet { border-radius: 0; }
-.tdb .tdb-filet + .tdb-filet { border-top: 1px solid var(--rule-soft); }
-/* Chiffres de gestion : chacun est une petite carte blanche, comme les
-   repères du jour. */
-.tdb .tdb-chiffre {
-  background: var(--zone);
-  border-radius: var(--r-lg);
-  box-shadow: 0 0 0 1px var(--rule-soft), var(--sh);
-}
 
-/* ── Raccourcis : des pictos de modules en cercle, avec leur nom ─────────── */
+/* ── Raccourcis : des pictos de modules, avec leur nom ─────────── */
 .tdb-raccourcis {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
@@ -225,7 +365,7 @@
   justify-content: center;
   width: 52px;
   height: 52px;
-  border-radius: 50%;
+  border-radius: var(--r-full);
   background: var(--piste);
   color: var(--icone);
 }
@@ -238,11 +378,12 @@
 }
 
 /* ── Mode « Personnaliser » ──────────────────────────────────────────────────
-   La barre du mode sous l'en-tête ; sur chaque widget, une barre de réglage
-   (poignée, nom, retirer ; flèches et tailles en pilules) au-dessus de son
-   contenu, rendu inerte. Le contour en tirets dit le mode, la cible d'un
-   glisser prend un contour plein. */
+   La barre du mode sous l'en-tête ; sur chaque widget, ses gestes (poignée,
+   nom, retirer ; flèches et tailles en mots) au-dessus de son contenu, rendu
+   inerte, à l'encre du bandeau. Le contour en tirets dit le mode, la cible
+   d'un glisser prend un contour plein. */
 .tdb-mode-barre {
+  padding: 4px var(--tdb-bord) 20px;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -258,39 +399,26 @@
   line-height: 1.45;
   color: var(--text2);
 }
-.tdb-mode-actions { display: flex; flex-wrap: wrap; gap: 8px; }
-.tdb-mode-vide { grid-column: 1 / -1; margin: 0; font-size: var(--t2); color: var(--text2); }
+.tdb-mode-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; }
+.tdb-mode-actions > .ui-btn { margin-inline: 0 !important; }
+.tdb-mode-vide { margin: 0; padding: 0 var(--tdb-bord) 24px; font-size: var(--t2); color: var(--text2); }
+/* Le trait se pose dans la case : les bandeaux se touchent. */
 .tdb-widget--edition {
-  border-radius: var(--r-lg);
   outline: 2px dashed var(--btn-bord);
-  outline-offset: 4px;
+  outline-offset: -8px;
 }
-.tdb-widget--edition:has(.est-cible) { outline-style: solid; outline-color: var(--accent); }
+.tdb-widget--edition:has(.est-cible) { outline-style: solid; outline-color: var(--accent-encre); }
 .tdb-widget--edition:has(.est-souleve) { opacity: 0.65; }
-.tdb-widget-barre {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin-bottom: 8px;
-  padding: 8px;
-  border-radius: var(--r-lg);
-  background: var(--zone);
-  box-shadow: 0 0 0 1px var(--rule-soft), var(--sh);
-}
-.tdb-widget-barre-ligne {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-}
+.tdb-widget-barre { margin-bottom: 18px; color: var(--text); }
+.tdb-widget[data-ton="nuit"] > .tdb-widget-barre { color: var(--carte-nuit-texte); }
+.tdb-widget-barre-ligne { display: flex; flex-wrap: wrap; align-items: center; gap: 0 6px; min-width: 0; margin-inline: -11px; }
+.tdb-widget-barre-ligne:first-child { flex-wrap: nowrap; }
 .tdb-widget-nom {
   flex: 1 1 auto;
   min-width: 0;
   font-size: var(--t2);
   font-weight: var(--g3);
   line-height: 1.3;
-  color: var(--text);
   overflow-wrap: anywhere;
 }
 .tdb .tdb-cercle {
@@ -302,87 +430,44 @@
   flex-shrink: 0;
   padding: 0;
   border: 0;
-  border-radius: 50%;
-  background: var(--piste);
-  color: var(--text);
+  border-radius: var(--r);
+  background: transparent;
+  color: inherit;
   cursor: pointer;
 }
-.tdb .tdb-cercle:disabled { cursor: default; color: var(--text3); }
+.tdb .tdb-cercle:disabled { visibility: hidden; }
 .tdb .tdb-poignee { cursor: grab; touch-action: none; }
-.tdb-tailles {
-  display: inline-flex;
-  flex-wrap: wrap;
-  gap: 2px;
-  padding: 2px;
-  border-radius: var(--r-full);
-  background: var(--piste);
-}
+/* Les tailles, en mots : celle qui est choisie est soulignée. */
+.tdb-tailles { display: inline-flex; flex-wrap: wrap; gap: 0 18px; margin-left: 10px; }
 .tdb .tdb-taille {
   min-height: 44px;
-  padding: 0 14px;
+  padding: 0;
   border: 0;
-  border-radius: var(--r-full);
   background: transparent;
-  color: var(--text2);
+  color: inherit;
   font-family: var(--font);
   font-size: var(--t2);
   font-weight: var(--g2);
   white-space: nowrap;
   cursor: pointer;
 }
-.tdb .tdb-taille.is-actif {
-  background: var(--accent);
-  color: var(--on-accent);
-  font-weight: var(--g3);
-}
+.tdb .tdb-taille.is-actif { font-weight: var(--g3); text-decoration: underline; text-decoration-thickness: 3px; text-underline-offset: 7px; }
+.tdb-tailles + .tdb-taille { margin-left: 18px; }
 
-@container tdb (min-width: 560px) {
-  .tdb-panneau { padding: 18px 20px 14px; }
-  .tdb-hero { gap: 18px; }
-  .tdb-citation { font-size: var(--t4); }
-}
-@container tdb (min-width: 760px) {
-  .tdb-jours { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
-  .tdb-jour-semaine { grid-column: 1 / -1; }
-  /* La semaine sur toute la largeur : barres et absences à gauche, groupes
-     à venir à droite. */
-  .tdb-jour-semaine .tdb-semaine {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    grid-auto-flow: row dense;
-    gap: 18px 32px;
-    align-items: start;
-  }
-  .tdb-jour-semaine .tdb-semaine > .tdb-semaine-groupes { grid-column: 2; grid-row: span 2; }
-}
-/* L'équipe en deux colonnes : Midi à gauche, Soir puis les absences à droite,
-   dès que le widget est assez large (pleine largeur à l'ordinateur et à la
-   tablette en paysage). */
-@container widget (min-width: 760px) {
-  .tdb-equipe-services--deux {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    grid-auto-flow: row dense;
-  }
-  .tdb-equipe-services--deux > .tdb-equipe-groupe:first-child { grid-row: span 2; }
-  .tdb-equipe-services--deux > button { grid-column: 1 / -1; }
-  /* Soir et les absences à droite d'un filet vertical : deux colonnes nettes. */
-  .tdb-equipe-services--deux { column-gap: 20px; }
-  .tdb-equipe-services--deux > .tdb-equipe-groupe:not(:first-child),
-  .tdb-equipe-services--deux > .tdb-equipe-absences {
-    padding-left: 20px;
-    border-left: 1px solid var(--rule-soft);
-  }
-}
-@container tdb (min-width: 1080px) {
-  .tdb-jours { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
-  .tdb-jour-semaine { grid-column: auto; }
-  .tdb-jour-semaine .tdb-semaine { display: flex; flex-direction: column; align-items: stretch; }
-}
+/* Galerie des widgets et choix des raccourcis : une ligne par choix. */
+.tdb-galerie > .groupe:first-child { padding-top: 0; }
+.tdb-galerie-picto { flex: none; color: var(--text2); }
+.tdb-galerie-tailles { white-space: nowrap; }
+.tdb-galerie-tailles::before { content: '('; }
+.tdb-galerie-tailles::after { content: ')'; }
+.tdb-galerie-gestes { flex: none; display: flex; align-items: center; margin-right: -11px; }
+.tdb-galerie-gestes > .picto { color: var(--text2); }
+.tdb-galerie-gestes > .picto:disabled { visibility: hidden; }
 
-/* ── Onglets (téléphone) : des pilules, la choisie en aplat sombre ───────── */
+/* ── Onglets (téléphone) : des mots, celui qu'on lit souligné ────────────── */
 .tdb-onglets {
   display: flex;
-  gap: 4px;
+  gap: 24px;
   min-width: 0;
   overflow-x: auto;
   padding-bottom: 1px;
@@ -390,11 +475,11 @@
 }
 .tdb-onglets::-webkit-scrollbar { display: none; }
 .tdb .tdb-onglet {
-  flex: 1 1 auto;
+  flex: none;
   min-height: 44px;
-  padding: 0 10px;
+  padding: 0;
   border: 0;
-  border-radius: var(--r-full);
+  border-radius: 0;
   background: transparent;
   color: var(--text2);
   font-family: var(--font);
@@ -403,10 +488,14 @@
   white-space: nowrap;
   cursor: pointer;
 }
-.tdb .tdb-onglet.is-actif {
-  background: var(--accent);
-  color: var(--on-accent);
-  font-weight: var(--g3);
+.tdb .tdb-onglet.is-actif { color: var(--text); font-weight: var(--g3); box-shadow: inset 0 -3px 0 var(--accent-encre); }
+
+/* « Aujourd'hui à l'hôtel » : cinq nombres sur le bandeau, sans case. */
+.tdb-hotel { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 140px), 1fr)); gap: 22px 24px; }
+.tdb .tdb-hotel > * { display: flex; flex-direction: column; gap: 6px; min-width: 0; min-height: 0; padding: 0; background: transparent; color: var(--text); font-family: var(--font); text-align: left; }
+@media (hover: hover) and (pointer: fine) {
+  .tdb .tdb-hotel > button:not(:disabled):hover { background: transparent; }
+  .tdb-hotel > button:hover > :first-child { text-decoration: underline; text-underline-offset: 3px; }
 }
 
 /* ── Interactions ─────────────────────────────────────────────────────────── */
@@ -418,8 +507,8 @@
    tap). Plus spécifique que le fond transparent de .tdb button.tdb-lien. */
 @media (hover: hover) and (pointer: fine) {
   .tdb button.tdb-lien:not(:disabled):hover { background: var(--selection); }
-  .tdb .tdb-cercle:not(:disabled):hover,
-  .tdb .tdb-taille:not(.is-actif):hover { background: var(--selection); }
+  .tdb .tdb-cercle:not(:disabled):hover { opacity: 0.7; }
+  .tdb .tdb-taille:not(.is-actif):hover { text-decoration: underline; text-underline-offset: 7px; }
 }
 .tdb-lien:focus-visible,
 .tdb button:focus-visible {

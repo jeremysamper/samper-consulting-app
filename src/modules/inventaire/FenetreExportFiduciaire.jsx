@@ -100,7 +100,7 @@ export default function FenetreExportFiduciaire({
     <Fenetre
       id="factures-export"
       titre="Export fiduciaire"
-      sousTitre="Factures d’achat de tous les périmètres, une ligne par facture, TVA par taux."
+      sousTitre="Une ligne par facture d’achat, TVA par taux, tous périmètres."
       onClose={onClose}
       largeur={520}
       pied={zip ? (
@@ -129,25 +129,15 @@ export default function FenetreExportFiduciaire({
           </label>
         </div>
       )}
-      <div style={stF.apercu}>
-        {!valide ? 'Choisissez deux dates, la première avant la seconde.'
-          : factures.length === 0 ? 'Aucune facture d’achat sur cette période.'
-            : (
-              <>
-                <span>{factures.length}</span> {factures.length > 1 ? 'factures d’achat' : 'facture d’achat'}, {intervalleLong(debut, fin)}.
-                {nbAVerifier > 0 && (
-                  <>
-                    {' '}
-                    <button type="button" style={st.lien} onClick={() => { onFiltrerAVerifier(); onClose(); }}>
-                      <span>{nbAVerifier}</span> à vérifier
-                    </button>
-                    {' '}
-                    <span style={stF.remarque}>(HT, TTC ou taux de TVA manquant ou incohérent)</span>
-                  </>
-                )}
-              </>
-            )}
-      </div>
+      {!valide ? <p className="phrase">Choisissez deux dates, la première avant la seconde.</p>
+        : factures.length === 0 ? <p className="phrase">Aucune facture d’achat sur cette période.</p>
+          : <p className="phrase"><span data-no-translate="">{factures.length}</span> <span>{factures.length > 1 ? 'factures d’achat' : 'facture d’achat'}</span>, <span>{intervalleLong(debut, fin)}</span>.</p>}
+      {valide && nbAVerifier > 0 && (
+        <div className="bandeau-alerte">
+          <span><span data-no-translate="">{nbAVerifier}</span> <span>à vérifier : montant HT, TTC ou taux de TVA manquant ou incohérent.</span></span>
+          <Btn onClick={() => { onFiltrerAVerifier(); onClose(); }}>Voir ces factures</Btn>
+        </div>
+      )}
     </Fenetre>
   );
 }
@@ -155,6 +145,5 @@ export default function FenetreExportFiduciaire({
 const st = {
   dates: { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 200px), 1fr))', gap: 10 },
   champ: { display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0 },
-  lien: { background: 'none', border: 'none', padding: 0, color: 'var(--lien)', fontSize: 'var(--t2)', fontWeight: 'var(--g2)', cursor: 'pointer', fontFamily: 'var(--font)', textDecoration: 'underline', minHeight: 44 },
   progression: { fontSize: 'var(--t2)', color: 'var(--text2)', marginRight: 'auto' },
 };

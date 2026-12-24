@@ -173,6 +173,6 @@ const st = {
   libelle: { fontSize: 'var(--t1)', color: 'var(--text2)', fontWeight: 'var(--g2)' },
   input: { width: '100%', minHeight: 44, padding: '0 12px', borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--champ-bord)', borderRadius: 'var(--r)', background: 'var(--surface)', color: 'var(--text)', fontSize: 'var(--t2)', fontFamily: 'var(--font)', boxSizing: 'border-box' },
   alerte: { fontSize: 'var(--t1)', color: 'var(--danger-strong)' },
-  apercu: { display: 'flex', flexDirection: 'column', gap: 4, margin: '0 0 12px', padding: '10px 12px', borderRadius: 'var(--r)', background: 'var(--piste)' },
+  apercu: { display: 'flex', flexDirection: 'column', gap: 4, margin: '0 0 12px', padding: '12px 14px', borderRadius: 'var(--r)', background: 'var(--zone-demi)' },
   phrase: { margin: 0, fontSize: 'var(--t2)', lineHeight: 1.45, color: 'var(--text)' },
 };

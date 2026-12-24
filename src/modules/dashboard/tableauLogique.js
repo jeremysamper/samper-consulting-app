@@ -7,7 +7,7 @@
 
 import { addDays, isoDate, parseLocalDate } from '../../utils/dateHelpers.js';
 import { absenceDe, absencesDuJour, couvre } from '../../utils/absences.js';
-import { libelleMenuGroupe } from '../groupes/typesGroupe.js';
+import { libelleMenuGroupe, metaType } from '../groupes/typesGroupe.js';
 import { dureeMinutes } from '../planning/dureeHoraire.js';
 import { creneauDuJour } from '../haccp/HACCP.utils.js';
 
@@ -147,6 +147,21 @@ export function prochainShift(shifts, userId, aujourdhui) {
     .filter((s) => s.userId === userId && s.date > aujourdhui)
     .sort((a, b) => a.date.localeCompare(b.date) || (a.debut || '').localeCompare(b.debut || ''))[0] || null;
 }
+
+// « Mes horaires » : les sept prochains jours d'une personne, un par un, avec
+// ses services dans l'ordre et son absence acceptée s'il y en a une. Un jour
+// sans horaire reste dans la liste (l'écran écrit « Rien de prévu », jamais
+// « Repos » : le planning n'est peut-être pas encore posé).
+export function mesHoraires({ shifts, absences, userId, aujourdhui, jours = 7 }) {
+  const miens = (shifts || []).filter((s) => s.userId === userId);
+  return Array.from({ length: jours }, (_, i) => {
+    const date = decaler(aujourdhui, i);
+    return { date, shifts: shiftsDu(miens, date), absence: absenceDe(absences || [], userId, date) || null };
+  });
+}
+
+// « Mardi », « Mar. » : le nom d'un jour, long et abrégé.
+export const nomDuJour = (dateISO) => { const nom = JOURS[parseLocalDate(dateISO).getDay()]; return nom.charAt(0).toUpperCase() + nom.slice(1); };
 
 // ── Couverts ──────────────────────────────────────────────────────────────
 export function couvertsDu(couverts, dateISO) {
@@ -338,7 +353,7 @@ export function relevesDuJour(haccp, aujourdhui, maintenant) {
 // ── À faire ───────────────────────────────────────────────────────────────
 // Liste triée du plus urgent au moins urgent. ton : danger | warning | info.
 export function aFaire({
-  aujourdhui, maintenant, haccp, groupes, shifts, absences, nbMessages, pertes,
+  aujourdhui, maintenant, haccp, groupes, demandes, shifts, absences, nbMessages, pertes,
   avecHaccp, avecGroupes, avecPlanning = true, direction, nomDe,
 }) {
   const items = [];
@@ -375,8 +390,8 @@ export function aFaire({
           id: `groupe-${g.id}`,
           ton: proche ? 'danger' : 'warning',
           icone: 'groupe',
-          titre: `Groupe à lire : ${g.nom}`,
-          brut: true,
+          titre: 'Groupe à lire :',
+          nom: g.nom,
           detail: `${phraseGroupe(g)}, ${quand}`,
           page: 'groupes',
           rang: proche ? 1 : 4,
@@ -386,13 +401,39 @@ export function aFaire({
           id: `groupe-${g.id}`,
           ton: 'warning',
           icone: 'groupe',
-          titre: `Groupe à préparer : ${g.nom}`,
-          brut: true,
+          titre: 'Groupe à préparer :',
+          nom: g.nom,
           detail: `${phraseGroupe(g)}, ${quand}`,
           page: 'groupes',
           rang: 2,
         });
       }
+    });
+  }
+
+  // Demandes de groupe : un client à rappeler, un rendez-vous, une date gardée
+  // qui arrive à son terme. Le lendemain, elles deviennent urgentes.
+  if (avecGroupes) {
+    (demandes || []).forEach((x) => {
+      const commencee = x.statut === 'en_cours';
+      if (!commencee && !(x.date && x.date <= aujourdhui)) return;
+      const passee = !commencee && x.date < aujourdhui;
+      const heure = x.heure ? `à ${heureParlee(x.heure)}` : "aujourd'hui";
+      let titre = 'Client à rappeler :';
+      let moment = passee ? `depuis ${jourRelatif(x.date, aujourdhui)}` : heure;
+      if (commencee) { titre = 'Demande à terminer :'; moment = ''; }
+      else if (x.statut === 'option') { titre = 'Date gardée à confirmer :'; moment = passee ? 'délai passé' : "délai aujourd'hui"; }
+      else if (x.rdv) { titre = passee ? 'Rendez-vous passé :' : 'Rendez-vous :'; moment = passee ? jourRelatif(x.date, aujourdhui) : heure; }
+      items.push({
+        id: `demande-${x.id}`,
+        ton: commencee ? 'info' : passee ? 'danger' : 'warning',
+        icone: 'groupe',
+        titre,
+        nom: x.nom || metaType(x.typeGroupe).label,
+        detail: [x.nom && x.typeGroupe ? metaType(x.typeGroupe).label : '', x.nb ? `${x.nb} personnes` : '', moment].filter(Boolean).join(', '),
+        page: 'groupes',
+        rang: commencee ? 4 : 1,
+      });
     });
   }
 

@@ -4,7 +4,8 @@ import { Section } from './tableauBriques.jsx';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Le mot du consultant : une note à toute l'équipe de l'établissement, posée
-// comme une citation (filet pétrole à gauche, serif, signature dessous).
+// comme une citation (un ton plus grand que le texte courant, signature
+// dessous).
 //
 // Le consultant l'écrit et la modifie ici ; les autres la lisent. Sans message,
 // la section disparaît pour l'équipe (rien à lire) et reste une invitation à
@@ -42,7 +43,7 @@ export default function MotConsultant({ message, consultant, onPublier }) {
   return (
     <Section
       id="tdb-mot"
-      titre="Le mot du consultant"
+      titre="Mot du consultant"
       sousTitre={texte && !edition ? null : "Visible par toute l'équipe de l'établissement"}
       action={consultant && !edition ? (
         <button type="button" className="tdb-lien" onClick={ouvrir} style={s.modifier}>
@@ -56,7 +57,7 @@ export default function MotConsultant({ message, consultant, onPublier }) {
             aria-label="Message à l'équipe"
             value={brouillon}
             onChange={(e) => setBrouillon(e.target.value)}
-            placeholder="Un mot pour toute l'équipe : priorités de la semaine, rappel, félicitations…"
+            placeholder="Priorités de la semaine, rappel, félicitations…"
             rows={5}
             autoFocus
             style={s.zone}
@@ -82,7 +83,7 @@ export default function MotConsultant({ message, consultant, onPublier }) {
           </figcaption>
         </figure>
       ) : (
-        <p style={s.vide}>Aucun message pour l&apos;instant. Écrivez un mot : il s&apos;affichera ici pour toute l&apos;équipe.</p>
+        <p style={s.vide}>Aucun message. Écrivez-en un pour toute l&apos;équipe.</p>
       )}
     </Section>
   );
@@ -90,13 +91,11 @@ export default function MotConsultant({ message, consultant, onPublier }) {
 
 const s = {
   figure: { margin: 0, minWidth: 0 },
-  // Filet gauche en longhands : jamais le raccourci border (lint:borders).
   citation: {
-    margin: 0, padding: '2px 0 2px 18px', fontFamily: 'var(--font)', fontWeight: 'var(--g3)', lineHeight: 1.55, color: 'var(--text)',
+    margin: 0, padding: 0, fontFamily: 'var(--font)', fontWeight: 'var(--g3)', lineHeight: 1.55, color: 'var(--text)',
     whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', maxWidth: '68ch',
-    borderLeftWidth: 3, borderLeftStyle: 'solid', borderLeftColor: 'var(--accent-bd)',
   },
-  signature: { margin: '10px 0 0 21px', fontSize: 'var(--t2)', lineHeight: 1.4, color: 'var(--text2)' },
+  signature: { margin: '10px 0 0', fontSize: 'var(--t2)', lineHeight: 1.4, color: 'var(--text2)' },
   vide: { margin: 0, padding: '4px 0', fontSize: 'var(--t2)', lineHeight: 1.5, color: 'var(--text2)', maxWidth: '68ch' },
   modifier: {
     display: 'inline-flex', alignItems: 'center', minHeight: 44, padding: '0 6px', flexShrink: 0, cursor: 'pointer',

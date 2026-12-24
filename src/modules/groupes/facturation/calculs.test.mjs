@@ -2,6 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  encaisseParMois,
   centimes, chf, csvFacturation, etatDevis, etatFacture, lignesAcompte, lignesDepuisGroupe,
   lignesEnregistrables, lignesSolde, montantLigne, planTranches, rafraichirDeductions,
   reperesFacturation, suiviDevis, totaux, ajouterJours, joursEntre,
@@ -116,6 +117,19 @@ test('devis expiré, suivi d\'un devis, repères', () => {
   const piege = csvFacturation({ factures: [{ ...factures[0], clientNom: '=HYPERLINK("x")', montant: -10, lignes: [] }], paiements: [] }, '2026-11-23');
   assert.match(piege, /;"'=HYPERLINK\(""x""\)";/);
   assert.match(piege, /;-10\.00;/);
+});
+
+test('encaissé par mois : six mois, le mois en cours au bout, remboursements déduits', () => {
+  const paiements = [
+    { datePaiement: '2026-12-02', montant: 100.5 }, { datePaiement: '2026-12-20', montant: -20.5 },
+    { datePaiement: '2026-07-31', montant: 40 }, { datePaiement: '2026-06-30', montant: 999 },
+  ];
+  assert.deepEqual(encaisseParMois(paiements, '2026-12-23'), [
+    { mois: '2026-07', montant: 40 }, { mois: '2026-08', montant: 0 }, { mois: '2026-09', montant: 0 },
+    { mois: '2026-10', montant: 0 }, { mois: '2026-11', montant: 0 }, { mois: '2026-12', montant: 80 },
+  ]);
+  assert.deepEqual(encaisseParMois([], '2026-02-01', 3).map((x) => x.mois), ['2025-12', '2026-01', '2026-02']);
+  assert.deepEqual(encaisseParMois(paiements, ''), []);
 });
 
 test('devis depuis un groupe : menu aux adultes, ligne enfant, sans menu', () => {

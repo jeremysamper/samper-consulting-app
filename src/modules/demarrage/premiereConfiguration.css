@@ -1,0 +1,168 @@
+/* Première configuration et fiche TVA et taxes. La mise en page suit la largeur
+   du conteneur, jamais celle de la fenêtre. */
+/* Ni flottant ni quadrillé (22.12.2026) : la page est une seule surface, de bord
+   à bord, entre la bande sombre du haut et le pied gris attaché au bas. Aucun
+   filet. Ce qui va ensemble est proche, ce qui diffère est loin (au moins deux
+   fois plus), les noms tiennent la colonne de gauche, et un changement de ton
+   borne une zone. Un contour ne dit qu'une chose : ici, on écrit. En contraste
+   renforcé, les boutons reprennent le leur (--pc-trait).
+   Ce qui va de bord à bord est un aplat répété à gauche et à droite par
+   box-shadow, sans flou ni relief : il n'élargit pas <main>, qui le coupe. Pas de
+   clip-path ici : sur un écran à demi-pixels, il laissait un filet sous l'onglet. */
+main:has(.pc-page) { background: var(--surface); }
+html[data-contraste='renforce'] { --pc-trait: var(--btn-bord); }
+.pc-page { --pc-bas: var(--marge); container-type: inline-size; width: 100%; min-width: 0; }
+.mobile-module-content .pc-page { --pc-bas: max(24px, var(--marge)); }
+.pc-grille {
+  display: flex; flex-direction: column; min-width: 0; margin-top: calc(-1 * max(16px, var(--marge)));
+  min-height: calc(100dvh - var(--app-header-h, 60px) - var(--pc-bas) - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+}
+.pc-bande {
+  display: flex; flex-direction: column; gap: 14px; padding: 20px 0 0; background: var(--carte-nuit); color: var(--carte-nuit-texte);
+  box-shadow: 99cqw 0 var(--carte-nuit), -99cqw 0 var(--carte-nuit);
+}
+.pc-section { display: flex; flex-direction: column; min-width: 0; }
+.pc-section--aeree { gap: 16px; padding: 24px 0; }
+.pc-section + .pc-section { padding: 8px 0 24px; }
+.pc-tete { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: first baseline; gap: 2px 16px; }
+.pc-tete > .pc-aide { grid-column: 1 / -1; }
+.pc-titre { margin: 0; color: inherit; font-size: var(--t6); font-weight: var(--g2); line-height: 1.2; scroll-margin-top: 90px; outline: none; }
+.pc-sous-titre { margin: 0; color: var(--text); font-size: var(--t3); font-weight: var(--g3); }
+.pc-aide { display: block; margin: 0; color: var(--text2); font-size: var(--t2); font-weight: var(--g1); line-height: 1.5; overflow-wrap: anywhere; }
+
+/* Les étapes : l'onglet ouvert a la couleur de la page et s'y prolonge. Un nom long
+   (espagnol, portugais) élargit son onglet au téléphone plutôt que d'en sortir. */
+.pc-etapes { display: grid; grid-template-columns: repeat(4, auto); justify-content: space-between; margin: 0 -10px; padding: 0; list-style: none; }
+.pc-etape {
+  display: flex; align-items: center; gap: 8px; width: 100%; min-height: 48px; padding: 0 10px;
+  border: 0; border-radius: var(--r-sm) var(--r-sm) 0 0; background: transparent; color: var(--carte-nuit-doux);
+  font-family: var(--font); font-size: var(--t1); font-weight: var(--g1); line-height: 1.2; text-align: left; cursor: pointer;
+}
+.pc-etape:disabled { cursor: default; }
+/* Un pixel de plus vers le bas : l'arrondi de l'écran ne laisse aucun filet entre l'onglet et la page. */
+.pc-etape[aria-current='step'] { background: var(--surface); color: var(--text); font-weight: var(--g3); box-shadow: 0 1px var(--surface); }
+.pc-etape-rang { display: none; font-family: var(--font-num); }
+.pc-etape-rang svg { display: block; }
+
+.pc-champs { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.pc-champs--courts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.pc-champ { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.pc-puces { display: flex; flex-wrap: wrap; gap: 8px; }
+.pc-puce {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 8px 14px; border: 1px solid var(--pc-trait, transparent); border-radius: var(--r-full); background: var(--piste); color: var(--btn-texte);
+  font-family: var(--font); font-size: var(--t2); font-weight: var(--g2); cursor: pointer;
+}
+.pc-puce[aria-pressed='true'] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+
+/* Une catégorie : son nom en grand, puis ses lignes. Ni cadre, ni rond, ni filet :
+   l'espace sépare les catégories, l'encre et la coche disent ce qui est choisi. */
+.pc-groupe { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px 32px; padding: 14px 0 22px; min-width: 0; }
+.pc-groupe-tete { display: flex; align-items: baseline; justify-content: space-between; gap: 2px 12px; }
+.pc-groupe-nom { margin: 0; color: var(--text); font-size: var(--t4); font-weight: var(--g2); line-height: 1.25; }
+.pc-compte { margin: 0; color: var(--text3); font-family: var(--font-num); font-size: var(--t2); }
+.pc-tuiles { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px 32px; margin: 0; padding: 0; list-style: none; }
+.pc-tuiles > li { display: flex; flex-direction: column; min-width: 0; }
+.pc-tuile {
+  display: flex; align-items: flex-start; gap: 14px; min-height: 48px; margin: 0 -10px; padding: 10px; border: 0; border-radius: var(--r);
+  background: transparent; color: var(--text2); font-family: var(--font); text-align: left; cursor: pointer;
+}
+.pc-tuile .pc-ligne-texte { gap: 2px; }
+.pc-tuile .pc-aide { color: var(--text3); line-height: 1.4; }
+.pc-tuile-tete { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 10px; }
+.pc-tuile .pc-ligne-titre { color: var(--text2); font-weight: var(--g2); }
+.pc-tuile[aria-checked='true'] .pc-ligne-titre { color: var(--text); font-weight: var(--g3); }
+.pc-tuile-picto { flex-shrink: 0; color: var(--text3); }
+.pc-tuile[aria-checked='true'] .pc-tuile-picto { color: var(--accent2); }
+.pc-tuile-etat { display: flex; align-items: center; justify-content: center; width: 20px; height: 20px; flex-shrink: 0; color: var(--text3); }
+.pc-tuile[aria-checked='true'] .pc-tuile-etat { color: var(--accent-encre); }
+.pc-marque { color: var(--accent2); font-size: var(--t1); font-weight: var(--g2); }
+@media (hover: hover) { .pc-tuile:hover { background: var(--piste); } }
+
+.pc-bilan { display: flex; align-items: baseline; gap: 8px; margin: 0; color: var(--text2); font-size: var(--t2); }
+.pc-bilan-nombre { color: var(--text); font-family: var(--font-num); font-size: var(--t6); font-weight: var(--g-chiffre); line-height: 1; }
+.pc-liens { display: flex; flex-wrap: wrap; gap: 0 20px; }
+.pc-lien {
+  min-height: 44px; padding: 0; border: 0; border-radius: 0; background: transparent; color: var(--lien); font-family: var(--font); font-size: var(--t2); font-weight: var(--g2);
+  text-align: left; text-decoration: none; text-underline-offset: 5px; cursor: pointer;
+}
+/* Sans soulignement, c'est le picto qui dit que le texte se touche. */
+.pc-lien > svg { margin-right: 4px; color: var(--accent2); vertical-align: -3px; transition: rotate var(--mvt-2) var(--courbe); }
+.pc-lien[aria-expanded='true'] > svg { rotate: 180deg; }
+/* Pris dans une phrase, le lien garde son soulignement : la couleur seule ne suffit pas. */
+.pc-besoin .pc-lien { text-decoration: underline; }
+@media (hover: hover) { .pc-lien:hover { text-decoration: underline; } }
+.pc-note { margin: 0; padding-top: 10px; }
+.pc-question { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px 24px; }
+.pc-question > .pc-aide { flex: 1 1 100%; }
+.pc-question { padding: 14px 0; }
+/* Rien n'est choisi d'avance dans une question : le ton de chaque pilule dit que ça se touche. */
+.pc-question .segmented-tabs { flex-wrap: wrap; gap: 8px; padding: 0; overflow: visible; }
+.pc-question .segmented-tab:not(.is-active) { background: var(--piste); box-shadow: inset 0 0 0 1px var(--pc-trait, transparent); }
+
+.pc-barre, .pc-actions, .pc-pied { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+/* Le compte de ce qui est choisi, et ses gestes, sur une ligne. */
+.pc-barre { justify-content: space-between; gap: 4px 20px; min-height: 72px; padding: 12px 0; }
+.pc-bande .pc-aide { color: var(--carte-nuit-doux); }
+.pc-barre .search-toggle-btn { border-color: var(--pc-trait, transparent); background: var(--piste); }
+.pc-bande .pc-lien { color: var(--carte-nuit-texte); }
+.pc-bande :is(.pc-lien, .pc-etape:not([aria-current])):focus-visible { outline-color: var(--carte-nuit-texte); }
+.pc-bande :is(.pc-lien, .pc-etape):focus-visible { outline-offset: -2px; }
+/* Le pied tient au bas de l'écran, que la page soit courte ou longue. Il a le gris
+   de la barre du haut : la page blanche est prise entre les deux, sans filet. */
+.pc-pied {
+  justify-content: flex-end; position: sticky; bottom: calc(-1 * var(--pc-bas)); z-index: 2; margin-top: auto; margin-bottom: calc(-1 * var(--pc-bas)); padding: 12px 0;
+  background: var(--bg); box-shadow: 99cqw 0 var(--bg), -99cqw 0 var(--bg);
+}
+:is(.pc-pied, .pc-page .pc-taxes) .ui-btn--ghost { box-shadow: inset 0 0 0 1px var(--pc-trait, transparent) !important; }
+.pc-page .pc-taxes > :not(.pc-taxe) .ui-btn--ghost { background: var(--piste) !important; }
+
+.pc-lignes { margin: 0; padding: 0; list-style: none; }
+.pc-ligne { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; max-width: 760px; padding: 6px 0; color: var(--text); font-size: var(--t2); }
+.pc-ligne--haut { align-items: flex-start; flex-direction: column; gap: 2px; min-height: 0; max-width: none; }
+.pc-ligne--total { font-weight: var(--g3); }
+.pc-ligne-texte { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.pc-ligne-titre { color: var(--text); font-size: var(--t2); font-weight: var(--g3); }
+.pc-bloc { display: block; }
+.pc-besoin { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; padding: 0 0 4px 36px; color: var(--text2); font-size: var(--t2); }
+.pc-depli-tete { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 60px; padding: 10px 0; border: none; border-radius: 0; background: transparent; color: var(--text); font-family: var(--font); text-align: left; cursor: pointer; }
+.pc-depli-tete > svg { flex-shrink: 0; color: var(--text2); transition: rotate var(--mvt-2) var(--courbe); }
+.pc-depli-tete[aria-expanded='true'] > svg { rotate: 180deg; }
+.pc-depli-corps { display: flex; flex-direction: column; gap: 16px; padding: 6px 0 16px; }
+
+.pc-taux-saisie { display: flex; align-items: center; gap: 8px; width: 120px; flex-shrink: 0; }
+.pc-taxes { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.pc-taxe { display: flex; flex-direction: column; gap: 12px; margin: 0; padding: 14px; border: 1px solid var(--pc-trait, transparent); border-radius: var(--r); background: var(--piste); min-width: 0; }
+.pc-apercu { display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: var(--r); background: var(--piste); }
+/* Au récapitulatif, le nom de la rubrique et « Modifier » à gauche, ce qu'elle dit à droite. */
+.pc-rubrique { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.pc-alerte { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; padding: 12px 16px; border-radius: var(--r); background: var(--danger-bg-soft); color: var(--danger-text); font-size: var(--t2); line-height: 1.5; }
+.pc-puce:focus-visible, .pc-lien:focus-visible, .pc-tuile:focus-visible, .pc-etape:focus-visible, .pc-depli-tete:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+
+@container (min-width: 560px) {
+  .pc-champs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pc-champ--large { grid-column: 1 / -1; }
+  .pc-champs--courts { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .pc-tuiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pc-etape { font-size: var(--t2); }
+  .pc-etape-rang { display: block; }
+  .pc-ligne--haut { flex-direction: row; gap: 16px; }
+  .pc-ligne--haut > .pc-ligne-titre { flex: 0 0 132px; }
+  .pc-valeur { flex: 1; min-width: 0; }
+}
+@container (min-width: 760px) {
+  .pc-groupe { grid-template-columns: 164px minmax(0, 1fr); padding: 18px 0 26px; }
+  .pc-groupe-tete > .pc-lien { margin-bottom: -14px; }
+  .pc-rubrique { padding-top: 9px; }
+  .pc-groupe-tete { flex-direction: column; justify-content: flex-start; padding-top: 7px; }
+  .pc-bande { padding-top: 26px; }
+  .pc-etapes { gap: 4px; justify-content: start; margin: 0 -16px; }
+  .pc-etape { padding: 0 16px; }
+  .pc-champs, .pc-champ { max-width: 860px; }
+}
+@container (min-width: 1000px) {
+  .pc-groupe { grid-template-columns: 220px minmax(0, 1fr); }
+  /* La réponse à côté de sa question, à la même hauteur d'une question à l'autre. */
+  .pc-question { display: grid; grid-template-columns: 340px minmax(0, 1fr); }
+  .pc-question > .pc-aide { grid-column: 1 / -1; }
+}
+@container (min-width: 1320px) { .pc-tuiles { grid-template-columns: repeat(3, minmax(0, 1fr)); } }

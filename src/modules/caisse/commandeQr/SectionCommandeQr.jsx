@@ -5,6 +5,8 @@ import { pdfUtils } from '../../../services/pdf.js';
 import { REGLAGES_QR_DEFAUT, ecrireReglagesQr, lireReglagesQr } from '../../../services/commandeQrService.js';
 import { PLAGES_MAX, aleaSlug, estAdresseDemo, plageValide, slugDepuisNom } from '../../../commande/regles.js';
 import { estDirection } from '../../comptabilite/gardesCompta.js';
+import Interrupteur from '../../roles/Interrupteur.jsx';
+import { Ligne, ui } from '../../compte/sections/reglagesUi.jsx';
 import QrLien from './QrLien.jsx';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -32,8 +34,8 @@ const heureLisible = (hhmm) => `${Number(String(hhmm).slice(0, 2))} h ${String(h
 
 // Les deux gestes de la table, dans l'ordre de la carte.
 const GESTES_CARTE = [
-  { cle: 'appel_serveur', libelle: 'Appel du serveur depuis la carte' },
-  { cle: 'demande_addition', libelle: "Demande d'addition depuis la carte" },
+  { cle: 'appel_serveur', libelle: 'Appel du serveur depuis la carte', aide: "Un bouton sur la carte de la table. L'appel arrive en caisse et sur le plan." },
+  { cle: 'demande_addition', libelle: "Demande d'addition depuis la carte", aide: 'Un bouton pour demander à payer.' },
 ];
 
 export default function SectionCommandeQr({ etablissementId, nomEtablissement, categories = [], role }) {
@@ -120,97 +122,95 @@ export default function SectionCommandeQr({ etablissementId, nomEtablissement, c
     pdfUtils.printElement('commande-qr-affiche', 'QR de commande', { noHeader: true });
   }
 
-  if (etat === 'lecture') return <p style={s.aide}>Chargement des réglages du QR...</p>;
+  if (etat === 'lecture') return <p className="phrase">Chargement des réglages du QR…</p>;
   if (etat === 'echec') {
     return (
-      <div style={s.bloc}>
-        <p style={s.aide}>Les réglages du QR ne se lisent pas.</p>
-        <Btn onClick={lire} style={s.btn}>Réessayer</Btn>
-      </div>
+      <div className="regl-gestes"><p className="phrase" data-ton="danger">Les réglages du QR ne se lisent pas.</p><Btn onClick={lire}>Réessayer</Btn></div>
     );
   }
 
   const ouvertes = new Set(reglages.categories || []);
   return (
-    <div style={s.bloc} data-reglages-commande-qr="">
-      <p style={s.intro}>
-        Les clients scannent le QR de l'établissement, choisissent leurs boissons et envoient la commande depuis leur téléphone. Elle arrive en caisse à valider : le bar l'accepte, ou la refuse avec un motif. Le client paie à table ou au comptoir.
+    <div style={ui.liste} data-reglages-commande-qr="">
+      <p className="phrase">
+        Le client scanne le QR et commande depuis son téléphone. La commande arrive en caisse, à valider.
       </p>
-      {!peutEcrire && <p style={s.note}>Seule la direction modifie ces réglages.</p>}
+      {!peutEcrire && <p className="phrase">Seule la direction modifie ces réglages.</p>}
 
-      <div style={s.sousTitre}>Commande par QR</div>
-      <div style={s.rang}>
-        <Btn variant={reglages.actif ? 'primary' : 'ghost'} onClick={() => basculerActif(true)} disabled={!peutEcrire || occupe} style={s.btn}>Active</Btn>
-        <Btn variant={!reglages.actif ? 'primary' : 'ghost'} onClick={() => basculerActif(false)} disabled={!peutEcrire || occupe} style={s.btn}>Éteinte</Btn>
-      </div>
+      <Ligne
+        titre="Commande par QR"
+        aide={!reglages.actif && adresse ? 'Éteinte : le QR invite à commander auprès du personnel.' : null}
+      >
+        <Interrupteur checked={Boolean(reglages.actif)} disabled={!peutEcrire || occupe} onChange={() => basculerActif(!reglages.actif)} label="Commande par QR" />
+      </Ligne>
 
-      <div style={s.sousTitre}>Catégories ouvertes au QR</div>
-      {maison.length === 0 ? (
-        <p style={s.aide}>Créez d'abord les catégories de la caisse (onglet Catégories), puis ouvrez ici les boissons.</p>
-      ) : (
-        <>
-          <div style={s.rang} role="group" aria-label="Catégories ouvertes au QR">
+      <Ligne
+        colonne titre="Catégories ouvertes au QR"
+        aide="Boissons : QR de l'établissement. Plats : carte de la table. Un produit épuisé n'est jamais proposé."
+      >
+        {maison.length === 0 ? (
+          <p className="phrase">Créez d'abord les catégories de la caisse, puis ouvrez ici les boissons.</p>
+        ) : (
+          <div className="cases" role="group" aria-label="Catégories ouvertes au QR">
             {maison.map((c) => (
-              <Btn
-                key={c.id}
-                variant={ouvertes.has(c.id) ? 'primary' : 'ghost'}
-                onClick={() => basculerCategorie(c.id)}
-                disabled={!peutEcrire || occupe}
-                style={s.btn}
-              >
+              <label key={c.id}>
+                <input type="checkbox" checked={ouvertes.has(c.id)} disabled={!peutEcrire || occupe} onChange={() => basculerCategorie(c.id)} />
                 <span data-no-translate="">{c.nom}</span>
-              </Btn>
+              </label>
             ))}
           </div>
-          <p style={s.aide}>Les produits en rupture du jour et les produits épuisés ne sont pas proposés. Ouvrez les boissons. Ouvrez aussi les plats pour qu'ils se commandent depuis la carte interactive d'une table.</p>
-        </>
-      )}
+        )}
+      </Ligne>
 
-      <div style={s.sousTitre}>Heures d'ouverture</div>
-      {(reglages.plages || []).length === 0 ? (
-        <p style={s.aide}>À toute heure, tant que la commande par QR est active.</p>
-      ) : (
-        <ul style={s.plages}>
-          {reglages.plages.map((p, i) => (
-            <li key={`${p.de}-${p.a}-${i}`} style={s.plage}>
-              <span>
-                <span>de</span> <span style={s.num} data-no-translate="">{heureLisible(p.de)}</span>{' '}
-                <span>à</span> <span style={s.num} data-no-translate="">{heureLisible(p.a)}</span>
-              </span>
-              {peutEcrire && <Btn onClick={() => retirerPlage(i)} disabled={occupe} style={s.btn}>Retirer</Btn>}
-            </li>
-          ))}
-        </ul>
-      )}
-      {peutEcrire && (reglages.plages || []).length < PLAGES_MAX && (
-        <div style={s.rang}>
-          <label style={s.heure}>
-            <span>De</span>
-            <input type="time" value={nouvelle.de} onChange={(e) => setNouvelle((n) => ({ ...n, de: e.target.value }))} style={s.champ} />
-          </label>
-          <label style={s.heure}>
-            <span>à</span>
-            <input type="time" value={nouvelle.a} onChange={(e) => setNouvelle((n) => ({ ...n, a: e.target.value }))} style={s.champ} />
-          </label>
-          <Btn onClick={ajouterPlage} disabled={occupe} style={s.btn}>Ajouter une plage</Btn>
-        </div>
-      )}
-      <p style={s.aide}>Chaque jour, heure de Zurich. Une plage peut passer minuit, de 18 h à 1 h par exemple.</p>
-
-      <div style={s.sousTitre}>Gestes depuis la carte</div>
-      <p style={s.aide}>Sur la carte ouverte par le QR d'une table, le client peut appeler le serveur ou demander l'addition. L'appel arrive en caisse, dans « À faire maintenant » et sur la table du plan.</p>
-      {GESTES_CARTE.map((g) => (
-        <div key={g.cle} style={s.geste} data-geste-carte={g.cle}>
-          <span style={s.gesteNom}>{g.libelle}</span>
-          <div style={s.rang} role="group" aria-label={g.libelle}>
-            <Btn variant={reglages[g.cle] ? 'primary' : 'ghost'} onClick={() => ecrire({ [g.cle]: true })} disabled={!peutEcrire || occupe} style={s.btn}>Actif</Btn>
-            <Btn variant={!reglages[g.cle] ? 'primary' : 'ghost'} onClick={() => ecrire({ [g.cle]: false })} disabled={!peutEcrire || occupe} style={s.btn}>Éteint</Btn>
+      <Ligne
+        colonne titre="Heures d'ouverture"
+        aide={(reglages.plages || []).length === 0
+          ? 'À toute heure, tant que la commande par QR est active.'
+          : 'Chaque jour, heure de Zurich. Une plage peut passer minuit, de 18 h à 1 h par exemple.'}
+      >
+        {(reglages.plages || []).length > 0 && (
+          <ul style={s.plages}>
+            {reglages.plages.map((p, i) => (
+              <li key={`${p.de}-${p.a}-${i}`} style={s.plage}>
+                <span>
+                  <span>de</span> <span data-no-translate="">{heureLisible(p.de)}</span>{' '}
+                  <span>à</span> <span data-no-translate="">{heureLisible(p.a)}</span>
+                </span>
+                {peutEcrire && <Btn onClick={() => retirerPlage(i)} disabled={occupe}>Retirer</Btn>}
+              </li>
+            ))}
+          </ul>
+        )}
+        {peutEcrire && (reglages.plages || []).length < PLAGES_MAX && (
+          <div style={s.rang}>
+            <label style={s.heure}>
+              <span>De</span>
+              <input type="time" value={nouvelle.de} onChange={(e) => setNouvelle((n) => ({ ...n, de: e.target.value }))} style={s.champ} />
+            </label>
+            <label style={s.heure}>
+              <span>à</span>
+              <input type="time" value={nouvelle.a} onChange={(e) => setNouvelle((n) => ({ ...n, a: e.target.value }))} style={s.champ} />
+            </label>
+            <Btn onClick={ajouterPlage} disabled={occupe}>Ajouter une plage</Btn>
           </div>
+        )}
+      </Ligne>
+
+      {GESTES_CARTE.map((g) => (
+        <div key={g.cle} data-geste-carte={g.cle}>
+          <Ligne titre={g.libelle} aide={g.aide}>
+            <Interrupteur checked={Boolean(reglages[g.cle])} disabled={!peutEcrire || occupe} onChange={() => ecrire({ [g.cle]: !reglages[g.cle] })} label={g.libelle} />
+          </Ligne>
         </div>
       ))}
 
-      <div style={s.sousTitre}>QR de l'établissement</div>
-      {adresse ? (
+      <Ligne
+        colonne titre="QR de l'établissement"
+        aide={!adresse ? 'Le QR apparaît à la première mise en route de la commande.'
+          : changerAdresse ? <span style={{ color: 'var(--warning-text)' }}>Les QR déjà imprimés ne marcheront plus : il faudra les remplacer.</span>
+            : 'À afficher au bar ou sur les tables.'}
+      >
+      {adresse && (
         <>
           <section id="commande-qr-affiche" data-cadre="" style={s.affiche}>
             <p style={s.afficheNom} data-no-translate="">{nomEtablissement}</p>
@@ -218,59 +218,41 @@ export default function SectionCommandeQr({ etablissementId, nomEtablissement, c
             <p style={s.afficheTexte}>Scannez pour commander vos boissons</p>
             <p style={s.adresse} data-no-translate="">{adresse}</p>
           </section>
-          <div style={s.rang}>
-            <Btn onClick={imprimer} style={s.btn}>Imprimer le QR</Btn>
-            <Btn onClick={copier} style={s.btn}>Copier l'adresse</Btn>
-            {peutEcrire && !adresseDemo && (
-              changerAdresse ? (
-                <>
-                  <Btn
-                    variant="danger"
-                    onClick={async () => { setChangerAdresse(false); await ecrire({ slug: slugDepuisNom(nomEtablissement, aleaSlug()) }); }}
-                    disabled={occupe}
-                    style={s.btn}
-                  >
-                    Confirmer le changement
-                  </Btn>
-                  <Btn onClick={() => setChangerAdresse(false)} style={s.btn}>Garder l'adresse</Btn>
-                </>
-              ) : (
-                <Btn onClick={() => setChangerAdresse(true)} disabled={occupe} style={s.btn}>Changer l'adresse</Btn>
-              )
+          <div style={s.gestes}>
+            {changerAdresse ? (
+              <>
+                <Btn
+                  variant="danger"
+                  onClick={async () => { setChangerAdresse(false); await ecrire({ slug: slugDepuisNom(nomEtablissement, aleaSlug()) }); }}
+                  disabled={occupe}
+                >
+                  Confirmer le changement
+                </Btn>
+                <Btn onClick={() => setChangerAdresse(false)}>Garder l'adresse</Btn>
+              </>
+            ) : (
+              <>
+                <Btn onClick={imprimer}>Imprimer le QR</Btn>
+                <Btn onClick={copier}>Copier l'adresse</Btn>
+                {peutEcrire && !adresseDemo && <Btn onClick={() => setChangerAdresse(true)} disabled={occupe}>Changer l'adresse</Btn>}
+              </>
             )}
           </div>
-          {changerAdresse && <p style={s.note}>Les QR déjà imprimés ne marcheront plus : il faudra les remplacer.</p>}
-          {!reglages.actif && <p style={s.aide}>Tant que la commande est éteinte, le QR mène à une page qui invite à commander auprès du personnel.</p>}
         </>
-      ) : (
-        <p style={s.aide}>Le QR apparaît à la première mise en route de la commande.</p>
       )}
+      </Ligne>
     </div>
   );
 }
 
 const s = {
-  bloc: { display: 'flex', flexDirection: 'column', gap: 10, minWidth: 0 },
-  intro: { margin: 0, fontSize: 'var(--t2)', color: 'var(--text2)', maxWidth: 720 },
-  note: {
-    margin: 0, padding: '10px 14px', borderRadius: 'var(--r)', background: 'var(--warning-bg-soft)',
-    color: 'var(--warning-text)', fontSize: 'var(--t2)',
-  },
-  sousTitre: { fontSize: 'var(--t2)', fontWeight: 'var(--g3)', color: 'var(--text)', marginTop: 12 },
-  rang: { display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' },
-  btn: { minHeight: 44, flexShrink: 0 },
-  aide: { margin: 0, fontSize: 'var(--t2)', color: 'var(--text2)' },
-  geste: {
-    display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8, minHeight: 'var(--ligne)',
-    paddingBottom: 8, borderBottomWidth: 1, borderBottomStyle: 'solid', borderBottomColor: 'var(--rule-soft)', maxWidth: 560,
-  },
-  gesteNom: { fontSize: 'var(--t2)', color: 'var(--text)' },
-  plages: { listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column' },
+  rang: { display: 'flex', flexWrap: 'wrap', gap: '8px 14px', alignItems: 'center' },
+  gestes: { display: 'flex', flexWrap: 'wrap', gap: '0 18px', alignItems: 'center', paddingTop: 10 },
+  plages: { listStyle: 'none', margin: '0 0 8px', padding: 0, display: 'flex', flexDirection: 'column' },
   plage: {
-    display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, minHeight: 'var(--ligne)',
-    borderBottomWidth: 1, borderBottomStyle: 'solid', borderBottomColor: 'var(--rule-soft)', maxWidth: 480,
+    display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, minHeight: 44, maxWidth: 360,
+    fontSize: 'var(--t2)', color: 'var(--text)', fontVariantNumeric: 'tabular-nums',
   },
-  num: { fontFamily: 'var(--font-num)', fontVariantNumeric: 'tabular-nums', color: 'var(--text)' },
   heure: { display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 'var(--t2)', color: 'var(--text2)' },
   champ: {
     minHeight: 44, minWidth: 120, padding: '0 10px', borderRadius: 'var(--r)', boxSizing: 'border-box',

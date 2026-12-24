@@ -1,13 +1,10 @@
-import {
-  Check, DoorOpen, Globe, HeartPulse, Leaf, NotebookPen, Pencil, UserRound, X,
-} from 'lucide-react';
-import {
-  Avatar, BoutonFermer, Modale, Puce, dureeLisible, heureFin, jourComplet, metaStatutRdv, nomClient, st,
-} from './spaUi.jsx';
+import { Check, Globe, HeartPulse, Leaf, NotebookPen, Pencil } from 'lucide-react';
+import { Btn, Etat } from '../../components/ui/index.jsx';
+import { Encart, Mention, Modale, dureeLisible, heureFin, jourComplet, metaStatutRdv, nomClient } from './spaUi.jsx';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Un rendez-vous ouvert depuis l'agenda. L'état du soin se lit comme un
-// parcours (prévu → confirmé → terminé) ; l'action principale suit le moment :
+// parcours (prévu, confirmé, terminé) ; l'action principale suit le moment :
 // « Confirmer » avant le jour J, « Terminer la séance » (compte rendu) ensuite.
 // Annuler et absent ne suppriment rien : le rendez-vous reste visible, barré,
 // et se rétablit d'un tap.
@@ -31,150 +28,107 @@ export default function RendezVousDetail({
   const clos = ['annulee', 'absent'].includes(r.statut);
   const passeOuJour = r.dateRdv <= aujourdhui;
   const rang = ETAPES.findIndex((e) => e.id === r.statut);
-
-  const entete = (
-    <div style={s.entete}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, alignItems: 'flex-start' }}>
-        <div style={{ minWidth: 0 }}>
-          <div style={st.surTitre}>{capitaliser(jourComplet(r.dateRdv))}</div>
-          <div style={s.heures}>{r.heureDebut} <span style={{ color: 'var(--spa-ink3)' }}>à</span> {heureFin(r.heureDebut, r.dureeMin)}</div>
-          <div style={s.soin} data-no-translate>{r.soinLibelle || 'Soin à préciser'}</div>
-        </div>
-        <BoutonFermer onClose={onClose} />
-      </div>
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 12 }}>
-        <Puce>{dureeLisible(r.dureeMin)}</Puce>
-        {r.praticien && <Puce icone={UserRound} ton="mizu"><span data-no-translate>{r.praticien}</span></Puce>}
-        {r.cabine && <Puce icone={DoorOpen}><span data-no-translate>{r.cabine}</span></Puce>}
-        {r.origine === 'en_ligne' && <Puce icone={Globe} ton="kin">Réservé en ligne</Puce>}
-        {(clos || demande) && <span style={{ ...st.puce, background: m.fond, color: m.texte }}>{m.label}</span>}
-      </div>
-    </div>
+  const modifier = (
+    <Btn onClick={() => onModifier(r)}>
+      <Pencil size={17} strokeWidth={1.75} aria-hidden="true" /> <span>Modifier</span>
+    </Btn>
   );
 
   return (
     <Modale
-      titre={`${r.heureDebut} ${nomClient(client)}`}
-      titreBrut
-      entete={entete}
+      titre={r.soinLibelle || 'Soin à préciser'}
+      sousTitre={(
+        <>
+          <span data-no-translate>{capitaliser(jourComplet(r.dateRdv))}</span><span>, de </span><span data-no-translate>{r.heureDebut}</span><span> à </span><span data-no-translate>{heureFin(r.heureDebut, r.dureeMin)}</span>
+        </>
+      )}
       onClose={onClose}
       largeur={580}
       feuille
       pied={peutModifier ? (
         clos ? (
-          <button type="button" onClick={() => onStatut(r, 'prevue')} style={st.principal}>Rétablir le rendez-vous</button>
+          <Btn variant="primary" onClick={() => onStatut(r, 'prevue')}>Rétablir le rendez-vous</Btn>
         ) : demande ? (
           <>
-            <button type="button" onClick={() => onDemande(r, 'refus')} style={st.discret}>
-              <X size={16} strokeWidth={1.8} aria-hidden="true" /> Refuser
-            </button>
-            <button type="button" onClick={() => onModifier(r)} style={st.secondaire}>
-              <Pencil size={16} strokeWidth={1.8} aria-hidden="true" /> Modifier
-            </button>
-            <button type="button" onClick={() => onDemande(r, 'confirmation')} style={st.principal}>
-              <Check size={18} strokeWidth={2} aria-hidden="true" /> Confirmer la demande
-            </button>
+            <Btn variant="danger" onClick={() => onDemande(r, 'refus')} style={{ marginRight: 'auto' }}>Refuser</Btn>
+            {modifier}
+            <Btn variant="primary" onClick={() => onDemande(r, 'confirmation')}>
+              <Check size={18} strokeWidth={1.75} aria-hidden="true" /> <span>Confirmer la demande</span>
+            </Btn>
           </>
         ) : (
           <>
-            <button type="button" onClick={() => onStatut(r, 'annulee')} style={st.discret}>Annuler</button>
-            {passeOuJour && r.statut !== 'terminee' && (
-              <button type="button" onClick={() => onStatut(r, 'absent')} style={st.discret}>Absent</button>
-            )}
-            <button type="button" onClick={() => onModifier(r)} style={st.secondaire}>
-              <Pencil size={16} strokeWidth={1.8} aria-hidden="true" /> Modifier
-            </button>
+            <span style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginRight: 'auto' }}>
+              <Btn variant="danger" onClick={() => onStatut(r, 'annulee')}>Annuler</Btn>
+              {passeOuJour && r.statut !== 'terminee' && <Btn onClick={() => onStatut(r, 'absent')} style={{ marginRight: 0 }}>Absent</Btn>}
+            </span>
+            {modifier}
             {r.statut === 'prevue' && !passeOuJour ? (
-              <button type="button" onClick={() => onStatut(r, 'confirmee')} style={st.principal}>
-                <Check size={18} strokeWidth={2} aria-hidden="true" /> Confirmer
-              </button>
+              <Btn variant="primary" onClick={() => onStatut(r, 'confirmee')}>
+                <Check size={18} strokeWidth={1.75} aria-hidden="true" /> <span>Confirmer</span>
+              </Btn>
             ) : (
-              <button type="button" onClick={() => onTerminer(r)} style={st.principal}>
-                <NotebookPen size={17} strokeWidth={1.8} aria-hidden="true" />
-                {r.statut === 'terminee' || seanceExiste ? 'Compte rendu' : 'Terminer la séance'}
-              </button>
+              <Btn variant="primary" onClick={() => onTerminer(r)}>
+                <NotebookPen size={17} strokeWidth={1.75} aria-hidden="true" />
+                <span>{r.statut === 'terminee' || seanceExiste ? 'Compte rendu' : 'Terminer la séance'}</span>
+              </Btn>
             )}
           </>
         )
       ) : null}
     >
-      {/* ── Parcours du soin ── */}
+      <div className="spa-mentions">
+        <Mention><span data-no-translate>{dureeLisible(r.dureeMin)}</span></Mention>
+        {r.praticien && <Mention><span>avec</span> <span data-no-translate>{r.praticien}</span></Mention>}
+        {r.cabine && <Mention><span data-no-translate>{r.cabine}</span></Mention>}
+        {r.origine === 'en_ligne' && <Mention icone={Globe}>Réservé en ligne</Mention>}
+        {(clos || demande) && <Etat ton={m.ton}>{m.label}</Etat>}
+      </div>
+
       {demande && (
-        <div style={st.encartAttention}>
-          <Globe size={18} strokeWidth={1.8} aria-hidden="true" style={{ flexShrink: 0, marginTop: 2, color: 'var(--spa-kin)' }} />
-          <span>
-            <strong>Demande reçue depuis votre site.</strong> Le client attend votre réponse : confirmez ou refusez, il
-            reçoit un e-mail dans les deux cas. Pour changer de praticien, cliquez sur « Modifier ».
-          </span>
-        </div>
+        <Encart icone={Globe} ton="alerte">
+          <b>Demande reçue depuis votre site.</b> Confirmez ou refusez. Le client est prévenu par e-mail.
+        </Encart>
       )}
 
+      {/* ── Où en est le soin ── */}
       {!clos && !demande && (
-        <ol style={s.parcours} aria-label={`État : ${m.label}`}>
-          {ETAPES.map((e, i) => {
-            const fait = i <= rang;
-            const cliquable = peutModifier && e.id === 'confirmee' && r.statut === 'prevue';
-            return (
-              <li key={e.id} style={s.etape}>
-                {i > 0 && <span aria-hidden="true" style={{ ...s.trait, background: fait ? 'var(--spa-mizu)' : 'var(--spa-line)' }} />}
-                <span aria-hidden="true" style={{ ...s.pastille, ...(fait ? s.pastilleFaite : null) }}>
-                  {fait && <Check size={12} strokeWidth={3} />}
-                </span>
-                {cliquable
-                  ? <button type="button" onClick={() => onStatut(r, 'confirmee')} style={{ ...st.lien, minHeight: 28, padding: 0 }}>Confirmer</button>
-                  : <span style={{ fontSize: 12, fontWeight: 600, color: fait ? 'var(--spa-ink)' : 'var(--spa-ink3)' }}>{e.label}</span>}
-              </li>
-            );
-          })}
+        <ol className="spa-parcours" aria-label={`État : ${m.label}`}>
+          {ETAPES.map((e, i) => (
+            <li key={e.id} data-fait={i <= rang ? '' : undefined}>
+              {i <= rang && <Check size={17} strokeWidth={2} aria-hidden="true" />}
+              {/* Le jour même, l'action principale est « Terminer la séance » :
+                  confirmer reste possible ici. */}
+              {e.id === 'confirmee' && peutModifier && passeOuJour && r.statut === 'prevue'
+                ? <Btn onClick={() => onStatut(r, 'confirmee')}>Confirmer</Btn>
+                : <span>{e.label}</span>}
+            </li>
+          ))}
         </ol>
       )}
 
       {/* ── Le client ── */}
       {client && (
-        <button type="button" onClick={() => onFicheClient(client)} className="spa-carte-action" style={{ ...st.ligne, boxShadow: 'none' }}>
-          <Avatar client={client} taille={46} />
-          <span style={{ flex: '1 1 auto', minWidth: 0 }}>
-            <span style={{ display: 'block', fontFamily: 'var(--font-serif)', fontSize: 18 }} data-no-translate>{nomClient(client)}</span>
-            <span style={{ display: 'block', fontSize: 13, color: 'var(--spa-ink2)' }} data-no-translate>
-              {[client.telephone, client.email].filter(Boolean).join(', ') || 'Pas de coordonnées'}
-            </span>
+        <button type="button" className="spa-ligne spa-ligne--sans-repere" onClick={() => onFicheClient(client)}>
+          <span className="spa-ligne-corps">
+            <span className="spa-ligne-nom"><span data-no-translate>{nomClient(client)}</span></span>
+            {client.telephone || client.email
+              ? <span className="spa-ligne-detail" data-no-translate>{[client.telephone, client.email].filter(Boolean).join(', ')}</span>
+              : <span className="spa-ligne-detail">Pas de coordonnées</span>}
           </span>
-          <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--spa-mizu)', flexShrink: 0 }}>Fiche</span>
+          <span className="spa-ligne-fin" style={{ color: 'var(--lien)', fontWeight: 'var(--g3)' }}>Ouvrir la fiche</span>
         </button>
       )}
 
       {client?.notesSante && (
-        <div style={st.encartSante}>
-          <HeartPulse size={18} strokeWidth={1.8} color="var(--spa-sakura)" aria-hidden="true" style={{ flexShrink: 0, marginTop: 2 }} />
-          <span><strong>Santé :</strong> <span data-no-translate>{client.notesSante}</span></span>
-        </div>
+        <Encart icone={HeartPulse} ton="danger"><b>Santé :</b> <span data-no-translate>{client.notesSante}</span></Encart>
       )}
       {client?.preferences && (
-        <div style={st.encartInfo}>
-          <Leaf size={18} strokeWidth={1.8} color="var(--spa-mizu)" aria-hidden="true" style={{ flexShrink: 0, marginTop: 2 }} />
-          <span><strong>Préférences :</strong> <span data-no-translate>{client.preferences}</span></span>
-        </div>
+        <Encart icone={Leaf}><b>Préférences :</b> <span data-no-translate>{client.preferences}</span></Encart>
       )}
-      {r.notes && <div style={{ fontSize: 14, color: 'var(--spa-ink2)', lineHeight: 1.55 }}><strong style={{ color: 'var(--spa-ink)' }}>Note :</strong> <span data-no-translate>{r.notes}</span></div>}
+      {r.notes && <Encart><b>Note :</b> <span data-no-translate>{r.notes}</span></Encart>}
     </Modale>
   );
 }
 
 const capitaliser = (t) => (t ? t.charAt(0).toUpperCase() + t.slice(1) : t);
-
-const s = {
-  entete: {
-    padding: '20px 22px 18px', background: 'var(--spa-hero)', borderBottom: '1px solid var(--spa-line)', flexShrink: 0,
-  },
-  heures: { fontFamily: 'var(--font-serif)', fontSize: 30, lineHeight: 1.15, color: 'var(--spa-ink)', fontVariantNumeric: 'tabular-nums' },
-  soin: { fontSize: 16, color: 'var(--spa-ink2)', marginTop: 2 },
-  parcours: { listStyle: 'none', margin: 0, padding: 0, display: 'flex', alignItems: 'flex-start' },
-  etape: { position: 'relative', flex: '1 1 0', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6 },
-  trait: { position: 'absolute', top: 10, right: '50%', width: '100%', height: 2, zIndex: 0 },
-  pastille: {
-    position: 'relative', zIndex: 1, width: 22, height: 22, borderRadius: 11, boxSizing: 'border-box',
-    display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-    background: 'var(--spa-surface)', border: '2px solid var(--spa-line2)', color: 'var(--spa-on-mizu)',
-  },
-  pastilleFaite: { background: 'var(--spa-mizu)', border: '2px solid var(--spa-mizu)' },
-};

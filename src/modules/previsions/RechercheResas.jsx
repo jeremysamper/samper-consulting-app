@@ -1,10 +1,11 @@
 import { useState, useEffect } from 'react';
+import { Btn, Compte, Etat, GroupeListe, Rangee } from '../../components/ui/index.jsx';
 import { useReservations } from '../../hooks/useReservations.js';
 import { formatDateLongue } from '../../utils/dateHelpers.js';
 import { zurichToday } from '../../utils/zurichTime.js';
 import { metaStatut } from './statutsReservation.js';
 
-// ═══════════════════════════════════════════════════════════════════════════
+// ═════════════════════════════════════════════════════════════════════════════
 // Recherche d'une réservation par nom ou téléphone, toutes dates confondues.
 //
 // Sans elle, retrouver quelqu'un supposait de connaître sa date - or quand il
@@ -12,61 +13,11 @@ import { metaStatut } from './statutsReservation.js';
 // l'information qui manque. La recherche balaie donc tout l'établissement, et
 // range les résultats à venir avant les passés : on cherche presque toujours
 // une réservation future.
-// ═══════════════════════════════════════════════════════════════════════════
+// ═════════════════════════════════════════════════════════════════════════════
 
 const DEBOUNCE_MS = 300;
-
-function LigneResultat({ resa, onOuvrir, onAllerAuJour }) {
-  const meta   = metaStatut(resa.statut || 'confirme');
-  const traite = (resa.statut || 'confirme') !== 'confirme';
-
-  return (
-    <div style={{
-      display: 'flex', alignItems: 'center', gap: 10, padding: '9px 12px',
-      borderBottomWidth: 1, borderBottomStyle: 'solid', borderBottomColor: 'var(--border)',
-    }}>
-      <button
-        type="button" onClick={() => onOuvrir(resa)}
-        style={{
-          flex: 1, minWidth: 0, textAlign: 'left', background: 'none',
-          border: 'none', padding: 0, cursor: 'pointer', fontFamily: 'var(--font)',
-        }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 7, flexWrap: 'wrap' }}>
-          <span style={{ fontSize: 'var(--t2)', fontWeight: 'var(--g3)', color: 'var(--text)' }} data-no-translate>
-            {resa.nom}
-          </span>
-          <span style={{ fontSize: 'var(--t1)', color: 'var(--text2)' }}>
-            {resa.nb_couverts} pax
-          </span>
-          {traite && (
-            <span style={{
-              padding: '1px 7px', borderRadius: 'var(--r-full)', fontSize: 'var(--t1)', fontWeight: 'var(--g3)',
-              borderWidth: 1, borderStyle: 'solid', borderColor: meta.bordure,
-              background: meta.bg, color: meta.texte,
-            }}>
-              {meta.court}
-            </span>
-          )}
-        </div>
-        <div style={{ fontSize: 'var(--t1)', color: 'var(--text3)', marginTop: 2 }}>
-          {formatDateLongue(resa.date_service)} à {(resa.heure_arrivee || '').slice(0, 5)}
-          {resa.telephone ? `, ${resa.telephone}` : ''}
-        </div>
-      </button>
-      <button
-        type="button" onClick={() => onAllerAuJour(resa.date_service)}
-        title="Ouvrir cette journée"
-        style={{
-          flexShrink: 0, minHeight: 40, padding: '8px 12px', borderRadius: 'var(--r)',
-          borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--btn-bord)',
-          background: 'var(--btn-fond)', color: 'var(--btn-texte)',
-          fontSize: 'var(--t1)', fontWeight: 'var(--g2)', cursor: 'pointer', fontFamily: 'var(--font)',
-        }}>
-        Voir le jour
-      </button>
-    </div>
-  );
-}
+const TON_STATUT = { demande: 'warning', arrive: 'success', no_show: 'danger' };
+const N = ({ children }) => <span data-no-translate="">{children}</span>;
 
 export default function RechercheResas({
   etablissementId, terme, refreshKey = 0, onOuvrir, onAllerAuJour,
@@ -97,82 +48,39 @@ export default function RechercheResas({
   }, [terme, reservations, refreshKey]);
 
   const t = String(terme || '').trim();
-  if (t.length < 2) {
+  if (t.length < 2) return <p className="phrase">Écrivez au moins deux caractères d'un nom ou d'un téléphone.</p>;
+  if (error) return <p className="phrase" data-ton="danger" role="alert">{error}</p>;
+  if (loading || resultats === null) return <p className="phrase">Recherche…</p>;
+  if (resultats.length === 0) {
     return (
-      <div style={{
-        marginTop: 12, padding: '14px 16px', borderRadius: 'var(--r)',
-        borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--border)',
-        background: 'var(--surface)', fontSize: 'var(--t2)', color: 'var(--text3)',
-      }}>
-        Tape au moins deux caractères : nom ou téléphone.
-      </div>
+      <p className="phrase">
+        <span>Aucune réservation pour</span> « <N>{t}</N> ». <span>Recherche par nom et téléphone, hors réservations annulées.</span>
+      </p>
     );
   }
 
-  const auj     = zurichToday();
-  const aVenir  = (resultats || []).filter((r) => r.date_service >= auj)
-    .sort((a, b) => a.date_service.localeCompare(b.date_service));
-  const passees = (resultats || []).filter((r) => r.date_service < auj);
+  const auj = zurichToday();
+  const groupes = [
+    { titre: 'À venir', liste: resultats.filter((r) => r.date_service >= auj).sort((a, b) => a.date_service.localeCompare(b.date_service)) },
+    { titre: 'Passées', liste: resultats.filter((r) => r.date_service < auj) },
+  ].filter((g) => g.liste.length > 0);
 
-  return (
-    <div style={{ marginTop: 12 }}>
-      {error && (
-        <div style={{
-          padding: '10px 14px', borderRadius: 'var(--r)', background: 'var(--danger-bg-soft)',
-          borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--danger-bd)',
-          color: 'var(--danger-text)', fontSize: 'var(--t2)', marginBottom: 10,
-        }}>
-          {error}
-        </div>
-      )}
-
-      {loading && (
-        <div style={{ padding: '18px 0', textAlign: 'center', color: 'var(--text3)', fontSize: 'var(--t2)' }}>
-          Recherche…
-        </div>
-      )}
-
-      {!loading && resultats !== null && resultats.length === 0 && (
-        <div style={{
-          padding: '20px 16px', textAlign: 'center', borderRadius: 'var(--r)',
-          borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--border)',
-          background: 'var(--surface)',
-        }}>
-          <div style={{ fontSize: 'var(--t2)', fontWeight: 'var(--g3)', color: 'var(--text)', marginBottom: 4 }}>
-            Aucune réservation pour « {t} »
-          </div>
-          <div style={{ fontSize: 'var(--t1)', color: 'var(--text2)' }}>
-            La recherche porte sur le nom et le téléphone, hors résas annulées.
-          </div>
-        </div>
-      )}
-
-      {!loading && resultats !== null && resultats.length > 0 && (
-        <div style={{
-          borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--border)',
-          borderRadius: 'var(--r)', overflow: 'hidden', background: 'var(--surface)',
-        }}>
-          {[
-            { titre: 'À venir', liste: aVenir },
-            { titre: 'Passées', liste: passees },
-          ].map(({ titre, liste }) => liste.length === 0 ? null : (
-            <div key={titre}>
-              <div style={{
-                padding: '7px 12px', background: 'var(--bg)',
-                fontSize: 'var(--t1)', fontWeight: 'var(--g3)', color: 'var(--text3)',
-              }}>
-                {titre} ({liste.length})
-              </div>
-              {liste.map((r) => (
-                <LigneResultat
-                  key={r.id} resa={r}
-                  onOuvrir={onOuvrir} onAllerAuJour={onAllerAuJour}
-                />
-              ))}
-            </div>
-          ))}
-        </div>
-      )}
-    </div>
-  );
+  return groupes.map(({ titre, liste }) => (
+    <GroupeListe key={titre} titre={<Compte titre={titre} n={liste.length} />}>
+      {liste.map((r) => {
+        const statut = r.statut || 'confirme';
+        const nb = Number(r.nb_couverts) || 0;
+        return (
+          <Rangee
+            key={r.id}
+            titre={<><N>{r.nom}</N> <span className="resa-nb"><N>{nb}</N> <span>{nb > 1 ? 'couverts' : 'couvert'}</span></span></>}
+            detail={<><span>{formatDateLongue(r.date_service)}</span>, <N>{(r.heure_arrivee || '').slice(0, 5)}</N>{r.telephone && <>, <N>{r.telephone}</N></>}</>}
+            droite={statut !== 'confirme' ? <Etat ton={TON_STATUT[statut]}>{metaStatut(statut).court}</Etat> : null}
+            geste={<Btn title="Ouvrir cette journée" onClick={() => onAllerAuJour(r.date_service)}>Voir le jour</Btn>}
+            onClick={() => onOuvrir(r)}
+          />
+        );
+      })}
+    </GroupeListe>
+  ));
 }

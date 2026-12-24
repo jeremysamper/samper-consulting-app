@@ -17,25 +17,12 @@ const vide = (aujourdhui) => ({
   jourEcheance: '', debut: `${aujourdhui.slice(0, 7)}-01`, fin: '', fournisseur: '', note: '',
 });
 
-function Puces({ nom, valeur, options, onChange }) {
+function Mots({ nom, valeur, options, onChange }) {
   return (
-    <div role="radiogroup" aria-label={nom} style={st.puces}>
-      {options.map(o => {
-        const actif = valeur === o.v;
-        return (
-          <button
-            key={String(o.v)}
-            type="button"
-            role="radio"
-            aria-checked={actif}
-            data-cadre=""
-            onClick={() => onChange(o.v)}
-            style={{ ...st.puce, ...(actif ? st.puceActive : null) }}
-          >
-            {o.label}
-          </button>
-        );
-      })}
+    <div role="radiogroup" aria-label={nom} className="mots">
+      {options.map(o => (
+        <button key={String(o.v)} type="button" role="radio" aria-checked={valeur === o.v} onClick={() => onChange(o.v)}>{o.label}</button>
+      ))}
     </div>
   );
 }
@@ -106,7 +93,7 @@ export default function FenetreCharge({ etabId, charge, aujourdhui, onClose, onE
       )}
     >
       <Champ id="compta-charge-categorie" label="Catégorie">
-        <Puces nom="Catégorie" valeur={f.categorie} onChange={choisirCategorie} options={categoriesCharges().map(c => ({ v: c.id, label: c.label }))} />
+        <Mots nom="Catégorie" valeur={f.categorie} onChange={choisirCategorie} options={categoriesCharges().map(c => ({ v: c.id, label: c.label }))} />
       </Champ>
       <Champ id="compta-charge-libelle" label="Libellé">
         <input id="compta-charge-libelle" style={fs.champ} value={f.libelle} maxLength={120} onChange={e => set('libelle', e.target.value)} />
@@ -115,10 +102,10 @@ export default function FenetreCharge({ etabId, charge, aujourdhui, onClose, onE
         <input id="compta-charge-montant" style={{ ...fs.champ, fontFamily: 'var(--font-num)' }} inputMode="decimal" autoComplete="off" value={f.montant} onChange={e => set('montant', e.target.value)} />
       </Champ>
       <Champ id="compta-charge-periodicite" label="Périodicité">
-        <Puces nom="Périodicité" valeur={f.periodicite} onChange={v => set('periodicite', v)} options={PERIODICITES.map(p => ({ v: p.id, label: p.label }))} />
+        <Mots nom="Périodicité" valeur={f.periodicite} onChange={v => set('periodicite', v)} options={PERIODICITES.map(p => ({ v: p.id, label: p.label }))} />
       </Champ>
       <Champ id="compta-charge-tva" label="TVA">
-        <Puces nom="TVA" valeur={f.tvaTaux} onChange={v => set('tvaTaux', v)} options={TAUX_CHARGES.map(t => ({ v: t, label: tauxTexte(t) }))} />
+        <Mots nom="TVA" valeur={f.tvaTaux} onChange={v => set('tvaTaux', v)} options={TAUX_CHARGES.map(t => ({ v: t, label: tauxTexte(t) }))} />
       </Champ>
       <div style={st.grille}>
         <Champ id="compta-charge-jour" label="Jour d'échéance (facultatif)">
@@ -131,7 +118,7 @@ export default function FenetreCharge({ etabId, charge, aujourdhui, onClose, onE
           <input id="compta-charge-fin" style={fs.champ} type="date" value={f.fin || ''} min={f.debut || undefined} onChange={e => set('fin', e.target.value)} />
         </Champ>
       </div>
-      <Champ id="compta-charge-fournisseur" label="Fournisseur (facultatif, pour repérer une facture déjà importée)">
+      <Champ id="compta-charge-fournisseur" label="Fournisseur (facultatif)">
         <input id="compta-charge-fournisseur" style={fs.champ} value={f.fournisseur || ''} onChange={e => set('fournisseur', e.target.value)} />
       </Champ>
       <Champ id="compta-charge-note" label="Note">
@@ -139,7 +126,7 @@ export default function FenetreCharge({ etabId, charge, aujourdhui, onClose, onE
       </Champ>
       {!valide && (f.montant !== '' || !f.libelle.trim()) && (
         <div style={{ ...fs.remarque, color: 'var(--danger-text)' }}>
-          Un libellé, un montant positif et une date de début ; la fin après le début ; un jour d'échéance entre 1 et 31.
+          À vérifier : libellé, montant, dates et jour d&apos;échéance (1 à 31).
         </div>
       )}
     </Fenetre>
@@ -147,12 +134,6 @@ export default function FenetreCharge({ etabId, charge, aujourdhui, onClose, onE
 }
 
 const st = {
-  puces: { display: 'flex', flexWrap: 'wrap', gap: 6 },
-  puce: {
-    minHeight: 44, padding: '8px 12px', borderRadius: 10, cursor: 'pointer', fontFamily: 'var(--font)', fontSize: 'var(--t2)',
-    borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--border)', background: 'var(--bg)', color: 'var(--text)',
-  },
-  puceActive: { borderColor: 'var(--accent)', background: 'var(--accent-light)', color: 'var(--accent)', fontWeight: 'var(--g2)' },
   // Plancher de 200 px : un champ date natif iOS ne se rétrécit pas.
   grille: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 200px), 1fr))', gap: 12 },
 };

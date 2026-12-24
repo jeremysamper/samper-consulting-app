@@ -1,9 +1,10 @@
 import React from 'react';
+import '../reglages.css';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Pièces des sections qui écrivent dans reglages_maison (SectionsMaison.jsx,
-// planning/SectionsReglesPlanning.jsx) : l'état de lecture, une rangée de
-// pilules à plusieurs choix, un champ nombre enregistré à la sortie.
+// planning/SectionsReglesPlanning.jsx) : l'état de lecture, des cases à cocher
+// côte à côte, un champ nombre enregistré à la sortie.
 // ─────────────────────────────────────────────────────────────────────────────
 
 export function EtatMaison({ status }) {
@@ -13,27 +14,18 @@ export function EtatMaison({ status }) {
   return <p style={st.note}>{texte}</p>;
 }
 
-// Pilules à plusieurs choix : la classe des pilules de l'app, l'aplat sombre
-// pour ce qui est choisi, aria-pressed pour le lecteur d'écran.
+// Plusieurs choix à la fois : des cases, que l'on coche une à une. Un mot
+// souligné veut dire « celui-ci seulement », jamais « ceux-ci ».
 export function ChoixMultiple({ label, options, valeurs, onChange, desactive = false }) {
   const bascule = (id) => onChange(valeurs.includes(id) ? valeurs.filter((v) => v !== id) : [...valeurs, id].sort());
   return (
-    <div className="segmented-tabs segmented-tabs--retour" role="group" aria-label={label} style={{ maxWidth: '100%' }}>
-      {options.map((o) => {
-        const choisie = valeurs.includes(o.id);
-        return (
-          <button
-            key={o.id}
-            type="button"
-            aria-pressed={choisie}
-            disabled={desactive}
-            className={`segmented-tab${choisie ? ' is-active' : ''}`}
-            onClick={() => bascule(o.id)}
-          >
-            {o.label}
-          </button>
-        );
-      })}
+    <div className="cases regl-cases" role="group" aria-label={label}>
+      {options.map((o) => (
+        <label key={o.id}>
+          <input type="checkbox" checked={valeurs.includes(o.id)} disabled={desactive} onChange={() => bascule(o.id)} />
+          <span>{o.label}</span>
+        </label>
+      ))}
     </div>
   );
 }

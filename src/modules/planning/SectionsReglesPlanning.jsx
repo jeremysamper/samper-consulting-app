@@ -1,5 +1,6 @@
 import React from 'react';
 import { notify } from '../../components/toast/index.js';
+import { Precisions } from '../../components/ui/index.jsx';
 import { useReglagesMaison } from '../../hooks/useReglagesMaison.js';
 import { EtatMaison } from '../compte/sections/reglagesMaisonUi.jsx';
 import { ChoixPilules, Ligne, ui } from '../compte/sections/reglagesUi.jsx';
@@ -33,8 +34,7 @@ export function SectionPointage({ etablissement }) {
   if (maison.status !== 'ready') return <EtatMaison status={maison.status} />;
   return (
     <div style={ui.liste} data-reglages-maison="pointage">
-      <p style={st.intro}>Ces règles changent les heures comptées : soldes, relevé CCNT, exports des salaires, Comptabilité et Statistiques. Le pointage lui-même reste affiché et gardé tel quel.</p>
-      <Ligne colonne titre="Arrivée en avance" aide="Quand quelqu'un pointe avant l'heure prévue. Un retard compte toujours dès le pointage.">
+      <Ligne colonne titre="Arrivée en avance" aide="Un retard compte toujours dès le pointage.">
         <ChoixPilules
           label="Arrivée en avance"
           valeur={p.avance}
@@ -42,7 +42,7 @@ export function SectionPointage({ etablissement }) {
           onChange={(v) => enregistrer({ ...p, avance: v })}
         />
       </Ligne>
-      <Ligne colonne titre="Arrondi" aide="Arrivée et départ arrondis au plus proche, vers le haut comme vers le bas : juste pour chacun sur le mois.">
+      <Ligne colonne titre="Arrondi" aide="Au plus proche, vers le haut comme vers le bas.">
         <ChoixPilules
           label="Arrondi"
           valeur={String(p.arrondiMin)}
@@ -50,7 +50,7 @@ export function SectionPointage({ etablissement }) {
           onChange={(v) => enregistrer({ ...p, arrondiMin: Number(v) })}
         />
       </Ligne>
-      <Ligne colonne titre="Clore un pointage oublié après" aide="Si le départ n'est pas pointé, l'horaire est clos à l'heure de fin prévue, une fois ce délai passé depuis l'arrivée. Le contrôle passe toutes les heures. Le planning affiche l'horaire comme clos d'office. Un départ pointé ensuite, ou une correction, remplace cette heure.">
+      <Ligne colonne titre="Clore un pointage oublié après" aide="Le départ prend alors l'heure de fin prévue.">
         <ChoixPilules
           label="Clore un pointage oublié après"
           valeur={p.clotureAutoH == null ? 'jamais' : String(p.clotureAutoH)}
@@ -58,13 +58,13 @@ export function SectionPointage({ etablissement }) {
           onChange={(v) => enregistrer({ ...p, clotureAutoH: v === 'jamais' ? null : Number(v) })}
         />
       </Ligne>
+      <Precisions titre="Heures concernées">
+        <p>Soldes, relevé CCNT, salaires, Comptabilité et Statistiques. Les pointages ne changent pas.</p>
+        <p>Un pointage oublié est clos automatiquement. Un départ pointé ensuite ou une correction remplace cette heure.</p>
+      </Precisions>
       <React.Suspense fallback={null}>
         <ReglagesBornes etablissement={etablissement} pointage={p} enregistrer={enregistrer} />
       </React.Suspense>
     </div>
   );
 }
-
-const st = {
-  intro: { margin: '0 0 4px', fontSize: 'var(--t2)', color: 'var(--text2)', lineHeight: 1.45 },
-};

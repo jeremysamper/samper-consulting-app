@@ -1,12 +1,17 @@
 import { useMemo, useState } from 'react';
+import { Phone } from 'lucide-react';
 import { notify } from '../../components/toast/index.js';
-import { SegmentedTabs, encadreStyle, encadreTitreStyle } from '../../components/ui/index.jsx';
+import { Btn, SegmentedTabs, encadreStyle, encadreTitreStyle } from '../../components/ui/index.jsx';
+import { BoutonActions, fen, st as fst } from '../../components/ui/Fenetres.jsx';
 import { pdfUtils } from '../../services/pdf.js';
 import { libelleDerniereLecture } from '../../services/offline/lecturesHorsLigne.js';
 import { labelAllergene, sortAllergenes } from '../../utils/allergenes.js';
 import { userDisplayName } from '../../utils/userDisplay.js';
 import ChoixGroupe from './ChoixGroupe.jsx';
 import DegustationFenetre from './DegustationFenetre.jsx';
+import { brouillonDe, dateDuSejour } from './demande/changement.js';
+import { estFixe } from './demande/demande.js';
+import { ouvrirEmail, ouvrirSms } from './demande/DemandeSuite.jsx';
 import { choixEstVide, ligneServieLe, lignesLibresRemplies, mentionPoste, rubriquesDuChoix } from './choixMenu.js';
 import { rubriquesAPreciser, sectionsDepuisPostes, sourceDepuisGroupe } from './degustation.js';
 import { menuEffectif, productionEffective } from './devis/menuPersonnalise.js';
@@ -51,7 +56,12 @@ function horodatage(iso) {
 export default function GroupeFiche({
   groupe, menu, complements = null, menus = [], menusStatus = 'ready', cuisine, etablissement,
   canEdit = false, voirPrix = false, menuDe = null, onRevenirModele = null,
-  onStatut, onEnregistrerChoix, onEdit, onAnnuler, onSupprimer, onClose, ongletInitial = 'fiche',
+  onStatut, onEnregistrerChoix, onEdit, onSupprimer, onClose, ongletInitial = 'fiche',
+  // onAnnuler(groupe, 'annuler' | 'reporter'), onRetablir, onRefaire(groupe).
+  onAnnuler, onRetablir, onRefaire,
+  // Les jours d'un même séjour, le groupe compris. `report` : la demande qui
+  // attend la nouvelle date d'un groupe reporté, reprise par onNouvelleDate.
+  jours = [groupe], report = null, onNouvelleDate, maison = {},
   // Onglet ajouté par Groupes (« Devis et factures », droit factures_groupes) :
   // { id, label, rendu() }.
   ongletSupplementaire = null,
@@ -153,6 +163,10 @@ export default function GroupeFiche({
       prixModele,
     });
   }, [degustation, effectif, production, menuVu, groupe, lireMenu]);
+  // Joindre le client, avec ce qui est réservé, dans sa langue.
+  const client = { ...brouillonDe(groupe), dates: [dateDuSejour(jours)] };
+  const numero = client.telephone.replace(/[^0-9+]/g, '');
+  const message = { suite: report ? 'reportee' : groupe.annule ? 'annulee' : 'groupe', maison, etablissementNom: etablissement?.nom || '' };
   const voirDegustation = peutReserverDegustation && groupe.typeGroupe === 'mariage' && !groupe.annule;
 
   async function choisirStatut(statut) {
@@ -190,7 +204,7 @@ export default function GroupeFiche({
     if (estimation) {
       remarques.push({
         label: 'Répartition estimée',
-        texte: 'Les quantités par plat du plan de table ne sont pas encore saisies : convives répartis à parts égales.',
+        texte: 'Quantités par plat non saisies. Convives répartis à parts égales.',
       });
     }
     if (liste.nonChiffres.length) {
@@ -223,27 +237,24 @@ export default function GroupeFiche({
         className="modal-full"
         style={{
           background: 'var(--surface)', width: 720, maxWidth: '100%', maxHeight: '92vh',
-          borderRadius: 14, display: 'flex', flexDirection: 'column',
-          boxShadow: '0 20px 60px rgba(0,0,0,0.2)', overflow: 'hidden',
+          borderRadius: 'var(--r-xl)', display: 'flex', flexDirection: 'column',
+          boxShadow: 'var(--sh-lg)', overflow: 'hidden',
         }}
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Liseré à la couleur de l'état : la fiche se reconnaît avant d'être lue */}
-        <div style={{ height: 5, background: meta.barre, flexShrink: 0 }} />
-
-        <div style={st.entete}>
+        <div style={fen.entete}>
           <div style={{ minWidth: 0 }}>
-            <div style={st.titre}>{libelleGroupe(groupe.typeGroupe, groupe.menuNumero)}, {groupe.nom}</div>
-            <div style={st.sousTitre}>
-              {dateComplete(groupe.dateEvenement)}{groupe.heure ? ` à ${groupe.heure}` : ''}, {groupe.nbPax} couvert{groupe.nbPax > 1 ? 's' : ''}
-              {menuVu?.nom ? `, menu ${menuVu.nom}` : ''}
+            <div style={fen.titre}>{libelleGroupe(groupe.typeGroupe, groupe.menuNumero)}, <span data-no-translate="">{groupe.nom}</span></div>
+            <div style={fen.sousTitre}>
+              {dateComplete(groupe.dateEvenement)}{groupe.heure ? ` à ${groupe.heure}` : ''}, {groupe.nbPax} <span>{groupe.nbPax > 1 ? 'couverts' : 'couvert'}</span>
+              {menuVu?.nom ? `, ${menuVu.nom}` : ''}
             </div>
           </div>
-          <button type="button" onClick={onClose} aria-label="Fermer" className="ui-fermer" style={st.fermer}>×</button>
+          <button type="button" onClick={onClose} aria-label="Fermer" className="ui-fermer" style={fen.fermer}>×</button>
         </div>
 
-        <div style={st.corps}>
-        <div style={st.colonne}>
+        <div style={fen.corps}>
+        <div style={fen.colonne}>
           {jamaisOuverte && (
             <div style={st.vide} data-groupe-jamais-ouverte="">
               Cette fiche n'a pas encore été ouverte sur cet appareil.
@@ -255,12 +266,18 @@ export default function GroupeFiche({
               {lu.texte}{lu.valeur && <> <span data-no-translate>{lu.valeur}</span>.</>}
             </div>
           )}
-          {groupe.annule && (
+          {report && (
+            <div className="grp-appel" style={st.appelChoix} data-cadre data-groupe-reporte="">
+              <div style={{ minWidth: 0, flex: '1 1 220px' }}>
+                <div style={{ fontWeight: 'var(--g3)' }}>Reporté, date à définir</div>
+                <div style={{ color: 'var(--text2)', marginTop: 2 }}>Plats, devis et factures sont gardés.</div>
+              </div>
+              {canEdit && <Btn onClick={() => onNouvelleDate(report)} {...eteint}>Choisir la nouvelle date</Btn>}
+            </div>
+          )}
+          {groupe.annule && !report && (
             <div style={{ ...st.encart, ...st.encartDanger }}>
-              Ce groupe est annulé : il reste barré dans « groupes annulés ».
-              {canEdit && ' Vous pouvez le rétablir'}
-              {canEdit && onSupprimer && ' ou le supprimer définitivement'}
-              {canEdit && '.'}
+              <span>Groupe annulé.</span>{canEdit && <> <span>Vous pouvez le rétablir dans « Gérer ».</span></>}
             </div>
           )}
 
@@ -268,26 +285,20 @@ export default function GroupeFiche({
           {!groupe.annule && (
             <div>
               <div
-                style={{ ...st.selecteur, ...(horsLigne ? st.eteint : null) }}
+                className="mots" style={horsLigne ? st.eteint : undefined}
                 role="radiogroup" aria-label="État de préparation"
                 aria-describedby={horsLigne ? 'groupe-fiche-reseau' : undefined}
               >
                 {statutsActifs(groupe.statut).map((sid) => {
                   const m = metaStatut(sid);
-                  const actif = groupe.statut === sid;
                   return (
                     <button
-                      key={sid} type="button" role="radio" aria-checked={actif}
+                      key={sid} type="button" role="radio" aria-checked={groupe.statut === sid}
                       disabled={statutEnCours || horsLigne}
                       title={horsLigne ? 'Disponible avec le réseau.' : undefined}
                       onClick={() => choisirStatut(sid)}
-                      style={{
-                        ...st.position,
-                        ...(horsLigne ? { cursor: 'not-allowed' } : null),
-                        ...(actif ? { background: m.fond, color: m.texte, borderColor: m.barre } : null),
-                      }}
                     >
-                      <span aria-hidden="true" style={{ ...st.pastilleEtat, background: m.barre }} />
+                      <span aria-hidden="true" className="grp-point" style={{ color: m.barre }} />
                       {m.label}
                     </button>
                   );
@@ -319,24 +330,19 @@ export default function GroupeFiche({
           {onglet === 'fiche' && (
             <>
               {ajuste && (
-                <div style={st.appelChoix} data-cadre data-menu-ajuste="">
+                <div className="grp-appel" style={st.appelChoix} data-cadre data-menu-ajuste="">
                   <div style={{ minWidth: 0, flex: '1 1 220px' }}>
-                    <div style={{ fontWeight: 700 }}>Menu ajusté au devis <span data-no-translate>{ajuste.devisNumero}</span></div>
+                    <div style={{ fontWeight: 'var(--g3)' }}>Menu ajusté au devis <span data-no-translate>{ajuste.devisNumero}</span></div>
                     <div style={{ fontSize: 12, marginTop: 2 }}>
                       {[
                         ajuste.retires.length ? `Retiré : ${ajuste.retires.map((l) => l.libelle).join(', ')}` : '',
                         ajuste.ajouts.length ? `Ajouté : ${ajuste.ajouts.map((l) => l.libelle).join(', ')}` : '',
                         effectif.servis.length ? `Servi à part : ${effectif.servis.map((m) => `${m.nom} (${m.nombre})`).join(', ')}` : '',
-                      ].filter(Boolean).join('. ') || 'Le menu vendu au devis remplace le menu modèle pour ce groupe.'}
+                      ].filter(Boolean).join('. ') || 'Menu du devis, à la place du menu modèle.'}
                     </div>
                   </div>
                   {canEdit && onRevenirModele && !groupe.annule && (
-                    <button
-                      type="button" onClick={() => onRevenirModele(groupe)} {...eteint}
-                      style={{ ...st.bouton, flex: '0 0 auto', ...(horsLigne ? st.eteint : null) }}
-                    >
-                      Revenir au menu modèle
-                    </button>
+                    <Btn onClick={() => onRevenirModele(groupe)} {...eteint}>Revenir au menu modèle</Btn>
                   )}
                 </div>
               )}
@@ -348,32 +354,19 @@ export default function GroupeFiche({
                   )}
                 </div>
               )}
-              {/* Le chemin vers les choix, en tête de fiche : sans lui, l'onglet
-                  passait inaperçu et l'on cherchait les cases dans Menus. */}
-              {canEdit && !groupe.annule && groupe.menuNumero && (
-                choixEstVide(groupe.choix) ? (
-                  <div style={st.appelChoix} data-cadre>
-                    <div style={{ minWidth: 0, flex: '1 1 220px' }}>
-                      <div style={{ fontWeight: 700 }}>Les choix du client ne sont pas encore cochés.</div>
-                      <div style={{ fontSize: 12, marginTop: 2 }}>
-                        Plats, apéritif, gâteau et mignardises se cochent dans « Choix du client ».
-                      </div>
+              {/* Le chemin vers les choix, en tête de fiche tant que rien n'est
+                  coché : sans lui, l'onglet passait inaperçu et l'on cherchait
+                  les cases dans Menus. */}
+              {canEdit && !groupe.annule && groupe.menuNumero && choixEstVide(groupe.choix) && (
+                <div className="grp-appel" style={st.appelChoix} data-cadre>
+                  <div style={{ minWidth: 0, flex: '1 1 220px' }}>
+                    <div style={{ fontWeight: 'var(--g3)' }}>Choix du client à cocher</div>
+                    <div style={{ color: 'var(--text2)', marginTop: 2 }}>
+                      Plats, apéritif, gâteau et mignardises.
                     </div>
-                    <button
-                      type="button" onClick={() => setOnglet('choix')} {...eteint}
-                      style={{ ...st.bouton, ...st.boutonPrincipal, flex: '0 0 auto', ...(horsLigne ? st.eteint : null) }}
-                    >
-                      Cocher les choix du client
-                    </button>
                   </div>
-                ) : (
-                  <button
-                    type="button" onClick={() => setOnglet('choix')} {...eteint}
-                    style={{ ...st.bouton, alignSelf: 'flex-start', flex: '0 0 auto', ...(horsLigne ? st.eteint : null) }}
-                  >
-                    Modifier les choix du client
-                  </button>
-                )
+                  <Btn onClick={() => setOnglet('choix')} {...eteint}>Cocher les choix du client</Btn>
+                </div>
               )}
               {conflits.length > 0 && (
                 <div style={{ ...st.encart, ...st.encartDanger }}>
@@ -384,79 +377,82 @@ export default function GroupeFiche({
               )}
               {allergenes.length > 0 && allergiesMenu.nonVerifies.length > 0 && (
                 <div style={{ ...st.encart, ...st.encartAttention }}>
-                  Allergènes non vérifiés, plats sans fiche technique : {allergiesMenu.nonVerifies.join(' ; ')}.
+                  Allergènes non vérifiés, plats sans fiche technique&nbsp;: {allergiesMenu.nonVerifies.join(' ; ')}.
                 </div>
               )}
               {avecChoix && production.aChoisir.length > 0 && (
                 <div style={{ ...st.encart, ...st.encartAttention }}>
-                  Pas encore choisi : {production.aChoisir.join(', ')}.
+                  Pas encore choisi&nbsp;: {production.aChoisir.join(', ')}.
                 </div>
               )}
 
               {(allergenes.length > 0 || groupe.allergiesNote) && (
                 <div>
-                  <div style={st.rubrique}>Allergies et régimes</div>
+                  <div style={fen.rubrique}>Allergies et régimes</div>
                   {allergenes.length > 0 && (
-                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: groupe.allergiesNote ? 8 : 0 }}>
-                      {allergenes.map((id) => (
-                        <span key={id} style={st.allergene}>{labelAllergene(id)}</span>
-                      ))}
+                    <div style={st.allergenes}>
+                      {allergenes.map((id, i) => <span key={id}>{i > 0 && ', '}<span>{labelAllergene(id)}</span></span>)}
                     </div>
                   )}
-                  {groupe.allergiesNote && <div style={st.texte}>{groupe.allergiesNote}</div>}
+                  {groupe.allergiesNote && <div style={fen.texte}>{groupe.allergiesNote}</div>}
                 </div>
               )}
 
               {groupe.modifications && (
                 <div style={{ ...st.encart, ...st.encartAttention }}>
-                  <div style={{ ...st.rubrique, ...encadreTitreStyle('alerte') }}>Modifications du menu</div>
-                  <div style={st.texte}>{groupe.modifications}</div>
+                  <div style={{ ...encadreTitreStyle('alerte'), marginBottom: 2 }}>Modifications du menu</div>
+                  <div style={fen.texte}>{groupe.modifications}</div>
                 </div>
               )}
 
               {demandesSpeciales.length > 0 && (
                 <div data-demandes-speciales="">
-                  <div style={st.rubrique}>Demandes spéciales</div>
+                  <div style={fen.rubrique}>Demandes spéciales</div>
                   {demandesSpeciales.map((l) => (
-                    <div key={l.id} style={st.texte}>{l.libelle}</div>
+                    <div key={l.id} style={fen.texte}>{l.libelle}</div>
                   ))}
                 </div>
               )}
 
               <div>
-                <div style={st.rubrique}>
-                  {groupe.menuNumero ? `Menu n°${groupe.menuNumero}` : 'Menu'}{menuVu?.nom ? ` : ${menuVu.nom}` : ''}
+                <div className="grp-menu-tete">
+                  <div style={{ ...fen.rubrique, margin: 0 }}>
+                    {groupe.menuNumero ? `Menu n°${groupe.menuNumero}` : 'Menu'}{menuVu?.nom ? `, ${menuVu.nom}` : ''}
+                  </div>
+                  {canEdit && !groupe.annule && groupe.menuNumero && !choixEstVide(groupe.choix) && (
+                    <Btn onClick={() => setOnglet('choix')} {...eteint}>Modifier les choix</Btn>
+                  )}
                 </div>
                 {!groupe.menuNumero && <div style={st.vide}>Menu à définir.</div>}
                 {avecChoix && (
-                  <div style={st.menu}>
+                  <div className="grp-menu">
                     {parSection.map(([label, postes]) => (
                       <div key={label}>
-                        <div style={st.menuSection}>{label}</div>
-                        {postes.map((p) => (
-                          <div key={`${p.ligneId}-${p.vege ? 'v' : ''}`} style={{ marginBottom: 4 }}>
-                            <div style={st.menuPlat}>{p.libelle}</div>
-                            <div style={st.menuNote}>
-                              {mentionPoste(p)}{p.emprunt ? ', pris dans un autre menu' : ''}
-                              {origines.has(p.ligneId) ? `, ${marquePlat(origines.get(p.ligneId))}` : ''}
-                            </div>
-                          </div>
-                        ))}
+                        <span>{label}</span>
+                        <div>
+                          {postes.map((p) => (
+                            <p key={`${p.ligneId}-${p.vege ? 'v' : ''}`}>
+                              <b>{p.libelle}</b>
+                              <span>
+                                {mentionPoste(p)}{p.emprunt ? ', pris dans un autre menu' : ''}
+                                {origines.has(p.ligneId) ? `, ${marquePlat(origines.get(p.ligneId))}` : ''}
+                              </span>
+                            </p>
+                          ))}
+                        </div>
                       </div>
                     ))}
                     {ajuste && ajuste.retires.length > 0 && (
                       <div>
-                        <div style={st.menuSection}>Retiré au devis</div>
-                        {ajuste.retires.map((l) => (
-                          <div key={l.id} style={{ ...st.menuPlat, ...st.platRetire }}>{l.libelle}</div>
-                        ))}
+                        <span>Retiré au devis</span>
+                        <div>{ajuste.retires.map((l) => <p key={l.id}><b style={st.platRetire}>{l.libelle}</b></p>)}</div>
                       </div>
                     )}
                   </div>
                 )}
                 {!avecChoix && groupe.menuNumero && sections.length > 0 && (
                   <div style={st.aide}>
-                    Choix du client pas encore saisis : voici le menu de la saison (onglet « Choix du client » pour cocher).
+                    Menu de la saison. Les choix du client restent à cocher.
                   </div>
                 )}
                 {!avecChoix && groupe.menuNumero && !sections.length && (
@@ -467,31 +463,31 @@ export default function GroupeFiche({
                   </div>
                 )}
                 {!avecChoix && sections.length > 0 && (
-                  <div style={st.menu}>
+                  <div className="grp-menu">
                     {sections.map((sec) => (
                       <div key={sec.id}>
-                        <div style={st.menuSection}>{sec.label}</div>
-                        {sec.lignes.map((l) => (
-                          <div key={l.id} style={{ marginBottom: 4 }} data-retire={l.retire ? '' : undefined}>
-                            <div style={l.retire ? { ...st.menuPlat, ...st.platRetire } : st.menuPlat}>
-                              {l.libelle}
-                              {l.retire ? <span style={st.menuMention}>, retiré au devis</span> : null}
-                              {!l.retire && origines.has(l.id) ? <span style={st.menuMention}>, {marquePlat(l)}</span> : null}
-                              {Number(l.parPersonne) > 0 && Number(l.parPersonne) !== 1
-                                ? <span style={st.menuMention}>, {String(l.parPersonne).replace('.', ',')} par personne</span>
-                                : null}
-                            </div>
-                            {l.description && !l.retire && <div style={st.menuNote}>{l.description}</div>}
-                          </div>
-                        ))}
+                        <span>{sec.label}</span>
+                        <div>
+                          {sec.lignes.map((l) => (
+                            <p key={l.id} data-retire={l.retire ? '' : undefined}>
+                              <b style={l.retire ? st.platRetire : undefined}>
+                                {l.libelle}
+                                {l.retire ? <span style={st.menuMention}>, retiré au devis</span> : null}
+                                {!l.retire && origines.has(l.id) ? <span style={st.menuMention}>, {marquePlat(l)}</span> : null}
+                                {Number(l.parPersonne) > 0 && Number(l.parPersonne) !== 1
+                                  ? <span style={st.menuMention}>, {String(l.parPersonne).replace('.', ',')} par personne</span>
+                                  : null}
+                              </b>
+                              {l.description && !l.retire && <small>{l.description}</small>}
+                            </p>
+                          ))}
+                        </div>
                       </div>
                     ))}
                     {effectif.servis.map((m) => (
                       <div key={m.id}>
-                        <div style={st.menuSection}>{m.nom}, <span data-no-translate>{m.nombre}</span> {m.nombre > 1 ? 'couverts' : 'couvert'}</div>
-                        {m.lignes.filter((l) => ligneServieLe(l, groupe.dateEvenement)).map((l) => (
-                          <div key={l.id} style={{ marginBottom: 4 }}><div style={st.menuPlat}>{l.libelle}</div></div>
-                        ))}
+                        <span>{m.nom}, <span data-no-translate>{m.nombre}</span> {m.nombre > 1 ? 'couverts' : 'couvert'}</span>
+                        <div>{m.lignes.filter((l) => ligneServieLe(l, groupe.dateEvenement)).map((l) => <p key={l.id}><b>{l.libelle}</b></p>)}</div>
                       </div>
                     ))}
                   </div>
@@ -500,15 +496,18 @@ export default function GroupeFiche({
 
               {groupe.commentaires && (
                 <div>
-                  <div style={st.rubrique}>Commentaires</div>
-                  <div style={st.texte}>{groupe.commentaires}</div>
+                  <div style={fen.rubrique}>Commentaires</div>
+                  <div style={fen.texte}>{groupe.commentaires}</div>
                 </div>
               )}
 
               {groupe.contact && (
                 <div>
-                  <div style={st.rubrique}>Contact</div>
-                  <div style={st.texte} data-no-translate>{groupe.contact}</div>
+                  <div style={fen.rubrique}>Contact</div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 12, minWidth: 0 }}>
+                    <div style={fen.texte} data-no-translate>{groupe.contact}</div>
+                    {numero && <a className="dmg-appel" href={`tel:${numero}`} aria-label="Appeler" title="Appeler"><Phone size={20} strokeWidth={1.75} aria-hidden="true" /></a>}
+                  </div>
                 </div>
               )}
             </>
@@ -544,46 +543,40 @@ export default function GroupeFiche({
         </div>
 
         {!jamaisOuverte && (
-        <div style={st.pied}>
-          <button type="button" onClick={exporterFiche} style={st.bouton}>Menu PDF</button>
-          <button type="button" onClick={exporterCourses} style={st.bouton}>Courses PDF</button>
-          {voirDegustation && (
-            <button
-              type="button" onClick={() => setDegustation(true)} {...eteint} data-groupe-degustation=""
-              style={{ ...st.bouton, ...(horsLigne ? st.eteint : null) }}
-            >
-              Réserver la dégustation
-            </button>
-          )}
-          {canEdit && !groupe.annule && (
-            <button
-              type="button" onClick={() => onEdit(groupe)} {...eteint}
-              style={{ ...st.bouton, ...st.boutonPrincipal, ...(horsLigne ? st.eteint : null) }}
-            >
-              Modifier
-            </button>
-          )}
-          {canEdit && (
-            <button
-              type="button"
-              onClick={() => onAnnuler(groupe, !groupe.annule)}
-              {...eteint}
-              style={{ ...st.bouton, ...(groupe.annule ? null : st.boutonDanger), ...(horsLigne ? st.eteint : null) }}
-            >
-              {groupe.annule ? 'Rétablir le groupe' : 'Annuler le groupe'}
-            </button>
-          )}
+        <div style={fen.pied}>
           {/* Seulement une fois barré : annuler d'abord, supprimer ensuite. */}
-          {canEdit && groupe.annule && onSupprimer && (
-            <button
-              type="button"
-              onClick={() => onSupprimer(groupe)}
-              {...eteint}
-              style={{ ...st.bouton, ...st.boutonDanger, ...(horsLigne ? st.eteint : null) }}
-            >
-              Supprimer définitivement
-            </button>
-          )}
+          <BoutonActions
+            id="groupe-gerer" label="Gérer" titre="Gérer le groupe" sousTitre={<span data-no-translate="">{groupe.nom}</span>} style={fst.secondaire}
+            sections={[{
+              titre: 'Client',
+              items: canEdit ? [
+                numero && { titre: 'Appeler', detail: <span data-no-translate="">{client.telephone}</span>, onClick: () => { window.location.href = `tel:${numero}`; } },
+                client.email && { titre: 'Envoyer un e-mail', detail: 'Récapitulatif de la réservation.', onClick: () => ouvrirEmail(client, message) },
+                numero && !estFixe(client.telephone) && { titre: 'Envoyer un SMS', detail: 'Récapitulatif de la réservation.', onClick: () => ouvrirSms(client, message) },
+              ] : [],
+            }, {
+              titre: 'Groupe',
+              items: [
+                voirDegustation && { titre: 'Réserver la dégustation', detail: 'Une table dans les réservations.', onClick: () => setDegustation(true), disabled: horsLigne },
+                canEdit && { titre: 'Refaire ce groupe', detail: 'Nouvelle demande avec le même client et le même menu.', onClick: () => onRefaire(groupe) },
+                canEdit && !groupe.annule && { titre: 'Reporter sans date', detail: 'Le client donnera sa nouvelle date plus tard.', onClick: () => onAnnuler(groupe, 'reporter'), disabled: horsLigne },
+                canEdit && (groupe.annule
+                  ? { titre: 'Rétablir le groupe', detail: 'À la même date.', onClick: () => onRetablir(groupe), disabled: horsLigne }
+                  : { titre: 'Annuler le groupe', detail: 'Barré dans la liste. Il peut être rétabli.', danger: true, onClick: () => onAnnuler(groupe, 'annuler'), disabled: horsLigne }),
+                canEdit && groupe.annule && onSupprimer && { titre: 'Supprimer définitivement', detail: 'La fiche et ses choix disparaissent.', danger: true, onClick: () => onSupprimer(groupe), disabled: horsLigne },
+              ],
+            }]}
+          />
+          <BoutonActions
+            id="groupe-exporter" label="Exporter" titre="Exporter" sousTitre={<span data-no-translate="">{groupe.nom}</span>} style={{ ...fst.secondaire, marginLeft: 'auto' }}
+            sections={[{
+              items: [
+                { titre: 'Menu PDF', detail: 'Fiche du groupe, plats et allergies', onClick: exporterFiche },
+                { titre: 'Courses PDF', detail: 'Produits à commander pour ce groupe', onClick: exporterCourses },
+              ],
+            }]}
+          />
+          {canEdit && !groupe.annule && <Btn variant={onglet === 'choix' ? 'ghost' : 'primary'} onClick={() => onEdit(groupe)} {...eteint}>Modifier</Btn>}
           {horsLigne && (
             <div id="groupe-fiche-reseau" style={st.noteReseau}>Disponible avec le réseau.</div>
           )}
@@ -615,43 +608,40 @@ function ListeCourses({ liste, groupe, menu, production, estimation, chargement,
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-      <div style={st.texte}>
-        Quantités calculées sur les plats choisis, pour <strong style={{ fontWeight: 700 }}>{adultes} convives</strong>
+      <div style={fen.texte}>
+        Quantités calculées sur les plats choisis, pour <strong style={{ fontWeight: 'var(--g3)' }}>{adultes} convives</strong>
         {enfants ? ` (les ${enfants} enfants ont leur menu à part)` : ''}, à partir des fiches techniques, arrondies au-dessus.
       </div>
 
       {production.aChoisir.length > 0 && (
         <div style={{ ...st.encart, ...st.encartAttention }}>
-          Pas encore choisi, absent du calcul : {production.aChoisir.join(', ')}.
+          Pas encore choisi, absent du calcul&nbsp;: {production.aChoisir.join(', ')}.
         </div>
       )}
       {estimation && (
         <div style={{ ...st.encart, ...st.encartAttention }}>
-          Quantités par plat du plan de table pas encore saisies : convives répartis à parts égales en attendant.
+          Quantités par plat non saisies. Convives répartis à parts égales.
         </div>
       )}
 
       {liste.nonChiffres.length > 0 && (
         <div style={{ ...st.encart, ...st.encartAttention }}>
-          Plats sans fiche technique, absents du calcul et à commander à la main : {liste.nonChiffres.join(' ; ')}.
+          Plats sans fiche technique, à commander à part&nbsp;: {liste.nonChiffres.join(' ; ')}.
         </div>
       )}
       {liste.aVerifier.length > 0 && (
         <div style={{ ...st.encart, ...st.encartAttention }}>
-          Fiches sans nombre de portions, non comptées : {liste.aVerifier.join(', ')}.
+          Fiches sans nombre de portions, non comptées&nbsp;: {liste.aVerifier.join(', ')}.
         </div>
       )}
       {!liste.items.length && <div style={st.vide}>Aucun ingrédient à lister.</div>}
 
       {liste.groupes.map((g) => (
         <div key={g.categorie}>
-          <div style={st.rubrique}>{g.categorie}</div>
-          <div style={st.tableau}>
-            {g.items.map((it, i) => (
-              <div key={it.cle} style={{ ...st.ligneCourse, ...(i % 2 ? st.ligneCourseAlt : null) }}>
-                <span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>{it.nom}</span>
-                <span style={st.quantite}>{formatQuantiteCourses(it.besoin, it.unite)}</span>
-              </div>
+          <div style={fen.rubrique}>{g.categorie}</div>
+          <div className="grp-courses">
+            {g.items.map((it) => (
+              <div key={it.cle}><span>{it.nom}</span><b>{formatQuantiteCourses(it.besoin, it.unite)}</b></div>
             ))}
           </div>
         </div>
@@ -659,87 +649,23 @@ function ListeCourses({ liste, groupe, menu, production, estimation, chargement,
     </div>
   );
 }
-
 const st = {
-  entete: {
-    display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12,
-    padding: '14px 20px', borderBottom: '1px solid var(--border)', flexShrink: 0,
-  },
-  titre: { fontWeight: 700, fontSize: 17, fontFamily: 'var(--font-serif)', color: 'var(--text)', lineHeight: 1.25 },
-  sousTitre: { fontSize: 13, color: 'var(--text2)', marginTop: 3 },
-  fermer: {
-    background: 'none', border: 'none', fontSize: 22, cursor: 'pointer', flexShrink: 0,
-    color: 'var(--text2)', padding: 4, lineHeight: 1, minWidth: 44,
-  },
-  // Bloc scrollable ; la colonne flex vit à l'intérieur (st.colonne). Poser le
-  // flex ici ferait rétrécir les enfants à overflow non visible (onglets,
-  // tableaux arrondis) dès que la modale atteint sa hauteur maximale.
-  corps: { flex: '1 1 auto', minHeight: 0, overflowY: 'auto', padding: '16px 20px' },
-  colonne: { display: 'flex', flexDirection: 'column', gap: 16 },
-  pied: {
-    display: 'flex', flexWrap: 'wrap', gap: 8, flexShrink: 0,
-    padding: '12px 20px', borderTop: '1px solid var(--border)',
-  },
-  selecteur: { display: 'flex', gap: 6 },
-  // borderWidth / borderStyle / borderColor : la position active surcharge
-  // borderColor, la base ne peut donc pas être écrite en raccourci `border`.
-  position: {
-    flex: '1 1 0', minWidth: 0, minHeight: 48, padding: '8px 6px', borderRadius: 10, cursor: 'pointer',
-    display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 7,
-    fontSize: 13, fontWeight: 700, fontFamily: 'var(--font)',
-    borderWidth: 2, borderStyle: 'solid', borderColor: 'var(--border)',
-    background: 'var(--bg)', color: 'var(--text2)',
-  },
-  pastilleEtat: { width: 9, height: 9, borderRadius: 5, flexShrink: 0 },
-  trace: { fontSize: 12, color: 'var(--text2)', marginTop: 6, minHeight: 16 },
-  rubrique: {
-    fontSize: 11, fontWeight: 700, letterSpacing: '0.06em', textTransform: 'uppercase',
-    color: 'var(--text3)', marginBottom: 6,
-  },
-  texte: { fontSize: 14, color: 'var(--text)', lineHeight: 1.55, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' },
-  vide: { fontSize: 13, color: 'var(--text2)', fontStyle: 'italic' },
-  aide: { fontSize: 12, color: 'var(--text2)', lineHeight: 1.45, marginBottom: 8 },
+  trace: { fontSize: 'var(--t1)', color: 'var(--text2)', marginTop: 6, minHeight: 16 },
+  vide: { fontSize: 'var(--t2)', color: 'var(--text2)' },
+  aide: { fontSize: 'var(--t2)', color: 'var(--text2)', lineHeight: 1.45, marginBottom: 8 },
   appelChoix: {
-    display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 12,
-    padding: '12px 14px', borderRadius: 10, fontSize: 13, lineHeight: 1.45,
-    background: 'var(--accent-light)', color: 'var(--text)', border: '1px solid var(--accent-bd)',
+    display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '6px 16px',
+    padding: '12px 14px', borderRadius: 'var(--r)', fontSize: 'var(--t2)', lineHeight: 1.45,
+    background: 'var(--zone-demi)', color: 'var(--text)',
   },
-  allergene: {
-    padding: '5px 11px', borderRadius: 16, fontSize: 13, fontWeight: 700,
-    background: 'var(--danger-bg)', color: 'var(--danger-text)', border: '1px solid var(--danger-bd)',
-  },
-  // Encadrés de statut : filet gauche au ton, sans fond ni coins (Encadre).
-  encart: { paddingTop: 2, paddingBottom: 2, fontSize: 13, lineHeight: 1.5 },
+  allergenes: { color: 'var(--danger-text)', fontSize: 'var(--t3)', fontWeight: 'var(--g3)', lineHeight: 1.35 },
+  encart: { fontSize: 'var(--t2)', lineHeight: 1.5 },
   encartDanger: encadreStyle('erreur'),
   encartAttention: encadreStyle('alerte'),
-  menu: {
-    padding: '14px 16px', borderRadius: 10, background: 'var(--bg)', border: '1px solid var(--border)',
-    display: 'flex', flexDirection: 'column', gap: 12, textAlign: 'center',
-  },
-  menuSection: {
-    fontSize: 11, fontWeight: 700, letterSpacing: '0.1em', textTransform: 'uppercase',
-    color: 'var(--text3)', marginBottom: 4,
-  },
-  menuPlat: { fontSize: 15, fontFamily: 'var(--font-serif)', color: 'var(--text)', lineHeight: 1.35 },
-  menuMention: { fontSize: 12, fontFamily: 'var(--font)', color: 'var(--text2)' },
-  menuNote: { fontSize: 12, color: 'var(--text2)', fontStyle: 'italic', lineHeight: 1.4 },
-  platRetire: { color: 'var(--text3)', textDecoration: 'line-through' },
-  lienBouton: { background: 'none', border: 'none', padding: 0, minHeight: 32, color: 'var(--lien)', textDecoration: 'underline', cursor: 'pointer', fontFamily: 'var(--font)', fontSize: 13 },
-  tableau: { border: '1px solid var(--border)', borderRadius: 8, overflow: 'hidden' },
-  ligneCourse: {
-    display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12,
-    padding: '9px 12px', fontSize: 14, color: 'var(--text)', background: 'var(--surface)',
-  },
-  ligneCourseAlt: { background: 'var(--bg)' },
-  quantite: { flexShrink: 0, fontFamily: 'var(--font-num)', fontWeight: 700, color: 'var(--accent)', whiteSpace: 'nowrap' },
-  bouton: {
-    flex: '1 1 auto', minHeight: 44, padding: '9px 14px', borderRadius: 8, cursor: 'pointer',
-    fontSize: 13, fontWeight: 500, fontFamily: 'var(--font)',
-    background: 'var(--surface)', color: 'var(--text)', border: '1px solid var(--border)',
-  },
-  boutonPrincipal: { background: 'var(--accent)', color: 'var(--on-accent)', border: '1px solid var(--accent)' },
-  boutonDanger: { background: 'var(--danger-bg-soft)', color: 'var(--danger-text)', border: '1px solid transparent' },
-  // Hors ligne : action éteinte, lisible (0,65 au plus bas, direction Galet).
+  menuMention: { color: 'var(--text2)', fontWeight: 'var(--g1)' },
+  platRetire: { color: 'var(--text2)', textDecoration: 'line-through' },
+  lienBouton: { background: 'none', borderWidth: 0, padding: 0, minHeight: 32, color: 'var(--lien)', textDecoration: 'underline', cursor: 'pointer', fontFamily: 'var(--font)', fontSize: 'var(--t2)' },
+  // Hors ligne : action éteinte, lisible (0,65 au plus bas).
   eteint: { opacity: 0.65, cursor: 'not-allowed' },
   noteReseau: { flex: '1 1 100%', fontSize: 'var(--t1)', color: 'var(--text2)' },
 };

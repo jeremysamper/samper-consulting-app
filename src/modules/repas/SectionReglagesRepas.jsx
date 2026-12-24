@@ -69,7 +69,7 @@ export default function SectionReglagesRepas({ etablissement }) {
 
   return (
     <div style={ui.liste} data-section-reglages="repas">
-      <Ligne colonne titre="Horaires des repas" aide="Ils s'affichent avec les couverts de chaque repas. Laissez vide un repas que la maison ne sert pas à heure fixe.">
+      <Ligne colonne titre="Horaires des repas" aide="Affichés avec les couverts. Laissez vide un repas sans heure fixe.">
         <div style={st.grille}>
           {REPAS.map((r) => (
             <label key={r.id} style={st.champBloc}>
@@ -80,7 +80,7 @@ export default function SectionReglagesRepas({ etablissement }) {
           ))}
         </div>
       </Ligne>
-      <Ligne colonne titre="Room service" aide="Les heures s'affichent sur la tuile du room service. Les frais s'ajoutent à chaque commande comme un article.">
+      <Ligne colonne titre="Room service" aide="Heures de service, et frais ajoutés à chaque commande.">
         <div style={st.grille}>
           <label style={st.champBloc}>
             <span style={st.champLabel}>Heures</span>
@@ -94,7 +94,7 @@ export default function SectionReglagesRepas({ etablissement }) {
           </label>
         </div>
       </Ligne>
-      <Ligne colonne derniere titre="Carte du room service" aide="Un toucher ajoute l'article et son prix à la commande. Un article hors carte se tape toujours.">
+      <Ligne colonne titre="Carte du room service" aide="Articles proposés à la commande, avec leur prix. Un article hors carte reste possible.">
         <div style={stm.liste}>
           {carte.length === 0 && <p style={stm.vide}>Aucun article : chaque commande se tape.</p>}
           {carte.map((a) => (

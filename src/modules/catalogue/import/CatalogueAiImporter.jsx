@@ -3,7 +3,13 @@ import { notifyLegacy, confirmLegacy } from '../../../legacy/legacyApi.js';
 import { dbService } from '../../../services/dbService.js';
 import CatalogueImportPreview from './CatalogueImportPreview.jsx';
 import { CATEGORIES_PRODUITS, affinerCategorie } from '../categoriesCatalogue.js';
+import { memeReference, miseAJourProduit } from './miseAJourProduit.js';
 import { messageErreur } from '../../../utils/messageErreur.js';
+import { lireClasseur } from '../../../utils/lireClasseur.js';
+import { Anneau, Btn, Precisions } from '../../../components/ui/index.jsx';
+import { Fenetre, st } from '../../../components/ui/Fenetres.jsx';
+
+const N = ({ children }) => <span data-no-translate="">{children}</span>;
 
 // ═══════════════════════════════════════════════════════════════
 // CatalogueAiImporter - import de catalogue produits assisté par IA.
@@ -157,8 +163,7 @@ async function fileToChunks(file) {
 
   // ── Excel / XLS ──
   const XLSX = await import('xlsx'); // chargé à la demande (hors bundle du module)
-  const buf = new Uint8Array(await file.arrayBuffer());
-  const wb = XLSX.read(buf, { type: 'array' });
+  const wb = lireClasseur(XLSX, await file.arrayBuffer());
   const chunks = [];
   const stats = [];
 
@@ -207,6 +212,11 @@ const CatalogueAiImporter = ({ etabId, existingProduits = [], fournisseurs = [],
   const cancelRef = React.useRef(false);
   const [fileStats, setFileStats] = React.useState(null);   // statistiques par feuille
   const [parseErrors, setParseErrors] = React.useState(0);  // lots IA ayant échoué
+  const [arret, setArret] = React.useState(null);           // null, 'demande' ou 'fin' (la partie en cours s'achève)
+  // Fermée pendant l'ajout, la fenêtre laisse les écritures finir : la fin se
+  // dit par un message, sans refermer un import ouvert entre-temps.
+  const ouvert = React.useRef(true);
+  React.useEffect(() => { ouvert.current = true; return () => { ouvert.current = false; }; }, []);
 
   // Index des produits déjà au catalogue (référence + nom normalisé).
   const existIndex = React.useMemo(() => {
@@ -228,7 +238,8 @@ const CatalogueAiImporter = ({ etabId, existingProduits = [], fournisseurs = [],
     const nameKey = normalizeName(p.nom);
     // Normalise la catégorie IA vers les catégories officielles.
     const categorie = affinerCategorie(p.nom, normalizeCategory(p.categorie));
-    const existing = (refKey && existIndex.byRef.get(refKey))
+    const parRef = refKey ? existIndex.byRef.get(refKey) : null;
+    const existing = (parRef && memeReference(p.nom, parRef) && parRef)
       || (nameKey && existIndex.byName.get(nameKey))
       || null;
     if (existing && !issues.some(i => i.toLowerCase().includes('doublon') || i.toLowerCase().includes('catalogue'))) {
@@ -254,6 +265,7 @@ const CatalogueAiImporter = ({ etabId, existingProduits = [], fournisseurs = [],
     if (!file) return;
     if (!legacySB) { notifyLegacy('Base de données indisponible.', 'error'); return; }
     setFileName(file.name);
+    setArret(null);
     setStep('parsing');
     setProgress({ done: 0, total: 0 });
     cancelRef.current = false;
@@ -267,10 +279,8 @@ const CatalogueAiImporter = ({ etabId, existingProduits = [], fournisseurs = [],
       }
       // Gros fichier : on prévient avant de lancer de nombreux appels IA.
       if (chunks.length > 8 && !confirmLegacy(
-        `Ce fichier est volumineux : il sera lu en ${chunks.length} lots `
-        + `(cela peut prendre quelques minutes).\n\n`
-        + `Astuce : pour un fichier fournisseur déjà bien structuré, le bouton `
-        + `« Importer Excel » classique est instantané et sans coût.\n\n`
+        `Ce fichier est volumineux : il sera lu en ${chunks.length} parties, pendant quelques minutes.\n\n`
+        + `Si ses colonnes suivent déjà le modèle du catalogue, passez plutôt par « Fichier Excel » : l'import est immédiat.\n\n`
         + `Lancer la lecture ?`
       )) {
         setStep('pick');
@@ -301,7 +311,7 @@ const CatalogueAiImporter = ({ etabId, existingProduits = [], fournisseurs = [],
         return;
       }
       if (cancelRef.current) {
-        notifyLegacy(`Analyse interrompue : ${all.length} produit(s) déjà détecté(s).`, 'info');
+        notifyLegacy('Lecture arrêtée. Les produits déjà lus sont gardés.', 'info');
       }
       setProduits(all.map((p, i) => annotate(p, i)));
       setStep('preview');
@@ -336,199 +346,115 @@ const CatalogueAiImporter = ({ etabId, existingProduits = [], fournisseurs = [],
           actif: true,
         };
         // Mise à jour du produit existant uniquement si l'action est « update ».
-        if (p._existing && p._dupAction === 'update') payload.id = p._existing.id;
-        return legacySB.db.upsertProduit(payload);
+        const existant = p._dupAction === 'update' ? p._existing : null;
+        return legacySB.db.upsertProduit(existant ? miseAJourProduit(payload, existant) : payload);
       }));
       res.forEach((r) => { if (r.status === 'fulfilled') saved += 1; else errors += 1; });
       setProgress({ done: Math.min(i + 10, toImport.length), total: toImport.length });
     }
     notifyLegacy(
-      `Import terminé : ${saved} produit(s)${errors ? `, ${errors} en erreur` : ''}.`,
+      errors
+        ? `Import terminé : ${saved} ajouté${saved > 1 ? 's' : ''} ou mis à jour, ${errors} en échec.`
+        : `Import terminé : ${saved} produit${saved > 1 ? 's' : ''} ajouté${saved > 1 ? 's' : ''} ou mis à jour.`,
       errors ? 'warning' : 'success',
     );
-    onClose();
+    if (ouvert.current) onClose();
   };
 
   const selectedCount = produits.filter(isImportable).length;
-  const dupCount = produits.filter(p => p._existing).length;
-  const flaggedCount = produits.filter(p => (p.issues || []).length > 0 || (p.confidence || 0) < 60).length;
   const fournisseurNom = (fournisseurs.find(f => f.id === fournisseurId) || {}).nom || '';
 
+  // Fermer pendant la lecture demande d'abord : ce qui est lu serait perdu.
+  const fermer = () => { if (step === 'parsing') setArret((a) => a || 'demande'); else onClose(); };
+  const arreter = () => { cancelRef.current = true; setArret('fin'); };
+
+  const pied = {
+    pick: (
+      <>
+        <Btn onClick={onClose}>Annuler</Btn>
+        <Btn variant="primary" onClick={() => fileRef.current?.click()}>Choisir un fichier</Btn>
+      </>
+    ),
+    parsing: arret === 'fin' ? (
+      <p className="phrase" role="status">La lecture s'arrête après cette partie.</p>
+    ) : arret ? (
+      <>
+        <p className="phrase" role="alert" style={{ flex: '1 1 200px' }}>Arrêter la lecture ? Les produits déjà lus sont gardés.</p>
+        <Btn onClick={() => setArret(null)}>Continuer</Btn>
+        <Btn variant="danger" onClick={arreter}>Arrêter</Btn>
+      </>
+    ) : <Btn onClick={arreter}>Arrêter la lecture</Btn>,
+    preview: (
+      <>
+        <Btn onClick={onClose}>Annuler</Btn>
+        <Btn variant="primary" disabled={!selectedCount} onClick={doImport}>
+          <span>Importer <N>{selectedCount}</N> {selectedCount > 1 ? 'produits' : 'produit'}</span>
+        </Btn>
+      </>
+    ),
+    inserting: <Btn onClick={onClose}>Fermer</Btn>,
+  }[step];
+
   return (
-    <div style={st.overlay} data-brouillon={step === 'pick' ? undefined : ''} onClick={step === 'preview' || step === 'pick' ? onClose : undefined}>
-      <div style={st.modal} onClick={e => e.stopPropagation()}>
-        <div style={st.head}>
-          <div>
-            <div style={st.title}>Import catalogue intelligent</div>
-            <div style={st.sub}>
-              {fileName ? fileName : 'Lit n\'importe quel fichier fournisseur et vérifie chaque ligne.'}
-            </div>
-          </div>
-          <button type="button" className="ui-fermer" aria-label="Fermer" style={st.closeBtn} onClick={onClose}>×</button>
+    <Fenetre
+      id="catalogue-import"
+      titre={{ pick: 'Importer un fichier fournisseur', parsing: 'Lecture du fichier', preview: 'Produits lus dans le fichier', inserting: 'Ajout au catalogue' }[step]}
+      sousTitre={fileName && step !== 'pick' ? <N>{fournisseurNom ? `${fileName}, ${fournisseurNom}` : fileName}</N> : null}
+      onClose={fermer}
+      largeur={step === 'preview' ? 1080 : 480}
+      pied={pied}
+    >
+      {/* Un fichier lu ne vit qu'ici : il retient la mise à jour de l'app. */}
+      {step !== 'pick' && <span hidden data-brouillon="" />}
+      {step === 'pick' && (
+        <>
+          <p className="phrase">Excel, CSV ou PDF. Vous relisez chaque produit avant l&apos;ajout.</p>
+          <label style={st.section}>
+            <span style={st.label}>Fournisseur de ce fichier</span>
+            <select style={st.champ} value={fournisseurId} onChange={e => setFournisseurId(e.target.value)}>
+              <option value="">Aucun fournisseur</option>
+              {(fournisseurs || []).map(f => <option data-no-translate="" key={f.id} value={f.id}>{f.nom}</option>)}
+            </select>
+            <span style={st.remarque}>Noté sur tous les produits importés.</span>
+          </label>
+          <input ref={fileRef} type="file" accept=".xlsx,.xls,.csv,.pdf" hidden onChange={handleFile} />
+        </>
+      )}
+
+      {(step === 'parsing' || step === 'inserting') && (
+        <div className="imp-avance" role="status">
+          <Anneau part={progress.total ? progress.done / progress.total : 0} taille={56} />
+          <span>
+            {progress.total === 0 ? 'Ouverture du fichier…'
+              : step === 'parsing'
+                ? <><span>Partie</span> <N>{progress.done}</N> <span>sur</span> <N>{progress.total}</N></>
+                : <><N>{progress.done}</N> <span>sur</span> <N>{progress.total}</N> <span>produits</span></>}
+            <span className="rangee-detail">{step === 'parsing' ? 'Rien n\'est encore écrit au catalogue.' : 'Vous pouvez fermer cette fenêtre : l\'ajout continue.'}</span>
+          </span>
         </div>
+      )}
 
-        <div style={st.body}>
-          {step === 'pick' && (
-            <div style={st.pickZone}>
-              <div style={{ fontSize: 'var(--t2)', fontWeight: 'var(--g3)', color: 'var(--text)' }}>
-                Choisir un fichier fournisseur
-              </div>
-              <div style={{ fontSize: 'var(--t1)', color: 'var(--text2)', textAlign: 'center', maxWidth: 440 }}>
-                Excel (.xlsx, .xls), CSV ou PDF, quel que soit le format des colonnes.
-                Les gros fichiers sont analysés par lots pour traiter toutes les lignes.
-              </div>
-
-              {/* Choix du fournisseur appliqué à tous les produits importés */}
-              <div style={{ width: 'min(360px,90%)' }}>
-                <label style={st.fieldLabel}>Fournisseur de ce fichier</label>
-                <select
-                  style={st.select}
-                  value={fournisseurId}
-                  onChange={e => setFournisseurId(e.target.value)}
-                >
-                  <option value="">Aucun fournisseur</option>
-                  {(fournisseurs || []).map(f => (
-                    <option key={f.id} value={f.id}>{f.nom}</option>
-                  ))}
-                </select>
-                <div style={{ fontSize: 'var(--t1)', color: 'var(--text2)', marginTop: 4 }}>
-                  Appliqué à tous les produits importés depuis ce fichier.
-                </div>
-              </div>
-
-              <label style={st.primaryBtn}>
-                Sélectionner un fichier
-                <input
-                  ref={fileRef}
-                  type="file"
-                  accept=".xlsx,.xls,.csv,.pdf"
-                  style={{ display: 'none' }}
-                  onChange={handleFile}
-                />
-              </label>
-            </div>
+      {step === 'preview' && (
+        <>
+          {parseErrors > 0 && (
+            <div className="fenetre-bandes"><div className="bandeau-alerte"><span><span>Parties du fichier qui n'ont pas pu être lues :</span> <N>{parseErrors}</N></span></div></div>
           )}
-
-          {step === 'parsing' && (
-            <div style={st.pickZone}>
-              <div style={{ fontSize: 'var(--t2)', fontWeight: 'var(--g3)', color: 'var(--text)' }}>
-                Lecture en cours…
-              </div>
-              <div style={{ fontSize: 'var(--t1)', color: 'var(--text2)' }}>
-                {progress.total > 0
-                  ? `Lot ${progress.done} / ${progress.total}`
-                  : 'Préparation des lots…'}
-              </div>
-              {progress.total > 0 && (
-                <div style={st.progressTrack}>
-                  <div style={{ ...st.progressFill, width: `${(progress.done / progress.total) * 100}%` }} />
-                </div>
-              )}
-              <button style={st.ghostBtn} onClick={() => { cancelRef.current = true; }}>
-                Interrompre
-              </button>
-            </div>
+          <CatalogueImportPreview produits={produits} onChange={setProduits} />
+          {/* Feuille par feuille, seulement quand le classeur en a plusieurs. */}
+          {fileStats && fileStats.length > 1 && (
+            <Precisions titre="Lignes lues par feuille">
+              {fileStats.map(f => (
+                <p key={f.sheet}>
+                  <N>{f.sheet}</N>{' : '}
+                  {f.skipped ? <span>feuille vide</span> : <><N>{f.rowsData}</N> <span>{f.rowsData > 1 ? 'lignes' : 'ligne'}</span></>}
+                </p>
+              ))}
+            </Precisions>
           )}
-
-          {step === 'preview' && (
-            <>
-              <div style={st.banner}>
-                <strong>{produits.length}</strong> produit(s) détecté(s),{' '}
-                <strong>{selectedCount}</strong> à importer,{' '}
-                {dupCount > 0 && (
-                  <span style={{ color: 'var(--warning-text)' }}><strong>{dupCount}</strong> doublon(s), </span>
-                )}
-                {flaggedCount > 0
-                  ? <span style={{ color: 'var(--warning-text)' }}><strong>{flaggedCount}</strong> ligne(s) à vérifier</span>
-                  : <span style={{ color: 'var(--success-text)' }}>aucune anomalie</span>}
-                {fournisseurNom && <span>, fournisseur : <strong>{fournisseurNom}</strong></span>}
-                {parseErrors > 0 && (
-                  <span style={{ color: 'var(--danger-strong)' }}>, <strong>{parseErrors}</strong> lot(s) en erreur (voir console)</span>
-                )}
-              </div>
-              {/* Diagnostique par feuille - affiché seulement si plusieurs feuilles */}
-              {fileStats && fileStats.length > 1 && (
-                <div style={st.sheetStats}>
-                  {fileStats.map(s => (
-                    <div key={s.sheet} style={{ ...st.sheetItem, ...(s.skipped ? st.sheetItemSkipped : {}) }}>
-                      <span style={{ fontWeight: 'var(--g2)' }}>{s.sheet}</span>
-                      {s.skipped
-                        ? <span style={{ color: 'var(--text2)', fontStyle: 'italic' }}>feuille vide, ignorée</span>
-                        : <>
-                            <span style={{ color: 'var(--text2)' }}>
-                              {s.rowsData} ligne{s.rowsData !== 1 ? 's' : ''}, {s.chunks} lot{s.chunks !== 1 ? 's' : ''}
-                            </span>
-                            {s.catHint && s.catHint !== 'Autres' && (
-                              <span style={st.catHintBadge}>{s.catHint}</span>
-                            )}
-                          </>
-                      }
-                    </div>
-                  ))}
-                </div>
-              )}
-              <CatalogueImportPreview produits={produits} onChange={setProduits} />
-              <div style={{ fontSize: 'var(--t1)', color: 'var(--text2)' }}>
-                Les lignes surlignées portent une anomalie ou une confiance faible.
-                Pour un produit déjà au catalogue, choisissez l'action : mettre à jour,
-                créer quand même ou ignorer.
-              </div>
-            </>
-          )}
-
-          {step === 'inserting' && (
-            <div style={st.pickZone}>
-              <div style={{ fontSize: 'var(--t2)', fontWeight: 'var(--g3)', color: 'var(--text)' }}>
-                Ajout au catalogue…
-              </div>
-              <div style={{ fontSize: 'var(--t1)', color: 'var(--text2)' }}>
-                {progress.done} / {progress.total} produit(s)
-              </div>
-              <div style={st.progressTrack}>
-                <div style={{ ...st.progressFill, width: `${progress.total ? (progress.done / progress.total) * 100 : 0}%` }} />
-              </div>
-            </div>
-          )}
-        </div>
-
-        {step === 'preview' && (
-          <div style={st.foot}>
-            <button style={st.ghostBtn} onClick={onClose}>Annuler</button>
-            <button
-              style={{ ...st.primaryBtn, opacity: selectedCount ? 1 : 0.5, cursor: selectedCount ? 'pointer' : 'not-allowed' }}
-              onClick={selectedCount ? doImport : undefined}
-            >
-              Importer {selectedCount} produit{selectedCount > 1 ? 's' : ''}
-            </button>
-          </div>
-        )}
-      </div>
-    </div>
+        </>
+      )}
+    </Fenetre>
   );
-};
-
-const st = {
-  overlay: { position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.45)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, padding: 20 },
-  modal: { background: 'var(--surface)', borderRadius: 'var(--r)', width: '100%', maxWidth: 980, maxHeight: '90vh', display: 'flex', flexDirection: 'column' },
-  head: { display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', padding: '14px 18px', borderBottom: '1px solid var(--border)', gap: 12 },
-  title: { fontSize: 'var(--t3)', fontWeight: 'var(--g3)', fontFamily: 'var(--font)', color: 'var(--text)' },
-  sub: { fontSize: 'var(--t1)', color: 'var(--text2)', marginTop: 3 },
-  closeBtn: { background: 'none', border: 'none', fontSize: 'var(--t3)', cursor: 'pointer', color: 'var(--text2)' },
-  body: { padding: '16px 18px', overflowY: 'auto', flex: 1, display: 'flex', flexDirection: 'column', gap: 12 },
-  foot: { padding: '12px 18px', borderTop: '1px solid var(--border)', display: 'flex', gap: 8, justifyContent: 'flex-end' },
-  pickZone: { display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12, padding: '32px 20px' },
-  fieldLabel: { display: 'block', fontSize: 'var(--t1)', fontWeight: 'var(--g2)', color: 'var(--text2)', marginBottom: 4 },
-  select: { width: '100%', padding: '8px 10px', borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--champ-bord)', borderRadius: 'var(--r)', fontSize: 'var(--t2)', fontFamily: 'var(--font)', background: 'var(--surface)', color: 'var(--text)', boxSizing: 'border-box' },
-  primaryBtn: { padding: '9px 18px', borderRadius: 'var(--r)', fontSize: 'var(--t2)', fontWeight: 'var(--g2)', cursor: 'pointer', fontFamily: 'var(--font)', border: 'none', background: 'var(--accent)', color: 'var(--on-accent)', display: 'inline-block' },
-  ghostBtn: { padding: '9px 16px', borderRadius: 'var(--r)', fontSize: 'var(--t2)', fontWeight: 'var(--g2)', cursor: 'pointer', fontFamily: 'var(--font)', borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--btn-bord)', background: 'var(--btn-fond)', color: 'var(--btn-texte)' },
-  banner: { padding: '9px 12px', background: 'var(--bg)', border: '1px solid var(--border)', borderRadius: 'var(--r)', fontSize: 'var(--t1)', color: 'var(--text)' },
-  progressTrack: { width: 'min(360px,80vw)', height: 10, background: 'var(--bg)', borderRadius: 'var(--r)', overflow: 'hidden', border: '1px solid var(--border)' },
-  progressFill: { height: '100%', background: 'var(--accent)', transition: 'width 0.2s' },
-  // Diagnostique par feuille
-  sheetStats: { display: 'flex', flexWrap: 'wrap', gap: 6 },
-  sheetItem: { display: 'flex', alignItems: 'center', gap: 8, padding: '4px 10px', background: 'var(--bg)', border: '1px solid var(--border)', borderRadius: 'var(--r)', fontSize: 'var(--t1)', color: 'var(--text)' },
-  sheetItemSkipped: { opacity: 0.55 },
-  catHintBadge: { display: 'inline-block', padding: '1px 7px', borderRadius: 'var(--r)', background: 'var(--ai-bg-soft)', color: 'var(--ai-text)', fontSize: 'var(--t1)', fontWeight: 'var(--g2)' },
 };
 
 export default CatalogueAiImporter;

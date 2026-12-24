@@ -8,7 +8,7 @@ import { pdfUtils } from '../../services/pdf.js';
 import { CRENEAUX_PRESETS, CTRL_TYPES, ECRANS_HACCP, INITIAL_CONTROLS, INITIAL_CTRL_TPL, INITIAL_RELEVES, INITIAL_ZONES, ZONE_TYPES } from './HACCP.constants.js';
 import { CreneauForm, CtrlForm, ZoneForm } from './ZoneForms.jsx';
 import ZoneTile from './ZoneTile.jsx';
-import { hcfg, hs } from './HACCP.styles.js';
+import { hs } from './HACCP.styles.js';
 import { creneauDuJour, isReleveConforme, parseHaccpNumber, trierCreneaux } from './HACCP.utils.js';
 import { commentaireActions, compteControles, etatDuJour, verdictReleve } from './haccpJour.js';
 import { zurichAjouterJours, zurichClock, zurichToday } from '../../utils/zurichTime.js';
@@ -34,15 +34,20 @@ import BandeauNonActualise from '../previsions/BandeauNonActualise.jsx';
 import EcranTache from '../../components/parcours/EcranTache.jsx';
 import EnTeteSection from '../../components/parcours/EnTeteSection.jsx';
 import { ECRAN_ACCUEIL, useEcranModule } from '../../components/parcours/useEcranModule.js';
-import { BoutonActions } from '../../components/ui/Fenetres.jsx';
+import { usePageActive } from '../../components/parcours/pageActive.js';
+import { Camera, ClipboardCheck, Download, Folder, Plus } from 'lucide-react';
+import { fenetreOuverte } from '../../components/ui/fenetreOuverte.js';
+import { BoutonActions, Choix, st as stFenetre } from '../../components/ui/Fenetres.jsx';
+import Interrupteur from '../roles/Interrupteur.jsx';
 import Tracabilite from './Tracabilite.jsx';
 import EtiquettesDlc from './EtiquettesDlc.jsx';
 import { messageErreur } from '../../utils/messageErreur.js';
 import { useReglageModifie } from '../../services/reglagesSignal.js';
 import { peutConfigurerHaccp, peutSaisirHaccp, peutSupprimerHistoriqueHaccp } from './gardesHaccp.js';
 import BoutonRegler from '../../components/ui/BoutonRegler.jsx';
+import GestesTete from '../../components/ui/GestesTete.jsx';
 import JoursCreneau from './JoursCreneau.jsx';
-import { Panneau, encadreStyle, encadreTitreStyle } from '../../components/ui/index.jsx';
+import { Btn, Compte, GroupeListe, NavPeriode, Rangee, encadreStyle, encadreTitreStyle } from '../../components/ui/index.jsx';
 import { chiffresReleves } from './serieHaccp.js';
 import DossierControleFenetre from './DossierControleFenetre.jsx';
 import { fusionnerEnAttente, phraseAttente, phraseGardes } from './relevesHorsLigne.js';
@@ -83,7 +88,7 @@ function LigneAttente({ n }) {
 
 const TABLES_HACCP = ['haccp_zones', 'haccp_ctrl_templates', 'haccp_releves', 'haccp_controls', 'haccp_creneaux'];
 
-// Délai pendant lequel un « C'est fait » se rattrape par « Annuler ».
+// Délai pendant lequel un « Fait » se rattrape par « Annuler ».
 const ANNULATION_CONTROLE_MS = 2 * 60 * 1000;
 
 // ecranReglage : 'config' quand le module est monté dans la page des réglages
@@ -146,7 +151,7 @@ const HACCP = ({ user, etablissement, ecranReglage = null }) => {
 
   // Minuit passé sur une tablette restée ouverte : ce qui regardait la veille
   // (registre, contrôles, dates des formulaires) passe au nouveau jour, sinon
-  // l'écran des contrôles resterait sur la veille, sans bouton « C'est fait ».
+  // l'écran des contrôles resterait sur la veille, sans bouton « Fait ».
   // Un autre jour choisi exprès dans le registre reste choisi.
   const jourRef = React.useRef(todayStr);
   React.useEffect(() => {
@@ -181,8 +186,8 @@ const HACCP = ({ user, etablissement, ecranReglage = null }) => {
   // ne repart jamais avec l'heure du soir).
   const brouillonCleRef = React.useRef(null);
 
-  // Contrôles marqués « C'est fait » ici, qu'on peut encore annuler :
-  // { [id]: fin en ms }. Un toucher sur le mauvais « C'est fait » ne laisse
+  // Contrôles marqués « Fait » ici, qu'on peut encore annuler :
+  // { [id]: fin en ms }. Un toucher sur le mauvais « Fait » ne laisse
   // pas un faux « Bon » au registre. Annuler supprime : réservé à qui gère le
   // HACCP (canManage), comme toute suppression d'un contrôle.
   const [annulables, setAnnulables] = React.useState({});
@@ -202,7 +207,7 @@ const HACCP = ({ user, etablissement, ecranReglage = null }) => {
     return () => clearTimeout(id);
   }, [annulables]);
 
-  // Contrôles marqués « C'est fait » dont l'écriture est en cours.
+  // Contrôles marqués « Fait » dont l'écriture est en cours.
   const [controlesEnCours, setControlesEnCours] = React.useState(() => new Set());
 
   // ─── Export des relevés : choix de période (journalier / mensuel) ───
@@ -355,15 +360,16 @@ const HACCP = ({ user, etablissement, ecranReglage = null }) => {
   // posé dans <main>. Échap n'y fait alors rien, comme avant les écrans.
   // Phase de capture : passe avant useEcranModule, qui laisse la main à un
   // Échap déjà traité.
+  const pageActive = usePageActive();
   React.useEffect(() => {
-    if (ecran === ECRAN_ACCUEIL) return undefined;
+    if (!pageActive || ecran === ECRAN_ACCUEIL) return undefined;
     const echap = (e) => {
       if (e.key !== 'Escape' || e.defaultPrevented) return;
-      if (document.querySelector('main [style*="position: fixed"]')) e.preventDefault();
+      if (fenetreOuverte('main [style*="position: fixed"]')) e.preventDefault();
     };
     document.addEventListener('keydown', echap, true);
     return () => document.removeEventListener('keydown', echap, true);
-  }, [ecran]);
+  }, [ecran, pageActive]);
 
   // ─── Tendance par zone : moyenne des 7 derniers jours vs les 7 jours précédents ───
   const trendByZone = React.useMemo(() => {
@@ -505,7 +511,7 @@ const HACCP = ({ user, etablissement, ecranReglage = null }) => {
     setFormCtrl({ templateId: activeTpls[0]?.id || '', date: todayStr, heure:'', statut:'conforme', notes:'' });
   };
 
-  // ─── Contrôle « C'est fait » : écrit tout de suite, aujourd'hui, heure
+  // ─── Contrôle « Fait » : écrit tout de suite, aujourd'hui, heure
   // réelle, statut bon. « Un problème » ouvre le formulaire d'avant, statut
   // problème présélectionné et heure pré-remplie. ───
   const controleFait = async (tpl) => {
@@ -526,7 +532,7 @@ const HACCP = ({ user, etablissement, ecranReglage = null }) => {
       setControlesEnCours(prev => { const n = new Set(prev); n.delete(tpl.id); return n; });
     }
   };
-  // « Annuler » d'un « C'est fait » touché par erreur, par qui gère le HACCP
+  // « Annuler » d'un « Fait » touché par erreur, par qui gère le HACCP
   // (canManage, seul à pouvoir supprimer un contrôle), deux minutes
   // seulement ; ensuite, la suppression de l'historique. La suppression est
   // vérifiée par une relecture : une suppression refusée par la base ne rend
@@ -586,6 +592,7 @@ const HACCP = ({ user, etablissement, ecranReglage = null }) => {
       catch (err) { notifyLegacy(messageErreur(err, 'haccp'), 'error'); return; }
     }
     setZones(prev=>prev.filter(z=>z.id!==id));
+    setZoneModal(null);
   };
   // Bascule actif/inactif persistée immédiatement : la configuration est lue
   // par toute la brigade, un toggle qui ne vivrait qu'en mémoire mentirait au
@@ -613,6 +620,7 @@ const HACCP = ({ user, etablissement, ecranReglage = null }) => {
       catch (err) { notifyLegacy(messageErreur(err, 'haccp'), 'error'); return; }
     }
     setCtrlTpls(prev=>prev.filter(c=>c.id!==id));
+    setCtrlModal(null);
   };
   const toggleCtrl = async (c) => {
     await saveCtrl({ ...c, actif: !c.actif });
@@ -639,6 +647,7 @@ const HACCP = ({ user, etablissement, ecranReglage = null }) => {
       catch (err) { notifyLegacy(messageErreur(err, 'haccp'), 'error'); return; }
     }
     setCreneaux(prev => prev.filter(c => c.id !== id));
+    setCreneauModal(null);
   };
 
   // Bascule actif/inactif persistée immédiatement : la grille horaire est lue
@@ -683,21 +692,22 @@ const HACCP = ({ user, etablissement, ecranReglage = null }) => {
   // ─── Mode sélection : suppression et export Excel des relevés en lot ───
   const supprimerRelevesSelection = async () => {
     if (!canManage || sel.count === 0) return;
-    if (!confirmLegacy(`Supprimer ${sel.count} relevé(s) ?`)) return;
+    if (!confirmLegacy(sel.count > 1 ? `Supprimer ${sel.count} relevés ?` : 'Supprimer ce relevé ?')) return;
     setBulkBusy(true);
-    let ok = 0;
+    const faits = new Set();
     for (const id of Array.from(sel.ids)) {
       if (idsEnAttente.has(id)) continue;
       if (legacySB) {
-        try { await legacySB.db.deleteHaccpReleve(id); ok += 1; }
+        try { await legacySB.db.deleteHaccpReleve(id); faits.add(id); }
         catch (err) { console.error('[deleteHaccpReleve]', err); }
-      } else { ok += 1; }
+      } else { faits.add(id); }
     }
-    setReleves(prev => prev.filter(r => !sel.ids.has(r.id)));
-    setEcritsSession(prev => prev.filter(r => !sel.ids.has(r.id)));
+    const echecs = sel.count - faits.size;
+    setReleves(prev => prev.filter(r => !faits.has(r.id)));
+    setEcritsSession(prev => prev.filter(r => !faits.has(r.id)));
     setBulkBusy(false);
     sel.exit();
-    notifyLegacy(`${ok} relevé(s) supprimé(s).`, 'success');
+    notifyLegacy(echecs ? `Relevés supprimés : ${faits.size}. Échecs : ${echecs}.` : `Relevés supprimés : ${faits.size}.`, echecs ? 'warning' : 'success');
   };
 
   const exporterRelevesSelection = async () => {
@@ -716,7 +726,7 @@ const HACCP = ({ user, etablissement, ecranReglage = null }) => {
     });
     try {
       await exportRowsToXlsx(`haccp-releves-${todayStr}.xlsx`, 'Relevés HACCP', headers, data, [22, 12, 8, 12, 22, 12, 32]);
-      notifyLegacy(`${rows.length} relevé(s) exporté(s) en Excel.`, 'success');
+      notifyLegacy(`Relevés exportés en Excel : ${rows.length}.`, 'success');
     } catch (err) {
       notifyLegacy('Export impossible. ' + messageErreur(err, 'haccp'), 'error');
     }
@@ -932,23 +942,29 @@ const HACCP = ({ user, etablissement, ecranReglage = null }) => {
 
   // ─── Barres d'actions ───
   const voitDocuments = peutOuvrirDocuments(user, etablissement, getPermissionsForRole(user?.role));
+  const exportsRegistre = (cible) => [
+    { titre: 'Télécharger le PDF', detail: cible === 'releves' ? 'Journalier ou mensuel, au choix ensuite.' : 'La vue affichée.', onClick: () => cible === 'releves' ? setExportRelevesMode('pdf') : pdfUtils?.exportElementToPdf(cible, 'registre-haccp.pdf') },
+    { titre: 'Imprimer', detail: 'Le même registre, envoyé à l\'imprimante.', onClick: () => cible === 'releves' ? setExportRelevesMode('print') : pdfUtils?.printElement(cible, 'Registre HACCP') },
+  ];
+  // Plan 15, lot 5 : le dossier HACCP de Documents (certificats, analyses,
+  // attestations), pour qui ouvre Documents.
+  const dossierDocuments = voitDocuments
+    && { titre: 'Dossier HACCP dans Documents', detail: 'Certificats, analyses et attestations de la maison.', Icone: Folder, onClick: () => ouvrirDossier(DOSSIERS_MODULES.haccp) };
   const boutonExporter = (cible) => (
-    <BoutonActions
-      id="haccp-exporter"
-      label="Exporter"
-      style={hs.exportBtn}
-      titre="Exporter le registre"
-      sections={[{ items: [
-        { titre: 'Télécharger le PDF', detail: cible === 'releves' ? 'Journalier ou mensuel, au choix ensuite.' : 'La vue affichée.', onClick: () => cible === 'releves' ? setExportRelevesMode('pdf') : pdfUtils?.exportElementToPdf(cible, 'registre-haccp.pdf') },
-        { titre: 'Imprimer', detail: 'Le même registre, envoyé à l\'imprimante.', onClick: () => cible === 'releves' ? setExportRelevesMode('print') : pdfUtils?.printElement(cible, 'Registre HACCP') },
-      ] }, {
-        // Plan 15, lot 5 : le dossier HACCP de Documents (certificats,
-        // analyses, attestations), pour qui ouvre Documents.
-        titre: 'Classer',
-        items: [voitDocuments && { titre: 'Dossier HACCP dans Documents', detail: 'Certificats, analyses et attestations de la maison.', onClick: () => ouvrirDossier(DOSSIERS_MODULES.haccp) }],
-      }]}
-    />
+    <GestesTete
+      id="haccp-gestes" titre="Exporter le registre"
+      gestes={[{ titre: 'Exporter le registre', Icone: Download, picto: true, choix: [...exportsRegistre(cible), dossierDocuments] }]}
+    >
+      <BoutonActions
+        id="haccp-exporter"
+        label="Exporter"
+        style={stFenetre.secondaire}
+        titre="Exporter le registre"
+        sections={[{ items: exportsRegistre(cible) }, { titre: 'Classer', items: [dossierDocuments] }]}
+      />
+    </GestesTete>
   );
+  const plein = (Icone, mot) => <><Icone size={18} strokeWidth={1.75} aria-hidden="true" /><span>{mot}</span></>;
 
   let actions = null;
   if (activeTab === 'releves') {
@@ -957,26 +973,19 @@ const HACCP = ({ user, etablissement, ecranReglage = null }) => {
     // et heure restent libres (rattrapage par un responsable).
     actions = (
       <>
-        <button style={hs.addBtn} onClick={()=>{setFormRel(f=>({...f, zoneId: f.zoneId || activeZones[0]?.id || '', heure: f.heure || zurichClock()}));setShowReleve(true);}}>Ajouter un relevé à la main</button>
         {boutonExporter('releves')}
+        <Btn variant="primary" onClick={()=>{setFormRel(f=>({...f, zoneId: f.zoneId || activeZones[0]?.id || '', heure: f.heure || zurichClock()}));setShowReleve(true);}}>{plein(Plus, 'Ajouter un relevé à la main')}</Btn>
       </>
     );
   } else if (activeTab === 'controles') {
     actions = (
       <>
-        <button style={hs.addBtn} onClick={()=>{setFormCtrl(f=>({...f, templateId: f.templateId || activeTpls[0]?.id || '', heure: f.heure || zurichClock()}));setShowControl(true);}}>Enregistrer un contrôle</button>
         {boutonExporter('haccp-controls-print')}
+        <Btn variant="primary" onClick={()=>{setFormCtrl(f=>({...f, templateId: f.templateId || activeTpls[0]?.id || '', heure: f.heure || zurichClock()}));setShowControl(true);}}>{plein(Plus, 'Enregistrer un contrôle')}</Btn>
       </>
     );
   } else if (activeTab === 'tracabilite' && canWrite) {
-    actions = <button style={hs.addBtn} onClick={()=>triggerCapture && triggerCapture()}>Prendre une photo</button>;
-  } else if (activeTab === 'config' && isConsultant) {
-    actions = (
-      <>
-        <button style={hs.addBtn} onClick={()=>setZoneModal('new')}>Ajouter un frigo ou appareil</button>
-        <button style={hs.exportBtn} onClick={()=>setCtrlModal('new')}>Ajouter un contrôle</button>
-      </>
-    );
+    actions = <Btn variant="primary" onClick={()=>triggerCapture && triggerCapture()}>{plein(Camera, 'Prendre une photo')}</Btn>;
   }
 
   // ─── Titre et ligne d'état de chaque écran ───
@@ -989,13 +998,13 @@ const HACCP = ({ user, etablissement, ecranReglage = null }) => {
     tournee: tourneeGuide
       ? <><N>{tourneeGuide.label}</N>, <N>{activeZones.length}</N> frigos et appareils</>
       : <><N>{activeZones.length}</N> frigos et appareils</>,
-    etiquettes: <>Choisissez la préparation et imprimez : la date limite de consommation (DLC) se calcule toute seule.</>,
+    etiquettes: <>Choisissez la préparation. La date limite se calcule automatiquement.</>,
     tracabilite: canWrite
-      ? <>Photographiez l'étiquette d'un produit reçu ou ouvert : on la retrouve ici en cas de contrôle.</>
-      : <>Les photos des étiquettes des produits reçus ou ouverts.</>,
+      ? <>Photographiez l&apos;étiquette des produits reçus ou ouverts.</>
+      : <>Étiquettes des produits reçus ou ouverts.</>,
     controles: <>Cochez chaque contrôle quand il est fait.</>,
-    releves: <>Les relevés jour par jour, à montrer en cas de contrôle.</>,
-    config: <>Les frigos à relever, les heures de relevé et les contrôles de cet établissement.</>,
+    releves: <>Relevés jour par jour.</>,
+    config: <>Frigos, heures de relevé et contrôles.</>,
   };
 
   // Écrans qui lisent les données du module : rien n'y est affiché tant que
@@ -1004,8 +1013,15 @@ const HACCP = ({ user, etablissement, ecranReglage = null }) => {
     <MaintenantHaccp lecture={lecture === 'echec' ? 'echec' : 'chargement'} onReessayer={relire} />
   );
 
-  const champDate = (
-    <input type="date" data-saisie-libre="" aria-label="Jour" style={{ ...hs.datePicker, minHeight: 44, minWidth: 200, alignSelf: 'flex-start' }} value={dateFilter} onChange={e => e.target.value && setDateFilter(e.target.value)} />
+  const jourAffiche = (
+    <NavPeriode
+      titre={<N>{capitalize(fmtJour(dateFilter, dateFilter.slice(0, 4) !== todayStr.slice(0, 4)))}</N>}
+      precedent="Jour précédent" suivant="Jour suivant"
+      onPrecedent={() => setDateFilter(zurichAjouterJours(dateFilter, -1))}
+      onSuivant={() => setDateFilter(zurichAjouterJours(dateFilter, 1))}
+      date={dateFilter} onDate={setDateFilter} libelleDate="Jour affiché"
+      onAujourdhui={dateFilter === todayStr ? null : () => setDateFilter(todayStr)}
+    />
   );
 
   // Un relevé commencé puis quitté retient la mise à jour de l'app, tant qu'il
@@ -1018,21 +1034,26 @@ const HACCP = ({ user, etablissement, ecranReglage = null }) => {
       {enEchecRelecture && <BandeauNonActualise onRetry={relire} />}
 
       {ecran === ECRAN_ACCUEIL ? (
-        // Accueil (direction Galet) : l'en-tête posé sur la page (le jour,
-        // puis Exporter et Réglages), les repères du jour, la carte nuit
-        // « Maintenant » à côté des tuiles, puis les frigos et « À surveiller »
-        // en cartes blanches. L'ordre par largeur est dans haccp.css : au
-        // téléphone, la carte « Maintenant » et les tuiles passent avant les
-        // repères.
+        // Accueil : la tête posée sur la page (le jour, puis les gestes), les
+        // repères du jour, ce qu'il faut relever maintenant, les tuiles, puis les
+        // frigos et « À surveiller », un bandeau chacun. L'ordre par largeur est
+        // dans haccp.css.
         <div className="haccp-page">
-          <div className="haccp-entete">
+        <div className="pile">
+          <div className="pile-tete">
             <div style={hs.contexte} data-no-translate="">{capitalize(fmtJour(todayStr, false))}</div>
             {(pret || isConsultant) && (
               <div className="module-actions">
-                {pret && canManage && (
-                  <button type="button" style={hs.exportBtn} onClick={() => setDossierOuvert(true)}>Dossier du contrôle</button>
+                {pret && (
+                  <GestesTete id="haccp-gestes" titre="HACCP" gestes={[
+                    canManage && { titre: 'Dossier du contrôle', Icone: ClipboardCheck, onClick: () => setDossierOuvert(true) },
+                    { titre: 'Exporter le registre', Icone: Download, choix: exportsRegistre('haccp-dashboard-print') },
+                    dossierDocuments,
+                  ]}>
+                    {canManage && <Btn onClick={() => setDossierOuvert(true)}>Dossier du contrôle</Btn>}
+                    {boutonExporter('haccp-dashboard-print')}
+                  </GestesTete>
                 )}
-                {pret && boutonExporter('haccp-dashboard-print')}
                 {/* Les réglages du HACCP vivent dans la page des réglages
                     (section 'haccp') : « Régler » y mène en une touche. */}
                 <BoutonRegler section="haccp" user={user} etablissement={etablissement} />
@@ -1041,8 +1062,7 @@ const HACCP = ({ user, etablissement, ecranReglage = null }) => {
           </div>
           <ReperesHaccp etat={etatJour} relevesDuJour={relevesDuJour} controles={compte} dernierReleveJour={dernierReleveJour} today={todayStr} />
           {enAttenteFile.length > 0 && <LigneAttente n={enAttenteFile.length} />}
-          <div className="haccp-haut">
-            <MaintenantHaccp
+          <MaintenantHaccp
               lecture={lecture}
               enEchecRelecture={enEchecRelecture}
               horsLigne={!enLigne}
@@ -1054,9 +1074,8 @@ const HACCP = ({ user, etablissement, ecranReglage = null }) => {
               isConsultant={isConsultant}
               onReleve={ouvrirReleveGuide}
               onReessayer={relire}
-            />
-            <AccueilHaccp controles={compte} canWrite={canWrite} onOuvrir={ouvrirEcran} />
-          </div>
+          />
+          <AccueilHaccp controles={compte} canWrite={canWrite} onOuvrir={ouvrirEcran} />
           {aide.visible && <AideHaccp onFermer={aide.fermer} />}
 
           {/* Le jour : frigos (avec « Relever ») et à surveiller. La zone est
@@ -1066,12 +1085,12 @@ const HACCP = ({ user, etablissement, ecranReglage = null }) => {
           {pret && (
             <div
               id="haccp-dashboard-print"
-              className={`haccp-jour${activeZones.length > 0 && aSurveiller ? ' haccp-jour--deux' : ''}`}
+              className="haccp-jour"
               style={{display:'flex',flexDirection:'column',gap:18}}
             >
-              <ProgrammeDuJour tournees={etatJour.tournees} titre="Le programme du jour" className="haccp-impression" />
+              <ProgrammeDuJour tournees={etatJour.tournees} titre="Programme du jour" className="haccp-impression" />
               {activeZones.length > 0 && (
-                <section className="haccp-carte" style={{ display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0 }}>
+                <section className="bandeau haccp-carte" style={{ display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0 }}>
                   <div style={{ fontSize: 'var(--t2)', fontWeight: 'var(--g3)', color: 'var(--text)' }}>Frigos et appareils</div>
                   <div style={hs.zoneGrid}>
                     {activeZones.map(z => (
@@ -1092,7 +1111,7 @@ const HACCP = ({ user, etablissement, ecranReglage = null }) => {
               {/* Une section, pas un div : la feuille d'export donne une marge
                   basse à tout div enfant direct de la zone capturée. */}
               {aSurveiller && (
-                <section className="haccp-carte">
+                <section className="bandeau doux haccp-carte">
                   <ProblemesHaccp
                     titre="À surveiller"
                     releves={horsPlageRecents}
@@ -1110,6 +1129,7 @@ const HACCP = ({ user, etablissement, ecranReglage = null }) => {
               <button type="button" style={hs.lienAide} onClick={aide.revoir}>Revoir l'aide</button>
             </div>
           )}
+        </div>
         </div>
       ) : enReglage ? (
         // Dans la page des réglages : la ligne d'état et les actions de
@@ -1139,7 +1159,7 @@ const HACCP = ({ user, etablissement, ecranReglage = null }) => {
       {activeTab==='releves' && (pret ? (
         <RegistreHaccp
           date={dateFilter}
-          setDate={setDateFilter}
+          jour={jourAffiche}
           today={todayStr}
           maintenant={maintenant}
           zones={zones}
@@ -1159,7 +1179,7 @@ const HACCP = ({ user, etablissement, ecranReglage = null }) => {
       {/* ── CONTRÔLES ── */}
       {activeTab==='controles' && (pret ? (
         <div style={{display:'flex',flexDirection:'column',gap:16,minWidth:0}}>
-          {champDate}
+          {jourAffiche}
           <div style={{display:'flex',flexDirection:'column',gap:18,minWidth:0}} id="haccp-controls-print">
             <ControlesDuJour
               tpls={activeTpls}
@@ -1205,147 +1225,80 @@ const HACCP = ({ user, etablissement, ecranReglage = null }) => {
       {/* ── CONFIG CONSULTANT ── */}
       {activeTab==='config' && isConsultant && !pret && blocLecture}
       {activeTab==='config' && isConsultant && pret && (
-        <div style={{display:'flex',flexDirection:'column',gap:20}}>
-          {/* Banner */}
-          <div style={{background:'var(--zone)',borderRadius: 'var(--r)',padding:'16px 20px',display:'flex',alignItems:'center',gap:14,flexWrap:'wrap'}}>
-            <div style={{flex:1,minWidth:220}}>
-              <div style={{color:'var(--text)',fontWeight: 'var(--g3)',fontSize: 'var(--t2)',fontFamily: 'var(--font)'}}>Réglages HACCP de la direction</div>
-              <div style={{color:'var(--text2)',fontSize: 'var(--t1)',marginTop:3}}>Ces réglages valent pour toute l'équipe de l'établissement. Seul le consultant supprime un frigo ou un contrôle avec son historique. Vous pouvez le mettre hors service.</div>
-            </div>
-          </div>
-
-          {/* Créneaux de relevé - grille horaire propre à l'établissement */}
-          <Panneau style={{padding:0,overflow:'hidden'}}>
-            <div style={hcfg.sectionHeader}>
-              <div>
-                <div style={hcfg.sectionTitle}>Heures de relevé</div>
-                <div style={hcfg.sectionSub}>
-                  {creneaux.length === 0
-                    ? <>Aucune heure réglée : l'équipe relève une fois par jour.</>
-                    : <><N>{creneaux.length}</N> {creneaux.length>1?'heures réglées':'heure réglée'}, <N>{nbCreneauxActifs}</N> {nbCreneauxActifs>1?'actives':'active'}</>}
-                </div>
-              </div>
-              <button style={hs.exportBtn} onClick={()=>setCreneauModal('new')}>Ajouter une heure de relevé</button>
-            </div>
-
+        <div className="pile haccp-config">
+          {/* Heures de relevé : la grille propre à l'établissement. Une ligne
+              s'ouvre au toucher (modifier, supprimer), l'interrupteur la met
+              en service ou hors service. */}
+          <GroupeListe
+            titre={<Compte titre="Heures de relevé" n={creneaux.length} />}
+            outils={<Btn ariaLabel="Ajouter une heure de relevé" onClick={()=>setCreneauModal('new')}>Ajouter</Btn>}
+          >
             {creneaux.length === 0 ? (
-              <div style={{padding:'16px 18px'}}>
-                <div style={{fontSize: 'var(--t1)',color:'var(--text2)',lineHeight:1.55,marginBottom:14}}>
-                  Les heures de relevé ne sont pas les mêmes d'une maison à l'autre : un seul service qui démarre à 6h ne se relève pas comme un double service midi et soir. Réglez ici les heures de l'établissement : la carte de l'accueil HACCP dit à l'équipe quand relever, et le tableau de bord signale un relevé en retard. Un relevé en dehors de ces heures reste toujours possible.
-                </div>
-                <div style={{display:'flex',gap:10,flexWrap:'wrap'}}>
-                  {CRENEAUX_PRESETS.map(p=>(
-                    <button key={p.id} onClick={()=>appliquerPresetCreneaux(p)} style={{...hs.periodBtn,width:'auto',flex:'1 1 240px',maxWidth:340}}>
-                      <span style={{flex:1,minWidth:0}}>
-                        <span style={{display:'block',fontSize: 'var(--t2)',fontWeight: 'var(--g3)',color:'var(--text)'}}>{p.label}</span>
-                        <span style={{display:'block',fontSize: 'var(--t1)',color:'var(--text2)',marginTop:2}}>{p.sub}</span>
-                        <span style={{display:'block',fontSize: 'var(--t1)',color: 'var(--lien)',marginTop:3,fontWeight: 'var(--g2)'}}>{p.creneaux.map(c=>c.heure).join(', ')}</span>
-                      </span>
-                    </button>
-                  ))}
-                </div>
-              </div>
-            ) : (
-              <div style={{display:'flex',flexDirection:'column',gap:0}}>
-                {trierCreneaux(creneaux).map(c=>(
-                  <div key={c.id} style={{...hcfg.row, opacity:c.actif?1:0.5}}>
-                    <div style={{...hcfg.rowIcon,width:58,fontSize: 'var(--t2)',fontWeight: 'var(--g-chiffre)',fontFamily:'var(--font-num)',color: 'var(--lien)'}}>{c.heure}</div>
-                    <div style={{flex:1,minWidth:0}}>
-                      <div style={{fontSize: 'var(--t2)',fontWeight: 'var(--g2)',color:'var(--text)',display:'flex',alignItems:'center',gap:8}}>
-                        {c.label}
-                        {!c.actif && <span style={{fontSize: 'var(--t1)',fontWeight: 'var(--g2)',background:'var(--selection)',color:'var(--text2)',padding:'2px 7px',borderRadius: 'var(--r-full)'}}>Inactif</span>}
-                      </div>
-                      <div style={{fontSize: 'var(--t1)',color:'var(--text2)',marginTop:2}}>
-                        Relevé de <N>{activeZones.length}</N> {activeZones.length>1?'frigos et appareils':'frigo ou appareil'}
-                      </div>
-                      <JoursCreneau jours={c.jours} />
-                    </div>
-                    <div style={{...hcfg.toggle,background:c.actif?'var(--accent)':'var(--border)'}} onClick={()=>toggleCreneau(c)}>
-                      <div style={{...hcfg.toggleThumb,left:c.actif?'calc(100% - 20px)':'2px'}}/>
-                    </div>
-                    <BoutonActions id={`haccp-creneau-${c.id}`} label="Gérer" style={hcfg.gererBtn} titre="Gérer" sousTitre={<span data-no-translate="">{c.heure}, {c.label}</span>} sections={[{ items: [
-                      { titre: 'Modifier', onClick: () => setCreneauModal(c) },
-                      { titre: 'Supprimer', danger: true, onClick: () => deleteCreneau(c.id) },
-                    ] }]} />
-                  </div>
+              <div>
+                <p style={{margin:0,fontSize: 'var(--t2)',color:'var(--text2)',lineHeight:1.5}}>
+                  Choisissez les heures de relevé. L&apos;équipe est prévenue quand un relevé est à faire ou en retard.
+                </p>
+                {CRENEAUX_PRESETS.map(p=>(
+                  <Choix
+                    key={p.id} titre={p.label} onClick={()=>appliquerPresetCreneaux(p)}
+                    detail={<><span>{p.sub}</span>, <span data-no-translate="">{p.creneaux.map(c=>c.heure).join(', ')}</span></>}
+                  />
                 ))}
               </div>
-            )}
-          </Panneau>
+            ) : trierCreneaux(creneaux).map(c=>(
+              <Rangee
+                key={c.id} style={c.actif ? undefined : { opacity: 0.65 }} onClick={()=>setCreneauModal(c)}
+                titre={<><span data-no-translate="" style={{fontFamily:'var(--font-num)'}}>{c.heure}</span>, <span>{c.label}</span></>}
+                detail={(
+                  <>
+                    {c.actif ? null : <><span>Hors service</span>, </>}
+                    <N>{activeZones.length}</N> <span>{activeZones.length>1?'frigos et appareils':'frigo ou appareil'}</span>
+                    <JoursCreneau jours={c.jours} />
+                  </>
+                )}
+                droite={<span className="regl-action">Modifier</span>}
+                geste={<Interrupteur checked={Boolean(c.actif)} onChange={()=>toggleCreneau(c)} label={`${c.heure}, ${c.label}`} />}
+              />
+            ))}
+          </GroupeListe>
 
-          {/* Zones */}
-          <Panneau style={{padding:0,overflow:'hidden'}}>
-            <div style={hcfg.sectionHeader}>
-              <div>
-                <div style={hcfg.sectionTitle}>Frigos et appareils à relever</div>
-                <div style={hcfg.sectionSub}><N>{zones.length}</N> {zones.length>1?'frigos et appareils':'frigo ou appareil'}, <N>{activeZones.length}</N> à relever</div>
-              </div>
-            </div>
-            <div style={{display:'flex',flexDirection:'column',gap:0}}>
-              {zones.map(z=>(
-                <div key={z.id} style={{...hcfg.row, opacity:z.actif?1:0.5}}>
-                  <div style={{flex:1,minWidth:0}}>
-                    <div style={{fontSize: 'var(--t2)',fontWeight: 'var(--g2)',color:'var(--text)',display:'flex',alignItems:'center',gap:8}}>
-                      {z.nom}
-                      {!z.actif && <span style={{fontSize: 'var(--t1)',fontWeight: 'var(--g2)',background:'var(--selection)',color:'var(--text2)',padding:'2px 7px',borderRadius: 'var(--r-full)'}}>Inactif</span>}
-                    </div>
-                    <div style={{fontSize: 'var(--t1)',color:'var(--text2)',marginTop:2,lineHeight:1.4}}>
-                      {ZONE_TYPES.find(t=>t.id===z.type)?.label}. <PlageTexte zone={z} />.
-                      {z.cible != null && z.cible !== '' && <> Idéal : <Mesure valeur={z.cible} unite={z.unite || '°C'} />.</>}
-                    </div>
-                  </div>
-                  {/* Toggle actif */}
-                  <div style={{...hcfg.toggle,background:z.actif?'var(--accent)':'var(--border)'}}
-                    onClick={()=>toggleZone(z)}>
-                    <div style={{...hcfg.toggleThumb,left:z.actif?'calc(100% - 20px)':'2px'}}/>
-                  </div>
-                  <BoutonActions id={`haccp-zone-${z.id}`} label="Gérer" style={hcfg.gererBtn} titre="Gérer" sousTitre={<span data-no-translate="">{z.nom}</span>} sections={[{ items: [
-                    { titre: 'Modifier', onClick: () => setZoneModal(z) },
-                    peutSupprimerHistorique
-                      ? { titre: 'Supprimer', danger: true, onClick: () => deleteZone(z.id) }
-                      : { titre: z.actif ? 'Mettre hors service' : 'Remettre en service', onClick: () => toggleZone(z) },
-                  ] }]} />
-                </div>
-              ))}
-            </div>
-          </Panneau>
+          <GroupeListe titre={<Compte titre="Frigos et appareils à relever" n={zones.length} />} outils={<Btn ariaLabel="Ajouter un frigo ou un appareil" onClick={()=>setZoneModal('new')}>Ajouter</Btn>}>
+            {zones.map(z=>(
+              <Rangee
+                key={z.id} style={z.actif ? undefined : { opacity: 0.65 }} onClick={()=>setZoneModal(z)}
+                brut titre={z.nom}
+                detail={(
+                  <>
+                    {z.actif ? null : <><span>Hors service</span>, </>}
+                    {ZONE_TYPES.some(t=>t.id===z.type) && <><span>{ZONE_TYPES.find(t=>t.id===z.type).label}</span>. </>}<PlageTexte zone={z} />.
+                    {z.cible != null && z.cible !== '' && <> <span>Idéal :</span> <Mesure valeur={z.cible} unite={z.unite || '°C'} />.</>}
+                  </>
+                )}
+                droite={<span className="regl-action">Modifier</span>}
+                geste={<Interrupteur checked={Boolean(z.actif)} onChange={()=>toggleZone(z)} label={z.nom} />}
+              />
+            ))}
+          </GroupeListe>
 
-          {/* Contrôles templates */}
-          <Panneau style={{padding:0,overflow:'hidden'}}>
-            <div style={hcfg.sectionHeader}>
-              <div>
-                <div style={hcfg.sectionTitle}>Contrôles d'hygiène</div>
-                <div style={hcfg.sectionSub}>{ctrlTpls.length} contrôle{ctrlTpls.length>1?'s':''} configuré{ctrlTpls.length>1?'s':''}, {activeTpls.length} actif{activeTpls.length>1?'s':''}</div>
-              </div>
-            </div>
-            <div style={{display:'flex',flexDirection:'column',gap:0}}>
-              {ctrlTpls.map(c=>(
-                <div key={c.id} style={{...hcfg.row,opacity:c.actif?1:0.5}}>
-                  <div style={{...hcfg.rowIcon,fontSize: 'var(--t3)',background:'var(--selection)',color:'var(--text2)'}}>{CTRL_TYPES.find(t=>t.id===c.type)?.label.slice(0,1)||'?'}</div>
-                  <div style={{flex:1,minWidth:0}}>
-                    <div style={{fontSize: 'var(--t2)',fontWeight: 'var(--g2)',color:'var(--text)',display:'flex',alignItems:'center',gap:8}}>
-                      {c.label}
-                      {!c.actif&&<span style={{fontSize: 'var(--t1)',fontWeight: 'var(--g2)',background:'var(--selection)',color:'var(--text2)',padding:'2px 7px',borderRadius: 'var(--r-full)'}}>Inactif</span>}
-                    </div>
-                    <div style={{fontSize: 'var(--t1)',color:'var(--text2)',marginTop:2}}>
-                      {CTRL_TYPES.find(t=>t.id===c.type)?.label}, {c.frequence}
-                      {c.description&&<span>, <em>{c.description.slice(0,60)}{c.description.length>60?'…':''}</em></span>}
-                    </div>
-                  </div>
-                  <div style={{...hcfg.toggle,background:c.actif?'var(--accent)':'var(--border)'}}
-                    onClick={()=>toggleCtrl(c)}>
-                    <div style={{...hcfg.toggleThumb,left:c.actif?'calc(100% - 20px)':'2px'}}/>
-                  </div>
-                  <BoutonActions id={`haccp-controle-${c.id}`} label="Gérer" style={hcfg.gererBtn} titre="Gérer" sousTitre={<span data-no-translate="">{c.label}</span>} sections={[{ items: [
-                    { titre: 'Modifier', onClick: () => setCtrlModal(c) },
-                    peutSupprimerHistorique
-                      ? { titre: 'Supprimer', danger: true, onClick: () => deleteCtrl(c.id) }
-                      : { titre: c.actif ? 'Mettre hors service' : 'Remettre en service', onClick: () => toggleCtrl(c) },
-                  ] }]} />
-                </div>
-              ))}
-            </div>
-          </Panneau>
+          <GroupeListe titre={<Compte titre="Contrôles d'hygiène" n={ctrlTpls.length} />} outils={<Btn ariaLabel="Ajouter un contrôle" onClick={()=>setCtrlModal('new')}>Ajouter</Btn>}>
+            {ctrlTpls.map(c=>(
+              <Rangee
+                key={c.id} style={c.actif ? undefined : { opacity: 0.65 }} onClick={()=>setCtrlModal(c)}
+                titre={c.label}
+                detail={(
+                  <>
+                    {c.actif ? null : <><span>Hors service</span>, </>}
+                    <span>{CTRL_TYPES.find(t=>t.id===c.type)?.label}</span>, <span>{c.frequence}</span>
+                    {c.description && <>, <span>{c.description.slice(0,60)}{c.description.length>60?'…':''}</span></>}
+                  </>
+                )}
+                droite={<span className="regl-action">Modifier</span>}
+                geste={<Interrupteur checked={Boolean(c.actif)} onChange={()=>toggleCtrl(c)} label={c.label} />}
+              />
+            ))}
+          </GroupeListe>
+
+          <p style={{margin:'16px 0 0',fontSize: 'var(--t2)',color:'var(--text2)',lineHeight:1.5}}>Réglages communs à toute l&apos;équipe. Seul le consultant peut supprimer un frigo ou un contrôle. Vous pouvez le mettre hors service.</p>
         </div>
       )}
 
@@ -1369,15 +1322,13 @@ const HACCP = ({ user, etablissement, ecranReglage = null }) => {
                 {/* Heures de relevé de l'établissement : un tap pose l'heure prévue.
                     Le champ Heure reste modifiable pour un contrôle hors tournée. */}
                 {aDesCreneaux && (
-                  <div style={{display:'flex',gap:6,flexWrap:'wrap',alignItems:'center'}}>
+                  <div className="mots" role="group" aria-label="Heures de relevé">
                     {activeCreneaux.map(c=>(
-                      <button key={c.id} type="button"
-                        onClick={()=>setFormRel({...formRel, heure:c.heure})}
-                        style={{...hs.creneauChip, ...(formRel.heure===c.heure ? hs.creneauChipOn : {})}}>
+                      <button key={c.id} type="button" aria-pressed={formRel.heure===c.heure} onClick={()=>setFormRel({...formRel, heure:c.heure})}>
                         {c.heure}, {c.label}
                       </button>
                     ))}
-                    <button type="button" onClick={()=>setFormRel({...formRel, heure:zurichClock()})} style={hs.creneauChip}>Maintenant</button>
+                    <button type="button" onClick={()=>setFormRel({...formRel, heure:zurichClock()})}>Maintenant</button>
                   </div>
                 )}
                 {(() => {
@@ -1386,7 +1337,7 @@ const HACCP = ({ user, etablissement, ecranReglage = null }) => {
                   return (
                     <div style={hs.field}>
                       <label style={hs.fLabel}>Valeur mesurée * (<N>{zone?.unite}</N>)</label>
-                      <input type="number" step="0.1" style={{...hs.fInput,fontSize: 'var(--t4)',fontWeight: 'var(--g3)',textAlign:'center',color: 'var(--lien)'}}
+                      <input type="number" step="0.1" style={{...hs.fInput,fontSize: 'var(--t4)',minHeight:52}}
                         placeholder={zone?.cible != null ? String(zone.cible) : ''}
                         value={formRel.valeur} onChange={e=>setFormRel({...formRel,valeur:e.target.value})}/>
                       {zone && verdict && (
@@ -1397,11 +1348,11 @@ const HACCP = ({ user, etablissement, ecranReglage = null }) => {
                     </div>
                   );
                 })()}
-                <div style={hs.field}><label style={hs.fLabel}>Ce qui a été fait</label><textarea style={{...hs.fInput,resize:'vertical',minHeight:60}} value={formRel.commentaire} onChange={e=>setFormRel({...formRel,commentaire:e.target.value})}/></div>
+                <div style={hs.field}><label style={hs.fLabel}>Action corrective</label><textarea style={{...hs.fInput,resize:'vertical',minHeight:60}} value={formRel.commentaire} onChange={e=>setFormRel({...formRel,commentaire:e.target.value})}/></div>
               </div>
-              <div style={{display:'flex',gap:10,justifyContent:'flex-end',marginTop:16}}>
-                <button style={hs.cancelBtn} onClick={()=>setShowReleve(false)}>Annuler</button>
-                <button style={hs.saveBtn} onClick={submitReleve} disabled={releveEnCours} aria-busy={releveEnCours || undefined}>Enregistrer</button>
+              <div style={hs.pied}>
+                <Btn onClick={()=>setShowReleve(false)}>Annuler</Btn>
+                <Btn variant="primary" onClick={submitReleve} disabled={releveEnCours} aria-busy={releveEnCours || undefined}>Enregistrer</Btn>
               </div>
             </div>
           </div>
@@ -1427,19 +1378,20 @@ const HACCP = ({ user, etablissement, ecranReglage = null }) => {
                 </div>
                 <div style={hs.field}>
                   <label style={hs.fLabel}>Résultat</label>
-                  <div style={{display:'flex',gap:8}}>
+                  <div className="mots" role="group" aria-label="Résultat">
                     {['conforme','non-conforme'].map(s=>(
-                      <button key={s} onClick={()=>setFormCtrl({...formCtrl,statut:s})} style={{flex:1,minHeight:44,padding:'10px',borderWidth:2,borderStyle:'solid',borderColor:formCtrl.statut===s?(s==='conforme'?'var(--success-text)':'var(--danger-strong)'):'var(--btn-bord)',borderRadius: 'var(--r-full)',background:formCtrl.statut===s?(s==='conforme'?'var(--success-bg)':'var(--danger-bg)'):'var(--btn-fond)',color:formCtrl.statut===s?(s==='conforme'?'var(--success-text)':'var(--danger-strong)'):'var(--btn-texte)',fontWeight: 'var(--g3)',fontSize: 'var(--t2)',cursor:'pointer',fontFamily:'var(--font)'}}>
-                        {s==='conforme'?'Bon':'Un problème'}
+                      <button key={s} type="button" aria-pressed={formCtrl.statut===s} onClick={()=>setFormCtrl({...formCtrl,statut:s})}>
+                        <span aria-hidden="true" style={{...hs.point, background: s==='conforme' ? 'var(--success-strong)' : 'var(--danger-strong)'}} />
+                        <span>{s==='conforme'?'Bon':'Un problème'}</span>
                       </button>
                     ))}
                   </div>
                 </div>
-                <div style={hs.field}><label style={hs.fLabel}>Ce qui a été fait</label><textarea style={{...hs.fInput,resize:'vertical',minHeight:70}} value={formCtrl.notes} onChange={e=>setFormCtrl({...formCtrl,notes:e.target.value})}/></div>
+                <div style={hs.field}><label style={hs.fLabel}>Action corrective</label><textarea style={{...hs.fInput,resize:'vertical',minHeight:70}} value={formCtrl.notes} onChange={e=>setFormCtrl({...formCtrl,notes:e.target.value})}/></div>
               </div>
-              <div style={{display:'flex',gap:10,justifyContent:'flex-end',marginTop:16}}>
-                <button style={hs.cancelBtn} onClick={()=>setShowControl(false)}>Annuler</button>
-                <button style={hs.saveBtn} onClick={submitControl}>Enregistrer</button>
+              <div style={hs.pied}>
+                <Btn onClick={()=>setShowControl(false)}>Annuler</Btn>
+                <Btn variant="primary" onClick={submitControl}>Enregistrer</Btn>
               </div>
             </div>
           </div>
@@ -1447,9 +1399,9 @@ const HACCP = ({ user, etablissement, ecranReglage = null }) => {
       )}
 
       {/* Zone add/edit */}
-      {zoneModal && <ZoneForm zone={zoneModal==='new'?null:zoneModal} onSave={saveZone} onCancel={()=>setZoneModal(null)}/>}
-      {ctrlModal && <CtrlForm ctrl={ctrlModal==='new'?null:ctrlModal} onSave={saveCtrl} onCancel={()=>setCtrlModal(null)}/>}
-      {creneauModal && <CreneauForm creneau={creneauModal==='new'?null:creneauModal} creneaux={creneaux} onSave={saveCreneau} onCancel={()=>setCreneauModal(null)}/>}
+      {zoneModal && <ZoneForm zone={zoneModal==='new'?null:zoneModal} onSave={saveZone} onDelete={peutSupprimerHistorique ? ()=>deleteZone(zoneModal.id) : null} onCancel={()=>setZoneModal(null)}/>}
+      {ctrlModal && <CtrlForm ctrl={ctrlModal==='new'?null:ctrlModal} onSave={saveCtrl} onDelete={peutSupprimerHistorique ? ()=>deleteCtrl(ctrlModal.id) : null} onCancel={()=>setCtrlModal(null)}/>}
+      {creneauModal && <CreneauForm creneau={creneauModal==='new'?null:creneauModal} creneaux={creneaux} onSave={saveCreneau} onDelete={()=>deleteCreneau(creneauModal.id)} onCancel={()=>setCreneauModal(null)}/>}
 
       {dossierOuvert && canManage && (
         <DossierControleFenetre
@@ -1473,23 +1425,18 @@ const HACCP = ({ user, etablissement, ecranReglage = null }) => {
               <button type="button" className="ui-fermer" aria-label="Fermer" style={hs.closeBtn} onClick={()=>!exportRelevesBusy && setExportRelevesMode(null)}>×</button>
             </div>
             <div style={hs.modalBody}>
-              <div style={{fontSize: 'var(--t1)', color:'var(--text2)', marginBottom:14, lineHeight:1.5}}>
-                Choisissez la période du registre. Elle se base sur la date sélectionnée dans la barre d'outils.
+              <div style={{fontSize: 'var(--t2)', color:'var(--text2)', marginBottom:6, lineHeight:1.5}}>
+                Choisissez la période du registre.
               </div>
-              <div style={{display:'flex', flexDirection:'column', gap:10}}>
+              <div>
                 {[
                   { id:'jour', label:'Journalier', sub:capitalize(fmtJour(dateFilter)), count:todayReleves.length },
                   { id:'mois', label:'Mensuel', sub:capitalize(moisLabel), count:monthReleves.length },
                 ].map(opt=>(
-                  <button key={opt.id} disabled={exportRelevesBusy}
-                    style={{...hs.periodBtn, opacity:(opt.count===0 || exportRelevesBusy) ? 0.55 : 1}}
-                    onClick={()=>runRelevesExport(opt.id)}>
-                    <span style={{flex:1, minWidth:0}}>
-                      <span style={{display:'block', fontSize: 'var(--t2)', fontWeight: 'var(--g3)', color:'var(--text)'}}>{opt.label}</span>
-                      <span style={{display:'block', fontSize: 'var(--t1)', color:'var(--text2)', marginTop:2}}>{opt.sub}, {opt.count} relevé{opt.count>1?'s':''}</span>
-                    </span>
-                    <span style={{color:'var(--text2)', fontSize: 'var(--t3)', flexShrink:0}}>›</span>
-                  </button>
+                  <Choix
+                    key={opt.id} disabled={exportRelevesBusy} titre={opt.label} onClick={()=>runRelevesExport(opt.id)}
+                    detail={<>{opt.sub}, {`${opt.count} ${opt.count > 1 ? 'relevés' : 'relevé'}`}</>}
+                  />
                 ))}
               </div>
               {exportRelevesBusy && <div style={{marginTop:12, fontSize: 'var(--t1)', color:'var(--text2)', textAlign:'center'}}>Génération du document…</div>}

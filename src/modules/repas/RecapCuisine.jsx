@@ -1,7 +1,7 @@
 import React from 'react';
 import { BedDouble, CircleHelp, Star, TriangleAlert, Users } from 'lucide-react';
 import SegmentedTabs from '../../components/ui/SegmentedTabs.jsx';
-import { Btn, CarteRepere } from '../../components/ui/index.jsx';
+import { Btn, CarteRepere, GroupeListe } from '../../components/ui/index.jsx';
 import { notify } from '../../components/toast/index.js';
 import { PictoVigilance, VigilancesCourtes } from '../../components/vigilance/Vigilance.jsx';
 import { estAlimentaire, lecturePar } from '../../components/vigilance/vigilances.js';
@@ -11,8 +11,7 @@ import { listAllergenesFiches } from '../../services/caisseService.js';
 import { labelAllergene as libelleAllergene } from '../../utils/allergenes.js';
 import { readText, writeText } from '../../utils/storage.js';
 import { zurichAjouterJours } from '../../utils/zurichTime.js';
-import { Puce } from '../dashboard/tableauUi.jsx';
-import { CarteHotel, Liste, Vide, h } from '../hebergement/hotelUi.jsx';
+import { CarteHotel, Puce, Vide, h } from '../hebergement/hotelUi.jsx';
 import { PENSIONS, REPAS, confirmerLectures, libelleDe, poleVigilance, useCuisineRecap, useVigilanceLectures } from '../hebergement/hotelData.js';
 import { REGIMES, croiserAvecLaCarte, entreesDepuisRpc, libellePersonnes, recapCuisine } from './recapCuisine.js';
 
@@ -44,7 +43,7 @@ const dateLongue = (jour) => new Date(`${jour}T12:00:00`).toLocaleDateString('fr
 const chambreDe = (x) => x.numero || x.nom;
 const listeChambres = (lignes) => lignes.map((l) => `${chambreDe(l)}${l.n > 1 ? ` (${l.n})` : ''}`).join(', ');
 const REGIMES_LABELS = Object.fromEntries(REGIMES.map((r) => [r.id, r.label]));
-const pluriel = (n, un, plusieurs) => `${n} ${n === 1 ? un : plusieurs}`;
+const pluriel = (n, un, plusieurs) => `${n} ${n > 1 ? plusieurs : un}`;
 const heureDe = (iso) => new Date(iso).toLocaleTimeString('fr-CH', { timeZone: 'Europe/Zurich', hour: '2-digit', minute: '2-digit' }).replace(':', ' h ');
 // « Anna Keller : Arachides, Gluten. Aucune trace »
 const texteAllergies = (p) => `${p.nom} : ${[...p.ids.map((id) => libelleAllergene(id)), ...p.autres].join(', ')}${p.consignes?.length ? `. ${p.consignes.join('. ')}` : ''}`;
@@ -58,20 +57,19 @@ const cleCarte = (etabId) => `sc_recap_carte_${etabId || ''}`;
 const adultesEnfants = (r) => (r.enfants ? `${pluriel(r.adultes, 'adulte', 'adultes')} et ${pluriel(r.enfants, 'enfant', 'enfants')}` : pluriel(r.adultes, 'adulte', 'adultes'));
 
 const st = {
-  barre: { display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center', minWidth: 0 },
+  // Deux choix de front, le jour puis le repas : l'air dit que ce sont deux groupes.
+  barre: { display: 'flex', flexWrap: 'wrap', gap: '8px 40px', alignItems: 'center', minWidth: 0, paddingBottom: 16 },
   // Les compteurs restent au téléphone : sur cet écran, aucune tuile ne les redit.
   reperes: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 104px), 1fr))', gap: 12, minWidth: 0 },
-  grille: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 300px), 1fr))', gap: 16, minWidth: 0 },
   ligneCle: { display: 'flex', gap: 8, alignItems: 'baseline', flexWrap: 'wrap', padding: '6px 0', borderBottomWidth: 1, borderBottomStyle: 'solid', borderBottomColor: 'var(--rule-soft)' },
   cle: { fontSize: 'var(--t2)', fontWeight: 'var(--g2)', color: 'var(--text)' },
   critique: { display: 'inline-flex', gap: 6, alignItems: 'center', color: 'var(--danger-text)', fontSize: 'var(--t2)', fontWeight: 'var(--g2)' },
   info: { display: 'inline-flex', gap: 6, alignItems: 'center', color: 'var(--info-text)', fontSize: 'var(--t2)', fontWeight: 'var(--g2)' },
   masque: { position: 'absolute', width: 1, height: 1, padding: 0, margin: -1, overflow: 'hidden', clip: 'rect(0 0 0 0)', whiteSpace: 'nowrap', borderWidth: 0 },
   plats: { fontSize: 'var(--t1)', color: 'var(--text2)', lineHeight: 1.45, flex: '1 1 100%' },
-  lecture: { display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap', minWidth: 0 },
   manque: { display: 'inline-flex', gap: 6, alignItems: 'center', color: 'var(--warning-text)', fontSize: 'var(--t1)' },
   picto: { flex: '0 0 auto' },
-  mention: { fontSize: 'var(--t1)', color: 'var(--text3)', lineHeight: 1.5 },
+  mention: { margin: 0, paddingTop: 16, maxWidth: '78ch', fontSize: 'var(--t1)', color: 'var(--text2)', lineHeight: 1.5 },
 };
 
 // Une allergie : triangle et texte, jamais la couleur seule.
@@ -241,7 +239,7 @@ export default function RecapCuisine({ sejours, chambres, hotes, occupants, lien
         nonRenseignes: recap.nonRenseignes.map(chambreDe).join(', '),
         refus: recap.refus.map(chambreDe).join(', '),
         aPreciser: recap.aPreciser.map(chambreDe).join(', '),
-        mention: 'Cette feuille reprend les fiches des hôtes et les points de vigilance. Elle ne remplace pas le contrôle des allergènes au passe.',
+        mention: 'Feuille tirée des fiches des hôtes. Elle ne remplace pas le contrôle des allergènes au passe.',
         lignes: recap.lignes.map((l) => ({
           chambre: l.numero || '',
           nom: l.nom,
@@ -265,7 +263,7 @@ export default function RecapCuisine({ sejours, chambres, hotes, occupants, lien
   const manquants = recap.nonRenseignes.length + recap.refus.length + recap.aPreciser.length;
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 16, minWidth: 0 }} data-recap-cuisine="">
+    <div className="hotel-page" data-recap-cuisine=""><div className="pile">
       <div style={st.barre}>
         <SegmentedTabs tabs={[{ id: 'aujourdhui', label: 'Aujourd\'hui' }, { id: 'demain', label: 'Demain' }]} active={jour} onChange={setJour} />
         <SegmentedTabs tabs={REPAS.map((r) => ({ id: r.id, label: r.label }))} active={repas} onChange={setRepas} />
@@ -277,13 +275,13 @@ export default function RecapCuisine({ sejours, chambres, hotes, occupants, lien
       {!chargement && !erreur && (
         <>
           <div style={st.reperes} data-recap-reperes="">{[
-            { id: 'couverts', Icone: Users, valeur: recap.couverts, libelle: recap.couverts === 1 ? 'couvert' : 'couverts', detail: `${libelleRepas}, ${adultesEnfants(recap)}` },
-            { id: 'chambres', Icone: BedDouble, valeur: recap.chambres, libelle: recap.chambres === 1 ? 'chambre concernée' : 'chambres concernées', detail: recap.tablesLiees ? pluriel(recap.tablesLiees, 'réservation de table liée', 'réservations de table liées') : `${pluriel(recap.arrivees, 'arrivée', 'arrivées')} du jour à table` },
-            { id: 'allergies', Icone: TriangleAlert, valeur: personnesAllergiques, libelle: personnesAllergiques === 1 ? 'personne allergique' : 'personnes allergiques', detail: recap.lecture.attendues ? `${recap.lecture.lues} sur ${recap.lecture.attendues} ${recap.lecture.attendues > 1 ? 'lues' : 'lue'} par la cuisine` : manquants ? pluriel(manquants, 'chambre à préciser', 'chambres à préciser') : 'Toutes les chambres renseignées' },
+            { id: 'couverts', Icone: Users, valeur: recap.couverts, libelle: recap.couverts > 1 ? 'couverts' : 'couvert', detail: `${libelleRepas}, ${adultesEnfants(recap)}` },
+            { id: 'chambres', Icone: BedDouble, valeur: recap.chambres, libelle: recap.chambres > 1 ? 'chambres concernées' : 'chambre concernée', detail: recap.tablesLiees ? pluriel(recap.tablesLiees, 'réservation de table liée', 'réservations de table liées') : `${pluriel(recap.arrivees, 'arrivée', 'arrivées')} du jour à table` },
+            { id: 'allergies', Icone: TriangleAlert, valeur: personnesAllergiques, libelle: personnesAllergiques > 1 ? 'personnes allergiques' : 'personne allergique', detail: recap.lecture.attendues ? `${recap.lecture.lues} sur ${recap.lecture.attendues} ${recap.lecture.attendues > 1 ? 'lues' : 'lue'} par la cuisine` : manquants ? pluriel(manquants, 'chambre à préciser', 'chambres à préciser') : 'Toutes les chambres renseignées' },
           ].map((r) => <CarteRepere key={r.id} data-repere={r.id} Icone={r.Icone} valeur={r.valeur} libelle={r.libelle} detail={r.detail} />)}</div>
 
           {peutConfirmer && aConfirmer.length > 0 && (
-            <div style={st.lecture} data-recap-confirmer="">
+            <div className="bandeau-alerte" data-recap-confirmer="">
               <span style={{ ...st.manque, fontSize: 'var(--t2)' }}>
                 <TriangleAlert size={16} strokeWidth={1.75} aria-hidden="true" style={st.picto} />
                 <span><span data-no-translate>{aConfirmer.length}</span> <span>{aConfirmer.length > 1 ? 'allergies critiques à lire et confirmer.' : 'allergie critique à lire et confirmer.'}</span></span>
@@ -294,7 +292,7 @@ export default function RecapCuisine({ sejours, chambres, hotes, occupants, lien
           {!recap.lignes.length && <Vide>Personne pour ce repas.</Vide>}
 
           {recap.lignes.length > 0 && (
-            <div style={st.grille}>
+            <div className="paire doux">
               <CarteHotel titre={`Allergènes, ${libelleRepas.toLowerCase()}`} sousTitre={<><span>Lu à</span> <span data-no-translate>{majA}</span></>}>
                 {!recap.allergenes.length && !recap.autres.length && <div style={h.detail}>Aucune allergie déclarée pour ce repas.</div>}
                 {recap.allergenes.map((a) => (
@@ -303,7 +301,7 @@ export default function RecapCuisine({ sejours, chambres, hotes, occupants, lien
                       <PictoVigilance niveau={a.critique ? 'critique' : 'information'} taille={16} />
                       <span>{a.label}</span>{!a.critique && <span style={{ fontWeight: 'var(--g1)' }}>(intolérance)</span>}
                     </span>
-                    <span style={h.detail}><span data-no-translate>{a.personnes}</span> <span>{a.personnes === 1 ? 'personne' : 'personnes'}</span> : <span data-no-translate>{listeChambres(a.lignes)}</span></span>
+                    <span style={h.detail}><span data-no-translate>{a.personnes}</span> <span>{a.personnes > 1 ? 'personnes' : 'personne'}</span> : <span data-no-translate>{listeChambres(a.lignes)}</span></span>
                     {croisement && <PlatsDeLaCarte noms={croisement.parAllergene.get(a.id) || []} />}
                   </div>
                 ))}
@@ -326,9 +324,9 @@ export default function RecapCuisine({ sejours, chambres, hotes, occupants, lien
                 {avecAllergenes && carteData?.cartes.length > 0 && carteData.fiches && (
                   <label style={{ ...st.ligneCle, borderBottomWidth: 0, alignItems: 'center' }}>
                     <span style={h.detail}>Croiser avec la carte</span>
-                    <select style={{ ...h.saisie, width: 'auto', minHeight: 40, padding: '6px 10px' }} value={carteChoisie ? carteId : ''} onChange={(ev) => setCarteId(ev.target.value)} data-no-translate>
+                    <select style={{ ...h.saisie, width: 'auto', minHeight: 40, padding: '6px 10px' }} value={carteChoisie ? carteId : ''} onChange={(ev) => setCarteId(ev.target.value)}>
                       <option value="">{'Aucune'}</option>
-                      {carteData.cartes.map((c) => <option key={c.id} value={c.id}>{c.nom}</option>)}
+                      {carteData.cartes.map((c) => <option data-no-translate="" key={c.id} value={c.id}>{c.nom}</option>)}
                     </select>
                     {croisement?.sansFiche > 0 && <span style={st.plats}><span data-no-translate>{croisement.sansFiche}</span> <span>{croisement.sansFiche > 1 ? 'plats de la carte sans fiche technique : allergènes inconnus.' : 'plat de la carte sans fiche technique : allergènes inconnus.'}</span></span>}
                   </label>
@@ -360,17 +358,14 @@ export default function RecapCuisine({ sejours, chambres, hotes, occupants, lien
           )}
 
           {recap.lignes.length > 0 && (
-            <>
-              <div style={h.sousTitre}>Par chambre</div>
-              <Liste>
-                {recap.lignes.map((l) => <LigneChambre key={l.sejourId} l={l} />)}
-              </Liste>
-            </>
+            <GroupeListe titre="Par chambre">
+              {recap.lignes.map((l) => <LigneChambre key={l.sejourId} l={l} />)}
+            </GroupeListe>
           )}
 
-          <p style={st.mention}>Ce récapitulatif reprend les fiches des hôtes et les points de vigilance. Il ne remplace pas le contrôle des allergènes au passe. « Lu par la cuisine » confirme une lecture, pas un contrôle. Une erreur se signale à la réception.</p>
+          <p style={st.mention}>Ne remplace pas le contrôle des allergènes au passe. « Lu par la cuisine » confirme la lecture seulement. Signalez toute erreur à la réception.</p>
         </>
       )}
-    </div>
+    </div></div>
   );
 }

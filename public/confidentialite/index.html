@@ -7,8 +7,9 @@
     <title>Déclaration de confidentialité</title>
     <!-- Page publique autonome (lot SI4) : aucun script, aucune session, aucun appel
          réseau hors polices. Texte en français seulement (décision D7), hors du
-         périmètre du traducteur (data-no-translate). Les polices sont les mêmes
-         fichiers que l'app (public/fonts/ui, licence OFL). -->
+         périmètre du traducteur (data-no-translate). La police est le même fichier
+         que l'app (public/fonts/ui, licence OFL). L'apparence reprend celle des
+         autres pages vues par les clients (src/publique/pagesPubliques.css). -->
     <style>
       @font-face {
         font-family: "IBM Plex Sans";
@@ -17,46 +18,54 @@
         font-style: normal;
         font-display: swap;
       }
-      @font-face {
-        font-family: "IBM Plex Serif";
-        src: url("/fonts/ui/IBMPlexSerif-latin-400.woff2") format("woff2");
-        font-weight: 400;
-        font-style: normal;
-        font-display: swap;
-      }
       :root {
-        --encre: #1d2429;
-        --encre2: #55616a;
-        --ligne: #d9dee2;
-        --fond: #f7f8f9;
-        --accent: #003042;
+        --bg: #e8ebee;
+        --zone: #ffffff;
+        --ton-doux: #dae1e6;
+        --text: #0f1518;
+        --text2: #47535a;
+        --alerte-bg: #fef3c7;
+        --alerte-texte: #8a4a08;
+        --alerte-point: #c98208;
+        --marge: 20px;
       }
+      @media (min-width: 700px) { :root { --marge: 32px; } }
       * { box-sizing: border-box; }
-      html, body { margin: 0; padding: 0; background: var(--fond); color: var(--encre); }
-      body { font-family: "IBM Plex Sans", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif; line-height: 1.6; font-size: 15px; }
-      main { max-width: 760px; margin: 0 auto; padding: 36px 20px 64px; }
-      h1 { font-family: "IBM Plex Serif", Georgia, serif; font-weight: 400; font-size: 30px; margin: 10px 0 4px; color: var(--accent); }
-      h2 { font-family: "IBM Plex Serif", Georgia, serif; font-weight: 400; font-size: 20px; margin: 34px 0 8px; color: var(--accent); }
-      p, li { color: var(--encre); }
-      .note { color: var(--encre2); font-size: 13px; }
-      .bandeau {
-        display: inline-block; margin-bottom: 14px; padding: 6px 12px; border-radius: 6px;
-        background: #fdf3e3; border: 1px solid #ecd9b0; color: #7a5a1e; font-size: 13px; font-weight: 600;
-      }
-      .completer { background: #fdf3e3; border-radius: 4px; padding: 1px 5px; color: #7a5a1e; }
-      table { width: 100%; border-collapse: collapse; margin: 12px 0; font-size: 14px; }
-      th, td { text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid var(--ligne); }
-      th { color: var(--encre2); font-weight: 600; }
-      a { color: var(--accent); }
-      footer { margin-top: 44px; padding-top: 16px; border-top: 1px solid var(--ligne); font-size: 13px; color: var(--encre2); }
+      html, body { margin: 0; padding: 0; background: var(--bg); color: var(--text); }
+      body { font-family: "IBM Plex Sans", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif; line-height: 1.55; font-size: 16px; overflow-wrap: break-word; }
+      main > * { padding-inline: max(var(--marge), calc((100% - 720px) / 2)); }
+      header { padding-block: 28px 24px; }
+      h1 { margin: 0; font-size: 29px; font-weight: 500; line-height: 1.2; }
+      h2 { margin: 32px 0 6px; font-size: 17px; font-weight: 600; line-height: 1.35; }
+      p { margin: 0 0 10px; }
+      ul { margin: 0 0 10px; padding-left: 20px; }
+      li { margin-bottom: 6px; }
+      strong { font-weight: 600; }
+      .texte { padding-block: 4px 36px; background: var(--zone); }
+      .texte > h2:first-child { margin-top: 24px; }
+      .note { color: var(--text2); font-size: 14px; }
+      .etat { display: flex; align-items: center; gap: 8px; margin: 10px 0 12px; color: var(--alerte-texte); font-size: 14px; font-weight: 600; }
+      .etat::before { content: ""; width: 9px; height: 9px; border-radius: 999px; background: var(--alerte-point); }
+      .completer { padding: 1px 5px; border-radius: 6px; background: var(--alerte-bg); color: var(--alerte-texte); }
+      table { width: 100%; margin: 14px 0 16px; border-collapse: collapse; font-size: 14px; }
+      th, td { padding: 10px 8px; text-align: left; vertical-align: top; }
+      @media (min-width: 560px) { th, td { padding-inline: 12px; } }
+      th { color: var(--text2); font-weight: 600; }
+      tr:nth-child(even) { background: var(--ton-doux); }
+      a { color: inherit; font-weight: 600; text-underline-offset: 3px; }
+      a:focus-visible { outline: 3px solid #12587a; outline-offset: 2px; border-radius: 6px; }
+      footer { padding-block: 24px 40px; font-size: 14px; color: var(--text2); }
     </style>
   </head>
   <body data-no-translate="">
     <main data-no-translate="">
-      <span class="bandeau">Projet, à faire relire</span>
+      <header>
       <h1>Déclaration de confidentialité</h1>
-      <p class="note">Jouanet, application de gestion pour la restauration et l'hôtellerie, éditée par Samper Consulting. Version projet du 4 novembre 2026, à faire relire avant publication.</p>
+      <p class="etat">Projet, à faire relire</p>
+      <p class="note">Jouanet, application de gestion pour la restauration et l'hôtellerie, éditée par Samper Consulting. Version projet du 22 décembre 2026, à faire relire avant publication.</p>
+      </header>
 
+      <div class="texte">
       <h2>Qui est responsable du traitement</h2>
       <p>
         Samper Consulting, Jérémy Samper, Valais, Suisse.
@@ -90,8 +99,9 @@
       <table>
         <tr><th>Prestataire</th><th>Rôle</th><th>Pays de traitement</th></tr>
         <tr><td>Supabase</td><td>base de données et stockage</td><td>Union européenne (Francfort)</td></tr>
-        <tr><td>Vercel</td><td>hébergement de l'application</td><td>Union européenne (Francfort)</td></tr>
+        <tr><td>Vercel</td><td>hébergement de l'application</td><td>Union européenne (Francfort) et États-Unis</td></tr>
         <tr><td>Infomaniak</td><td>envoi des e-mails de confirmation</td><td>Suisse</td></tr>
+        <tr><td>Brevo</td><td>envoi des e-mails et des SMS automatiques, et des documents, quand l'établissement relie son compte Brevo</td><td>Union européenne (Belgique et France)</td></tr>
         <tr><td>Anthropic</td><td>traduction de l'interface et assistance IA</td><td>États-Unis</td></tr>
         <tr><td>OpenAI</td><td>assistance IA (fournisseur de repli)</td><td>États-Unis</td></tr>
         <tr><td>Resend</td><td>envoi d'e-mails (canal de repli)</td><td>États-Unis</td></tr>
@@ -134,6 +144,8 @@
         L'application mémorise sur l'appareil des préférences d'affichage (thème, langue, dernier écran)
         et des données de travail hors-ligne. Aucun témoin publicitaire, aucune mesure d'audience tierce.
       </p>
+
+      </div>
 
       <footer>
         <p>

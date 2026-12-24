@@ -3,7 +3,7 @@ import { zurichNowMinutes, zurichToday } from '../utils/zurichTime.js';
 
 // Heure de Zurich, rafraîchie toutes les 30 s et au retour sur l'app :
 // { jour (ISO), minutes (du jour) }. Le jour suit : passé minuit, tout se
-// relit sur le nouveau. Lu par la carte « Votre service » du tableau de bord
+// relit sur le nouveau. Lu par la carte « Mon service du jour » du tableau de bord
 // (durée en poste, retards, bascule) et par l'accueil du module Planning
 // (bascule du pointage, lot D).
 export function useMaintenantZurich() {

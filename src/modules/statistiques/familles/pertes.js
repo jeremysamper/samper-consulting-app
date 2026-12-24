@@ -27,7 +27,7 @@ export const famillePertes = {
         { id: 'categorie', libelle: 'Par catégorie', parts: (p) => parts(p.parCategorie) },
         { id: 'motif', libelle: 'Par motif', parts: (p) => parts(p.parMotif) },
       ],
-      phrase: 'Quantité perdue fois valeur unitaire, pertes validées ou non, au jour de la perte.',
+      phrase: 'Quantité perdue fois valeur unitaire, pertes validées ou non.',
     },
     {
       id: 'pertes.declarations', libelle: 'Pertes déclarées', unite: 'nombre', nature: 'flux',

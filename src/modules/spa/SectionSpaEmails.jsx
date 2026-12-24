@@ -2,15 +2,14 @@ import { zurichToday } from '../../utils/zurichTime.js';
 import BoiteEnvoi from './BoiteEnvoi.jsx';
 import { Anniversaires, useEtatEnvoi } from './MailingSpa.jsx';
 import { mapClient, useSpaParametres, useSpaTable } from './spaData.js';
-import { st } from './spaUi.jsx';
-import './spa.css';
+import { Encart } from './spaUi.jsx';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Section « Spa : e-mails » de la page des réglages : la boîte d'envoi et les
 // bons d'anniversaire automatiques (objet, message, expéditeur, adresse de
 // réponse, signature), tels qu'ils étaient en tête de l'onglet E-mails du Spa.
 // Mêmes composants, mêmes lectures et mêmes écritures ; l'onglet garde les
-// actualités et l'historique. La classe .spa donne ses couleurs à l'écran.
+// actualités et l'historique.
 // ─────────────────────────────────────────────────────────────────────────────
 
 export default function SectionSpaEmails({ user, etablissement }) {
@@ -21,7 +20,7 @@ export default function SectionSpaEmails({ user, etablissement }) {
   if (!etabId) return null;
   const actifs = clients.rows.filter((c) => !c.archive);
   return (
-    <div className="spa" style={{ background: 'transparent' }}>
+    <div className="spa-liaisons">
       <BoiteEnvoi
         etablissementId={etabId}
         etat={etat}
@@ -29,9 +28,8 @@ export default function SectionSpaEmails({ user, etablissement }) {
         onRecharger={chargerEtat}
         consultant={user?.role === 'consultant'}
       />
-      <div style={{ height: 16 }} aria-hidden="true" />
-      {(status === 'absent' || clients.status === 'absent') && <div style={st.encartAttention}>Cette partie n'est pas encore activée.</div>}
-      {status === 'loading' && <div style={{ fontSize: 13, color: 'var(--spa-ink2)' }}>Chargement…</div>}
+      {(status === 'absent' || clients.status === 'absent') && <Encart ton="alerte">Cette partie n'est pas encore activée.</Encart>}
+      {status === 'loading' && <p className="spa-note">Chargement…</p>}
       {status !== 'loading' && status !== 'absent' && clients.status !== 'absent' && (
         <Anniversaires
           etablissement={etablissement}

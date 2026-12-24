@@ -1,18 +1,20 @@
 import React from 'react';
 import SegmentedTabs from '../../components/ui/SegmentedTabs.jsx';
-import { Panneau, ligneStyle } from '../../components/ui/index.jsx';
+import { Btn } from '../../components/ui/index.jsx';
 import SearchToggle from '../../components/ui/SearchToggle.jsx';
 import { makeSearchMatcher } from '../../utils/searchText.js';
 import { estCompte } from './inventaireLignes.js';
 import { zonesOf, estMultiZone, quantiteZone, zoneSuggeree, SANS_ZONE } from './zones.js';
+import './inventaire.css';
 
 // Comptage d'une zone (lot B, B1) : ce qu'on fait vraiment en chambre froide,
 // et rien d'autre.
 //
-// Les produits de la zone ouverte, rangés par catégorie. Une carte porte le
-// nom, le rappel du dernier comptage écrit à côté du champ (un toucher le
-// reprend, L-4), le champ et l'unité en texte. Le champ vide reste vide : pas
-// de valeur grise qui ferait croire à un produit compté. Entrée passe au
+// Les produits de la zone ouverte, une bande par catégorie. Une ligne porte le
+// nom, le rappel du dernier comptage écrit sous lui (un toucher le reprend,
+// L-4), le champ et l'unité en texte. Une case encadrée attend sa quantité ;
+// comptée, la quantité se pose sans contour. Le champ vide reste vide : pas de
+// valeur grise qui ferait croire à un produit compté. Entrée passe au
 // produit suivant ; à la fin de la zone, l'écran propose la zone suivante.
 //
 // En tête : filtre « À compter » ou « Comptés », recherche dans la zone, ajout
@@ -116,7 +118,7 @@ export default function ComptageRapide({
     const suivanteCarte = ordre[i + 1];
     const champ = suivanteCarte && stockRefs.current[suivanteCarte.cle];
     if (champ) { champ.focus(); champ.select?.(); return; }
-    if (i === ordre.length - 1) finRef.current?.focus();
+    if (i === ordre.length - 1) finRef.current?.querySelector('button')?.focus();
   };
 
   // Aucune attente : la ligne est à l'écran au retour, l'enregistrement suit.
@@ -136,7 +138,7 @@ export default function ComptageRapide({
   };
   const zoneProposee = zone && zone !== SANS_ZONE ? zone : zoneSuggeree({ produit: ajout });
 
-  const renderCarte = (c, { recente = false, derniere = false } = {}) => {
+  const renderCarte = (c, { recente = false } = {}) => {
     const { l, zone: zoneCarte, multi, cle } = c;
     const compte = carteComptee(c);
     const brouillon = stockDraft[cle];
@@ -147,22 +149,24 @@ export default function ComptageRapide({
     // une chaîne assemblée qui partirait au traducteur pour chaque produit.
     const idCarte = `comptage-${String(cle).replace(/[^a-zA-Z0-9_-]/g, '-')}`;
     const rappel = precedent != null && (
-      <><span>Dernier comptage :</span> <span data-no-translate>{precedent} {l.unite}</span></>
+      <><span>Dernier comptage :</span> <span className="cpt-rappel-valeur" data-no-translate>{precedent} {l.unite}</span></>
     );
     return (
-      <div key={cle} style={{ ...ligneStyle({ derniere }), ...st.carte }}>
-        <div style={st.gauche}>
-          <div id={`${idCarte}-nom`} data-no-translate style={st.nom}>{l.produit}</div>
+      <div key={cle} className="cpt-ligne">
+        <div className="cpt-gauche">
+          <div id={`${idCarte}-nom`} data-no-translate className="cpt-nom">{l.produit}</div>
           {rappel && (canEdit ? (
             <button
               type="button"
-              style={st.rappel}
+              className="cpt-rappel"
+              data-compte={compte ? '' : undefined}
+              style={{ minHeight: 0 }}
               onClick={() => commit(String(precedent))}
             >{rappel}</button>
-          ) : <div style={st.rappelTexte}>{rappel}</div>)}
+          ) : <div className="rangee-detail">{rappel}</div>)}
         </div>
         {canEdit ? (
-          <div style={st.saisie}>
+          <div className="cpt-saisie">
             <input
               // type="text" + inputMode="decimal" et non type="number" :
               // sur iOS le pavé numérique français propose une virgule que
@@ -191,22 +195,29 @@ export default function ComptageRapide({
                   e.target.blur();
                 }
               }}
-              style={{ ...st.champ, ...(compte ? st.champCompte : {}) }}
+              className="cpt-champ"
+              data-compte={compte ? '' : undefined}
             />
-            <span id={`${idCarte}-unite`} style={st.unite}>{l.unite}</span>
+            <span id={`${idCarte}-unite`} className="cpt-unite">{l.unite}</span>
           </div>
         ) : (
-          <div style={st.valeur}>{valeur != null ? <span data-no-translate>{valeur} {l.unite}</span> : '-'}</div>
+          <div className="cpt-valeur">{valeur != null ? <span data-no-translate>{valeur} {l.unite}</span> : '-'}</div>
         )}
       </div>
     );
   };
 
   const finie = toutes.length > 0 && restants === 0;
+  const titreBande = (titre, cs) => (
+    <h3 className="groupe-titre cpt-titre">
+      {titre} <span className="rangee-detail" data-no-translate="">{cs.filter(carteComptee).length} / {cs.length}</span>
+    </h3>
+  );
   return (
-    <div style={st.root}>
+    <div className="inv-ecran">
       <span id="comptage-libelle-quantite" hidden>Quantité comptée</span>
-      <div style={st.barre}>
+      {/* Une seule barre : le filtre, la recherche, le produit oublié. */}
+      <div className="cpt-barre">
         <SegmentedTabs
           size="sm"
           active={filtre}
@@ -217,12 +228,9 @@ export default function ComptageRapide({
             label: f.id === 'tous' ? f.label : <><span>{f.label}</span> <span data-no-translate>{f.id === 'a_compter' ? restants : nbComptes}</span></>,
           }))}
         />
-        <SearchToggle value={recherche} onChange={setRecherche} placeholder="Chercher dans la zone…" />
-      </div>
-
-      {canEdit && (
-        <div style={st.ajoutBloc}>
-          <div style={st.ajoutRapide}>
+        <SearchToggle value={recherche} onChange={setRecherche} placeholder="Chercher dans la zone" />
+        {canEdit && (
+          <div className="cpt-ajout">
             <input
               ref={ajoutRef}
               type="text"
@@ -230,114 +238,64 @@ export default function ComptageRapide({
               value={ajout}
               onChange={e => setAjout(e.target.value)}
               onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); ajouter(); } }}
-              placeholder="Produit oublié : tapez son nom, Entrée"
+              placeholder="Un produit oublié ?"
               aria-label="Ajouter un produit"
               enterKeyHint="go"
-              style={st.ajoutInput}
+              className="cpt-ajout-champ"
               autoComplete="off"
             />
             <datalist id="inventaire-ajout-rapide">
               {(catalogue || []).filter(p => p?.nom && p.actif !== false).slice(0, 2000).map(p => <option key={p.id} value={p.nom} />)}
             </datalist>
-            <button type="button" style={st.ajoutBtn} onClick={ajouter} disabled={!ajout.trim()}>
-              Ajouter
-            </button>
+            <Btn onClick={ajouter} disabled={!ajout.trim()}>Ajouter</Btn>
+            {ajout.trim() && (
+              <span className="cpt-ajout-aide">
+                {zoneProposee ? <><span>Rangé dans</span> <span data-no-translate>{zoneProposee}</span></> : <span>Sans zone</span>}
+              </span>
+            )}
           </div>
-          {ajout.trim() && (
-            <div style={st.ajoutAide}>
-              {zoneProposee ? <>Rangé dans <span data-no-translate>{zoneProposee}</span></> : <>Sans zone</>}
-            </div>
-          )}
-        </div>
-      )}
-
-      {recentes.length > 0 && (
-        <Panneau style={st.panneau}>
-          <div style={st.catTitre}>
-            Ajoutés à l'instant
-            <span style={st.catCompte}><span>{recentes.filter(carteComptee).length}</span>/<span>{recentes.length}</span></span>
-          </div>
-          <div style={st.lignes}>
-            {recentes.map((c, i) => renderCarte(c, { recente: true, derniere: i === recentes.length - 1 }))}
-          </div>
-        </Panneau>
-      )}
+        )}
+      </div>
 
       {visibles.length === 0 && recentes.length === 0 && (
-        <div style={st.vide}>
+        <p className="phrase" style={{ paddingTop: 14 }}>
           {toutes.length === 0
             ? 'Aucun produit dans cette zone.'
             : filtre === 'a_compter' ? 'Tout est compté dans cette zone.' : 'Aucun produit ne correspond.'}
-        </div>
+        </p>
       )}
 
-      {categories.length > 0 && (
-        <Panneau style={st.panneau}>
-          {categories.map(([cat, cs]) => (
-            <div key={cat}>
-              <div style={st.catTitre}>
-                <span data-no-translate>{cat}</span>
-                <span style={st.catCompte}><span>{cs.filter(carteComptee).length}</span>/<span>{cs.length}</span></span>
-              </div>
-              <div style={st.lignes}>
-                {cs.map((c, i) => renderCarte(c, { derniere: i === cs.length - 1 }))}
-              </div>
-            </div>
-          ))}
-        </Panneau>
-      )}
+      <div className="bandeaux">
+        {recentes.length > 0 && (
+          <section className="bandeau">
+            {titreBande('Ajoutés à l\'instant', recentes)}
+            <div className="cpt-grille">{recentes.map(c => renderCarte(c, { recente: true }))}</div>
+          </section>
+        )}
+        {categories.map(([cat, cs]) => (
+          <section key={cat} className="bandeau">
+            {titreBande(<span data-no-translate>{cat}</span>, cs)}
+            <div className="cpt-grille">{cs.map(c => renderCarte(c))}</div>
+          </section>
+        ))}
+      </div>
 
       {canEdit && toutes.length > 0 && (onZoneSuivante || onRetourZones) && (
-        <div style={st.fin}>
-          <span style={st.finTexte}>
-            {finie ? 'Cette zone est comptée.' : <><span>{restants}</span> {restants > 1 ? 'produits restent à compter dans cette zone.' : 'produit reste à compter dans cette zone.'}</>}
+        <div className="cpt-fin">
+          <p className="phrase">
+            {finie ? 'Cette zone est comptée.' : <><span data-no-translate="">{restants}</span> <span>{restants > 1 ? 'produits restent à compter dans cette zone.' : 'produit reste à compter dans cette zone.'}</span></>}
+          </p>
+          <span ref={finRef}>
+            {suivante && onZoneSuivante ? (
+              <Btn variant="primary" onClick={() => onZoneSuivante(suivante.zone)}>
+                <span><span>Zone suivante :</span> {suivante.zone === SANS_ZONE ? <span>{SANS_ZONE}</span> : <span data-no-translate>{suivante.zone}</span>}</span>
+              </Btn>
+            ) : onRetourZones ? (
+              <Btn variant="primary" onClick={onRetourZones}>Retour aux zones</Btn>
+            ) : null}
           </span>
-          {suivante && onZoneSuivante ? (
-            <button ref={finRef} type="button" style={st.finBtn} onClick={() => onZoneSuivante(suivante.zone)}>
-              Zone suivante : {suivante.zone === SANS_ZONE ? SANS_ZONE : <span data-no-translate>{suivante.zone}</span>}
-            </button>
-          ) : onRetourZones ? (
-            <button ref={finRef} type="button" style={st.finBtn} onClick={onRetourZones}>Retour aux zones</button>
-          ) : null}
         </div>
       )}
     </div>
   );
 }
-
-const st = {
-  root: { display: 'flex', flexDirection: 'column', gap: 12, minWidth: 0 },
-  barre: { display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', minWidth: 0 },
-  ajoutBloc: { display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0 },
-  ajoutRapide: { display: 'flex', gap: 8, minWidth: 0 },
-  ajoutInput: { flex: 1, minWidth: 0, padding: '11px 14px', borderWidth: 1, borderStyle: 'dashed', borderColor: 'var(--border)', borderRadius: 'var(--r)', fontSize: 'var(--t2)', color: 'var(--text)', background: 'var(--surface)', fontFamily: 'var(--font)', boxSizing: 'border-box', minHeight: 44 },
-  ajoutAide: { fontSize: 'var(--t1)', color: 'var(--text2)', padding: '0 4px' },
-  // Bouton secondaire : l'action principale de l'écran est ailleurs. Son état
-  // éteint (rien à ajouter) est dans app.css.
-  ajoutBtn: { flexShrink: 0, padding: '0 18px', borderRadius: 'var(--r-full)', borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--btn-bord)', background: 'var(--btn-fond)', color: 'var(--btn-texte)', fontSize: 'var(--t2)', fontWeight: 'var(--g2)', cursor: 'pointer', fontFamily: 'var(--font)', minHeight: 44 },
-  vide: { padding: '30px 0', textAlign: 'center', color: 'var(--text2)', fontSize: 'var(--t2)', lineHeight: 1.5 },
-  // Retrait latéral resserré au téléphone, pour que le nom, la quantité et
-  // l'unité tiennent sur une ligne.
-  panneau: { display: 'flex', flexDirection: 'column', gap: 4, padding: '8px clamp(8px, 2vw, 16px) 4px', minWidth: 0 },
-  catTitre: { display: 'flex', alignItems: 'center', gap: 8, fontSize: 'var(--t1)', fontWeight: 'var(--g3)', color: 'var(--text2)', margin: '8px 0 0' },
-  catCompte: { fontWeight: 'var(--g2)', color: 'var(--text3)' },
-  // Les produits d'une catégorie : des lignes de liste, sur autant de colonnes
-  // que la largeur en offre.
-  lignes: { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 340px), 1fr))', columnGap: 24, rowGap: 0 },
-  carte: { gap: 10, padding: '6px 0', boxSizing: 'border-box' },
-  gauche: { flex: '1 1 124px', minWidth: 0, display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 2 },
-  nom: { minWidth: 0, fontSize: 'var(--t2)', fontWeight: 'var(--g2)', color: 'var(--text)', wordBreak: 'break-word', lineHeight: 1.3 },
-  // Le rappel du dernier comptage, en lien : la cible fait 44 px de haut au
-  // doigt sans agrandir la ligne (retrait compensé par une marge négative).
-  rappel: { background: 'none', border: 'none', padding: '12px 0', margin: '-12px 0', color: 'var(--lien)', fontSize: 'var(--t1)', fontWeight: 'var(--g2)', fontFamily: 'var(--font)', cursor: 'pointer', textAlign: 'left', lineHeight: 1.4 },
-  rappelTexte: { fontSize: 'var(--t1)', color: 'var(--text2)' },
-  saisie: { display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0, marginLeft: 'auto' },
-  // Le contour vert d'une quantité comptée reste : c'est l'état de la ligne.
-  champ: { width: 92, height: 44, padding: '0 10px', textAlign: 'right', borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--champ-bord)', borderRadius: 'var(--r)', background: 'var(--surface)', color: 'var(--text)', fontSize: 'var(--t3)', fontWeight: 'var(--g3)', fontFamily: 'var(--font)', boxSizing: 'border-box' },
-  champCompte: { borderColor: 'var(--success-bd)' },
-  unite: { minWidth: 36, color: 'var(--text2)', fontSize: 'var(--t2)', fontFamily: 'var(--font)', whiteSpace: 'nowrap' },
-  valeur: { fontSize: 'var(--t3)', fontWeight: 'var(--g3)', color: 'var(--text)', whiteSpace: 'nowrap' },
-  fin: { display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', padding: '4px 0 12px' },
-  finTexte: { flex: '1 1 220px', minWidth: 0, fontSize: 'var(--t2)', color: 'var(--text2)' },
-  finBtn: { padding: '0 20px', minHeight: 44, borderRadius: 'var(--r-full)', borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--btn-bord)', background: 'var(--btn-fond)', color: 'var(--btn-texte)', fontSize: 'var(--t2)', fontWeight: 'var(--g2)', cursor: 'pointer', fontFamily: 'var(--font)' },
-};

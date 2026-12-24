@@ -4,7 +4,7 @@
 // d'achat déjà chargés par l'écran (achats_documents), comptés par les règles
 // d'avant (totauxFactures, echeancier, depensesParMois, parFournisseur).
 //
-//   reperesAchats        factures à régler et en retard (TTC, comme « Je règle
+//   reperesAchats        factures à régler et en retard (TTC, comme « Régler
 //                        les factures »), prochaine échéance
 //   depensesSixMois      les six derniers mois des dépenses par mois (montant
 //                        retenu de chaque facture, comme les analyses)

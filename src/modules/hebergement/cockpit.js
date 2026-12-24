@@ -164,7 +164,7 @@ export function aTraiter({ dims, chambres = [], sejours = [], demandes = [], ord
         type: 'arrivee_pas_prete', chambreId: s.chambreId, numero: d.chambre.numero, sejourId: s.id,
         titre: 'Arrivée aujourd\'hui, chambre pas prête', nom: s.nomHote,
         detail: encoreLa ? 'Le client précédent est encore en maison.' : d.menage === 'en_cours' ? 'Ménage en cours.'
-          : d.controlesBloquants?.length && estPrete(d.chambre) ? 'Un contrôle est à valider.' : 'Ménage pas commencé.',
+          : d.controlesBloquants?.length && estPrete(d.chambre) ? 'Contrôle à valider.' : 'Ménage pas commencé.',
       });
     }
     if (d.ordresOuverts.some((o) => o.priorite !== 'basse')) {
@@ -193,6 +193,8 @@ export function aTraiter({ dims, chambres = [], sejours = [], demandes = [], ord
   for (const o of ordres) {
     if (!ordreOuvert(o) || o.priorite !== 'urgente') continue;
     if (points.some((p) => p.type === 'arrivee_ordre' && p.chambreId && p.chambreId === o.chambreId)) continue;
+    // Un ordre né d'une demande déjà citée : une seule ligne, celle de la demande.
+    if (o.demandeId && points.some((p) => p.demandeId === o.demandeId)) continue;
     points.push({ id: `ordre-${o.id}`, gravite: GRAVITE.urgent, type: 'ordre', chambreId: o.chambreId, numero: numeroDe(o.chambreId), titre: o.titre, detail: 'Intervention technique urgente.' });
   }
 

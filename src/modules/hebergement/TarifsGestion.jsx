@@ -1,10 +1,9 @@
 import React from 'react';
 import { Plus } from 'lucide-react';
-import { Btn } from '../../components/ui/index.jsx';
+import { Btn, Compte, GroupeListe, Rangee } from '../../components/ui/index.jsx';
 import { Fenetre, st } from '../../components/ui/Fenetres.jsx';
 import { notify } from '../../components/toast/index.js';
-import { Puce } from '../dashboard/tableauUi.jsx';
-import { Champ, Liste, Vide, h } from './hotelUi.jsx';
+import { Case, Champ, Puce, Vide, h } from './hotelUi.jsx';
 import { PENSIONS, REGLAGES_DEFAUT, chf, dateCourte, libelleDe } from './hotelData.js';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -70,10 +69,7 @@ function TarifForm({ tarif, categories, tarifs, onClose }) {
         <Champ label="Valable jusqu'au"><input type="date" style={h.saisie} value={f.valableAu} onChange={champ('valableAu')} /></Champ>
         <Champ label="Ordre d'affichage"><input type="number" inputMode="numeric" style={h.saisie} value={f.ordre} onChange={champ('ordre')} /></Champ>
       </div>
-      <label style={{ display: 'flex', alignItems: 'center', gap: 10, minHeight: 44, cursor: 'pointer' }}>
-        <input type="checkbox" checked={!!f.actif} onChange={(ev) => setF((p) => ({ ...p, actif: ev.target.checked }))} style={{ width: 18, height: 18, accentColor: 'var(--accent)' }} />
-        <span style={{ fontSize: 14, color: 'var(--text)' }}>Tarif actif</span>
-      </label>
+      <Case checked={!!f.actif} onChange={(ev) => setF((p) => ({ ...p, actif: ev.target.checked }))}>Tarif actif</Case>
       {erreur && <div style={h.erreur} role="alert">{erreur}</div>}
     </Fenetre>
   );
@@ -103,7 +99,7 @@ function ReglagesForm({ reglages, etabId }) {
   };
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-      <div style={h.sousTitre}>Taxes et réglages de l'hôtel</div>
+      <h2 className="groupe-titre">Taxes et réglages de l'hôtel</h2>
       <div style={h.grille}>
         <Champ label="Commune"><input style={h.saisie} value={f.commune} onChange={champ('commune')} /></Champ>
         <Champ label="Numéro HESTA (OFS)"><input style={h.saisie} value={f.numeroHesta} onChange={champ('numeroHesta')} /></Champ>
@@ -116,7 +112,7 @@ function ReglagesForm({ reglages, etabId }) {
         <Champ label="Mention au pied de la note" large><textarea style={{ ...h.saisie, minHeight: 56 }} value={f.mentionNote} onChange={champ('mentionNote')} placeholder="Merci de votre séjour. Taxes communales et cantonales incluses." /></Champ>
       </div>
       <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-        <button type="button" style={st.primaire} onClick={enregistrer} disabled={enCours}>{enCours ? 'Enregistrement…' : 'Enregistrer les réglages'}</button>
+        <Btn variant="primary" onClick={enregistrer} disabled={enCours}>{enCours ? 'Enregistrement…' : 'Enregistrer les réglages'}</Btn>
       </div>
       {erreur && <div style={h.erreur} role="alert">{erreur}</div>}
     </div>
@@ -128,35 +124,41 @@ export default function TarifsGestion({ tarifs, reglages, chambres, etabId }) {
   const categories = [...new Set(chambres.map((c) => c.categorie).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'fr'));
   return (
     <section style={{ display: 'flex', flexDirection: 'column', gap: 18, minWidth: 0 }}>
-      <div className="module-actions">
-        <Btn variant="primary" onClick={() => setForm({ tarif: null })} style={{ minHeight: 48, padding: '10px 16px', fontSize: 14 }}>
-          <Plus size={18} strokeWidth={1.75} aria-hidden="true" />
-          <span>Nouveau tarif</span>
-        </Btn>
-      </div>
       {tarifs.status === 'absent' && <Vide>Les tarifs ne sont pas encore activés sur la base de données.</Vide>}
-      {tarifs.status === 'ready' && !tarifs.rows.length && <Vide>Aucun tarif pour l'instant. Un tarif donne le prix par nuit d'une catégorie de chambre.</Vide>}
-      {tarifs.rows.length > 0 && (
-        <Liste>
+      {tarifs.status !== 'absent' && (
+        <GroupeListe
+          style={{ paddingTop: 0 }}
+          titre={<Compte titre="Tarifs" n={tarifs.rows.length} />}
+          outils={(
+            <Btn onClick={() => setForm({ tarif: null })}>
+              <Plus size={18} strokeWidth={1.75} aria-hidden="true" />
+              <span>Nouveau tarif</span>
+            </Btn>
+          )}
+        >
           {tarifs.rows.map((t) => (
-            <button key={t.id} type="button" className="tdb-lien" style={h.ligne} onClick={() => setForm({ tarif: t })} data-tarif={t.id}>
-              <span style={h.ligneGauche}>
-                <span style={h.nomHote} data-no-translate>{t.nom}</span>
-                <span style={h.detail}>
+            <Rangee
+              key={t.id} data-tarif={t.id} brut titre={t.nom} onClick={() => setForm({ tarif: t })}
+              detail={(
+                <>
                   {t.categorie ? <span data-no-translate>{t.categorie}</span> : <span>Toutes catégories</span>}
-                  <span aria-hidden="true"> </span><span>{libelleDe(PENSIONS, t.pension)}</span>
-                  <span aria-hidden="true"> </span><span>{t.personnesIncluses}</span> <span>{t.personnesIncluses > 1 ? 'personnes incluses' : 'personne incluse'}</span>
-                  {(t.valableDu || t.valableAu) && <> <span data-no-translate>({t.valableDu ? dateCourte(t.valableDu) : '…'} - {t.valableAu ? dateCourte(t.valableAu) : '…'})</span></>}
-                </span>
-              </span>
-              <span style={h.ligneDroite}>
-                <span style={{ ...h.chambre, fontFamily: 'var(--font-num)' }} data-no-translate>CHF {chf(t.prixNuit)}</span>
-                {!t.actif && <Puce ton="neutre">Inactif</Puce>}
-              </span>
-            </button>
+                  , <span>{libelleDe(PENSIONS, t.pension)}</span>
+                  , <span>{t.personnesIncluses}</span> <span>{t.personnesIncluses > 1 ? 'personnes incluses' : 'personne incluse'}</span>
+                  {t.valableDu && <>, <span>dès le</span> <span data-no-translate>{dateCourte(t.valableDu)}</span></>}
+                  {t.valableAu && <>, <span>jusqu'au</span> <span data-no-translate>{dateCourte(t.valableAu)}</span></>}
+                </>
+              )}
+              droite={(
+                <>
+                  <span data-no-translate>CHF {chf(t.prixNuit)}</span>
+                  {!t.actif && <Puce ton="neutre">Inactif</Puce>}
+                </>
+              )}
+            />
           ))}
-        </Liste>
+        </GroupeListe>
       )}
+      {tarifs.status === 'ready' && !tarifs.rows.length && <Vide>Aucun tarif. Ajoutez un prix par nuit pour chaque catégorie de chambre.</Vide>}
       {reglages.status !== 'absent' && <ReglagesForm reglages={reglages} etabId={etabId} />}
       {form && <TarifForm tarif={form.tarif} categories={categories} tarifs={tarifs} onClose={() => setForm(null)} />}
     </section>

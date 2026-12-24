@@ -1,4 +1,5 @@
 import React from 'react';
+import { Check, ChevronDown, Globe } from 'lucide-react';
 import { useLanguage } from '../hooks/useLanguage.js';
 import { notify } from './toast/index.js';
 
@@ -47,15 +48,17 @@ export function useLangueCoque(etablissementId) {
   return { lang, current, translated, translating, degraded, setLang, titleFor };
 }
 
-export default function LanguageToggle({ compact = false, etablissementId = null }) {
+// enMot : le globe, le code et son chevron, écrits comme un geste de texte
+// (page de connexion). versLeHaut : la liste s'ouvre au-dessus du bouton.
+export default function LanguageToggle({ compact = false, enMot = false, versLeHaut = false, etablissementId = null }) {
   const { lang, current, translated, translating, degraded, setLang, titleFor } = useLangueCoque(etablissementId);
 
   if (compact) {
-    return <CompactPicker current={current} translating={translating} degraded={degraded} onPick={setLang} titleFor={titleFor} />;
+    return <CompactPicker current={current} translating={translating} degraded={degraded} onPick={setLang} titleFor={titleFor} enMot={enMot} versLeHaut={versLeHaut} />;
   }
 
   return (
-    <div style={s.group} data-no-translate="" role="group" aria-label="Langue d'affichage">
+    <div className="mots" data-no-translate="" role="group" aria-label="Langue d'affichage">
       {MODES_LANGUE.map((mode) => {
         const active = mode.id === lang;
         return (
@@ -63,19 +66,12 @@ export default function LanguageToggle({ compact = false, etablissementId = null
             key={mode.id}
             type="button"
             lang={mode.id}
-            style={{
-              ...s.seg,
-              ...(active ? s.segActive : null),
-              ...(active && translated && degraded ? s.segDegraded : null),
-            }}
+            style={active && translated && degraded ? s.motDegrade : undefined}
             onClick={(e) => { e.stopPropagation(); setLang(mode.id); }}
             aria-pressed={active}
-            aria-label={mode.label}
             title={titleFor(mode)}
           >
-            {/* Libellé complet ou code selon la largeur (app.css, .lang-seg-*). */}
-            <span className="lang-seg-full" aria-hidden="true">{mode.label}</span>
-            <span className="lang-seg-code" aria-hidden="true">{mode.code}</span>
+            {mode.label}
             {active && translated && translating && <span style={s.dot} />}
           </button>
         );
@@ -84,7 +80,7 @@ export default function LanguageToggle({ compact = false, etablissementId = null
   );
 }
 
-function CompactPicker({ current, translating, degraded, onPick, titleFor }) {
+function CompactPicker({ current, translating, degraded, onPick, titleFor, enMot, versLeHaut }) {
   const [open, setOpen] = React.useState(false);
   const rootRef = React.useRef(null);
   const translated = current.id !== 'fr';
@@ -111,8 +107,8 @@ function CompactPicker({ current, translating, degraded, onPick, titleFor }) {
         type="button"
         // app-bar-btn : même survol que les autres boutons du header ; is-active
         // (mode traduit) garde son fond accent au survol.
-        className={`app-bar-btn${translated ? ' is-active' : ''}`}
-        style={{
+        className={enMot ? 'cx-geste cx-geste--doux cx-langue' : `app-bar-btn${translated ? ' is-active' : ''}`}
+        style={enMot ? undefined : {
           ...s.compact,
           ...(translated ? s.compactActive : null),
           ...(translated && degraded ? s.compactDegraded : null),
@@ -123,11 +119,13 @@ function CompactPicker({ current, translating, degraded, onPick, titleFor }) {
         aria-label={`Langue d'affichage : ${current.label}`}
         title={titleFor(current)}
       >
-        {current.code}
+        {enMot && <Globe size={19} strokeWidth={1.75} aria-hidden="true" />}
+        {enMot ? <span>{current.code}</span> : current.code}
+        {enMot && <ChevronDown size={16} strokeWidth={1.75} aria-hidden="true" />}
         {translating && <span style={s.dot} />}
       </button>
       {open && (
-        <div style={s.menu} role="menu" aria-label="Langue d'affichage">
+        <div style={versLeHaut ? { ...s.menu, ...s.menuHaut } : s.menu} role="menu" aria-label="Langue d'affichage">
           {MODES_LANGUE.map((mode) => {
             const active = mode.id === current.id;
             return (
@@ -143,7 +141,7 @@ function CompactPicker({ current, translating, degraded, onPick, titleFor }) {
               >
                 <span style={s.menuCode}>{mode.code}</span>
                 <span style={s.menuLabel}>{mode.label}</span>
-                {active && <span style={s.menuCheck} aria-hidden="true">✓</span>}
+                {active && <Check size={16} strokeWidth={2} aria-hidden="true" />}
               </button>
             );
           })}
@@ -154,38 +152,8 @@ function CompactPicker({ current, translating, degraded, onPick, titleFor }) {
 }
 
 const s = {
-  group: {
-    display: 'flex',
-    alignItems: 'stretch',
-    border: '1px solid var(--border)',
-    borderRadius: 8,
-    overflow: 'hidden',
-    flexShrink: 0,
-    background: 'var(--surface)',
-  },
-  seg: {
-    position: 'relative',
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    padding: '0 12px',
-    // 44 px au doigt, même réduit à son code (FR, EN, ES, DE, IT, PT) sur un téléphone.
-    minWidth: 44,
-    height: 44,
-    flexShrink: 0,
-    background: 'transparent',
-    border: 'none',
-    color: 'var(--text2)',
-    fontFamily: 'var(--font)',
-    fontSize: 13,
-    fontWeight: 500,
-    cursor: 'pointer',
-    whiteSpace: 'nowrap',
-  },
-  segActive: { background: 'var(--accent)', color: 'var(--on-accent)' },
   // Traduction dégradée : l'ambre dit « ça marche, mais pas complètement ».
-  segDegraded: { background: 'var(--warning-bg-soft)', color: 'var(--warning-text)' },
+  motDegrade: { color: 'var(--warning-text)' },
   compactWrap: { position: 'relative', flexShrink: 0 },
   compact: {
     position: 'relative',
@@ -202,15 +170,14 @@ const s = {
     borderWidth: 1,
     borderStyle: 'solid',
     borderColor: 'transparent',
-    borderRadius: 12,
+    borderRadius: 'var(--r)',
     color: 'var(--text2)',
     fontFamily: 'var(--font)',
-    fontSize: 13,
-    fontWeight: 700,
-    letterSpacing: '0.02em',
+    fontSize: 'var(--t2)',
+    fontWeight: 'var(--g3)',
     cursor: 'pointer',
   },
-  compactActive: { background: 'var(--accent)', borderColor: 'var(--accent)', color: 'var(--on-accent)' },
+  compactActive: { '--choisi': 1 },
   compactDegraded: {
     background: 'var(--warning-bg-soft)',
     borderColor: 'var(--warning-bd)',
@@ -225,13 +192,13 @@ const s = {
     minWidth: 168,
     padding: 4,
     background: 'var(--surface)',
-    border: '1px solid var(--border)',
     borderRadius: 'var(--r)',
     boxShadow: 'var(--sh-lg)',
     zIndex: 120,
     display: 'flex',
     flexDirection: 'column',
   },
+  menuHaut: { top: 'auto', bottom: 'calc(100% + 6px)', right: 'auto', left: '50%', marginLeft: -84 },
   menuItem: {
     display: 'flex',
     alignItems: 'center',
@@ -242,18 +209,17 @@ const s = {
     padding: '0 12px',
     background: 'transparent',
     border: 'none',
-    borderRadius: 6,
+    borderRadius: 'var(--r-sm)',
     color: 'var(--text)',
     fontFamily: 'var(--font)',
-    fontSize: 14,
-    fontWeight: 500,
+    fontSize: 'var(--t2)',
+    fontWeight: 'var(--g1)',
     textAlign: 'left',
     cursor: 'pointer',
   },
-  menuItemActive: { background: 'var(--accent-light)', color: 'var(--accent)', fontWeight: 500 },
-  menuCode: { width: 22, fontSize: 11, fontWeight: 700, letterSpacing: '0.04em', color: 'var(--text3)' },
+  menuItemActive: { background: 'var(--selection)', fontWeight: 'var(--g3)' },
+  menuCode: { width: 22, fontSize: 'var(--t1)', color: 'var(--text2)' },
   menuLabel: { flex: 1 },
-  menuCheck: { fontSize: 14, fontWeight: 700 },
   dot: {
     width: 6,
     height: 6,

@@ -1,18 +1,20 @@
 import React from 'react';
-import { ChevronUp, Plus, X } from 'lucide-react';
-import { Fenetre, st as fst } from '../../components/ui/Fenetres.jsx';
+import { ArrowUp, Plus, X } from 'lucide-react';
+import { Btn } from '../../components/ui/index.jsx';
+import { Fenetre, fen, st } from '../../components/ui/Fenetres.jsx';
 import { dbService } from '../../services/dbService.js';
 import { enregistrerFormats } from '../../services/formatsService.js';
-import { confirmLegacy, notifyLegacy } from '../../legacy/legacyApi.js';
+import { notifyLegacy } from '../../legacy/legacyApi.js';
 import { messageErreur } from '../../utils/messageErreur.js';
 import { NOMS_RUBRIQUES, RUBRIQUE_DEFAUT } from '../../utils/categoriesBoisson.js';
 import { LIBELLE_FORMAT_MAX, validerFormats } from '../../utils/formatsBoisson.js';
 import PhotoUploader from '../consultant-tools/PhotoUploader.jsx';
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Ajouter ou modifier une boisson (Carte des boissons) : photo, nom, rubrique,
+// Ajouter ou modifier une boisson (Carte des boissons) : nom, photo, rubrique,
 // description, cartes de boissons où elle figure, prix de vente ou formats.
-// Rien n'est écrit avant « Ajouter la boisson » ou « Enregistrer ».
+// Entrée dans un champ enregistre. Rien n'est écrit avant « Ajouter la
+// boisson » ou « Enregistrer ».
 //
 // Une boisson est une ligne de plats : upsertPlat en garde les colonnes qu'il
 // ne connaît pas. Les liens vers des cartes de mets (Cartes & Recettes, que ce
@@ -24,7 +26,7 @@ import PhotoUploader from '../consultant-tools/PhotoUploader.jsx';
 // ─────────────────────────────────────────────────────────────────────────────
 
 const FORMATS_COURANTS = ['1 dl', '2 dl', '3 dl', '37,5 cl', '50 cl', '75 cl', '150 cl'];
-const texteDePrix = (n) => (n == null || n === '' ? '' : String(n));
+const texteDePrix = (n) => (n == null || n === '' || !Number.isFinite(Number(n)) ? '' : Number(n).toFixed(2));
 
 export default function BoissonFenetre({ boisson, carteIdDefaut, etabId, cartes = [], idsBoissons, onClose, onEnregistre }) {
   const legacySB = dbService.getBridge();
@@ -39,9 +41,15 @@ export default function BoissonFenetre({ boisson, carteIdDefaut, etabId, cartes 
   }));
   const [formats, setFormats] = React.useState(() => (boisson?.formats || []).map((f) => ({ id: f.id, libelle: f.libelle, prix: texteDePrix(f.prix) })));
   const [enCours, setEnCours] = React.useState(false);
+  const [aSupprimer, setASupprimer] = React.useState(false);
   const maj = (patch) => setB((prev) => ({ ...prev, ...patch }));
   const majFormat = (i, patch) => setFormats((liste) => liste.map((f, j) => (j === i ? { ...f, ...patch } : f)));
   const avecFormats = formats.length > 0;
+
+  // La fenêtre se ferme quand on veut : l'écriture va au bout et son message
+  // dit la suite.
+  const ouverte = React.useRef(true);
+  React.useEffect(() => { ouverte.current = true; return () => { ouverte.current = false; }; }, []);
 
   const enregistrer = async () => {
     if (enCours || !legacySB) return;
@@ -77,7 +85,7 @@ export default function BoissonFenetre({ boisson, carteIdDefaut, etabId, cartes 
       }
       notifyLegacy(nouveau ? 'Boisson ajoutée à la carte.' : 'Boisson enregistrée.', 'success');
       onEnregistre?.();
-      onClose();
+      if (ouverte.current) onClose();
     } catch (err) {
       notifyLegacy(messageErreur(err, 'boissons', 'Enregistrement impossible.'), 'error');
       setEnCours(false);
@@ -85,14 +93,13 @@ export default function BoissonFenetre({ boisson, carteIdDefaut, etabId, cartes 
   };
 
   const supprimer = async () => {
-    if (!boisson?.id || !legacySB) return;
-    if (!confirmLegacy(`Supprimer « ${boisson.nom} » ? Elle quitte toutes les cartes et la caisse. Les ventes passées gardent son nom, et sa fiche, s'il en a une, reste dans la bibliothèque des recettes.`)) return;
+    if (!boisson?.id || !legacySB || enCours) return;
     setEnCours(true);
     try {
       await legacySB.db.deletePlat(boisson.id);
       notifyLegacy('Boisson supprimée.', 'success');
       onEnregistre?.();
-      onClose();
+      if (ouverte.current) onClose();
     } catch (err) {
       notifyLegacy(messageErreur(err, 'boissons'), 'error');
       setEnCours(false);
@@ -106,19 +113,41 @@ export default function BoissonFenetre({ boisson, carteIdDefaut, etabId, cartes 
     return copie;
   });
 
-  const pied = (
-    <>
-      {!nouveau && (
-        <button type="button" style={{ ...fst.secondaire, color: 'var(--danger-strong)', marginRight: 'auto' }} onClick={supprimer} disabled={enCours}>Supprimer</button>
-      )}
-      <button type="button" style={fst.secondaire} onClick={onClose} disabled={enCours}>Annuler</button>
-      <button type="button" style={fst.primaire} onClick={enregistrer} disabled={enCours}>{nouveau ? 'Ajouter la boisson' : 'Enregistrer'}</button>
-    </>
-  );
-
   return (
-    <Fenetre id="boisson-fenetre" titre={nouveau ? 'Nouvelle boisson' : 'Modifier la boisson'} sousTitre={nouveau ? null : boisson.nom} onClose={onClose} largeur={540} pied={pied}>
-      <div style={s.ligneHaut}>
+    <Fenetre
+      id="boisson-fenetre"
+      titre={nouveau ? 'Nouvelle boisson' : boisson.nom}
+      brut={!nouveau}
+      onClose={onClose}
+      largeur={540}
+      pied={aSupprimer ? (
+        <>
+          <p className="phrase" data-ton="danger" role="alert" style={{ flex: '1 1 100%', paddingBlock: 0 }}>
+            La boisson quitte les cartes et la caisse. Sa recette et les ventes passées sont gardées.
+          </p>
+          <Btn onClick={() => setASupprimer(false)}>Garder la boisson</Btn>
+          <Btn variant="danger" onClick={supprimer} disabled={enCours}>{enCours ? 'Suppression…' : 'Supprimer la boisson'}</Btn>
+        </>
+      ) : (
+        <>
+          {!nouveau && <Btn variant="danger" onClick={() => setASupprimer(true)} style={{ marginRight: 'auto' }}>Supprimer</Btn>}
+          <Btn onClick={onClose}>Annuler</Btn>
+          <Btn variant="primary" type="submit" form="boisson-form" disabled={enCours}>{enCours ? 'Enregistrement…' : nouveau ? 'Ajouter la boisson' : 'Enregistrer'}</Btn>
+        </>
+      )}
+    >
+      <form id="boisson-form" onSubmit={(e) => { e.preventDefault(); enregistrer(); }} style={fen.colonne}>
+        <label style={st.section}><span style={st.label}>Nom de la boisson</span>
+          <input
+            autoFocus={nouveau}
+            type="text"
+            value={b.nom}
+            onChange={(e) => maj({ nom: e.target.value })}
+            enterKeyHint="done"
+            placeholder="Fendant du Valais"
+            style={st.champ}
+          />
+        </label>
         <PhotoUploader
           photoUrl={b.photoUrl}
           size={88}
@@ -132,115 +161,85 @@ export default function BoissonFenetre({ boisson, carteIdDefaut, etabId, cartes 
           }}
           onRemove={() => maj({ photoUrl: null })}
         />
-        <label style={s.champ}>
-          <span style={fst.label}>Nom de la boisson</span>
-          <input
-            autoFocus
-            type="text"
-            value={b.nom}
-            onChange={(e) => maj({ nom: e.target.value })}
-            placeholder="Ex : Fendant du Valais"
-            style={fst.champ}
-          />
+        <label style={st.section}><span style={st.label}>Rubrique</span>
+          <input type="text" list="boisson-rubriques" value={b.categorie} onChange={(e) => maj({ categorie: e.target.value })} placeholder="Vins blancs, Cocktails, Softs…" style={st.champ} />
+          <datalist id="boisson-rubriques">
+            {NOMS_RUBRIQUES.map((r) => <option key={r} value={r} />)}
+          </datalist>
         </label>
-      </div>
-      <label style={s.champ}>
-        <span style={fst.label}>Rubrique</span>
-        <input type="text" list="boisson-rubriques" value={b.categorie} onChange={(e) => maj({ categorie: e.target.value })} placeholder="Vins blancs, Cocktails, Softs..." style={fst.champ} />
-        <datalist id="boisson-rubriques">
-          {NOMS_RUBRIQUES.map((r) => <option key={r} value={r} />)}
-        </datalist>
-      </label>
-      <label style={s.champ}>
-        <span style={fst.label}>Description (facultative)</span>
-        <textarea value={b.description} onChange={(e) => maj({ description: e.target.value })} rows={2} placeholder="Cépage, millésime, notes de dégustation..." style={{ ...fst.champ, resize: 'vertical' }} />
-      </label>
+        <label style={st.section}><span style={st.label}>Description pour la carte, si besoin</span>
+          <textarea value={b.description} onChange={(e) => maj({ description: e.target.value })} rows={2} placeholder="Cépage, millésime, notes de dégustation…" style={{ ...st.champ, resize: 'vertical' }} />
+        </label>
 
-      <div style={s.bloc}>
-        <span style={fst.label}>Cartes des boissons</span>
-        {cartes.length === 0 ? (
-          <span style={fst.remarque}>Aucune carte des boissons. Créez-en une dans Gérer.</span>
-        ) : (
-          <div style={s.puces}>
+        <div>
+          <h3 style={fen.rubrique}>Prix de vente</h3>
+          <p className="phrase" style={{ paddingBlock: '0 12px' }}>
+            {avecFormats
+              ? 'En caisse : un seul bouton, qui demande le format.'
+              : 'Pour vendre au verre et à la bouteille, ajoutez un format pour chacun.'}
+          </p>
+          {formats.map((f, i) => (
+            <div key={f.id || `neuf-${i}`} className="boissons-ligne-format" data-boisson-format="">
+              <input
+                type="text"
+                list="boisson-formats-courants"
+                value={f.libelle}
+                maxLength={LIBELLE_FORMAT_MAX}
+                onChange={(e) => majFormat(i, { libelle: e.target.value })}
+                placeholder="1 dl"
+                aria-label="Nom du format"
+                style={st.champ}
+              />
+              <input
+                type="text"
+                inputMode="decimal"
+                value={f.prix}
+                onChange={(e) => majFormat(i, { prix: e.target.value })}
+                placeholder="0.00"
+                aria-label="Prix du format"
+                style={{ ...st.champ, textAlign: 'right' }}
+              />
+              <button type="button" className="picto" onClick={() => monter(i)} disabled={i === 0} aria-label="Monter ce format" title="Monter">
+                <ArrowUp size={18} strokeWidth={1.75} aria-hidden="true" />
+              </button>
+              <button type="button" className="picto picto--danger" onClick={() => setFormats((liste) => liste.filter((_, j) => j !== i))} aria-label="Retirer ce format" title="Retirer">
+                <X size={18} strokeWidth={1.75} aria-hidden="true" />
+              </button>
+            </div>
+          ))}
+          <datalist id="boisson-formats-courants">
+            {FORMATS_COURANTS.map((x) => <option key={x} value={x} />)}
+          </datalist>
+          {!avecFormats && (
+            <input type="text" inputMode="decimal" value={b.prix} onChange={(e) => maj({ prix: e.target.value })} placeholder="0.00" aria-label="Prix de vente" style={{ ...st.champ, maxWidth: 160 }} />
+          )}
+          <div style={{ marginTop: 6 }}>
+            <Btn onClick={() => setFormats((liste) => [...liste, { id: null, libelle: '', prix: '' }])} style={{ marginLeft: -8 }}>
+              <Plus size={18} strokeWidth={1.75} aria-hidden="true" />Ajouter un format
+            </Btn>
+          </div>
+        </div>
+
+        <div>
+          <h3 style={fen.rubrique}>Cartes des boissons</h3>
+          {cartes.length === 0 && <p className="phrase" style={{ paddingBlock: 0 }}>Aucune carte pour l'instant. Une carte s'ajoute dans Gérer.</p>}
+          <div className="cases">
             {cartes.map((c) => {
               const coche = b.carteIds.includes(c.id);
               return (
-                <label key={c.id} style={{ ...s.puce, background: coche ? 'var(--selection)' : 'var(--surface)', color: coche ? 'var(--text)' : 'var(--text2)', fontWeight: coche ? 'var(--g3)' : 'var(--g2)' }}>
+                <label key={c.id}>
                   <input
                     type="checkbox"
                     checked={coche}
                     onChange={() => maj({ carteIds: coche ? b.carteIds.filter((id) => id !== c.id) : [...b.carteIds, c.id] })}
-                    style={s.case}
                   />
-                  <span data-no-translate>{c.nom}</span>
+                  <span data-no-translate="">{c.nom}</span>
                 </label>
               );
             })}
           </div>
-        )}
-      </div>
-
-      <div style={s.bloc}>
-        <span style={fst.label}>Formats de vente</span>
-        <span style={fst.remarque}>
-          {avecFormats
-            ? 'À la caisse, la boisson garde un seul bouton : il demande le format et prend son prix.'
-            : 'Sans format, la boisson se vend à un seul prix. Ajoutez des formats pour la vendre au verre et à la bouteille, par exemple 1 dl et 75 cl.'}
-        </span>
-        {formats.map((f, i) => (
-          <div key={f.id || `neuf-${i}`} style={s.format} data-boisson-format="">
-            <input
-              type="text"
-              list="boisson-formats-courants"
-              value={f.libelle}
-              maxLength={LIBELLE_FORMAT_MAX}
-              onChange={(e) => majFormat(i, { libelle: e.target.value })}
-              placeholder="1 dl"
-              aria-label="Nom du format"
-              style={{ ...fst.champ, flex: '1 1 0', minWidth: 0 }}
-            />
-            <input
-              type="text"
-              inputMode="decimal"
-              value={f.prix}
-              onChange={(e) => majFormat(i, { prix: e.target.value })}
-              placeholder="0.00"
-              aria-label="Prix du format"
-              style={{ ...fst.champ, flex: '0 0 96px', textAlign: 'right' }}
-            />
-            <button type="button" style={s.rond} onClick={() => monter(i)} disabled={i === 0} aria-label="Monter ce format" title="Monter ce format">
-              <ChevronUp size={18} strokeWidth={1.75} aria-hidden="true" />
-            </button>
-            <button type="button" style={s.rond} onClick={() => setFormats((liste) => liste.filter((_, j) => j !== i))} aria-label="Retirer ce format" title="Retirer ce format">
-              <X size={18} strokeWidth={1.75} aria-hidden="true" />
-            </button>
-          </div>
-        ))}
-        <datalist id="boisson-formats-courants">
-          {FORMATS_COURANTS.map((x) => <option key={x} value={x} />)}
-        </datalist>
-        <button type="button" style={{ ...fst.secondaire, alignSelf: 'flex-start', display: 'inline-flex', alignItems: 'center', gap: 6 }} onClick={() => setFormats((liste) => [...liste, { id: null, libelle: '', prix: '' }])}>
-          <Plus size={16} strokeWidth={1.75} aria-hidden="true" />
-          <span>Ajouter un format</span>
-        </button>
-        {!avecFormats && (
-          <label style={s.champ}>
-            <span style={fst.label}>Prix de vente</span>
-            <input type="text" inputMode="decimal" value={b.prix} onChange={(e) => maj({ prix: e.target.value })} placeholder="0.00" style={{ ...fst.champ, maxWidth: 160 }} />
-          </label>
-        )}
-      </div>
+        </div>
+      </form>
     </Fenetre>
   );
 }
-
-const s = {
-  ligneHaut: { display: 'flex', gap: 14, alignItems: 'flex-start' },
-  champ: { flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 4 },
-  bloc: { display: 'flex', flexDirection: 'column', gap: 8 },
-  puces: { display: 'flex', flexWrap: 'wrap', gap: 6 },
-  puce: { display: 'inline-flex', alignItems: 'center', gap: 6, padding: '6px 10px', minHeight: 44, borderRadius: 'var(--r-full)', fontSize: 'var(--t2)', cursor: 'pointer', boxSizing: 'border-box' },
-  case: { width: 18, height: 18, accentColor: 'var(--accent)' },
-  format: { display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 },
-  rond: { width: 44, height: 44, flexShrink: 0, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', borderWidth: 0, borderStyle: 'solid', borderColor: 'transparent', borderRadius: 'var(--r-full)', background: 'transparent', color: 'var(--text2)', cursor: 'pointer' },
-};

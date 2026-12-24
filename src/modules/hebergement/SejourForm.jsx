@@ -17,6 +17,7 @@ const vide = (aujourdhui) => ({
 });
 
 // Lot 14 du panel : en création, « Plusieurs chambres » ouvre la saisie d'un groupe.
+// titre-libre : « Une chambre » se choisit face à « Plusieurs chambres ».
 const MODES = [{ id: 'une', label: 'Une chambre' }, { id: 'plusieurs', label: 'Plusieurs chambres' }];
 
 export default function SejourForm({ sejour, chambres, sejours, tarifs = [], forfaits = [], aujourdhui, onEnregistrer, onClose, onPlusieurs = null, initial = null }) {
@@ -120,9 +121,9 @@ export default function SejourForm({ sejour, chambres, sejours, tarifs = [], for
           </select>
         </Champ>
         <Champ label="Tarif">
-          <select style={h.saisie} value={f.tarifId} onChange={choisirTarif} data-no-translate>
+          <select style={h.saisie} value={f.tarifId} onChange={choisirTarif}>
             <option value="">{tarifs.length ? 'Aucun tarif' : 'Aucun tarif défini'}</option>
-            {tarifsPossibles.map((t) => <option key={t.id} value={t.id}>{t.nom} (CHF {chf(t.prixNuit)})</option>)}
+            {tarifsPossibles.map((t) => <option data-no-translate="" key={t.id} value={t.id}>{t.nom} (CHF {chf(t.prixNuit)})</option>)}
           </select>
         </Champ>
         <Champ label="Prix par nuit convenu (CHF)">
@@ -130,9 +131,9 @@ export default function SejourForm({ sejour, chambres, sejours, tarifs = [], for
         </Champ>
         {forfaits.length > 0 && (
           <Champ label="Forfait">
-            <select style={h.saisie} value={f.forfaitId} onChange={champ('forfaitId')} data-no-translate>
+            <select style={h.saisie} value={f.forfaitId} onChange={champ('forfaitId')}>
               <option value="">{'Aucun forfait'}</option>
-              {forfaits.filter((x) => x.actif || x.id === f.forfaitId).map((x) => <option key={x.id} value={x.id}>{x.nom}{x.prixParNuit ? ` (CHF ${chf(x.prixParNuit)} par nuit)` : ''}</option>)}
+              {forfaits.filter((x) => x.actif || x.id === f.forfaitId).map((x) => <option data-no-translate="" key={x.id} value={x.id}>{x.nom}{x.prixParNuit ? ` (CHF ${chf(x.prixParNuit)} par nuit)` : ''}</option>)}
             </select>
           </Champ>
         )}

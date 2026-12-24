@@ -1,25 +1,23 @@
 import React from 'react';
-
-import { Btn, Panneau, ligneStyle } from '../../components/ui/index.jsx';
-import { BoutonActions, Fenetre, Options, st as stF } from '../../components/ui/Fenetres.jsx';
-import { notifyLegacy } from '../../legacy/legacyApi.js';
+import { Btn, Compte, Precisions, Rangee } from '../../components/ui/index.jsx';
+import { Fenetre, Options, fen, st as fst } from '../../components/ui/Fenetres.jsx';
+import { notify } from '../../components/toast/index.js';
 import { lireReglePourboiresBrute } from '../../hooks/usePlanningGroupes.js';
+import ListeTriable from '../caisse/ListeTriable.jsx';
 import { lireReglePourboires } from '../caisse/pourboires.js';
-import { pls } from './Planning.styles.js';
-import {
-  ROLES_HORS_PLANNING, bilanSuppression, changementsRoles, ordreApresDeplacement, rolesDeCategorie,
-} from './categoriesEquipe.js';
+import { ui } from '../compte/sections/reglagesUi.jsx';
+import { ROLES_HORS_PLANNING, bilanSuppression, changementsRoles, rolesDeCategorie } from './categoriesEquipe.js';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Catégories de l'équipe (les groupes du planning), section de la page des
 // réglages, espace Établissement et équipe (SectionsPlanning.jsx).
 //
-//   * Catégories : Salle et Cuisine au départ, puis celles de la maison.
-//     Chacune a ses rôles d'office : une personne de ces rôles y entre sans
-//     affectation. Créer, renommer, ordonner, supprimer et régler les rôles
-//     d'office : le droit « Gérer les catégories de l'équipe » (canGerer,
-//     même règle que la base). Une suppression dit ce qu'elle touche et fait
-//     choisir une catégorie d'accueil.
+//   * Catégories : Salle et Cuisine au départ, puis celles de la maison, dans
+//     l'ordre du planning (glisser pour le changer). Toucher une catégorie
+//     ouvre son nom et ses rôles d'office : une personne de ces rôles y entre
+//     sans affectation. Le droit « Gérer les catégories de l'équipe »
+//     (canGerer, même règle que la base). Une suppression dit ce qu'elle
+//     touche et fait choisir une catégorie d'accueil.
 //   * Personnes : chacune dans une catégorie ; « Selon le rôle » la remet dans
 //     celle de son rôle. Qui gère le planning (canAffecter).
 //   * Comptes de pointage partagés : un compte d'appareil (iPad du restaurant)
@@ -31,6 +29,7 @@ import {
 // ─────────────────────────────────────────────────────────────────────────────
 
 const pluriel = (n, un, plusieurs) => `${n} ${n > 1 ? plusieurs : un}`;
+const memes = (a, b) => a.length === b.length && a.every((x) => b.includes(x));
 
 export default function GroupesModal({ groupesEtab, personnes, comptes, canGerer, canAffecter, canPostes, roles, etabId = null, signaler = null }) {
   const {
@@ -38,9 +37,9 @@ export default function GroupesModal({ groupesEtab, personnes, comptes, canGerer
     creerGroupe, renommerGroupe, ordonnerGroupes, reglerRolesOffice, supprimerGroupe, affecter, reglerPoste,
   } = groupesEtab;
   const [enCours, setEnCours] = React.useState(null);
-  // { type: 'ajout' } | { type: 'nom' | 'roles' | 'suppression', groupe }
+  // { type: 'categorie' | 'suppression' | 'compte', groupe | compte (null : neuf) }
   const [fenetre, setFenetre] = React.useState(null);
-  const [compteAjoute, setCompteAjoute] = React.useState('');
+  const fermer = () => setFenetre(null);
 
   const ordreRoles = React.useMemo(() => Object.keys(roles || {}), [roles]);
   const libelleRole = React.useCallback((r) => roles?.[r]?.label || r, [roles]);
@@ -66,7 +65,7 @@ export default function GroupesModal({ groupesEtab, personnes, comptes, canGerer
     setEnCours(cle);
     try {
       const { error } = await action();
-      if (error) { notifyLegacy(error, 'error'); return false; }
+      if (error) { notify(error, 'error'); return false; }
       signaler?.();
       return true;
     } finally {
@@ -74,24 +73,21 @@ export default function GroupesModal({ groupesEtab, personnes, comptes, canGerer
     }
   }
 
-  async function ajouterCategorie({ nom, roles: coches }) {
-    let creee = null;
-    const ok = await agir('nouvelle', async () => {
-      const r = await creerGroupe(nom);
-      creee = r.id || null;
-      return r;
-    });
-    if (!ok) return false;
-    if (creee && coches.length) {
-      // La catégorie existe : un refus sur les rôles n'empêche pas de fermer.
-      await agir(`roles-${creee}`, () => reglerRolesOffice(creee, coches));
+  // Une catégorie neuve, ou le nom et les rôles d'office d'une autre.
+  async function garderCategorie(g, { nom, roles: coches }) {
+    let id = g?.id || null;
+    if (!g || nom !== g.nom) {
+      const ok = await agir('nom', async () => {
+        const r = await (g ? renommerGroupe(g.id, nom) : creerGroupe(nom));
+        id = id || r.id || null;
+        return r;
+      });
+      if (!ok) return false;
     }
-    return true;
-  }
-
-  async function deplacer(g, sens) {
-    const ids = ordreApresDeplacement(groupes, g.id, sens);
-    if (ids) await agir(`ordre-${g.id}`, () => ordonnerGroupes(ids));
+    if (!rolesModifiables || !id || memes(coches, g ? rolesDeCategorie(rolesOffice, g.id) : [])) return true;
+    const ok = await agir('roles', () => reglerRolesOffice(id, coches));
+    // La catégorie neuve existe : un refus sur les rôles n'empêche pas de fermer.
+    return ok || !g;
   }
 
   async function supprimer(g, accueil) {
@@ -103,195 +99,120 @@ export default function GroupesModal({ groupesEtab, personnes, comptes, canGerer
     });
     if (!ok) return false;
     const detaches = Number(bilan?.postes_detaches) || 0;
-    notifyLegacy(
+    notify(
       `Catégorie « ${g.nom} » supprimée.${detaches ? ` ${pluriel(detaches, 'compte partagé a', 'comptes partagés ont')} perdu ce rattachement.` : ''}`,
       'success'
     );
     return true;
   }
 
-  async function ajouterCompte() {
-    if (!compteAjoute || !groupes.length) return;
-    // Premier rattachement : à la catégorie de son rôle s'il en a une, sinon à la première.
-    const compte = comptes.find((c) => c.id === compteAjoute);
-    const cible = groupeDe(compte) || groupes[0].id;
-    const ok = await agir(`poste-${compteAjoute}`, () => reglerPoste(compteAjoute, cible, true));
-    if (ok) setCompteAjoute('');
+  // Les catégories qu'un compte partagé pointe : une écriture par changement.
+  async function garderCompte(compteId, voulues) {
+    const avant = postesParCompte.get(compteId) || new Set();
+    for (const g of groupes) {
+      const voulu = voulues.has(g.id);
+      if (voulu !== avant.has(g.id) && !(await agir(`poste-${compteId}`, () => reglerPoste(compteId, g.id, voulu)))) return false;
+    }
+    return true;
   }
 
   return (
-    <div role="region" aria-label="Catégories de l'équipe" style={{ width: '100%', maxWidth: 560, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 20 }}>
-      {/* ── Catégories ── */}
-      <section style={s.section}>
-        <div style={s.tete}>
-          <div style={s.titre}>Catégories</div>
-          {canGerer && (
-            <Btn variant="primary" onClick={() => setFenetre({ type: 'ajout' })} disabled={!!enCours}>Ajouter une catégorie</Btn>
-          )}
+    <div role="region" aria-label="Catégories de l'équipe" style={ui.liste}>
+      <section className="groupe" style={{ paddingTop: 0 }}>
+        <div className="groupe-tete">
+          <h2 className="groupe-titre"><Compte titre="Catégories" n={groupes.length} /></h2>
+          {canGerer && <Btn ariaLabel="Ajouter une catégorie" disabled={!!enCours} onClick={() => setFenetre({ type: 'categorie', groupe: null })}>Ajouter</Btn>}
         </div>
-        <p style={s.aide}>Chaque personne entre dans la catégorie de son rôle, sauf si vous la placez ailleurs plus bas.</p>
-        <Panneau style={s.panneau}>
-          {!groupes.length && <p style={{ ...s.aide, padding: '12px 0' }}>Aucune catégorie. Ajoutez-en une pour ranger l'équipe.</p>}
-          {groupes.map((g, i) => {
+        {!groupes.length && <p className="phrase">Aucune catégorie. Ajoutez-en une pour ranger l&apos;équipe.</p>}
+        <ListeTriable
+          items={groupes} cle={(g) => g.id} desactive={!canGerer || groupes.length < 2}
+          onOrdonner={(ids) => agir('ordre', () => ordonnerGroupes(ids))}
+          rendu={(g) => {
             const nb = personnes.filter((p) => groupeDe(p) === g.id).length;
             const rolesG = rolesDeCategorie(rolesOffice, g.id, ordreRoles);
-            const avant = groupes[i - 1];
-            const apres = groupes[i + 1];
             return (
-              <div key={g.id} style={{ ...ligneStyle({ derniere: i === groupes.length - 1 }), padding: '8px 0' }}>
-                <span style={{ flex: '1 1 auto', minWidth: 0 }}>
-                  <span style={s.nom}>{g.nom}</span>
-                  <span style={s.detail}>{rolesG.length ? <>Rôles d'office : {rolesG.map(libelleRole).join(', ')}</> : "Aucun rôle d'office"}</span>
-                </span>
-                <span style={s.compte}>{nb} pers.</span>
-                {canGerer && (
-                  <BoutonActions
-                    id={`categorie-${g.id}`}
-                    label="Gérer"
-                    ariaLabel={`Gérer la catégorie ${g.nom}`}
-                    style={s.gerer}
-                    disabled={!!enCours}
-                    titre={g.nom}
-                    sousTitre={pluriel(nb, 'personne', 'personnes')}
-                    sections={[
-                      {
-                        items: [
-                          { titre: 'Renommer', detail: 'Le nouveau nom s\'affiche partout : planning, caisse et rapports.', onClick: () => setFenetre({ type: 'nom', groupe: g }) },
-                          rolesModifiables && { titre: "Rôles d'office", detail: 'Les rôles qui entrent dans cette catégorie sans affectation.', onClick: () => setFenetre({ type: 'roles', groupe: g }) },
-                          avant && { titre: 'Monter', detail: `Passe avant ${avant.nom} dans le planning.`, onClick: () => deplacer(g, -1) },
-                          apres && { titre: 'Descendre', detail: `Passe après ${apres.nom} dans le planning.`, onClick: () => deplacer(g, 1) },
-                        ],
-                      },
-                      {
-                        items: [
-                          peutSupprimer(g) && { titre: 'Supprimer', detail: 'Vous voyez ce qu\'elle touche et vous choisissez où va son équipe.', danger: true, onClick: () => setFenetre({ type: 'suppression', groupe: g }) },
-                        ],
-                      },
-                    ]}
-                  />
-                )}
-              </div>
+              <Rangee
+                titre={g.nom} data-categorie={g.id} onClick={canGerer ? () => setFenetre({ type: 'categorie', groupe: g }) : null}
+                detail={rolesG.length ? rolesG.map(libelleRole).join(', ') : "Aucun rôle d'office"}
+                droite={<><span data-no-translate="">{nb}</span> <span>{nb > 1 ? 'personnes' : 'personne'}</span></>}
+              />
+            );
+          }}
+        />
+        {sansCategorie > 0 && <p className="phrase" data-ton="warning">{pluriel(sansCategorie, 'personne est', 'personnes sont')} sans catégorie.</p>}
+      </section>
+
+      <section className="groupe">
+        <div className="groupe-tete"><h2 className="groupe-titre">Catégories de l&apos;équipe</h2></div>
+        {!tries.length && <p className="phrase">Aucun équipier dans cet établissement.</p>}
+        <div className="bandes">
+          {tries.map((p) => {
+            const explicite = affectations.get(p.id);
+            const valeur = explicite && groupes.some((g) => g.id === explicite) ? explicite : '';
+            const groupeRole = groupes.find((g) => g.id === rolesOffice.get(p.role));
+            return (
+              <Rangee
+                key={p.id} titre={`${p.prenom} ${p.nom}`} brut detail={libelleRole(p.role)} data-personne={p.id}
+                geste={canAffecter ? (
+                  <select
+                    value={valeur} disabled={enCours === `membre-${p.id}`} aria-label={`Catégorie de ${p.prenom} ${p.nom}`}
+                    onChange={(e) => agir(`membre-${p.id}`, () => affecter(p.id, e.target.value || null))}
+                  >
+                    <option value="">{groupeRole ? `Selon le rôle (${groupeRole.nom})` : 'Sans catégorie'}</option>
+                    {groupes.map((g) => <option key={g.id} value={g.id}>{g.nom}</option>)}
+                  </select>
+                ) : <span className="rangee-detail">{nomDe(groupeDe(p)) || 'Sans catégorie'}</span>}
+              />
             );
           })}
-        </Panneau>
-        {sansCategorie > 0 && (
-          <p style={s.aide}>{pluriel(sansCategorie, 'personne est', 'personnes sont')} sans catégorie.</p>
-        )}
+        </div>
+        <Precisions titre="Catégorie par défaut">
+          <p>Chacun suit la catégorie de son rôle, sauf si vous en choisissez une autre.</p>
+        </Precisions>
       </section>
 
-      {/* ── Personnes ── */}
-      <section style={s.section}>
-        <div style={s.titre}>Qui est dans quelle catégorie</div>
-        {!tries.length && <div style={s.aide}>Aucun équipier dans cet établissement.</div>}
-        {tries.length > 0 && (
-          <Panneau style={s.panneau}>
-            {tries.map((p, i) => {
-              const explicite = affectations.get(p.id);
-              const actuel = groupeDe(p);
-              const valeur = explicite && groupes.some((g) => g.id === explicite) ? explicite : '';
-              const groupeRole = groupes.find((g) => g.id === rolesOffice.get(p.role));
-              return (
-                <div key={p.id} style={{ ...ligneStyle({ derniere: i === tries.length - 1 }), padding: '8px 0' }}>
-                  <span style={{ flex: '1 1 auto', minWidth: 0 }}>
-                    <span style={s.nom} data-no-translate>{p.prenom} {p.nom}</span>
-                    <span style={s.detail}>{libelleRole(p.role)}</span>
-                  </span>
-                  {canAffecter ? (
-                    <select
-                      value={valeur}
-                      disabled={enCours === `membre-${p.id}`}
-                      onChange={(e) => agir(`membre-${p.id}`, () => affecter(p.id, e.target.value || null))}
-                      style={{ ...pls.fieldInput, width: 'auto', maxWidth: '50%', minHeight: 44, flexShrink: 0 }}
-                      aria-label={`Catégorie de ${p.prenom} ${p.nom}`}
-                    >
-                      <option value="">{groupeRole ? `Selon le rôle (${groupeRole.nom})` : 'Sans catégorie'}</option>
-                      {groupes.map((g) => <option key={g.id} value={g.id}>{g.nom}</option>)}
-                    </select>
-                  ) : (
-                    <span style={s.compte}>{nomDe(actuel) || 'Sans catégorie'}</span>
-                  )}
-                </div>
-              );
-            })}
-          </Panneau>
-        )}
-      </section>
-
-      {/* ── Comptes de pointage partagés ── */}
       {(canPostes || comptesPostes.length > 0) && (
-        <section style={s.section}>
-          <div style={s.titre}>Comptes de pointage partagés</div>
-          <div style={s.aide}>
-            Un compte partagé (par exemple l'iPad de la salle ou de la cuisine) peut pointer l'arrivée et le départ des membres des catégories cochées.
-            Chacun garde son pointage sur son propre compte. Ces comptes n'apparaissent plus dans le planning.
+        <section className="groupe">
+          <div className="groupe-tete">
+            <h2 className="groupe-titre">Comptes de pointage partagés</h2>
+            {canPostes && comptesDisponibles.length > 0 && groupes.length > 0 && (
+              <Btn ariaLabel="Ajouter un compte partagé" disabled={!!enCours} onClick={() => setFenetre({ type: 'compte', compte: null })}>Ajouter</Btn>
+            )}
           </div>
-          {comptesPostes.length > 0 && (
-            <Panneau style={s.panneau}>
-              {comptesPostes.map((c, i) => {
-                const rattaches = postesParCompte.get(c.id) || new Set();
-                return (
-                  <div key={c.id} style={{ ...ligneStyle({ derniere: i === comptesPostes.length - 1 }), padding: '8px 0', flexWrap: 'wrap' }}>
-                    <span style={{ flex: '1 1 160px', minWidth: 0 }}>
-                      <span style={s.nom} data-no-translate>{c.prenom} {c.nom}</span>
-                      <span style={s.detail}>{c.email || libelleRole(c.role)}</span>
-                    </span>
-                    <span style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-                      {groupes.map((g) => {
-                        const coche = rattaches.has(g.id);
-                        return (
-                          <label key={g.id} style={{ ...s.case, ...(coche ? s.caseOn : null), opacity: canPostes ? 1 : 0.7 }}>
-                            <input
-                              type="checkbox"
-                              checked={coche}
-                              disabled={!canPostes || enCours === `poste-${c.id}`}
-                              onChange={() => agir(`poste-${c.id}`, () => reglerPoste(c.id, g.id, !coche))}
-                            />
-                            {g.nom}
-                          </label>
-                        );
-                      })}
-                    </span>
-                  </div>
-                );
-              })}
-            </Panneau>
-          )}
-          {canPostes && comptesDisponibles.length > 0 && (
-            <div style={s.ajoutCompte}>
-              <select value={compteAjoute} onChange={(e) => setCompteAjoute(e.target.value)} style={{ ...pls.fieldInput, flex: '1 1 auto', minWidth: 0, minHeight: 44 }} aria-label="Compte à rendre partagé">
-                <option value="">Choisir un compte…</option>
-                {comptesDisponibles.map((c) => <option key={c.id} value={c.id}>{c.prenom} {c.nom}{c.email ? ` (${c.email})` : ''}</option>)}
-              </select>
-              {/* Secondaire : une seule pilule sombre par écran, celle de la catégorie à ajouter. */}
-              <Btn variant="ghost" style={{ flexShrink: 0 }} disabled={!compteAjoute || !!enCours} onClick={ajouterCompte}>Ajouter</Btn>
-            </div>
-          )}
-          {canPostes && comptesPostes.length > 0 && (
-            <div style={s.aide}>Pour retirer un compte partagé, décochez toutes ses catégories.</div>
-          )}
+          {!comptesPostes.length && <p className="phrase">Aucun compte partagé.</p>}
+          <div className="bandes">
+            {comptesPostes.map((c) => (
+              <Rangee
+                key={c.id} titre={`${c.prenom} ${c.nom}`} brut data-compte-partage={c.id} onClick={canPostes ? () => setFenetre({ type: 'compte', compte: c }) : null}
+                detail={<><span>Pointe pour</span> <span>{groupes.filter((g) => postesParCompte.get(c.id)?.has(g.id)).map((g) => g.nom).join(', ')}</span></>}
+              />
+            ))}
+          </div>
+          <Precisions titre="Compte partagé">
+            <p>Un compte partagé, comme celui de l&apos;iPad de la salle, pointe pour les catégories cochées. Chacun peut aussi pointer sur son compte.</p>
+            <p>Un compte partagé n&apos;apparaît plus dans le planning.</p>
+          </Precisions>
         </section>
       )}
 
-      {fenetre && fenetre.type !== 'suppression' && (
+      {fenetre?.type === 'categorie' && (
         <FenetreCategorie
-          mode={fenetre.type}
-          groupe={fenetre.groupe || null}
+          key={fenetre.groupe?.id || 'neuve'}
+          groupe={fenetre.groupe}
           groupes={groupes}
           rolesOffice={rolesOffice}
           rolesModifiables={rolesModifiables}
           rolesProposes={rolesProposes}
           libelleRole={libelleRole}
           nomDe={nomDe}
-          onClose={() => setFenetre(null)}
-          onValider={async ({ nom, roles: coches }) => {
-            if (fenetre.type === 'ajout') return ajouterCategorie({ nom, roles: rolesModifiables ? coches : [] });
-            if (fenetre.type === 'nom') return agir(`nom-${fenetre.groupe.id}`, () => renommerGroupe(fenetre.groupe.id, nom));
-            return agir(`roles-${fenetre.groupe.id}`, () => reglerRolesOffice(fenetre.groupe.id, coches));
-          }}
+          onClose={fermer}
+          onValider={(valeur) => garderCategorie(fenetre.groupe, valeur)}
+          onSupprimer={fenetre.groupe && peutSupprimer(fenetre.groupe) ? () => setFenetre({ type: 'suppression', groupe: fenetre.groupe }) : null}
         />
       )}
       {fenetre?.type === 'suppression' && (
         <FenetreSuppression
+          key={`suppression-${fenetre.groupe.id}`}
           groupe={fenetre.groupe}
           groupes={groupes}
           etabId={etabId}
@@ -302,31 +223,41 @@ export default function GroupesModal({ groupesEtab, personnes, comptes, canGerer
           comptes={comptes}
           ordreRoles={ordreRoles}
           libelleRole={libelleRole}
-          onClose={() => setFenetre(null)}
+          onClose={fermer}
           onSupprimer={(accueil) => supprimer(fenetre.groupe, accueil)}
+        />
+      )}
+      {fenetre?.type === 'compte' && (
+        <FenetreCompte
+          key={fenetre.compte?.id || 'nouveau'}
+          compte={fenetre.compte}
+          disponibles={comptesDisponibles}
+          groupes={groupes}
+          // Premier rattachement : à la catégorie de son rôle s'il en a une, sinon à la première.
+          depart={(c) => (postesParCompte.has(c?.id) ? postesParCompte.get(c.id) : new Set([groupeDe(c) || groupes[0]?.id].filter(Boolean)))}
+          onClose={fermer}
+          onValider={garderCompte}
         />
       )}
     </div>
   );
 }
 
-// Ajouter une catégorie (nom et rôles d'office), la renommer, ou régler ses
-// rôles d'office. Un rôle déjà rangé ailleurs le dit : « Le rôle Serveur
-// quitte Salle. »
-function FenetreCategorie({ mode, groupe, groupes, rolesOffice, rolesModifiables, rolesProposes, libelleRole, nomDe, onClose, onValider }) {
-  const avecNom = mode !== 'roles';
-  const avecRoles = mode !== 'nom' && rolesModifiables;
+// Une catégorie : son nom et ses rôles d'office. Un rôle déjà rangé ailleurs le
+// dit : « Le rôle Serveur quitte Salle. »
+function FenetreCategorie({ groupe, groupes, rolesOffice, rolesModifiables, rolesProposes, libelleRole, nomDe, onClose, onValider, onSupprimer }) {
+  const depart = groupe ? rolesDeCategorie(rolesOffice, groupe.id) : [];
   const [nom, setNom] = React.useState(groupe?.nom || '');
-  const [coches, setCoches] = React.useState(() => new Set(groupe ? rolesDeCategorie(rolesOffice, groupe.id) : []));
+  const [coches, setCoches] = React.useState(() => new Set(depart));
   const [envoi, setEnvoi] = React.useState(false);
   const { quittent } = changementsRoles(rolesOffice, groupe?.id || null, [...coches]);
   const nomPropre = nom.trim();
-  const doublon = avecNom && groupes.some((g) => g.id !== groupe?.id && g.nom.trim().toLowerCase() === nomPropre.toLowerCase());
-  const peutValider = !envoi
-    && (!avecNom || (nomPropre.length > 0 && !doublon))
-    && (mode !== 'nom' || nomPropre !== groupe.nom);
+  const doublon = groupes.some((g) => g.id !== groupe?.id && g.nom.trim().toLowerCase() === nomPropre.toLowerCase());
+  const change = !groupe || nomPropre !== groupe.nom || !memes([...coches], depart);
+  const peutValider = !envoi && nomPropre.length > 0 && !doublon && change;
 
-  async function valider() {
+  async function valider(e) {
+    e?.preventDefault();
     if (!peutValider) return;
     setEnvoi(true);
     const ok = await onValider({ nom: nomPropre, roles: [...coches] });
@@ -340,60 +271,46 @@ function FenetreCategorie({ mode, groupe, groupes, rolesOffice, rolesModifiables
     return suite;
   });
 
-  const titre = mode === 'ajout' ? 'Ajouter une catégorie' : mode === 'nom' ? 'Renommer la catégorie' : "Rôles d'office";
   return (
     <Fenetre
       id="categorie-equipe"
-      titre={titre}
-      sousTitre={mode === 'ajout' ? null : groupe.nom}
+      titre={groupe?.nom || 'Nouvelle catégorie'}
       onClose={onClose}
       pied={(
         <>
-          <Btn variant="ghost" onClick={onClose}>Annuler</Btn>
-          <Btn variant="primary" onClick={valider} disabled={!peutValider}>{mode === 'ajout' ? 'Ajouter' : 'Enregistrer'}</Btn>
+          {onSupprimer && <Btn variant="danger" style={{ marginRight: 'auto' }} disabled={envoi} onClick={onSupprimer}>Supprimer</Btn>}
+          <Btn onClick={onClose}>Annuler</Btn>
+          <Btn variant="primary" type="submit" form="categorie-equipe-form" disabled={!peutValider}>{groupe ? 'Enregistrer' : 'Ajouter'}</Btn>
         </>
       )}
     >
-      {avecNom && (
+      <form id="categorie-equipe-form" onSubmit={valider} style={fen.colonne}>
         <label style={s.bloc}>
-          <span style={stF.label}>Nom</span>
+          <span style={fst.label}>Nom</span>
           <input
-            type="text"
-            maxLength={40}
-            value={nom}
-            autoFocus
+            type="text" maxLength={40} value={nom} autoFocus={!groupe} placeholder="Plonge, spa, réception" style={fst.champ}
             onChange={(e) => setNom(e.target.value)}
-            onKeyDown={(e) => { if (e.key === 'Enter') valider(); }}
-            placeholder="Ex. Plonge, Spa, Réception"
-            style={stF.champ}
           />
-          {doublon && <span style={stF.remarque}>Une catégorie porte déjà ce nom.</span>}
+          {doublon && <span className="phrase" data-ton="danger" role="alert">Une catégorie porte déjà ce nom.</span>}
         </label>
-      )}
-      {avecRoles && (
-        <div style={s.bloc}>
-          <span style={stF.label}>Rôles d'office</span>
-          <span style={stF.remarque}>Une personne de ces rôles entre ici d'office, sauf si vous la placez ailleurs.</span>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 4 }}>
-            {rolesProposes.map((r) => {
-              const coche = coches.has(r);
-              const ailleurs = rolesOffice.get(r) && rolesOffice.get(r) !== groupe?.id ? nomDe(rolesOffice.get(r)) : '';
-              return (
-                <label key={r} style={{ ...s.case, ...(coche ? s.caseOn : null) }} title={ailleurs ? `Aujourd'hui : ${ailleurs}` : undefined}>
-                  <input type="checkbox" checked={coche} onChange={() => basculer(r)} />
-                  {libelleRole(r)}
-                </label>
-              );
-            })}
+        {rolesModifiables ? (
+          <div style={s.bloc}>
+            <span style={fst.label} id="categorie-roles">Rôles ajoutés d&apos;office</span>
+            <div className="cases" role="group" aria-labelledby="categorie-roles">
+              {rolesProposes.map((r) => {
+                const ailleurs = rolesOffice.get(r) && rolesOffice.get(r) !== groupe?.id ? nomDe(rolesOffice.get(r)) : '';
+                return (
+                  <label key={r}>
+                    <input type="checkbox" checked={coches.has(r)} onChange={() => basculer(r)} />
+                    <span>{libelleRole(r)}{ailleurs && <span className="cases-aide">{ailleurs}</span>}</span>
+                  </label>
+                );
+              })}
+            </div>
+            {quittent.map((q) => <span key={q.role} style={fst.remarque}>{`Le rôle ${libelleRole(q.role)} quitte ${nomDe(q.depuis)}.`}</span>)}
           </div>
-          {quittent.map((q) => (
-            <span key={q.role} style={stF.remarque}>{`Le rôle ${libelleRole(q.role)} quitte ${nomDe(q.depuis)}.`}</span>
-          ))}
-        </div>
-      )}
-      {mode === 'ajout' && !rolesModifiables && (
-        <span style={stF.remarque}>Les rôles d'office se régleront une fois la mise à jour de la base posée.</span>
-      )}
+        ) : <span style={fst.remarque}>Réglage des rôles indisponible pour le moment.</span>}
+      </form>
     </Fenetre>
   );
 }
@@ -437,21 +354,21 @@ function FenetreSuppression({ groupe, groupes, etabId, personnes, affectations, 
       onClose={onClose}
       pied={(
         <>
-          <Btn variant="ghost" onClick={onClose}>Annuler</Btn>
+          <Btn onClick={onClose}>Annuler</Btn>
           <Btn variant="danger" onClick={confirmer} disabled={!choixFait || envoi}>Supprimer</Btn>
         </>
       )}
     >
       {bilan.vide ? (
-        <p style={stF.apercu}>Rien n'est rattaché à cette catégorie : aucune personne, aucun rôle d'office, aucun compte partagé.</p>
+        <p style={fen.texte}>Catégorie vide : ni personne, ni rôle, ni compte partagé.</p>
       ) : (
         <>
           <div style={s.bloc}>
-            <span style={stF.label}>Ce qu'elle touche</span>
-            {lignes.map((l) => <span key={l} style={stF.apercu}>{l}</span>)}
+            <span style={fst.label}>Éléments liés</span>
+            {lignes.map((l) => <span key={l} style={fen.texte}>{l}</span>)}
           </div>
           <div style={s.bloc}>
-            <span style={stF.label}>Où va son équipe</span>
+            <span style={fst.label}>Nouvelle catégorie de l&apos;équipe</span>
             <Options
               nom="Catégorie d'accueil"
               valeur={accueil}
@@ -459,40 +376,87 @@ function FenetreSuppression({ groupe, groupes, etabId, personnes, affectations, 
               options={[
                 ...autres.map((g) => ({
                   v: g.id,
-                  label: `Tout faire passer dans ${g.nom}`,
-                  detail: "Les personnes placées ici, les rôles d'office et les comptes partagés y passent.",
+                  label: g.nom,
+                  detail: "Personnes, rôles et comptes partagés compris.",
                 })),
                 {
                   v: '',
                   label: "Sans catégorie d'accueil",
-                  detail: 'Les personnes placées ici reviennent à la catégorie de leur rôle. Celles qui y entraient par leur rôle restent sans catégorie. Les comptes partagés perdent ce rattachement.',
+                  detail: 'Les personnes reprennent la catégorie de leur rôle ou restent sans catégorie. Les comptes partagés sont détachés.',
                 },
               ]}
             />
           </div>
         </>
       )}
-      <span style={stF.remarque}>Les horaires et les heures pointées ne changent pas : ils appartiennent aux personnes.</span>
+      <span style={fst.remarque}>Les horaires et les heures pointées ne changent pas.</span>
     </Fenetre>
   );
 }
 
-const s = {
-  section: { display: 'flex', flexDirection: 'column', gap: 8, minWidth: 0 },
-  tete: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' },
-  titre: { fontSize: 'var(--t2)', fontWeight: 'var(--g2)', color: 'var(--text)' },
-  aide: { margin: 0, fontSize: 'var(--t2)', color: 'var(--text2)', lineHeight: 1.45 },
-  // Carte imbriquée dans la carte de la section : garde son filet, perd son ombre.
-  panneau: { padding: '0 14px', boxShadow: 'none' },
-  nom: { display: 'block', fontSize: 'var(--t2)', fontWeight: 'var(--g2)', color: 'var(--text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
-  detail: { display: 'block', fontSize: 'var(--t1)', color: 'var(--text2)', lineHeight: 1.4 },
-  compte: { fontSize: 'var(--t1)', color: 'var(--text2)', flexShrink: 0 },
-  gerer: { ...stF.secondaire, padding: '0 14px', flexShrink: 0 },
-  bloc: { display: 'flex', flexDirection: 'column', gap: 6 },
-  ajoutCompte: { display: 'flex', alignItems: 'center', gap: 10 },
-  case: {
-    display: 'inline-flex', alignItems: 'center', gap: 6, minHeight: 44, padding: '0 12px', borderRadius: 'var(--r)', fontSize: 'var(--t2)',
-    cursor: 'pointer', background: 'var(--surface)', borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--border)', color: 'var(--text)',
-  },
-  caseOn: { background: 'var(--selection)', borderColor: 'var(--onglet)', color: 'var(--lien)', fontWeight: 'var(--g2)' },
-};
+// Un compte partagé et les catégories pour lesquelles il pointe. Sans catégorie
+// cochée, le compte n'est plus partagé.
+function FenetreCompte({ compte, disponibles, groupes, depart, onClose, onValider }) {
+  const [id, setId] = React.useState(compte?.id || '');
+  const [coches, setCoches] = React.useState(() => new Set(compte ? depart(compte) : []));
+  const [envoi, setEnvoi] = React.useState(false);
+
+  const choisir = (neuf) => {
+    setId(neuf);
+    setCoches(new Set(neuf ? depart(disponibles.find((c) => c.id === neuf)) : []));
+  };
+  const basculer = (g) => setCoches((avant) => {
+    const suite = new Set(avant);
+    if (suite.has(g)) suite.delete(g); else suite.add(g);
+    return suite;
+  });
+  async function valider(e) {
+    e?.preventDefault();
+    if (!id || envoi || (!compte && !coches.size)) return;
+    setEnvoi(true);
+    const ok = await onValider(id, coches);
+    setEnvoi(false);
+    if (ok) onClose();
+  }
+
+  return (
+    <Fenetre
+      id="compte-partage"
+      titre={compte ? `${compte.prenom} ${compte.nom}` : 'Nouveau compte partagé'}
+      brut={Boolean(compte)}
+      sousTitre={compte ? 'Compte de pointage partagé' : null}
+      onClose={onClose}
+      pied={(
+        <>
+          <Btn onClick={onClose}>Annuler</Btn>
+          <Btn variant="primary" type="submit" form="compte-partage-form" disabled={!id || envoi || (!compte && !coches.size)}>{compte ? 'Enregistrer' : 'Ajouter'}</Btn>
+        </>
+      )}
+    >
+      <form id="compte-partage-form" onSubmit={valider} style={fen.colonne}>
+        {!compte && (
+          <label style={s.bloc}>
+            <span style={fst.label}>Compte</span>
+            <select value={id} onChange={(e) => choisir(e.target.value)} style={fst.champ}>
+              <option value="">Choisir un compte…</option>
+              {disponibles.map((c) => <option data-no-translate="" key={c.id} value={c.id}>{c.prenom} {c.nom}{c.email ? ` (${c.email})` : ''}</option>)}
+            </select>
+          </label>
+        )}
+        {id && (
+          <div style={s.bloc}>
+            <span style={fst.label} id="compte-partage-categories">Catégories à pointer</span>
+            <div className="cases" role="group" aria-labelledby="compte-partage-categories">
+              {groupes.map((g) => (
+                <label key={g.id}><input type="checkbox" checked={coches.has(g.id)} onChange={() => basculer(g.id)} /><span>{g.nom}</span></label>
+              ))}
+            </div>
+            {compte && !coches.size && <p className="phrase" data-ton="warning" role="status">Sans catégorie, ce compte n&apos;est plus partagé.</p>}
+          </div>
+        )}
+      </form>
+    </Fenetre>
+  );
+}
+
+const s = { bloc: { display: 'flex', flexDirection: 'column', gap: 6, minWidth: 0 } };

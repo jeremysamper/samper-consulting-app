@@ -1,6 +1,10 @@
 import { useState, useEffect, useCallback } from 'react';
 import { supabase } from '../services/supabase.js';
 
+// Un nom de canal par abonnement : deux abonnements au même nom font lever une
+// erreur au second, et l'app entière tombe avec la coque qui porte ce hook.
+let compteurCanal = 0;
+
 /**
  * Alertes actives pour un établissement - fetch + Realtime + lecture + dismiss.
  *
@@ -77,8 +81,9 @@ export function useAlertInstances(etablissementId) {
 
     // Realtime - INSERT : nouvelle alerte déclenchée par le cron
     // Realtime - UPDATE : alerte résolue/dismissée depuis un autre client
+    compteurCanal += 1;
     const channel = supabase
-      .channel(`alert_instances_${etablissementId}`)
+      .channel(`alert_instances_${etablissementId}_${Date.now()}_${compteurCanal}`)
       .on(
         'postgres_changes',
         {

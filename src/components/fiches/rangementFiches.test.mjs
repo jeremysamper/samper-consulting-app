@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import {
   estCategorieTechnique, recettesOuvrablesDuPlat, platsDeRecette,
   photoDeRecette, photoDeFicheSalle, platsACompleter,
-  platsAEcrire, sectionsDeFiches, SECTION_PREPARATIONS, allergenesDuPlat,
+  platsAEcrire, sectionsDeFiches, rangPreparation, allergenesDuPlat,
 } from './rangementFiches.js';
 import { ALLERGENES } from '../../utils/allergenes.js';
 
@@ -109,13 +109,14 @@ test('ligne « Plat : » : le plat qui porte le nom de la fiche est tu', () => {
   assert.deepEqual(platsAEcrire(pate, [platTarte]).map((p) => p.id), ['p-tarte']);
 });
 
-test('sections : fiches servies dans l\'ordre de service, préparations de base en une seule section', () => {
+test('sections : fiches servies dans l\'ordre de service, préparations de base ensuite, une section chacune', () => {
   const fond = rec('r-fond', 'Fond brun', 'Fonds');
   const gnocchi = rec('r-gn', 'Gnocchi', 'Garnitures');
   const muesli = rec('r-mu', 'Birchermüesli', 'Petit-déjeuner');
   const sections = sectionsDeFiches([beurre, tarte, fond, fera, pate, gnocchi, muesli]);
-  assert.deepEqual(sections.map(([cat]) => cat), ['Poissons', 'Desserts', 'Petit-déjeuner', SECTION_PREPARATIONS]);
-  assert.deepEqual(sections[3][1].map((r) => r.id).sort(), ['r-beurre', 'r-fond', 'r-gn', 'r-pate']);
+  assert.deepEqual(sections.map(([cat]) => cat), ['Poissons', 'Desserts', 'Petit-déjeuner', 'Fonds', 'Bases', 'Sauces', 'Garnitures']);
+  assert.deepEqual(sections.flatMap(([, l]) => l).length, 7);
+  assert.ok(rangPreparation('Fonds & sauces') < rangPreparation('Sauces') && rangPreparation('Garnitures') < rangPreparation('Entrées'));
   assert.deepEqual(sectionsDeFiches([fera]).map(([cat]) => cat), ['Poissons']);
   assert.deepEqual(sectionsDeFiches([]), []);
 });

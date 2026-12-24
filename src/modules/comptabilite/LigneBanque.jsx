@@ -1,17 +1,18 @@
 import React from 'react';
+import { Rangee } from '../../components/ui/index.jsx';
 import { chf, dateCH } from './comptaUi.jsx';
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Descriptions partagées de la Banque : une ligne de relevé
-// (« -1 567,45 le 25.10.2026, FELLAY VINS SA ») et une facture d'achat
-// (« Fellay Vins n° 2026-311, réglée le 25.10.2026 »). Noms, numéros et
-// textes de la banque en data-no-translate ; nombres et dates dans leurs
-// propres nœuds.
+// Descriptions partagées de la Banque : un paiement du relevé en une ligne de
+// liste (Paiement) ou en une phrase (DescLigne : « -1 567,45 le 25.10.2026,
+// FELLAY VINS SA »), et une facture d'achat (« Fellay Vins n° 2026-311, réglée
+// le 25.10.2026 »). Noms, numéros et textes de la banque en data-no-translate ;
+// nombres et dates dans leurs propres nœuds.
 // ─────────────────────────────────────────────────────────────────────────────
 
 export const montantSigne = (m) => `${Number(m) < 0 ? '-' : '+'}${chf(Math.abs(Number(m) || 0))}`;
 
-export function DescLigne({ ligne, avecTexte = false }) {
+export function DescLigne({ ligne }) {
   const nom = ligne.contrepartie || ligne.libelle || '';
   return (
     <>
@@ -20,10 +21,32 @@ export function DescLigne({ ligne, avecTexte = false }) {
       </span>
       {' '}<span>le</span> <span>{dateCH(ligne.dateOperation)}</span>
       {nom ? <>, <span data-no-translate>{nom}</span></> : null}
-      {avecTexte && ligne.contrepartie && ligne.libelle
-        ? <span style={{ display: 'block', fontSize: 'var(--t1)', color: 'var(--text2)', overflowWrap: 'anywhere' }} data-no-translate>{ligne.libelle}</span>
-        : null}
     </>
+  );
+}
+
+// À qui, le texte de la banque quand il aide à trancher (texte), puis `detail`
+// (la facture) ; à droite le montant et sa date.
+export function Paiement({ ligne, texte = false, detail = null, ...props }) {
+  const nom = ligne.contrepartie || ligne.libelle || '';
+  const libelle = texte && ligne.contrepartie ? ligne.libelle : '';
+  return (
+    <Rangee
+      titre={nom || 'Paiement sans nom'} brut={!!nom}
+      detail={libelle || detail ? (
+        <>
+          {libelle && <span style={{ display: 'block' }} data-no-translate>{libelle}</span>}
+          {detail}
+        </>
+      ) : null}
+      droite={(
+        <>
+          <span style={{ fontFamily: 'var(--font-num)', whiteSpace: 'nowrap', color: Number(ligne.montant) > 0 ? 'var(--success-text)' : undefined }}>{montantSigne(ligne.montant)}</span>
+          <span className="rangee-detail">{dateCH(ligne.dateOperation)}</span>
+        </>
+      )}
+      {...props}
+    />
   );
 }
 

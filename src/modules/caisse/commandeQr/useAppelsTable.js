@@ -45,7 +45,7 @@ export function useAppelsTable(etablissementId, { actif = true } = {}) {
     return () => clearInterval(id);
   }, [appels.length]);
 
-  // « C'est fait » : l'appel quitte la liste tout de suite ; un refus le
+  // « Fait » : l'appel quitte la liste tout de suite ; un refus le
   // remet par la relecture.
   const traiter = React.useCallback(async (id) => {
     if (enCours) return;

@@ -1,12 +1,13 @@
 import React from 'react';
+import { Trash2 } from 'lucide-react';
 import { SelectionToolbar } from '../../components/ui/SelectionToolbar.jsx';
 import { userDisplay } from '../../utils/userDisplay.js';
 import { useIsMobile } from '../../hooks/useIsMobile.js';
 import { Mesure } from './ActionsCorrectives.jsx';
 import ProgrammeDuJour from './ProgrammeDuJour.jsx';
 import ProblemesHaccp from './ProblemesHaccp.jsx';
-import { hcfg, hs } from './HACCP.styles.js';
-import { Panneau } from '../../components/ui/index.jsx';
+import { hs } from './HACCP.styles.js';
+import { Btn, Panneau } from '../../components/ui/index.jsx';
 import { heureEnMinutes, trierCreneaux } from './HACCP.utils.js';
 import { etatTournees, verdictReleve } from './haccpJour.js';
 
@@ -24,7 +25,7 @@ const capitalize = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s);
 const N = ({ children }) => <span data-no-translate="">{children}</span>;
 
 export default function RegistreHaccp({
-  date, setDate, today, maintenant, zones, releves, creneaux, tpls, controls,
+  date, jour, today, maintenant, zones, releves, creneaux, tpls, controls,
   canManage, sel, bulkBusy, onSupprimer, onSupprimerSelection, onExporterSelection,
 }) {
   const etroit = useIsMobile(600);
@@ -48,9 +49,9 @@ export default function RegistreHaccp({
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16, minWidth: 0 }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-        <input type="date" data-saisie-libre="" aria-label="Jour" style={{ ...hs.datePicker, minHeight: 44, minWidth: 200 }} value={date} onChange={e => e.target.value && setDate(e.target.value)} />
-        <div style={{ fontSize: 'var(--t2)', color: 'var(--text)' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: '4px 28px', flexWrap: 'wrap' }}>
+        {jour}
+        <div style={{ fontSize: 'var(--t2)', color: 'var(--text2)' }}>
           <N>{moisLabel}</N> : <N>{duMois.length}</N> {duMois.length > 1 ? 'relevés' : 'relevé'}, <N>{horsPlageMois.length}</N> trop chaud ou trop froid.
         </div>
       </div>
@@ -58,9 +59,10 @@ export default function RegistreHaccp({
       {tournees.length > 0 && (
         <Panneau>
           <ProgrammeDuJour
+            className="haccp-programme"
             tournees={tournees}
             aujourdhui={date === today}
-            titre={<>Le programme du <N>{jourLabel}</N></>}
+            titre={<>Programme du <N>{jourLabel}</N></>}
           />
         </Panneau>
       )}
@@ -69,7 +71,7 @@ export default function RegistreHaccp({
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
           <div style={{ fontSize: 'var(--t2)', fontWeight: 'var(--g3)', color: 'var(--text)' }}>Relevés du <N>{jourLabel}</N></div>
           {canManage && !sel.active && duJour.length > 0 && (
-            <button className="no-print" onClick={sel.enter} style={hs.exportBtn}>Sélectionner</button>
+            <Btn className="no-print" onClick={sel.enter}>Sélectionner</Btn>
           )}
         </div>
         {sel.active && (
@@ -85,13 +87,13 @@ export default function RegistreHaccp({
             busy={bulkBusy}
           />
         )}
-        <div data-cadre="" style={hs.tableCard} className={etroit ? undefined : 'grid-table-scroll'}>
-          {duJour.length === 0 && <div style={hs.empty}>Aucun relevé pour cette date.</div>}
+        <div data-cadre="" style={hs.tableCard} className={etroit ? 'haccp-histo' : 'grid-table-scroll'}>
+          {duJour.length === 0 && <div className="haccp-vide" style={hs.empty}>Aucun relevé pour cette date.</div>}
           {duJour.length > 0 && !etroit && (
             <div className="grid-table-row" style={{ ...hs.relHead, gridTemplateColumns: colonnes }}>
               {sel.active && <span className="no-print" />}
-              <span>Frigo ou appareil</span><span>Heure</span><span style={{ textAlign: 'right' }}>Valeur</span><span>Par</span><span>Résultat</span><span>Ce qui a été fait</span>
-              {canManage && <span className="no-print">Action</span>}
+              <span>Frigo ou appareil</span><span>Heure</span><span style={{ textAlign: 'right' }}>Valeur</span><span>Par</span><span>Résultat</span><span>Action corrective</span>
+              {canManage && <span className="no-print" />}
             </div>
           )}
           {duJour.map(r => {
@@ -110,7 +112,7 @@ export default function RegistreHaccp({
               </label>
             ));
             const supprimer = canManage && !attente && (
-              <button className="btn-suppr-discret no-print" style={{ ...hcfg.deleteBtn, ...(etroit ? { minHeight: 44, flexShrink: 0 } : {}) }} onClick={() => onSupprimer(r.id)}>Supprimer</button>
+              <button type="button" className="picto picto--danger no-print" aria-label="Supprimer" title="Supprimer" onClick={() => onSupprimer(r.id)}><Trash2 size={18} strokeWidth={1.75} aria-hidden="true" /></button>
             );
             if (etroit) {
               return (

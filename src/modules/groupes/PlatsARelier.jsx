@@ -1,5 +1,7 @@
 import { useMemo, useState } from 'react';
 import { notify } from '../../components/toast/index.js';
+import { ChoixFiltre, Compte, GroupeListe, Precisions, Rangee } from '../../components/ui/index.jsx';
+import SearchToggle from '../../components/ui/SearchToggle.jsx';
 import { makeSearchMatcher } from '../../utils/searchText.js';
 import { SAISONS, cleLibelle, cleLiaison, ligneReliee, metaSaison, propagerLiaison } from './choixMenu.js';
 import SelecteurFiche, { liaisonDeValeur, valeurLiaison } from './SelecteurFiche.jsx';
@@ -84,75 +86,55 @@ export default function PlatsARelier({ menus, plats, recettes, enregistrerPlusie
     }
   }
 
+  // Ce que la liste ne peut pas montrer : un plat sorti de la carte, ou
+  // plusieurs fiches sur la même ligne.
+  const liaisonHorsListe = (l) => (l.platId
+    ? !platById.has(l.platId) || platById.get(l.platId).actif === false
+    : (l.recetteIds || []).length > 1);
   const nomLiaison = (l) => {
     if (l.platId) return platById.get(l.platId) ? `Carte : ${platById.get(l.platId).nom}` : 'Plat supprimé de la carte';
     const r = (l.recetteIds || []).map((id) => recetteById.get(id)).filter(Boolean);
     return r.length ? `Fiche : ${r.map((x) => x.nom).join(', ')}` : '';
   };
-
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-      <div style={st.intro}>
-        {restants
-          ? `${restants} plat${restants > 1 ? 's' : ''} sur ${entrees.length} pas encore relié${restants > 1 ? 's' : ''} à une fiche : ils ne comptent pas dans les listes de courses et leurs allergènes ne sont pas vérifiés. Relier un plat ici le relie dans tous les menus qui le servent à la même saison.`
-          : `Les ${entrees.length} plats des menus sont reliés à une fiche.`}
-      </div>
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
-        <input
-          type="search" value={recherche} onChange={(e) => setRecherche(e.target.value)}
-          placeholder="Chercher un plat" aria-label="Chercher un plat"
-          style={{ ...st.champ, flex: '1 1 240px', minHeight: 44 }}
-        />
-        <label style={st.bascule}>
-          <input type="checkbox" checked={tous} onChange={(e) => setTous(e.target.checked)} style={st.case} />
-          <span>Voir aussi les plats déjà reliés</span>
-        </label>
-      </div>
-
-      {!visibles.length && <div style={st.vide}>Rien à afficher.</div>}
-
-      <div style={{ display: 'flex', flexDirection: 'column' }}>
-        {visibles.map((e) => (
-          <div key={e.cle} style={st.ligne}>
-            <div style={{ minWidth: 0, flex: '1 1 260px' }}>
-              <div style={st.libelle}>{e.libelle}</div>
-              {e.saisonAffichee && <div style={st.saison}>{metaSaison(e.saison).label}</div>}
-              <div style={st.detail}>
-                {[...e.sections].map(plurielSection).join(', ')}, {e.menus.size} menu{e.menus.size > 1 ? 's' : ''} : {[...e.menus].join(', ')}
-              </div>
-              {e.reliee && <div style={{ ...st.detail, color: 'var(--success-text)' }}>{nomLiaison(e.ligne)}</div>}
-            </div>
-            <SelecteurFiche
-              valeur={valeurLiaison(e.ligne)}
-              plats={plats}
-              recettes={recettes}
-              disabled={enCours != null}
-              onChange={(v) => relier(e, v)}
-              style={{ ...st.champ, flex: '1 1 240px', minHeight: 44 }}
+    <>
+      <GroupeListe
+        style={{ paddingTop: 0 }}
+        titre={<Compte titre={tous ? 'Plats des menus' : 'Plats à relier'} n={tous ? entrees.length : restants} />}
+        outils={(
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 16 }}>
+            <ChoixFiltre
+              libelle="Plats affichés" valeur={tous ? 'tous' : 'a_relier'} onChange={(v) => setTous(v === 'tous')} defaut="a_relier"
+              options={[{ id: 'a_relier', label: 'À relier' }, { id: 'tous', label: 'Tous les plats' }]}
             />
-            {enCours === e.cle && <span style={st.detail}>Enregistrement…</span>}
-          </div>
+            <SearchToggle value={recherche} onChange={setRecherche} placeholder="Chercher un plat" />
+          </span>
+        )}
+      >
+        {!visibles.length && <p>{recherche ? 'Aucun plat ne correspond.' : 'Tous les plats des menus sont reliés à une fiche.'}</p>}
+        {visibles.map((e) => (
+          <Rangee
+            key={e.cle} titre={e.libelle}
+            detail={(
+              <>
+                {e.saisonAffichee && <><span>{metaSaison(e.saison).label}</span>, </>}
+                <span>{[...e.sections].map(plurielSection).join(', ')}</span>, <span>{[...e.menus].join(', ')}</span>
+                {e.reliee && liaisonHorsListe(e.ligne) && <span style={{ display: 'block' }}>{nomLiaison(e.ligne)}</span>}
+              </>
+            )}
+            geste={(
+              <SelecteurFiche
+                className="grp-relier" valeur={valeurLiaison(e.ligne)} plats={plats} recettes={recettes}
+                libelleVide={enCours === e.cle ? 'Enregistrement…' : 'Relier à une fiche'}
+                disabled={enCours != null} onChange={(v) => relier(e, v)}
+              />
+            )}
+          />
         ))}
-      </div>
-    </div>
+      </GroupeListe>
+      <Precisions titre="Effets de la liaison">
+        <p>Un plat relié entre dans la liste de courses et ses allergènes sont vérifiés. La liaison vaut pour tous les menus.</p>
+      </Precisions>
+    </>
   );
 }
-
-const st = {
-  intro: { fontSize: 13, color: 'var(--text2)', lineHeight: 1.5 },
-  champ: {
-    width: '100%', padding: '9px 12px', boxSizing: 'border-box',
-    border: '1px solid var(--border)', borderRadius: 8,
-    background: 'var(--bg)', color: 'var(--text)', fontFamily: 'var(--font)', fontSize: 14,
-  },
-  bascule: { display: 'flex', alignItems: 'center', gap: 10, minHeight: 44, fontSize: 13, color: 'var(--text)', cursor: 'pointer' },
-  case: { width: 20, height: 20, flexShrink: 0, accentColor: 'var(--accent)' },
-  ligne: {
-    display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px 14px',
-    padding: '10px 0', borderBottom: '1px solid var(--border)',
-  },
-  libelle: { fontSize: 14, fontFamily: 'var(--font-serif)', color: 'var(--text)', lineHeight: 1.35, overflowWrap: 'anywhere' },
-  saison: { fontSize: 12, fontWeight: 600, color: 'var(--accent)', marginTop: 2 },
-  detail: { fontSize: 12, color: 'var(--text2)', marginTop: 2, lineHeight: 1.4 },
-  vide: { fontSize: 13, color: 'var(--text2)', fontStyle: 'italic' },
-};

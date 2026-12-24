@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  etatTicket, etatOccupee, etatLibre, compterEtats, reservationsDuService, aFaireMaintenant, commandeEnRetard,
+  etatTicket, etatOccupee, etatLibre, compterEtats, reservationsDuService, aFaireMaintenant, commandeEnRetard, rappelAvantReglement,
 } from './accueilCaisse.js';
 
 const T0 = Date.parse('2026-11-26T18:00:00Z');
@@ -103,4 +103,14 @@ test('aFaireMaintenant : prêts, retards à trancher, commandes en attente, suit
   const retards = [{ id: 'r1', peutNoShow: true }, { id: 'r2', peutNoShow: false }];
   assert.deepEqual(aFaireMaintenant({ tablees, retards }).map((a) => a.cle), ['p-2', 'p-5', 'r-r1', 'c-3', 's-7']);
   assert.deepEqual(aFaireMaintenant(), []);
+});
+
+test('rappel avant règlement : plats non partis et en préparation, boissons et plats prêts à part', () => {
+  const l = (plus) => ({ quantite: 1, statut: 'envoye', envoye_at: '2026-12-22T18:00:00Z', pret_at: null, plat_id: 'plat', ...plus });
+  const ticket = { lignes: [
+    l({ statut: 'en_attente', envoye_at: null, quantite: 2 }), l({}), l({ pret_at: '2026-12-22T18:10:00Z' }),
+    l({ statut: 'servi' }), l({ plat_id: 'biere' }), l({ plat_id: 'biere', statut: 'en_attente', envoye_at: null }),
+  ] };
+  assert.deepEqual(rappelAvantReglement(ticket, { boissons: new Set(['biere']) }), { nonPartis: 2, enCuisine: 1 });
+  assert.deepEqual(rappelAvantReglement({ lignes: [] }), { nonPartis: 0, enCuisine: 0 });
 });

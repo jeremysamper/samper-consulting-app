@@ -1,6 +1,6 @@
 // ─────────────────────────────────────────────────────────────────────────────
 // Geste du pointage depuis un compte (lot D de l'audit du planning,
-// 16.12.2026) : la carte « Votre service » du tableau de bord et le pointage
+// 16.12.2026) : la carte « Mon service du jour » du tableau de bord et le pointage
 // du module Planning lisent la même règle. La borne garde son système.
 // Pur, testé par gestePointage.test.mjs.
 //

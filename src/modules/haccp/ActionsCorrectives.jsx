@@ -1,4 +1,6 @@
 import React from 'react';
+import { encadreStyle, encadreTitreStyle } from '../../components/ui/index.jsx';
+import { st as fst } from '../../components/ui/Fenetres.jsx';
 import { ACTION_AUTRE } from './HACCP.constants.js';
 import { actionsProposees, plageEnClair, verdictReleve } from './haccpJour.js';
 
@@ -7,8 +9,8 @@ import { actionsProposees, plageEnClair, verdictReleve } from './haccpJour.js';
 //
 // Partagé par le relevé guidé (ReleveGuide.jsx) et le relevé d'une seule zone
 // (ZoneTile.jsx). Dès que le chiffre tapé sort de la plage, avant d'enregistrer :
-// le verdict (« Trop chaud »...), la consigne, et des puces d'actions à
-// toucher, au choix, plusieurs possibles. Rien n'est obligatoire : « ✓ » ou
+// le verdict (« Trop chaud »...), la consigne, et des actions à cocher, au
+// choix, plusieurs possibles. Rien n'est obligatoire : « ✓ » ou
 // « Enregistrer » enregistre avec ou sans. Les actions choisies partent dans le
 // commentaire du relevé, au même INSERT (commentaireActions, haccpJour.js).
 //
@@ -51,55 +53,34 @@ export default function ActionsCorrectives({ zone, valeur, choix, onChoix, rappe
     choisies: choisies.includes(a) ? choisies.filter(x => x !== a) : [...choisies, a],
   });
   return (
-    <div data-cadre="" data-haccp-hors-plage="" style={st.bloc}>
+    <div data-haccp-hors-plage="" className="hr-suite" style={st.bloc}>
       <div style={st.verdict}>
         {verdict.mot}
         {rappelPlage && <span style={st.rappel}>. <PlageTexte zone={zone} />.</span>}
       </div>
-      <div style={st.consigne}>Que faire : prévenez le chef, puis touchez ce que vous avez fait.</div>
-      <div style={st.puces}>
-        {actions.map(a => {
-          const on = choisies.includes(a);
-          return (
-            <button
-              key={a} type="button" data-cadre="" aria-pressed={on} disabled={desactive}
-              style={{ ...st.puce, ...(on ? st.puceOn : {}) }}
-              onClick={() => basculer(a)}
-            >{on ? '✓ ' : ''}{a}</button>
-          );
-        })}
+      <div style={st.consigne}>Prévenez le chef, puis cochez l&apos;action faite.</div>
+      <div className="cases">
+        {actions.map(a => (
+          <label key={a}>
+            <input type="checkbox" checked={choisies.includes(a)} disabled={desactive} onChange={() => basculer(a)} />
+            <span>{a}</span>
+          </label>
+        ))}
       </div>
       {choisies.includes(ACTION_AUTRE) && (
         <input
           type="text" value={choix?.autre || ''} disabled={desactive}
-          placeholder="Ce que j'ai fait"
+          placeholder="Autre action"
           onChange={e => onChoix({ ...choix, autre: e.target.value })}
-          style={st.champ}
+          style={fst.champ}
         />
       )}
     </div>
   );
 }
-
 const st = {
-  bloc: { marginTop: 10, padding: '12px 12px 10px', borderRadius: 'var(--r)', background: 'var(--danger-bg-soft)', color: 'var(--text)', display: 'flex', flexDirection: 'column', gap: 8, minWidth: 0 },
-  verdict: { fontSize: 'var(--t2)', fontWeight: 'var(--g3)', color: 'var(--danger-text)', lineHeight: 1.3 },
+  bloc: { ...encadreStyle('erreur'), display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0 },
+  verdict: { ...encadreTitreStyle('erreur'), fontSize: 'var(--t2)', lineHeight: 1.3 },
   rappel: { fontWeight: 'var(--g1)', color: 'var(--text)' },
   consigne: { fontSize: 'var(--t2)', color: 'var(--text)', lineHeight: 1.4 },
-  puces: { display: 'flex', flexWrap: 'wrap', gap: 8 },
-  // Puce à bascule : 44 px au doigt, texte long replié sur deux lignes plutôt
-  // qu'un débordement à 375 px.
-  puce: {
-    minHeight: 44, maxWidth: '100%', padding: '8px 14px', borderRadius: 'var(--r)',
-    borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--btn-bord)',
-    background: 'var(--btn-fond)', color: 'var(--btn-texte)', fontFamily: 'var(--font)', fontSize: 'var(--t2)', fontWeight: 'var(--g2)',
-    lineHeight: 1.25, textAlign: 'left', whiteSpace: 'normal', cursor: 'pointer',
-  },
-  puceOn: { borderColor: 'var(--danger-strong)', background: 'var(--danger-bg)', color: 'var(--danger-text)', fontWeight: 'var(--g3)' },
-  // 16 px : iOS ne zoome pas sur un champ à 16 px.
-  champ: {
-    width: '100%', boxSizing: 'border-box', minHeight: 44, padding: '10px 12px', borderRadius: 'var(--r-sm)',
-    borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--champ-bord)', background: 'var(--surface)', color: 'var(--text)',
-    fontFamily: 'var(--font)', fontSize: 'var(--t3)',
-  },
 };

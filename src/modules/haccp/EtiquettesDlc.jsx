@@ -1,5 +1,8 @@
 import React from 'react';
 import SegmentedTabs from '../../components/ui/SegmentedTabs.jsx';
+import ChampRecherche from '../../components/ui/ChampRecherche.jsx';
+import { BoutonActions, st as stFenetre } from '../../components/ui/Fenetres.jsx';
+import { Btn, Compte, GroupeListe } from '../../components/ui/index.jsx';
 import { confirmLegacy, notifyLegacy } from '../../legacy/legacyApi.js';
 import { pdfUtils } from '../../services/pdf.js';
 import { makeSearchMatcher, normalizeSearch } from '../../utils/searchText.js';
@@ -109,58 +112,12 @@ const datesInitiales = (jour) => Object.fromEntries(
 );
 
 const es = {
-  banniere: { display: 'flex', alignItems: 'flex-start', gap: 10, padding: '11px 0 11px 12px',  borderLeft: '2px solid var(--warning-bd)',  color: 'var(--warning-text)', fontSize: 'var(--t1)', lineHeight: 1.5 },
-  bloc: { background: 'var(--zone)', borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--rule-soft)', borderRadius: 'var(--r-lg)', padding: '14px 16px', display: 'flex', flexDirection: 'column', gap: 12 },
-  champsDates: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 12 },
-  ligne: { display: 'flex', alignItems: 'center', gap: 12, padding: '10px 14px', borderBottom: '1px solid var(--rule-soft)', flexWrap: 'wrap' },
-  ligneInfo: { flex: 1, minWidth: 140, maxWidth: '100%' },
-  nom: { fontSize: 'var(--t2)', fontWeight: 'var(--g2)', color: 'var(--text)', lineHeight: 1.3 },
-  meta: { fontSize: 'var(--t1)', color: 'var(--text2)', marginTop: 3 },
-  dlc: { fontSize: 'var(--t1)', fontWeight: 'var(--g3)', color: 'var(--lien)' },
-  // Cible tactile de la case à cocher : 44 px, la case dessinée n'en faisant
-  // que 20. Une case de 18 px se rate une fois sur trois sur un iPad tenu d'une
-  // main en service, et un tap raté ressemble exactement à un bug. Les marges
-  // négatives absorbent la cible dans la hauteur de ligne existante.
-  caseCible: { display: 'flex', alignItems: 'center', justifyContent: 'center', width: 44, height: 44, marginLeft: -8, marginTop: -4, marginBottom: -4, flexShrink: 0, touchAction: 'manipulation' },
-  case: { width: 20, height: 20, flexShrink: 0, margin: 0, cursor: 'inherit', accentColor: 'var(--accent)' },
-  stepper: { display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 },
-  // flexShrink 0 : le min-height global de 44px sur les <button> écrase le flex
-  // et fait se superposer les boutons d'une rangée sur mobile.
-  stepBtn: { width: 34, height: 34, flexShrink: 0, background: 'var(--btn-fond)', borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--btn-bord)', borderRadius: '50%', fontSize: 'var(--t3)', fontWeight: 'var(--g2)', color: 'var(--btn-texte)', cursor: 'pointer', fontFamily: 'var(--font)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 0 },
-  qteInput: { width: 52, padding: '7px 6px', borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--champ-bord)', borderRadius: 'var(--r)', fontSize: 'var(--t2)', fontWeight: 'var(--g3)', textAlign: 'center', color: 'var(--text)', background: 'var(--surface)', fontFamily: 'var(--font)', outline: 'none' },
-  // Barre de résumé collante en bas de l'onglet : une carte flottante (rayon
-  // des cartes, ombre de ce qui flotte), toujours dans le flux.
-  resume: { position: 'sticky', bottom: 8, zIndex: 3, display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', padding: '12px 16px', background: 'var(--surface)', borderRadius: 'var(--r-lg)', boxShadow: 'var(--sh-lg)' },
-  resumeTotal: { fontSize: 'var(--t2)', color: 'var(--text2)', flex: 1, minWidth: 160 },
-  // Compteur porté par l'onglet de mode : c'est ce qui rend visible, sans
-  // quitter l'écran courant, qu'un autre mode contient déjà des étiquettes.
-  tabBadge: { display: 'inline-block', minWidth: 16, padding: '1px 6px', marginLeft: 5, borderRadius: 'var(--r-full)', background: 'var(--accent)', color: 'var(--on-accent)', fontSize: 'var(--t1)', fontWeight: 'var(--g3)', verticalAlign: 'middle' },
-  // Récapitulatif du lot multi-mode : affiché uniquement quand le lot porte
-  // plusieurs modes, seul cas où l'onglet courant ne dit pas tout.
-  recap: { background: 'var(--surface)', border: '1px solid var(--btn-bord)', borderRadius: 'var(--r)', overflow: 'hidden' },
-  recapTitre: { padding: '10px 14px 6px', fontSize: 'var(--t1)', fontWeight: 'var(--g3)', color: 'var(--text3)' },
-  recapLigne: { display: 'flex', alignItems: 'center', gap: 10, padding: '8px 14px', borderTop: '1px solid var(--rule-soft)', flexWrap: 'wrap' },
-  recapInfo: { flex: 1, minWidth: 160, fontSize: 'var(--t1)', color: 'var(--text2)' },
-  rechercheWrap: { display: 'flex', alignItems: 'center', gap: 8 },
-  // Bloc épinglé des cases Divers : jamais filtré par la recherche, il reste
-  // visible quel que soit le filtre saisi.
-  diversTitre: { padding: '10px 14px 5px', fontSize: 'var(--t1)', fontWeight: 'var(--g3)', color: 'var(--text3)' },
-  // 16 px : en dessous, Safari iOS zoome la page au focus du champ.
-  // Contour accent permanent (comme « + Ajouter une étiquette ») et loupe à
-  // gauche : le champ se repère d'un coup d'œil, plus seulement au focus.
-  rechercheChamp: { position: 'relative', flex: 1, minWidth: 0, display: 'flex' },
-  rechercheLoupe: { position: 'absolute', left: 13, top: '50%', transform: 'translateY(-50%)', color: 'var(--lien)', pointerEvents: 'none', display: 'flex' },
-  rechercheInput: { flex: 1, minWidth: 0, padding: '11px 14px 11px 40px', borderWidth: 1.5, borderStyle: 'solid', borderColor: 'var(--champ-bord)', borderRadius: 'var(--r)', fontSize: 'var(--t3)', boxShadow: 'var(--sh-xs)', color: 'var(--text)', background: 'var(--surface)', fontFamily: 'var(--font)', outline: 'none' },
-  // En-tête du bloc « Étiquettes maison » : titre + bouton d'ajout, toujours
-  // présent même quand la liste est vide (c'est par là qu'on crée la première).
-  blocTitre: { display: 'flex', alignItems: 'center', gap: 10, padding: '10px 14px 5px', flexWrap: 'wrap' },
-  blocLabel: { flex: 1, minWidth: 0, fontSize: 'var(--t1)', fontWeight: 'var(--g3)', color: 'var(--text3)' },
-  // flexShrink 0 comme les steppers : le min-height global de 44px sur les
-  // <button> écrase le flex et fait se superposer les boutons sur mobile.
-  ajoutBtn: { flexShrink: 0, padding: '6px 12px', background: 'var(--btn-fond)', borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--btn-bord)', color: 'var(--btn-texte)', borderRadius: 'var(--r-full)', fontSize: 'var(--t1)', fontWeight: 'var(--g2)', cursor: 'pointer', fontFamily: 'var(--font)' },
-  actionBtn: { flexShrink: 0, padding: '5px 10px', background: 'var(--btn-fond)', borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--btn-bord)', borderRadius: 'var(--r-full)', fontSize: 'var(--t1)', fontWeight: 'var(--g2)', color: 'var(--btn-texte)', cursor: 'pointer', fontFamily: 'var(--font)' },
-  actionBtnDanger: { flexShrink: 0, padding: '5px 10px', background: 'var(--danger-bg-soft)', border: '1px solid transparent', borderRadius: 'var(--r-full)', fontSize: 'var(--t1)', fontWeight: 'var(--g2)', color: 'var(--danger-strong)', cursor: 'pointer', fontFamily: 'var(--font)' },
-  vide: { padding: '4px 14px 12px', fontSize: 'var(--t1)', color: 'var(--text2)', lineHeight: 1.5 },
+  dlc: { fontWeight: 'var(--g3)', color: 'var(--text)' },
+  pas: { width: 44, height: 44, flexShrink: 0, padding: 0, borderWidth: 0, background: 'transparent', color: 'var(--text)', fontSize: 'var(--t5)', lineHeight: 1, cursor: 'pointer', touchAction: 'manipulation' },
+  quantite: { width: 56, minHeight: 44, boxSizing: 'border-box', padding: '4px 6px', borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--champ-bord)', borderRadius: 'var(--r)', fontSize: 'var(--t3)', textAlign: 'center', color: 'var(--text)', background: 'var(--surface)', fontFamily: 'var(--font)', outline: 'none' },
+  // Le nombre d'étiquettes déjà choisies dans un mode, à côté de son nom : un
+  // autre mode en contient, cela se lit sans quitter l'écran.
+  compte: { marginLeft: 7, fontWeight: 'var(--g1)', color: 'var(--text2)' },
 };
 
 // Traduction des seules erreurs Postgres qui veulent dire quelque chose au
@@ -573,42 +530,41 @@ const EtiquettesDlc = ({ etabId, legacySB, user }) => {
     const dlc = eligible ? calculerDlc(r, modeId, dates) : null;
     const duree = dureeVieMode(r, modeId);
     return (
-      <div key={r.id} style={{ ...es.ligne, opacity: eligible ? 1 : 0.55, background: selected ? 'var(--selection)' : 'transparent' }}>
-        {/* Le <label> porte la cible tactile : taper à côté de la case coche
-            quand même. Un input de 20 px seul se rate en service. */}
-        <label style={{ ...es.caseCible, cursor: eligible ? 'pointer' : 'not-allowed' }}>
+      <div key={r.id} className="rangee" style={{ flexWrap: 'wrap', opacity: eligible ? 1 : 0.65 }}>
+        {/* Toute la ligne coche : une case de 20 px seule se rate en service. */}
+        <label className="haccp-lot-choix" style={eligible ? undefined : { cursor: 'not-allowed' }}>
           <input
             type="checkbox"
             checked={selected}
             disabled={!eligible}
             onChange={() => toggleSelection(r)}
-            style={es.case}
             aria-label={`Sélectionner ${r.nom}`}
           />
+          <span className="rangee-corps">
+            <span className="rangee-titre">{r.nom}</span>
+            <span className="rangee-detail">
+              {r.categorie || 'Sans catégorie'}
+              {eligible
+                ? <>, {`${duree} ${duree > 1 ? 'jours' : 'jour'}`}, <span style={es.dlc}>DLC {formatDateFr(dlc)}</span></>
+                : <>, <strong>{motifNonEligible(r)}</strong></>}
+            </span>
+          </span>
         </label>
-        <div style={es.ligneInfo}>
-          <div style={es.nom}>{r.nom}</div>
-          <div style={es.meta}>
-            {r.categorie || 'Sans catégorie'}
-            {eligible
-              ? <>, {duree} jour{duree > 1 ? 's' : ''}, <span style={es.dlc}>DLC {formatDateFr(dlc)}</span></>
-              : <>, <strong>{motifNonEligible(r)}</strong></>}
-          </div>
-        </div>
         {selected && (
-          <div style={es.stepper}>
-            <button type="button" style={es.stepBtn} onClick={() => setQuantite(r.id, quantites[r.id] - 1)} aria-label="Retirer une étiquette">−</button>
+          <span className="haccp-pas">
+            <button type="button" style={es.pas} onClick={() => setQuantite(r.id, quantites[r.id] - 1)} aria-label="Retirer une étiquette">−</button>
             <input
               type="number"
+              inputMode="numeric"
               min={QUANTITE_MIN}
               max={QUANTITE_MAX}
-              style={es.qteInput}
+              style={es.quantite}
               value={quantites[r.id]}
               onChange={e => setQuantite(r.id, e.target.value)}
               aria-label={`Nombre d'étiquettes pour ${r.nom}`}
             />
-            <button type="button" style={es.stepBtn} onClick={() => setQuantite(r.id, quantites[r.id] + 1)} aria-label="Ajouter une étiquette">+</button>
-          </div>
+            <button type="button" style={es.pas} onClick={() => setQuantite(r.id, quantites[r.id] + 1)} aria-label="Ajouter une étiquette">+</button>
+          </span>
         )}
         {actions}
       </div>
@@ -616,97 +572,67 @@ const EtiquettesDlc = ({ etabId, legacySB, user }) => {
   };
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+    <div className="pile">
 
-      {/* ── Mode du lot ──
+      {/* ── Mode du lot, et la recherche ──
           Le compteur sur l'onglet est ce qui rend un lot multi-mode lisible :
           sans lui, les étiquettes composées dans un autre mode seraient
-          invisibles depuis l'écran courant. */}
-      <SegmentedTabs
-        tabs={ETIQUETTE_MODES.map((m) => {
-          const compte = compteurs.parMode.find(c => c.mode.id === m.id);
-          return {
-            id: m.id,
-            label: compte
-              ? <>{m.label}<span style={es.tabBadge}>{compte.nbEtiquettes}</span></>
-              : m.label,
-          };
-        })}
-        active={modeId}
-        onChange={setModeId}
-      />
-
-      {/* ── Recherche ──
-          En tête de l'écran, juste sous les modes : elle vivait au milieu de
-          la liste, sous les cases Divers et les étiquettes maison, et il
-          fallait faire défiler pour l'atteindre. Elle filtre les étiquettes
+          invisibles depuis l'écran courant. La recherche filtre les étiquettes
           maison et les recettes, jamais les cases Divers. */}
-      <div style={es.rechercheWrap}>
-        <div style={es.rechercheChamp}>
-          <span style={es.rechercheLoupe} aria-hidden="true">
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-              <circle cx="11" cy="11" r="7" />
-              <path d="m20 20-3.5-3.5" />
-            </svg>
-          </span>
-          <input
-            type="search"
-            enterKeyHint="search"
-            style={es.rechercheInput}
-            value={search}
-            onChange={e => setSearch(e.target.value)}
-            placeholder="Rechercher une préparation…"
-            aria-label="Rechercher une préparation"
-          />
-        </div>
-        {search !== '' && (
-          <button type="button" style={{ ...hs.exportBtn, flexShrink: 0 }} onClick={() => setSearch('')}>Effacer</button>
-        )}
+      <div className="pile-tete">
+        <SegmentedTabs
+          tabs={ETIQUETTE_MODES.map((m) => {
+            const compte = compteurs.parMode.find(c => c.mode.id === m.id);
+            return {
+              id: m.id,
+              label: compte
+                ? <>{m.label}<span style={es.compte} data-no-translate="">{compte.nbEtiquettes}</span></>
+                : m.label,
+            };
+          })}
+          active={modeId}
+          onChange={setModeId}
+        />
+        <ChampRecherche value={search} onChange={setSearch} placeholder="Rechercher une préparation…" libelle="Rechercher une préparation" />
       </div>
 
       {/* ── Lecture en échec ──
           Ni la liste ni la sélection ne sont perdues : on l'annonce et un essai
           est déjà reprogrammé. Les cases Divers restent imprimables. */}
       {status === 'error' && (
-        <div style={es.banniere}>
-          <span style={{ flex: 1, minWidth: 0 }}>
+        <div className="bandeau-alerte" role="status">
+          <span>
             <strong>Liste des préparations indisponible</strong>
             <span style={{ display: 'block', marginTop: 3 }}>
-              La dernière lecture a échoué (réseau ou session expirée). La liste affichée et votre sélection sont conservées, un nouvel essai est en cours. Les cases Divers restent imprimables.
+              Nouvel essai en cours. Votre sélection est gardée et les cases Divers restent imprimables.
             </span>
           </span>
-          <button type="button" style={{ ...hs.exportBtn, flexShrink: 0 }} onClick={reessayer}>Réessayer</button>
+          <Btn onClick={reessayer}>Réessayer</Btn>
         </div>
       )}
 
       {/* ── Dates du lot (globales au mode, jamais par ligne) ── */}
-      <div data-cadre="" style={es.bloc}>
-        <div style={es.champsDates}>
-          {modeCourant.dates.map(champ => (
-            <div key={champ.id} style={hs.field}>
-              <label style={hs.fLabel}>{champ.label}</label>
-              <input
-                type="date"
-                style={hs.fInput}
-                value={dates[champ.id] || ''}
-                onChange={e => setDatesParMode(prev => ({
-                  ...prev,
-                  [modeId]: { ...(prev[modeId] || {}), [champ.id]: e.target.value },
-                }))}
-              />
-            </div>
-          ))}
-        </div>
-        <div style={{ fontSize: 'var(--t1)', color: 'var(--text2)', lineHeight: 1.5 }}>
+      <section className="bandeau haccp-lot-dates">
+        {modeCourant.dates.map(champ => (
+          <div key={champ.id} style={hs.field}>
+            <label style={hs.fLabel}>{champ.label}</label>
+            <input
+              type="date"
+              style={hs.fInput}
+              value={dates[champ.id] || ''}
+              onChange={e => setDatesParMode(prev => ({
+                ...prev,
+                [modeId]: { ...(prev[modeId] || {}), [champ.id]: e.target.value },
+              }))}
+            />
+          </div>
+        ))}
+        <p className="haccp-lot-note">
           {lotMultiMode && (
-            <div style={{ marginBottom: 4 }}>
-              Ces dates ne valent que pour le mode <strong>{modeCourant.label}</strong> : chaque mode du lot porte les siennes.
-            </div>
+            <>Ces dates ne valent que pour le mode <strong>{modeCourant.label}</strong> : chaque mode du lot porte les siennes. </>
           )}
           {modeId === 'surgelation' && (
-            <div style={{ marginBottom: 4 }}>
-              La DLC part de la date de surgélation : une préparation refroidie la veille de son passage au congélateur a bien deux dates.
-            </div>
+            <>La DLC part de la date de surgélation, pas de la date de fabrication. </>
           )}
           {/* Le seul renseignement qui serve au poste : quel rouleau charger.
               Le format de papier iOS et le parcours d'impression relèvent de la
@@ -716,114 +642,107 @@ const EtiquettesDlc = ({ etabId, legacySB, user }) => {
             <>, impression <strong style={{ color: 'var(--success-text)' }}>directe</strong> sur
               {' '}<strong style={{ color: 'var(--text)' }}>{agent.imprimante || agent.nom}</strong></>
           )}
-        </div>
-      </div>
+        </p>
+      </section>
 
-      {/* ── Liste des préparations ── */}
-      <div style={hs.tableCard}>
-        {/* Cases Divers : jamais filtrées, donc toujours à l'écran, recherche
-            saisie ou non. Un bac sans fiche s'étiquette sans détour. */}
-        <div style={es.diversTitre}>Divers</div>
-        {divers.map(d => renderLigne(d))}
+      {/* Cases Divers : jamais filtrées, donc toujours à l'écran, recherche
+          saisie ou non. Un bac sans fiche s'étiquette sans détour. */}
+      <GroupeListe titre="Divers">{divers.map(d => renderLigne(d))}</GroupeListe>
 
-        {/* Étiquettes maison : le référentiel de l'établissement. Le bouton
-            d'ajout reste affiché liste vide et recherche en cours : c'est par
-            là qu'on crée la première, et en service on ne cherche pas un
-            bouton. */}
-        <div style={es.blocTitre}>
-          <span style={es.blocLabel}>Étiquettes maison</span>
-          <button type="button" style={es.ajoutBtn} onClick={() => setFormPerso({})}>
-            Ajouter une étiquette
-          </button>
-        </div>
+      {/* Étiquettes maison : le référentiel de l'établissement. Le bouton
+          d'ajout reste affiché liste vide et recherche en cours : c'est par là
+          qu'on crée la première, et en service on ne cherche pas un bouton. */}
+      <GroupeListe
+        titre={<Compte titre="Étiquettes maison" n={perso.length} />}
+        outils={<Btn onClick={() => setFormPerso({})}>Ajouter une étiquette</Btn>}
+      >
         {persoVisibles.map(p => renderLigne(p, canGererEtiquettes ? (
-          <div style={es.stepper}>
-            <button type="button" style={es.actionBtn} onClick={() => setFormPerso(p)}>Modifier</button>
-            <button type="button" style={es.actionBtnDanger} onClick={() => supprimerPerso(p)}>Supprimer</button>
-          </div>
+          <BoutonActions
+            id={`etiquette-${p.id}`} label="Gérer" style={stFenetre.secondaire}
+            titre="Gérer" sousTitre={<span data-no-translate="">{p.nom}</span>}
+            sections={[{ items: [
+              { titre: 'Modifier', onClick: () => setFormPerso(p) },
+              { titre: 'Supprimer', danger: true, onClick: () => supprimerPerso(p) },
+            ] }]}
+          />
         ) : null))}
         {persoVisibles.length === 0 && (
-          <div style={es.vide}>
+          <p>
             {status !== 'ready'
               ? 'Liste indisponible pour le moment.'
               : perso.length === 0
-                ? 'Aucune étiquette maison. Ajoutez-en une pour les préparations courantes qui n\'ont pas de fiche recette.'
+                ? 'Aucune étiquette maison. Ajoutez-en une pour les préparations sans fiche recette.'
                 : 'Aucune étiquette maison ne correspond à la recherche.'}
-          </div>
+          </p>
         )}
+      </GroupeListe>
 
-        {/* « Aucune recette » n'est affirmé que si la lecture a VRAIMENT abouti
-            sur zéro fiche : une lecture en échec annoncerait sinon un
-            établissement vide, ce qu'il n'est pas. */}
+      {/* « Aucune recette » n'est affirmé que si la lecture a VRAIMENT abouti
+          sur zéro fiche : une lecture en échec annoncerait sinon un
+          établissement vide, ce qu'il n'est pas. */}
+      <GroupeListe titre={<Compte titre="Fiches recettes" n={visibles.length} />}>
         {visibles.length === 0 && (
-          <div style={hs.empty}>
+          <p>
             {status !== 'ready'
               ? 'Liste indisponible pour le moment, nouvel essai en cours.'
               : recettes.length === 0
                 ? 'Aucune recette dans cet établissement.'
                 : 'Aucune préparation ne correspond à la recherche.'}
-          </div>
+          </p>
         )}
-
         {visibles.map(r => renderLigne(r))}
-      </div>
+      </GroupeListe>
 
       {/* ── Récapitulatif d'un lot multi-mode ──
           Affiché seulement quand le lot porte plusieurs modes : c'est le seul
           cas où l'onglet courant ne montre pas tout ce qui va sortir. */}
       {lotMultiMode && (
-        <div style={es.recap}>
-          <div style={es.recapTitre}>Lot en préparation</div>
+        <GroupeListe titre="Lot en préparation">
           {compteurs.parMode.map(({ mode: m, nbLignes, nbEtiquettes }) => (
-            <div key={m.id} style={es.recapLigne}>
-              <span style={es.recapInfo}>
-                <strong style={{ color: 'var(--text)' }}>{m.label}</strong>
-                {', '}{nbLignes} préparation{nbLignes > 1 ? 's' : ''}
-                {', '}<strong style={{ color: 'var(--text)' }}>{nbEtiquettes}</strong> étiquette{nbEtiquettes > 1 ? 's' : ''}
-                {', '}DLC dès le {formatDateFr(datesParMode[m.id]?.[m.dlcDepuis])}
+            <div key={m.id} className="rangee">
+              <span className="rangee-corps">
+                <span className="rangee-titre">{m.label}</span>
+                <span className="rangee-detail">
+                  <span>{`${nbLignes} ${nbLignes > 1 ? 'préparations' : 'préparation'}`}</span>
+                  {', '}<strong style={{ color: 'var(--text)' }}>{nbEtiquettes}</strong> <span>{nbEtiquettes > 1 ? 'étiquettes' : 'étiquette'}</span>
+                  {', '}<span>DLC dès le</span> {formatDateFr(datesParMode[m.id]?.[m.dlcDepuis])}
+                </span>
               </span>
-              {m.id !== modeId && (
-                <button type="button" style={es.actionBtn} onClick={() => setModeId(m.id)}>Ouvrir</button>
-              )}
-              <button type="button" style={es.actionBtn} onClick={() => viderMode(m.id)}>Vider</button>
+              <span className="rangee-gestes">
+                {m.id !== modeId && <Btn onClick={() => setModeId(m.id)}>Ouvrir</Btn>}
+                <Btn onClick={() => viderMode(m.id)}>Vider</Btn>
+              </span>
             </div>
           ))}
-        </div>
+        </GroupeListe>
       )}
 
-      <DernierLot lot={dernierLot} />
+      <div style={{ marginTop: 18 }}><DernierLot lot={dernierLot} /></div>
 
       {/* ── Résumé du lot + génération ──
           Les totaux sont ceux du LOT ENTIER, tous modes confondus : c'est ce
           que le bouton va imprimer. Le détail du mode courant reste rappelé
           quand le lot en porte plusieurs. */}
-      <div data-cadre="" style={es.resume}>
-        <span style={es.resumeTotal}>
-          <strong style={{ color: 'var(--text)' }}>{compteurs.nbLignes}</strong> préparation{compteurs.nbLignes > 1 ? 's' : ''}
+      <div className="barre-bas">
+        <span>
+          <strong style={{ color: 'var(--text)' }}>{compteurs.nbLignes}</strong> <span>{compteurs.nbLignes > 1 ? 'préparations' : 'préparation'}</span>
           {', '}
-          <strong style={{ color: 'var(--text)' }}>{compteurs.nbEtiquettes}</strong> étiquette{compteurs.nbEtiquettes > 1 ? 's' : ''}
+          <strong style={{ color: 'var(--text)' }}>{compteurs.nbEtiquettes}</strong> <span>{compteurs.nbEtiquettes > 1 ? 'étiquettes' : 'étiquette'}</span>
           {lotMultiMode && (
-            <span style={{ color: 'var(--text3)' }}>
-              {', '}dont {nbEtiquettesMode} en {modeCourant.label.toLowerCase()}
+            <span style={{ color: 'var(--text2)' }}>
+              {', '}<span>{modeCourant.label}</span>{' : '}{nbEtiquettesMode}
             </span>
           )}
           {progress && <span style={{ marginLeft: 8, color: 'var(--lien)' }}>(génération {progress.done}/{progress.total})</span>}
         </span>
         {compteurs.nbLignes > 0 && (
-          <button type="button" style={hs.cancelBtn} disabled={busy} onClick={viderLot}>
-            {lotMultiMode ? 'Vider le lot' : 'Tout désélectionner'}
-          </button>
+          <Btn disabled={busy} onClick={viderLot}>{lotMultiMode ? 'Vider le lot' : 'Tout désélectionner'}</Btn>
         )}
-        <button
-          type="button"
-          style={{ ...hs.addBtn, opacity: compteurs.nbEtiquettes === 0 || busy ? 0.5 : 1 }}
-          disabled={compteurs.nbEtiquettes === 0 || busy}
-          onClick={genererEtiquettes}
-        >
+        <Btn variant="primary" disabled={compteurs.nbEtiquettes === 0 || busy} onClick={genererEtiquettes}>
           {busy
             ? (agent ? 'Envoi…' : 'Génération…')
             : (agent ? 'Envoyer à l\'imprimante' : 'Générer les étiquettes')}
-        </button>
+        </Btn>
       </div>
 
       {/* ── Création / modification d'une étiquette maison ── */}

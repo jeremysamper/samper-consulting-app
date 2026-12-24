@@ -1,7 +1,8 @@
 import React from 'react';
 import { Fenetre, st as fst } from '../components/ui/Fenetres.jsx';
-import SegmentedTabs from '../components/ui/SegmentedTabs.jsx';
+import { Btn, Precisions } from '../components/ui/index.jsx';
 import { notify } from '../components/toast/index.js';
+import { ChoixPilules } from '../modules/compte/sections/reglagesUi.jsx';
 import {
   LARGEUR_PNG, MARGE_MAX, MARGE_MIN, SOMBRE_PAR_DEFAUT, TAILLES_CONSEILLEES, TEXTE_INTITULE, VARIANTES,
   adressePermanente, couleursQr, imageQr, intituleParDefaut, matriceQr, mesuresPng, nomFichierQr, pdfQr, pngQr, svgQr,
@@ -51,10 +52,6 @@ const sa = {
   image: { width: 'min(220px, 70vw)', height: 'auto', display: 'block' },
   ligne: { display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', minHeight: 44 },
   couleur: { width: 44, height: 44, padding: 2, borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--champ-bord)', borderRadius: 'var(--r-sm)', background: 'var(--surface)', cursor: 'pointer' },
-  avis: (refus) => ({ fontSize: 'var(--t1)', lineHeight: 1.5, padding: '10px 12px', borderRadius: 'var(--r)', background: refus ? 'var(--danger-bg-soft)' : 'var(--warning-bg-soft)', color: refus ? 'var(--danger-text)' : 'var(--warning-text)' }),
-  formats: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: 8 },
-  tailles: { margin: 0, paddingLeft: 18, fontSize: 'var(--t1)', color: 'var(--text2)', lineHeight: 1.6 },
-  nomFichier: { fontSize: 'var(--t1)', color: 'var(--text3)', overflowWrap: 'anywhere' },
   curseur: { width: '100%', minWidth: 0, accentColor: 'var(--accent)', height: 44, margin: 0 },
   case: { width: 20, height: 20, accentColor: 'var(--accent)', margin: 0 },
 };
@@ -69,7 +66,8 @@ export default function AtelierQr({ espace, lien, onClose }) {
   const [marge, setMarge] = React.useState(MARGE_MIN);
   const [avecIntitule, setAvecIntitule] = React.useState(false);
   const [intitule, setIntitule] = React.useState(intituleParDefaut(lien.code));
-  const [enCours, setEnCours] = React.useState('');
+  const [format, setFormat] = React.useState('pdf');
+  const [enCours, setEnCours] = React.useState(false);
 
   const couleurs = couleursQr({
     variante,
@@ -82,18 +80,26 @@ export default function AtelierQr({ espace, lien, onClose }) {
   const svg = React.useMemo(() => (refuse ? '' : svgQr(matrice, { ...options, police: POLICE })), [matrice, refuse, options.marge, options.encre, options.fond, options.intitule]); // eslint-disable-line react-hooks/exhaustive-deps
   const nom = (extension, transparent = false) => nomFichierQr({ espace, code: lien.code, variante, transparent, extension });
 
-  async function exporter(format) {
+  const formats = [
+    { id: 'pdf', label: 'PDF', detail: 'Vectoriel, à imprimer tel quel.', extension: 'pdf' },
+    { id: 'svg', label: 'SVG', detail: "Vectoriel, pour l'imprimeur.", extension: 'svg' },
+    { id: 'png', label: 'PNG', detail: '3 000 pixels de large, pour un document ou un écran.', extension: 'png' },
+    variante !== 'inverse' ? { id: 'png-transparent', label: 'PNG transparent', detail: 'Sans fond, à poser sur un visuel.', extension: 'png' } : null,
+  ].filter(Boolean);
+  const choix = formats.find((x) => x.id === format) || formats[0];
+
+  async function exporter() {
     if (refuse || enCours) return;
-    setEnCours(format);
+    setEnCours(true);
     try {
-      if (format === 'svg') {
+      if (choix.id === 'svg') {
         telecharger(svg, 'image/svg+xml', nom('svg'));
-      } else if (format === 'pdf') {
+      } else if (choix.id === 'pdf') {
         const { jsPDF } = await import('jspdf');
         const doc = pdfQr(jsPDF, matrice, options);
         telecharger(doc.output('arraybuffer'), 'application/pdf', nom('pdf'));
       } else {
-        const transparent = format === 'png-transparent';
+        const transparent = choix.id === 'png-transparent';
         const me = mesuresPng(matrice, { marge, intitule: texte, largeur: LARGEUR_PNG });
         const masque = texte ? await masqueIntitule(texte, me.largeur, me.bande) : null;
         const image = imageQr(matrice, { ...options, fond: transparent ? null : options.fond, masqueIntitule: masque });
@@ -103,30 +109,34 @@ export default function AtelierQr({ espace, lien, onClose }) {
       console.error('[qr] export', e);
       notify("Le fichier n'a pas pu être préparé. Réessayez.", 'error');
     } finally {
-      setEnCours('');
+      setEnCours(false);
     }
   }
 
-  const formats = [
-    { id: 'svg', titre: 'SVG', detail: 'Pour l’imprimeur, vectoriel' },
-    { id: 'pdf', titre: 'PDF', detail: 'Vectoriel, à imprimer tel quel' },
-    { id: 'png', titre: 'PNG', detail: '3 000 px de large' },
-    variante !== 'inverse' ? { id: 'png-transparent', titre: 'PNG transparent', detail: 'Sans fond, à poser sur un visuel' } : null,
-  ].filter(Boolean);
-
   return (
-    <Fenetre id="atelier-qr" titre="Télécharger le QR" sousTitre={lien.nom} onClose={onClose} largeur={560}
-      pied={<button type="button" style={fst.secondaire} onClick={onClose}>Fermer</button>}>
+    <Fenetre
+      id="atelier-qr" titre="Télécharger le QR" sousTitre={lien.nom} onClose={onClose} largeur={520}
+      pied={(
+        <>
+          <Btn onClick={onClose}>Fermer</Btn>
+          <Btn variant="primary" disabled={refuse || enCours} onClick={exporter}>{enCours ? 'Préparation…' : 'Télécharger'}</Btn>
+        </>
+      )}
+    >
       <div style={sa.apercu} data-atelier-apercu="">
         {svg
           ? <img src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`} alt={`QR code de ${adresse}`} style={sa.image} />
           : <span style={{ fontSize: 'var(--t2)', color: 'var(--text2)' }}>Aucun aperçu : couleurs refusées.</span>}
       </div>
-      <div style={fst.remarque}>Le QR mène à <span data-no-translate="">{adresse}</span>. Il ne change jamais, même quand la destination change.</div>
+      <div style={fst.section}>
+        <div style={fst.label}>Format</div>
+        <ChoixPilules label="Format" valeur={choix.id} options={formats} onChange={setFormat} />
+        <div style={fst.remarque}>{choix.detail} <span data-no-translate="">{nom(choix.extension, choix.id === 'png-transparent')}</span></div>
+      </div>
 
       <div style={fst.section}>
-        <div style={fst.label}>Variante</div>
-        <SegmentedTabs tabs={VARIANTES.map((v) => ({ id: v.id, label: v.libelle }))} active={variante} onChange={setVariante} retourLigne />
+        <div style={fst.label}>Couleurs</div>
+        <ChoixPilules label="Couleurs" valeur={variante} options={VARIANTES.map((v) => ({ id: v.id, label: v.libelle }))} onChange={setVariante} />
       </div>
 
       {variante === 'inverse' && (
@@ -138,8 +148,8 @@ export default function AtelierQr({ espace, lien, onClose }) {
       {variante === 'couleur' && (
         <div style={sa.ligne}>
           <label style={sa.ligne}>
-            <input type="color" value={encre} onChange={(e) => setEncre(e.target.value.toUpperCase())} style={sa.couleur} aria-label="Couleur des modules" />
-            <span style={fst.label}>Modules</span>
+            <input type="color" value={encre} onChange={(e) => setEncre(e.target.value.toUpperCase())} style={sa.couleur} aria-label="Couleur du code" />
+            <span style={fst.label}>Code</span>
           </label>
           <label style={sa.ligne}>
             <input type="color" value={fondClair} onChange={(e) => setFondClair(e.target.value.toUpperCase())} style={sa.couleur} aria-label="Couleur du fond" />
@@ -147,10 +157,10 @@ export default function AtelierQr({ espace, lien, onClose }) {
           </label>
         </div>
       )}
-      {couleurs.message && <div style={sa.avis(refuse)} role={refuse ? 'alert' : undefined}>{couleurs.message}</div>}
+      {couleurs.message && <p className="phrase" data-ton={refuse ? 'danger' : 'warning'} role={refuse ? 'alert' : undefined}>{couleurs.message}</p>}
 
       <div style={fst.section}>
-        <label style={fst.label} htmlFor="atelier-marge">Zone de silence : <span data-no-translate="">{marge}</span> modules</label>
+        <label style={fst.label} htmlFor="atelier-marge">Marge autour du code : <span data-no-translate="">{marge}</span> carrés</label>
         <input id="atelier-marge" type="range" min={MARGE_MIN} max={MARGE_MAX} step={1} value={marge} onChange={(e) => setMarge(Number(e.target.value))} style={sa.curseur} />
       </div>
 
@@ -164,27 +174,11 @@ export default function AtelierQr({ espace, lien, onClose }) {
         )}
       </div>
 
-      <div style={fst.section}>
-        <div style={fst.label}>Tailles conseillées</div>
-        <ul style={sa.tailles}>
-          {TAILLES_CONSEILLEES.map((t) => <li key={t.taille}><span data-no-translate="">{t.taille}</span> {t.usage}</li>)}
-        </ul>
-        <div style={fst.remarque}>Faites une épreuve imprimée et lisez-la avec trois téléphones avant le tirage.</div>
-      </div>
-
-      <div style={fst.section}>
-        <div style={fst.label}>Format</div>
-        <div style={sa.formats}>
-          {formats.map((f) => (
-            <button key={f.id} type="button" disabled={refuse || Boolean(enCours)} onClick={() => exporter(f.id)}
-              style={{ ...fst.secondaire, borderRadius: 'var(--r)', display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 2, textAlign: 'left', opacity: refuse ? 0.65 : 1 }}>
-              <span style={{ fontWeight: 'var(--g3)' }}>{enCours === f.id ? 'Préparation…' : f.titre}</span>
-              <span style={{ fontSize: 'var(--t1)', color: 'var(--text2)' }}>{f.detail}</span>
-            </button>
-          ))}
-        </div>
-        <div style={sa.nomFichier} data-no-translate="">{nom('svg').replace(/\.svg$/, '')}</div>
-      </div>
+      <Precisions titre="Adresse, tailles et épreuve">
+        <p>Le QR mène à <span data-no-translate="">{adresse}</span>. Il ne change jamais, même quand la destination change.</p>
+        {TAILLES_CONSEILLEES.map((t) => <p key={t.taille}><span data-no-translate="">{t.taille}</span> {t.usage}</p>)}
+        <p>Faites une épreuve imprimée et lisez-la avec trois téléphones avant le tirage.</p>
+      </Precisions>
     </Fenetre>
   );
 }

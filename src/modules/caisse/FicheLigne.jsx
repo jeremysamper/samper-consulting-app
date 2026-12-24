@@ -1,8 +1,9 @@
 import React from 'react';
 import { Btn, Input } from '../../components/ui/index.jsx';
-import { useBackLayer } from '../../hooks/useBackLayer.js';
+import { Fenetre, fen } from '../../components/ui/Fenetres.jsx';
 import { libelleOption, basculerCuisson, basculerSans, ajouterMessage, retirerOption } from './options.js';
 import { REGLAGES_DEFAUT, libelleMode } from './reglages.js';
+import Pas from './Pas.jsx';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Fiche d'une ligne du ticket (feuille refermable par le geste retour) :
@@ -28,19 +29,6 @@ export default function FicheLigne({
   const [sansLibre, setSansLibre] = React.useState('');
   const [message, setMessage] = React.useState('');
   const [cibleMessage, setCibleMessage] = React.useState('cuisine');
-
-  useBackLayer(true, onClose, 'caisse-fiche-ligne');
-
-  React.useEffect(() => {
-    const echap = (e) => {
-      if (e.key !== 'Escape' || e.defaultPrevented) return;
-      if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target?.tagName || '')) return;
-      e.preventDefault();
-      onClose();
-    };
-    document.addEventListener('keydown', echap, true);
-    return () => document.removeEventListener('keydown', echap, true);
-  }, [onClose]);
 
   if (!ligne) return null;
   const options = ligne.options || [];
@@ -72,55 +60,56 @@ export default function FicheLigne({
   }
 
   return (
-    <div className="modal-sheet-overlay" data-fenetre="" style={st.overlay} onClick={onClose}>
-      <div className="modal-sheet" role="region" aria-label="Fiche de la ligne" style={st.feuille} onClick={(e) => e.stopPropagation()}>
-        <div style={st.enTete}>
-          <div style={{ minWidth: 0 }}>
-            <div style={st.titre} data-no-translate>{ligne.libelle}</div>
-            <div style={st.sousTitre}><span>{chf(Number(ligne.quantite) * Number(ligne.prix_unitaire))}</span> <span>CHF</span></div>
-            {formule && (
-              <div style={st.formule} data-fiche-formule="">
-                <span data-no-translate>{formule.nom}</span>
-              </div>
-            )}
-          </div>
-          <Btn variant="ghost" onClick={onClose} style={st.btn44}>Fermer</Btn>
-        </div>
-
+    <Fenetre
+      id="caisse-fiche-ligne"
+      titre={ligne.libelle}
+      brut
+      sousTitre={(
+        <>
+          <span style={st.num}>{chf(Number(ligne.quantite) * Number(ligne.prix_unitaire))}</span> <span>CHF</span>
+          {formule && <span data-fiche-formule=""><span>,</span> <span data-no-translate>{formule.nom}</span></span>}
+        </>
+      )}
+      largeur={560}
+      onClose={onClose}
+      pied={(
+        <>
+          {formule
+            ? <Btn variant="danger" onClick={onRetirerFormule} style={{ marginRight: 'auto' }}>Retirer la formule</Btn>
+            : <Btn variant="danger" onClick={onSupprimer} style={{ marginRight: 'auto' }}>Supprimer la ligne</Btn>}
+          <Btn variant="primary" onClick={onClose}>Terminer</Btn>
+        </>
+      )}
+    >
+      <div data-caisse-fiche-ligne="" style={fen.colonne}>
         {!formule && (
-          <>
-            <div style={st.rangTitre}>Quantité</div>
-            <div style={st.rang}>
-              <Btn variant="ghost" onClick={() => onChange({ quantite: Math.max(1, Number(ligne.quantite) - 1) })} style={st.btn44} ariaLabel="Réduire la quantité">-1</Btn>
+          <Bloc titre="Quantité">
+            <Pas
+              moins="Réduire la quantité" onMoins={() => onChange({ quantite: Math.max(1, Number(ligne.quantite) - 1) })} auMinimum={Number(ligne.quantite) <= 1}
+              plus="Augmenter la quantité" onPlus={() => onChange({ quantite: Number(ligne.quantite) + 1 })}
+            >
               <span style={st.qte}>{Number(ligne.quantite)}</span>
-              <Btn variant="ghost" onClick={() => onChange({ quantite: Number(ligne.quantite) + 1 })} style={st.btn44} ariaLabel="Augmenter la quantité">+1</Btn>
-            </div>
-          </>
+            </Pas>
+          </Bloc>
         )}
 
-        <div style={st.rangTitre}>Mode</div>
-        <div style={st.rang}>
-          {suites.map((s) => (
-            <Btn key={s} variant={ligne.suite === s ? 'primary' : 'ghost'} onClick={() => onChange({ suite: s })} style={st.btn44}>
-              <span data-no-translate>{libelleMode(reglages, s)}</span>
-            </Btn>
-          ))}
-        </div>
+        <Bloc titre="Mode">
+          <div className="caisse-mots">
+            {suites.map((s) => (
+              <Btn key={s} choisi={ligne.suite === s} onClick={() => onChange({ suite: s })}>
+                <span data-no-translate>{libelleMode(reglages, s)}</span>
+              </Btn>
+            ))}
+          </div>
+        </Bloc>
 
         {onSupplement && supplements.map((s) => (
-          <React.Fragment key={s.platId}>
-            <div style={st.rangTitre}>
-              <span data-no-translate>{s.nom}</span> <span style={st.prixSupp}>{chf(s.prix)}</span> <span>CHF</span>
-            </div>
-            <div style={st.rang}>
+          <Bloc key={s.platId} titre={<><span data-no-translate>{s.nom}</span> <span style={st.num}>{chf(s.prix)}</span> <span>CHF</span></>}>
+            <div className="caisse-mots">
               {s.choix.map((c) => (
-                <Btn key={c} variant="ghost" onClick={() => onSupplement(s, c)} style={st.btn44}>
-                  <span data-no-translate>{c}</span>
-                </Btn>
+                <Btn key={c} onClick={() => onSupplement(s, c)}><span data-no-translate>{c}</span></Btn>
               ))}
-              {s.choix.length === 0 && (
-                <Btn variant="ghost" onClick={() => onSupplement(s, null)} style={st.btn44}>Ajouter</Btn>
-              )}
+              {s.choix.length === 0 && <Btn onClick={() => onSupplement(s, null)}>Ajouter</Btn>}
             </div>
             {s.choix.length === 0 && (
               <p style={st.aide}>
@@ -128,84 +117,72 @@ export default function FicheLigne({
                 <span> : ils s&apos;afficheront ici.</span>
               </p>
             )}
-          </React.Fragment>
+          </Bloc>
         ))}
 
-        <div style={st.rangTitre}>Cuisson</div>
-        <div style={st.rang}>
-          {cuissons.map((c) => (
-            <Btn key={c} variant={cuissonActive === c ? 'primary' : 'ghost'} onClick={() => majOptions(basculerCuisson(options, c))} style={st.btn44}>
-              {reglages.perso?.cuissons ? <span data-no-translate>{c}</span> : c}
-            </Btn>
-          ))}
-        </div>
-
-        <div style={st.rangTitre}>Sans</div>
-        {chipsSans.length > 0 && (
-          <div style={st.rang}>
-            {chipsSans.map((v) => (
-              <Btn key={v} variant={sansActifs.includes(v) ? 'primary' : 'ghost'} onClick={() => majOptions(basculerSans(options, v))} style={st.btn44}>
-                <span data-no-translate>{v}</span>
+        <Bloc titre="Cuisson">
+          <div className="caisse-mots">
+            {cuissons.map((c) => (
+              <Btn key={c} choisi={cuissonActive === c} onClick={() => majOptions(basculerCuisson(options, c))}>
+                {reglages.perso?.cuissons ? <span data-no-translate>{c}</span> : c}
               </Btn>
             ))}
           </div>
-        )}
-        <div style={st.rang}>
-          <Input value={sansLibre} onChange={(e) => setSansLibre(e.target.value)} placeholder="Sans quoi ? (gluten, oignon...)" style={{ flex: 1, minWidth: 150, minHeight: 44 }} />
-          <Btn variant="ghost" onClick={ajouterSansLibre} style={st.btn44}>Ajouter</Btn>
-        </div>
+        </Bloc>
 
-        <div style={st.rangTitre}>Message</div>
-        {messages.map((o, i) => (
-          <div key={i} style={st.messageRang}>
-            <span style={st.messageTexte} data-no-translate>{libelleOption(o)}</span>
-            <Btn variant="ghost" onClick={() => majOptions(retirerOption(options, o))} style={st.btn44}>Retirer</Btn>
+        <Bloc titre="Sans">
+          {chipsSans.length > 0 && (
+            <div className="caisse-mots">
+              {chipsSans.map((v) => (
+                <Btn key={v} choisi={sansActifs.includes(v)} onClick={() => majOptions(basculerSans(options, v))}>
+                  <span data-no-translate>{v}</span>
+                </Btn>
+              ))}
+            </div>
+          )}
+          <div style={st.rang}>
+            <Input value={sansLibre} onChange={(e) => setSansLibre(e.target.value)} placeholder="Sans quoi ? (gluten, oignon...)" style={st.champ} />
+            <Btn onClick={ajouterSansLibre}>Ajouter</Btn>
           </div>
-        ))}
-        <div style={st.rang}>
-          <Btn variant={cibleMessage === 'cuisine' ? 'primary' : 'ghost'} onClick={() => setCibleMessage('cuisine')} style={st.btn44}>Cuisine</Btn>
-          <Btn variant={cibleMessage === 'bar' ? 'primary' : 'ghost'} onClick={() => setCibleMessage('bar')} style={st.btn44}>Bar</Btn>
-        </div>
-        <div style={st.rang}>
-          <Input value={message} onChange={(e) => setMessage(e.target.value)} placeholder="Message libre" style={{ flex: 1, minWidth: 150, minHeight: 44 }} />
-          <Btn variant="ghost" onClick={ajouterLeMessage} style={st.btn44}>Ajouter</Btn>
-        </div>
+        </Bloc>
 
-        <div style={st.pied}>
-          {formule
-            ? <Btn variant="danger" onClick={onRetirerFormule} style={st.btn44}>Retirer la formule</Btn>
-            : <Btn variant="danger" onClick={onSupprimer} style={st.btn44}>Supprimer la ligne</Btn>}
-          <Btn variant="primary" onClick={onClose} style={st.btn44}>Fermer</Btn>
-        </div>
+        <Bloc titre="Message">
+          {messages.map((o, i) => (
+            <div key={i} style={st.rang}>
+              <span style={st.message} data-no-translate>{libelleOption(o)}</span>
+              <Btn onClick={() => majOptions(retirerOption(options, o))}>Retirer</Btn>
+            </div>
+          ))}
+          <div className="caisse-mots">
+            <Btn choisi={cibleMessage === 'cuisine'} onClick={() => setCibleMessage('cuisine')}>Cuisine</Btn>
+            <Btn choisi={cibleMessage === 'bar'} onClick={() => setCibleMessage('bar')}>Bar</Btn>
+          </div>
+          <div style={st.rang}>
+            <Input value={message} onChange={(e) => setMessage(e.target.value)} placeholder="Message libre" style={st.champ} />
+            <Btn onClick={ajouterLeMessage}>Ajouter</Btn>
+          </div>
+        </Bloc>
       </div>
-    </div>
+    </Fenetre>
   );
 }
 
+// Une question de la fiche : son titre, puis ses réponses.
+function Bloc({ titre, children }) {
+  return (
+    <section style={st.bloc}>
+      <h3 style={st.titre}>{titre}</h3>
+      {children}
+    </section>
+  );
+}
 const st = {
-  overlay: {
-    position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.45)',
-    display: 'flex', alignItems: 'center', justifyContent: 'center',
-    zIndex: 1200, padding: 16,
-  },
-  feuille: {
-    background: 'var(--surface)',
-    borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--border)',
-    borderRadius: 'var(--r-lg)', padding: '20px 22px', width: 560, maxWidth: '100%',
-    maxHeight: '90vh', overflowY: 'auto',
-    boxShadow: 'var(--sh-lg)', boxSizing: 'border-box',
-  },
-  enTete: { display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12, marginBottom: 6 },
-  titre: { fontSize: 18, fontWeight: 500, fontFamily: 'var(--font-serif)', color: 'var(--text)', lineHeight: 1.2 },
-  sousTitre: { fontSize: 13, color: 'var(--text2)', fontFamily: 'var(--font-num)', marginTop: 2 },
-  rangTitre: { fontSize: 12, fontWeight: 600, color: 'var(--text3)', margin: '14px 0 6px' },
-  rang: { display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' },
-  formule: { fontSize: 'var(--t1)', color: 'var(--text2)', marginTop: 4 },
-  qte: { fontFamily: 'var(--font-num)', fontSize: 18, fontWeight: 600, minWidth: 36, textAlign: 'center' },
-  prixSupp: { fontFamily: 'var(--font-num)' },
-  aide: { fontSize: 'var(--t1)', color: 'var(--text3)', margin: '6px 0 0' },
-  messageRang: { display: 'flex', alignItems: 'center', gap: 8, padding: '4px 0' },
-  messageTexte: { flex: 1, minWidth: 0, fontSize: 14, color: 'var(--text)' },
-  pied: { display: 'flex', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap', marginTop: 18 },
-  btn44: { minHeight: 44, flexShrink: 0 },
+  num: { fontFamily: 'var(--font-num)' },
+  bloc: { display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0 },
+  titre: { margin: 0, color: 'var(--text)', fontSize: 'var(--t2)', fontWeight: 'var(--g3)' },
+  rang: { display: 'flex', alignItems: 'center', gap: 12, minWidth: 0 },
+  champ: { flex: '1 1 auto', width: 'auto', minWidth: 0, minHeight: 44 },
+  qte: { minWidth: 36, textAlign: 'center', color: 'var(--text)', fontFamily: 'var(--font-num)', fontSize: 'var(--t4)', fontWeight: 'var(--g2)' },
+  message: { flex: '1 1 auto', minWidth: 0, color: 'var(--text)', fontSize: 'var(--t2)', overflowWrap: 'anywhere' },
+  aide: { margin: 0, color: 'var(--text2)', fontSize: 'var(--t2)', lineHeight: 1.45 },
 };

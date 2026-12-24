@@ -1,26 +1,22 @@
 import { useMemo, useState } from 'react';
-import { Gift, Search, Ticket } from 'lucide-react';
+import { SegmentedTabs } from '../../components/ui/index.jsx';
 import { notify } from '../../components/toast/index.js';
 import { makeSearchMatcher } from '../../utils/searchText.js';
 import BonCarte, { etatBon } from './BonCarte.jsx';
-import { EtatVide, dateLongue, nomClient, st } from './spaUi.jsx';
+import { Encart, EtatVide, dateLongue, nomClient, st } from './spaUi.jsx';
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Tous les bons cadeaux émis. Le client arrive avec un code : on le tape (avec
-// ou sans tirets), le bon apparaît, on le marque utilisé. Un bon expiré reste
-// visible et peut être accepté quand même, après confirmation.
+// Tous les bons cadeaux émis, en grille. Le client arrive avec un code : on le
+// tape (avec ou sans tirets), le bon apparaît, on le marque utilisé. Un bon
+// expiré reste visible et peut être accepté quand même, après confirmation.
 // ─────────────────────────────────────────────────────────────────────────────
 
-const FILTRES = [
-  { id: 'valable', label: 'Valables' },
-  { id: 'utilise', label: 'Utilisés' },
-  { id: 'expire', label: 'Expirés' },
-  { id: 'tous', label: 'Tous' },
-];
+const FILTRES = [['valable', 'Valables'], ['utilise', 'Utilisés'], ['expire', 'Expirés'], ['tous', 'Tous']];
 
 export default function BonsSpa({ bons, status, clientsParId, aujourdhui, onModifier, onOuvrirClient }) {
   const [recherche, setRecherche] = useState('');
   const [filtre, setFiltre] = useState('valable');
+  const cherche = Boolean(recherche.trim());
 
   const compte = useMemo(() => {
     const c = { valable: 0, utilise: 0, expire: 0, tous: bons.length };
@@ -52,62 +48,52 @@ export default function BonsSpa({ bons, status, clientsParId, aujourdhui, onModi
 
   return (
     <div>
-      <div style={{ position: 'relative', marginBottom: 12 }}>
-        <Ticket size={20} strokeWidth={1.8} aria-hidden="true" style={s.icone} />
+      <div className="spa-barre">
+        <SegmentedTabs
+          tabs={FILTRES.map(([id, mot]) => ({ id, label: <><span>{mot}</span> <span data-no-translate>{compte[id]}</span></> }))}
+          active={cherche ? 'tous' : filtre} onChange={(id) => { setRecherche(''); setFiltre(id); }} size="sm" titre="Filtrer les bons"
+        />
         <input
           type="search"
+          className="spa-recherche"
           value={recherche}
           onChange={(e) => setRecherche(e.target.value)}
           placeholder="Saisir un code ou un nom"
           aria-label="Rechercher un bon par code ou par nom"
-          style={{ ...st.champ, paddingLeft: 48, minHeight: 54, fontSize: 17, borderRadius: 999, background: 'var(--spa-surface)', letterSpacing: recherche ? '0.06em' : 'normal' }}
+          style={{ ...st.champ, letterSpacing: recherche ? '0.05em' : 'normal' }}
           autoComplete="off"
           autoCapitalize="characters"
         />
       </div>
 
-      {!recherche.trim() && (
-        <div className="spa-defile" style={{ display: 'flex', gap: 8, paddingBottom: 4, marginBottom: 16 }}>
-          {FILTRES.map((f) => (
-            <button key={f.id} type="button" aria-pressed={filtre === f.id} onClick={() => setFiltre(f.id)} style={{ ...st.choix, flexShrink: 0, ...(filtre === f.id ? st.choixActif : null) }}>
-              {f.label} <span style={{ opacity: 0.7, fontWeight: 500 }}>{compte[f.id]}</span>
-            </button>
-          ))}
-        </div>
-      )}
-
-      {status === 'error' && <div style={{ ...st.encartDanger, marginBottom: 12 }}>Les bons ne se sont pas chargés. Vérifiez la connexion internet.</div>}
+      {status === 'error' && <Encart ton="danger">Bons non lus. Vérifiez la connexion.</Encart>}
       {status === 'ready' && !bons.length && (
         <EtatVide
-          icone={Gift}
           titre="Aucun bon pour l'instant"
-          texte="Les bons d'anniversaire partent tout seuls une fois activés dans l'onglet E-mails. Pour offrir un bon, ouvrez la fiche du client."
+          texte="Pour offrir un bon, ouvrez la fiche du client. Les bons d'anniversaire s'activent dans les e-mails du Spa."
         />
       )}
       {status === 'ready' && bons.length > 0 && !visibles.length && (
-        <EtatVide icone={Search} texte={recherche.trim() ? 'Aucun bon ne correspond à ce code.' : 'Aucun bon dans cette catégorie.'} />
+        <EtatVide texte={cherche ? 'Aucun bon ne correspond à ce code.' : 'Aucun bon dans cette catégorie.'} />
       )}
 
-      <div style={s.grille}>
-        {visibles.map((b) => {
-          const c = clientsParId.get(b.clientId);
-          return (
-            <BonCarte
-              key={b.id}
-              bon={b}
-              aujourdhui={aujourdhui}
-              nomClient={c ? nomClient(c) : null}
-              onClient={c ? () => onOuvrirClient(c) : null}
-              onBasculer={() => basculer(b)}
-            />
-          );
-        })}
-      </div>
+      {visibles.length > 0 && (
+        <div className="grille">
+          {visibles.map((b) => {
+            const c = clientsParId.get(b.clientId);
+            return (
+              <BonCarte
+                key={b.id}
+                bon={b}
+                aujourdhui={aujourdhui}
+                nomClient={c ? nomClient(c) : null}
+                onClient={c ? () => onOuvrirClient(c) : null}
+                onBasculer={() => basculer(b)}
+              />
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 }
-
-const s = {
-  icone: { position: 'absolute', left: 18, top: '50%', marginTop: -10, color: 'var(--spa-kin)', pointerEvents: 'none' },
-  grille: { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 300px), 1fr))', gap: 16 },
-};

@@ -1,12 +1,18 @@
 import React from 'react';
-import { Btn } from '../../../components/ui/index.jsx';
+import { Anneau, Btn, Etat, SegmentedTabs } from '../../../components/ui/index.jsx';
+import { Fenetre, st } from '../../../components/ui/Fenetres.jsx';
+import SearchToggle from '../../../components/ui/SearchToggle.jsx';
 import { notify } from '../../../components/toast/index.js';
 import { normalizeSearch } from '../../../utils/searchText.js';
 import { resolvePrixProduit } from '../../../services/prixResolution.js';
+import { detailHomonyme } from '../../../services/recipeProductMatching.js';
 import { messageErreur } from '../../../utils/messageErreur.js';
+import { prixAffiche } from '../../catalogue/prixAffiche.js';
+import '../../catalogue/catalogue.css';
 import {
   collectIngredientGroups, matchGroup, planLinkWrites,
-  detectPerteDePrix, prixSeedPourNouveauProduit, uniteDominante,
+  detectPerteDePrix, detectUniteSansPrix, MOT_PRIX_NUL, MOT_SANS_CONVERSION,
+  prixSeedPourNouveauProduit, uniteDominante,
 } from '../bulkLinkLogic.js';
 
 // Écran de liaison en masse des ingrédients au catalogue produits.
@@ -16,24 +22,22 @@ import {
 // travaille par NOM DISTINCT, pas par ligne, et chaque décision se propage à
 // toutes les recettes qui emploient ce nom.
 //
-// Props : recettes, catalogue, legacySB, etabId, onClose, onDone
+// Props : recettes, catalogue, legacySB, etabId, onClose, onDone,
+// catalogueEtat ('pret', 'chargement' ou 'erreur') : sans catalogue lu, tout nom
+// passerait pour absent et « Créer au catalogue » ferait des doublons.
 
 const CHUNK = 40; // groupes rapprochés par tick, pour ne pas geler l'interface
 
 const PILES = [
-  { id: 'auto',   label: 'Correspondance sûre', hint: 'Prêtes à lier, décochez ce qui ne va pas.' },
-  { id: 'ambigu', label: 'À trancher',          hint: 'Plusieurs candidats : choisissez le bon produit.' },
-  { id: 'aucun',  label: 'Sans correspondance', hint: 'Rien au catalogue. Créez le produit si besoin.' },
-  { id: 'exclu',  label: 'Non commerciaux',     hint: 'Sel, poivre, eau : normalement rien à lier.' },
+  { id: 'auto',   label: 'Trouvés',          hint: 'Produits trouvés au catalogue. Décochez les erreurs.' },
+  { id: 'ambigu', label: 'À choisir',        hint: 'Produits au nom proche. Choisissez le bon.' },
+  { id: 'aucun',  label: 'Introuvables',     hint: 'Aucun produit proche au catalogue. Cherchez-le ou créez-le.' },
+  { id: 'exclu',  label: 'Sel, poivre, eau', hint: 'Produit inutile, sauf pour suivre leur prix.' },
 ];
 
-const chipStyle = (conf) => ({
-  fontSize: 'var(--t1)', fontWeight: 'var(--g3)', padding: '1px 6px', borderRadius: 'var(--r)', whiteSpace: 'nowrap',
-  background: conf >= 85 ? 'var(--success-bg)' : conf >= 60 ? 'var(--warning-bg)' : 'var(--selection)',
-  color: conf >= 85 ? 'var(--success-text)' : conf >= 60 ? 'var(--warning-text)' : 'var(--text2)',
-});
+const N = ({ children }) => <span data-no-translate="">{children}</span>;
 
-export default function BulkProductLinker({ recettes, catalogue, legacySB, etabId, onClose, onDone }) {
+export default function BulkProductLinker({ recettes, catalogue, catalogueEtat = 'pret', legacySB, etabId, onClose, onDone }) {
   const [scan, setScan] = React.useState({ phase: 'calcul', done: 0, total: 0, dejaLies: 0, totalIng: 0 });
   const [groups, setGroups] = React.useState([]);
   const [pile, setPile] = React.useState('auto');
@@ -42,18 +46,34 @@ export default function BulkProductLinker({ recettes, catalogue, legacySB, etabI
   const [decisions, setDecisions] = React.useState(() => new Map());
   const [progress, setProgress] = React.useState(null);
   const abortRef = React.useRef(false);
+  const [aChanger, setAChanger] = React.useState(null); // nom dont on change le produit
+  // Fermée pendant l'écriture, la fenêtre laisse les recettes finir : la fin se
+  // dit par un message, sans refermer une fenêtre ouverte entre-temps.
+  const ouvert = React.useRef(true);
+  React.useEffect(() => { ouvert.current = true; return () => { ouvert.current = false; }; }, []);
+  // Gestes faits à la main (clé du groupe -> id du produit, ou null si décoché) :
+  // une relecture des fiches ou du catalogue refait les groupes, pas ces choix.
+  const gestesRef = React.useRef(new Map());
   // Produits créés pendant la session, ajoutés au catalogue local sans rechargement.
   const [extraProduits, setExtraProduits] = React.useState([]);
 
   const catalogueComplet = React.useMemo(
-    () => [...(catalogue || []), ...extraProduits],
+    () => {
+      const lus = new Set((catalogue || []).map(p => p.id));
+      return [...(catalogue || []), ...extraProduits.filter(p => !lus.has(p.id))];
+    },
     [catalogue, extraProduits],
   );
   // Choix manuel : datalist native plutôt qu'un menu maison. Sur 800 produits
   // elle filtre à la frappe, marche au clavier et se comporte correctement sur iPad.
   const produitParNom = React.useMemo(() => {
     const m = new Map();
-    catalogueComplet.forEach(p => { if (p?.nom && !m.has(p.nom)) m.set(p.nom, p); });
+    // Deux produits du même nom : le second se choisit par son fournisseur et son unité.
+    catalogueComplet.forEach(p => {
+      if (!p?.nom) return;
+      const libelle = [p.nom, m.has(p.nom) && detailHomonyme(p, [p, p])].filter(Boolean).join(', ');
+      if (!m.has(libelle)) m.set(libelle, p);
+    });
     return m;
   }, [catalogueComplet]);
   const nomsCatalogue = React.useMemo(
@@ -66,7 +86,7 @@ export default function BulkProductLinker({ recettes, catalogue, legacySB, etabI
   // centaines de noms x 800 produits gèlerait l'onglet en une seule passe.
   React.useEffect(() => {
     let annule = false;
-    const { groups: bruts, dejaLies, total } = collectIngredientGroups(recettes);
+    const { groups: bruts, dejaLies, total } = collectIngredientGroups(recettes, catalogueComplet);
     setScan({ phase: 'calcul', done: 0, total: bruts.length, dejaLies, totalIng: total });
     if (!bruts.length) {
       setGroups([]);
@@ -79,7 +99,7 @@ export default function BulkProductLinker({ recettes, catalogue, legacySB, etabI
     const tick = () => {
       if (annule) return;
       const fin = Math.min(i + CHUNK, bruts.length);
-      for (; i < fin; i++) acc.push(matchGroup(bruts[i], catalogue));
+      for (; i < fin; i++) acc.push(matchGroup(bruts[i], catalogueComplet));
       setScan(s => ({ ...s, done: i }));
       if (i < bruts.length) {
         setTimeout(tick, 0);
@@ -95,14 +115,20 @@ export default function BulkProductLinker({ recettes, catalogue, legacySB, etabI
           if (detectPerteDePrix(g, g.product)) return;
           d.set(g.key, g.product);
         });
+        const parId = new Map(catalogueComplet.map(p => [p.id, p]));
+        acc.forEach(g => {
+          if (!gestesRef.current.has(g.key)) return;
+          const choisi = parId.get(gestesRef.current.get(g.key));
+          if (choisi) d.set(g.key, choisi); else d.delete(g.key);
+        });
         setDecisions(d);
         setScan(s => ({ ...s, phase: 'pret' }));
       }
     };
     setTimeout(tick, 0);
     return () => { annule = true; };
-    // Le catalogue de départ suffit : les produits créés en séance sont rattachés
-    // à la main, relancer tout le rapprochement à chaque création serait pénible.
+    // Un produit créé en séance ne relance pas le rapprochement : il est rattaché
+    // à la main, et repris ici à la relecture suivante.
   }, [recettes, catalogue]);
 
   const parPile = React.useMemo(() => {
@@ -118,21 +144,8 @@ export default function BulkProductLinker({ recettes, catalogue, legacySB, etabI
   }, [parPile, pile, search]);
 
   const nbSelection = decisions.size;
-  const nbLignesSelection = React.useMemo(() => {
-    let n = 0;
-    groups.forEach(g => { if (decisions.has(g.key)) n += g.nbOccurrences; });
-    return n;
-  }, [groups, decisions]);
-  const nbRecettesSelection = React.useMemo(() => {
-    const s = new Set();
-    groups.forEach(g => {
-      if (!decisions.has(g.key)) return;
-      g.occurrences.forEach(o => s.add(o.recetteId));
-    });
-    return s.size;
-  }, [groups, decisions]);
-
   const setDecision = (key, product) => {
+    gestesRef.current.set(key, product?.id || null);
     setDecisions(prev => {
       const next = new Map(prev);
       if (product) next.set(key, product); else next.delete(key);
@@ -140,16 +153,16 @@ export default function BulkProductLinker({ recettes, catalogue, legacySB, etabI
     });
   };
 
+  // « Tout cocher » ne prend que les produits du même nom, et jamais ce qui ferait
+  // tomber un coût à zéro. Le reste se coche ligne par ligne, en le sachant.
+  const cochable = (g) => (g.product && !detectPerteDePrix(g, g.product) ? g.product : null);
   const toutCocher = (valeur) => {
     setDecisions(prev => {
       const next = new Map(prev);
       visibles.forEach(g => {
-        if (!valeur) { next.delete(g.key); return; }
-        const cible = g.product || (g.suggestions || [])[0]?.product;
-        // Même exception qu'au pré-cochage : « Tout cocher » ne coche pas ce qui
-        // ferait tomber un coût à zéro. Ces lignes restent à cocher une par une,
-        // en connaissance de cause.
-        if (cible && !detectPerteDePrix(g, cible)) next.set(g.key, cible);
+        if (!valeur) { gestesRef.current.set(g.key, null); next.delete(g.key); return; }
+        const cible = cochable(g);
+        if (cible && !next.has(g.key)) { gestesRef.current.set(g.key, cible.id); next.set(g.key, cible); }
       });
       return next;
     });
@@ -181,16 +194,18 @@ export default function BulkProductLinker({ recettes, catalogue, legacySB, etabI
         ? { ...x, statut: 'auto', product: produit, confidence: 100 }
         : x)));
       setDecision(g.key, produit);
-      notify(`« ${g.nom} » créé au catalogue${prixUnitaire ? ` à ${prixUnitaire.toFixed(3)}/${uniteRef}` : ''}.`, 'success');
+      notify(`« ${g.nom} » créé au catalogue.`, 'success');
     } catch (err) {
       notify('Création impossible. ' + messageErreur(err, 'liaison des produits'), 'error');
     }
   };
 
-  // ── Application : un upsert par recette, séquentiel, annulable ──
+  // ── Application : une écriture par recette, séquentielle, annulable ──
+  // Chaque fiche est relue à son tour : une correction faite ailleurs pendant la
+  // liaison est gardée, et une ligne liée ou renommée entre-temps est laissée.
   const appliquer = async () => {
     if (!legacySB || !decisions.size) return;
-    const writes = planLinkWrites(recettes, groups, decisions);
+    const writes = planLinkWrites(recettes, groups, decisions, catalogueComplet);
     if (!writes.length) { notify('Rien à appliquer.', 'info'); return; }
 
     abortRef.current = false;
@@ -200,8 +215,8 @@ export default function BulkProductLinker({ recettes, catalogue, legacySB, etabI
     for (const w of writes) {
       if (abortRef.current) break;
       try {
-        await legacySB.db.upsertRecette({ ...w.recette, ingredients: w.ingredients });
-        lignes += w.nbLignes;
+        const ecrit = await legacySB.db.majRecetteLignes(w.recette.id, (r) => planLinkWrites([r], groups, decisions, catalogueComplet)[0]);
+        lignes += ecrit?.nbLignes || 0;
       } catch (err) {
         echecs += 1;
         console.error('[BulkProductLinker]', w.recette?.id, err);
@@ -213,264 +228,140 @@ export default function BulkProductLinker({ recettes, catalogue, legacySB, etabI
     const interrompu = abortRef.current;
     setProgress(null);
     if (echecs) {
-      notify(`${lignes} ligne(s) liée(s), ${echecs} recette(s) en échec.`, 'warning');
+      notify(`Recettes reliées : ${done - echecs}. En échec : ${echecs}.`, 'warning');
     } else if (interrompu) {
-      notify(`Interrompu : ${lignes} ligne(s) liée(s) sur ${writes.length} recettes prévues.`, 'info');
+      notify(`Arrêté. Recettes reliées : ${done} sur ${writes.length}.`, 'info');
     } else {
-      notify(`${lignes} ligne(s) liée(s) dans ${done} recette(s).`, 'success');
+      notify(`Recettes reliées au catalogue : ${done}.`, 'success');
     }
     if (onDone) await onDone();
-    if (!interrompu && !echecs) onClose();
+    if (!interrompu && !echecs && ouvert.current) onClose();
   };
 
   const enCalcul = scan.phase === 'calcul';
-  const pct = scan.total ? Math.round((scan.done / scan.total) * 100) : 0;
+  const cochables = visibles.filter(cochable);
+  const toutEstCoche = cochables.length > 0 && cochables.every(g => decisions.has(g.key));
+
+  const pied = progress ? (
+    <>
+      <span className="imp-avance" role="status" style={{ marginRight: 'auto', paddingBlock: 0 }}>
+        <Anneau part={progress.total ? progress.done / progress.total : 0} taille={36} />
+        <span><N>{progress.done}</N> <span>sur</span> <N>{progress.total}</N> <span>recettes reliées</span></span>
+      </span>
+      <Btn onClick={() => { abortRef.current = true; }}>Arrêter</Btn>
+    </>
+  ) : catalogueEtat === 'pret' && !enCalcul && (
+    <>
+      <Btn onClick={onClose}>Annuler</Btn>
+      <Btn variant="primary" onClick={appliquer} disabled={!nbSelection}>
+        {nbSelection ? <span>Relier <N>{nbSelection}</N> <span>{nbSelection > 1 ? 'ingrédients' : 'ingrédient'}</span></span> : 'Relier'}
+      </Btn>
+    </>
+  );
 
   return (
-    <div
-      className="modal-full-overlay"
-      style={{ position: 'fixed', inset: 0, zIndex: 9000, background: 'rgba(20,16,12,0.55)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}
-      onClick={(e) => { if (e.target === e.currentTarget && !progress) onClose(); }}
-    >
-      <div
-        className="modal-full"
-        style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 'var(--r)', width: 'min(920px, 96vw)', maxHeight: '92vh', display: 'flex', flexDirection: 'column', boxShadow: '0 24px 60px rgba(0,0,0,0.35)' }}
-      >
-        {/* En-tête */}
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, padding: '14px 18px', borderBottom: '1px solid var(--border)' }}>
-          <div style={{ minWidth: 0 }}>
-            <div style={{ fontSize: 'var(--t2)', fontWeight: 'var(--g3)', fontFamily: 'var(--font)', color: 'var(--text)' }}>
-              Lier les ingrédients au catalogue
-            </div>
-            <div style={{ fontSize: 'var(--t1)', color: 'var(--text2)', marginTop: 2 }}>
-              {enCalcul
-                ? `Rapprochement en cours… ${scan.done}/${scan.total}`
-                : `${scan.totalIng} ingrédient(s), ${scan.dejaLies} déjà lié(s), ${groups.length} nom(s) distinct(s) à traiter`}
-            </div>
-          </div>
-          <button
-            onClick={onClose}
-            disabled={!!progress}
-            title="Fermer"
-            className="ui-fermer" aria-label="Fermer"
-            style={{ background: 'none', border: 'none', fontSize: 'var(--t4)', cursor: progress ? 'not-allowed' : 'pointer', color: 'var(--text2)', flexShrink: 0 }}
-          >×</button>
+    <Fenetre id="lier-ingredients" titre="Relier les ingrédients au catalogue" sousTitre="Leur prix suivra ensuite celui du catalogue." onClose={onClose} largeur={820} pied={pied}>
+      {catalogueEtat !== 'pret' ? (
+        <p className="phrase" role="status">{catalogueEtat === 'erreur' ? "Le catalogue n'a pas pu être lu." : 'Chargement…'}</p>
+      ) : enCalcul ? (
+        <div className="imp-avance" role="status">
+          <Anneau part={scan.total ? scan.done / scan.total : 0} taille={56} />
+          <span>
+            <span>Recherche des produits qui correspondent</span>
+            <span className="rangee-detail"><N>{scan.done}</N> <span>sur</span> <N>{scan.total}</N></span>
+          </span>
         </div>
-
-        {enCalcul ? (
-          <div style={{ padding: 28 }}>
-            <div style={{ height: 6, background: 'var(--bg)', borderRadius: 3, overflow: 'hidden', border: '1px solid var(--border)' }}>
-              <div style={{ width: `${pct}%`, height: '100%', background: 'var(--accent)', transition: 'width .12s linear' }} />
-            </div>
-            <div style={{ fontSize: 'var(--t1)', color: 'var(--text2)', marginTop: 10, textAlign: 'center' }}>
-              Comparaison de chaque nom avec les {(catalogue || []).length} produits du catalogue.
-            </div>
+      ) : (
+        <>
+          <div className="scan-choix">
+            <SegmentedTabs
+              titre="Ingrédients à relier" active={pile} onChange={(id) => { setPile(id); setAChanger(null); }}
+              tabs={PILES.filter(p => parPile[p.id].length > 0 || p.id === pile).map(p => ({ id: p.id, label: <>{p.label} <N>{parPile[p.id].length}</N></> }))}
+            />
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, marginLeft: 'auto' }}>
+              {cochables.length > 1 && <Btn style={{ marginInline: 0 }} onClick={() => toutCocher(!toutEstCoche)}>{toutEstCoche ? 'Tout décocher' : 'Tout cocher'}</Btn>}
+              <SearchToggle value={search} onChange={setSearch} placeholder="Rechercher un ingrédient" />
+            </span>
           </div>
-        ) : (
-          <>
-            {/* Piles */}
-            <div style={{ display: 'flex', gap: 4, padding: '8px 18px 0', borderBottom: '1px solid var(--border)', overflowX: 'auto' }}>
-              {PILES.map(p => {
-                const n = (parPile[p.id] || []).length;
-                const actif = pile === p.id;
-                return (
-                  <button
-                    key={p.id}
-                    onClick={() => setPile(p.id)}
-                    style={{
-                      padding: '7px 12px', fontSize: 'var(--t1)', fontWeight: actif ? 'var(--g3)' : 'var(--g2)', whiteSpace: 'nowrap',
-                      background: 'transparent', border: 'none', cursor: 'pointer', fontFamily: 'var(--font)',
-                      color: actif ? 'var(--text)' : 'var(--text2)',
-                      borderBottom: `2px solid ${actif ? 'var(--onglet)' : 'transparent'}`,
-                    }}
-                  >{p.label} ({n})</button>
-                );
-              })}
-            </div>
+          <p className="phrase">{PILES.find(p => p.id === pile)?.hint}</p>
+          <datalist id="bulk-linker-produits">
+            {nomsCatalogue.map(n => <option key={n} value={n} />)}
+          </datalist>
 
-            {/* Barre d'outils de la pile */}
-            <div style={{ display: 'flex', gap: 8, alignItems: 'center', padding: '10px 18px', borderBottom: '1px solid var(--border)', flexWrap: 'wrap' }}>
-              <input
-                value={search}
-                onChange={e => setSearch(e.target.value)}
-                placeholder="Filtrer…"
-                style={{ padding: '6px 10px', borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--champ-bord)', borderRadius: 'var(--r)', background: 'var(--surface)', color: 'var(--text)', fontSize: 'var(--t1)', minWidth: 0, flex: '1 1 140px' }}
-              />
-              <span style={{ fontSize: 'var(--t1)', color: 'var(--text3)', flex: '1 1 auto', minWidth: 0 }}>
-                {PILES.find(p => p.id === pile)?.hint}
-              </span>
-              {pile !== 'aucun' && (
-                <>
-                  <Btn small variant="ghost" onClick={() => toutCocher(true)}>Tout cocher</Btn>
-                  <Btn small variant="ghost" onClick={() => toutCocher(false)}>Tout décocher</Btn>
-                </>
-              )}
-            </div>
-
-            <datalist id="bulk-linker-produits">
-              {nomsCatalogue.map(n => <option key={n} value={n} />)}
-            </datalist>
-
-            {/* Liste */}
-            <div style={{ padding: 12, overflowY: 'auto', flex: 1 }}>
-              {visibles.length === 0 && (
-                <div style={{ textAlign: 'center', padding: '30px 0', color: 'var(--text2)', fontSize: 'var(--t2)' }}>
-                  {search ? 'Aucun nom ne correspond au filtre.' : 'Rien dans cette pile.'}
-                </div>
-              )}
+          <div className="fenetre-bandes">
+            <div className="bandes">
+              {visibles.length === 0 && <p>{search ? 'Aucun ingrédient ne correspond.' : 'Aucun ingrédient ici.'}</p>}
               {visibles.map(g => {
                 const choisi = decisions.get(g.key) || null;
-                const perteDePrix = detectPerteDePrix(g, choisi);
+                const suggestions = (g.suggestions || []).filter(s => s.product);
+                const montrees = g.statut === 'ambigu' ? suggestions : [];
+                // Le produit trouvé se lit même décoché ; celui d'une proposition
+                // se lit déjà, souligné, dans la rangée des propositions.
+                const produit = choisi || (g.statut === 'auto' ? g.product : null);
+                const horsListe = produit && !montrees.some(s => s.product.id === produit.id);
+                const chercher = aChanger === g.key || (!produit && montrees.length === 0);
+                const unite = uniteDominante(g, 'g');
+                const prixRepris = g.statut === 'aucun' ? prixSeedPourNouveauProduit(g, unite) : 0;
                 return (
-                  <div
-                    key={g.key}
-                    style={{
-                      border: '1px solid transparent',
-                      background: choisi ? 'var(--success-bg)' : 'var(--bg)',
-                      borderRadius: 'var(--r)', padding: '9px 12px', marginBottom: 7,
-                    }}
-                  >
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-                      {g.statut !== 'aucun' && (
-                        // 44x44 : une case nue de 18 px se rate au doigt sur iPad.
-                        <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: 44, height: 44, margin: -12, cursor: 'pointer', flexShrink: 0 }}>
-                          <input
-                            type="checkbox"
-                            checked={!!choisi}
-                            onChange={e => setDecision(g.key, e.target.checked
-                              ? (g.product || (g.suggestions || [])[0]?.product || null)
-                              : null)}
-                            style={{ width: 18, height: 18, cursor: 'pointer' }}
-                          />
-                        </label>
+                  <div key={g.key} className="scan-ligne">
+                    <input
+                      type="checkbox" className="cat-case" checked={!!choisi} disabled={!choisi && !g.product && !suggestions.length} aria-label={g.nom} data-no-translate=""
+                      onChange={e => setDecision(g.key, e.target.checked ? (g.product || suggestions[0]?.product || null) : null)}
+                    />
+                    <div className="scan-corps">
+                      <strong className="rangee-titre"><N>{g.nom}</N></strong>
+                      <span className="rangee-detail"><span>dans</span> <N>{g.nbRecettes}</N> <span>{g.nbRecettes > 1 ? 'recettes' : 'recette'}</span></span>
+                      {g.statut === 'aucun' && !produit && (
+                        <span className="rangee-detail">
+                          {prixRepris > 0 ? <><span>Vos recettes le comptent à</span> <N>{prixAffiche(prixRepris, unite)}</N>.</> : <span>Aucun prix dans vos recettes.</span>}
+                        </span>
                       )}
-                      <div style={{ flex: '1 1 180px', minWidth: 0 }}>
-                        <div style={{ fontSize: 'var(--t2)', fontWeight: 'var(--g3)', color: 'var(--text)' }}>{g.nom}</div>
-                        <div style={{ fontSize: 'var(--t1)', color: 'var(--text2)', marginTop: 1 }}>
-                          {g.nbOccurrences} ligne{g.nbOccurrences > 1 ? 's' : ''}, {g.nbRecettes} recette{g.nbRecettes > 1 ? 's' : ''}
-                        </div>
-                      </div>
-                      {choisi && (
-                        <div style={{ fontSize: 'var(--t1)', color: 'var(--text2)', textAlign: 'right', flexShrink: 0 }}>
-                          Produit : <strong style={{ color: 'var(--text)' }}>{choisi.nom}</strong>
-                          <span style={{ color: 'var(--lien)', fontFamily: 'var(--font-num)', marginLeft: 6 }}>
-                            {resolvePrixProduit(choisi).toFixed(3)}/{choisi.uniteRef}
+                      <div className="scan-choix">
+                        {horsListe && (
+                          <span>
+                            <span>Produit :</span> <strong data-no-translate="">{produit.nom}</strong>
+                            {g.statut === 'auto' && g.confidence < 100 && <span className="rangee-detail">{', '}<span>ressemblant à</span> <N>{g.confidence} %</N></span>}
                           </span>
-                        </div>
-                      )}
-                    </div>
-
-                    {perteDePrix && (
-                      <div style={{ marginTop: 7, padding: '5px 0 5px 12px',   borderLeft: '2px solid var(--warning-bd)', color: 'var(--warning-text)', fontSize: 'var(--t1)' }}>
-                        Ce produit est à 0 au catalogue alors que les recettes portent un prix saisi. Lier ferait tomber leur coût à zéro : renseignez d'abord le prix du produit.
-                      </div>
-                    )}
-
-                    {/* Candidats à trancher */}
-                    {g.statut === 'ambigu' && (
-                      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 8 }}>
-                        {(g.suggestions || []).map(s => {
-                          const actif = choisi && s.product && choisi.id === s.product.id;
-                          return (
-                            <button
-                              key={s.product?.id || s.nom}
-                              onClick={() => setDecision(g.key, actif ? null : s.product)}
-                              style={{
-                                display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer',
-                                padding: '5px 10px', borderRadius: 'var(--r)', fontSize: 'var(--t1)', fontFamily: 'var(--font)',
-                                background: actif ? 'var(--selection)' : 'var(--btn-fond)',
-                                color: 'var(--text)',
-                                borderWidth: 1, borderStyle: 'solid', borderColor: actif ? 'var(--onglet)' : 'var(--btn-bord)',
-                              }}
-                            >
-                              {s.product?.nom || s.nom}
-                              <span style={chipStyle(s.confidence)}>{s.confidence}%</span>
-                            </button>
-                          );
-                        })}
-                      </div>
-                    )}
-
-                    {/* Choix manuel : le rapprochement automatique n'est pas infaillible
-                        (« Crème » face à « Crème entière 35% » lui échappe), il faut
-                        toujours pouvoir désigner le produit soi-même. */}
-                    <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginTop: 8, flexWrap: 'wrap' }}>
-                      <input
-                        list="bulk-linker-produits"
-                        defaultValue=""
-                        placeholder="Choisir un produit…"
-                        onChange={e => {
-                          const p = produitParNom.get(e.target.value);
-                          if (p) setDecision(g.key, p);
-                        }}
-                        style={{ padding: '6px 10px', borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--champ-bord)', borderRadius: 'var(--r)', background: 'var(--surface)', color: 'var(--text)', fontSize: 'var(--t1)', flex: '1 1 180px', minWidth: 0 }}
-                      />
-                      {g.statut === 'aucun' && (
-                        <>
-                          <Btn small variant="ghost" onClick={() => creerProduit(g)}>
-                            + Créer au catalogue ({uniteDominante(g, 'g')})
-                          </Btn>
-                          <span style={{ fontSize: 'var(--t1)', color: 'var(--text3)', flex: '1 1 auto', minWidth: 0 }}>
-                            {prixSeedPourNouveauProduit(g, uniteDominante(g, 'g')) > 0
-                              ? `Prix repris des recettes : ${prixSeedPourNouveauProduit(g, uniteDominante(g, 'g')).toFixed(3)}/${uniteDominante(g, 'g')}.`
-                              : 'Fiche créée sans prix, à compléter au catalogue.'}
+                        )}
+                        {montrees.length > 0 && <span className="rangee-detail">{montrees.length > 1 ? 'Produits proches' : 'Produit proche'}</span>}
+                        {montrees.length > 0 && (
+                          <span className="mots">
+                            {montrees.map(s => {
+                              const actif = choisi?.id === s.product.id;
+                              const detail = detailHomonyme(s.product, montrees.map(x => x.product));
+                              return (
+                                <button key={s.product.id} type="button" aria-pressed={actif} onClick={() => setDecision(g.key, actif ? null : s.product)} data-no-translate="">
+                                  {s.product.nom}{detail && <span style={{ color: 'var(--text2)', fontWeight: 'var(--g1)' }}>{detail}</span>}
+                                </button>
+                              );
+                            })}
                           </span>
-                        </>
-                      )}
-                    </div>
-
-                    {g.statut === 'auto' && g.confidence < 100 && (
-                      <div style={{ marginTop: 6 }}>
-                        <span style={chipStyle(g.confidence)}>correspondance {g.confidence}%</span>
+                        )}
+                        {/* Le rapprochement n'est pas infaillible (« Crème » face à
+                            « Crème entière 35 % » lui échappe) : on peut toujours
+                            désigner le produit soi-même. */}
+                        {chercher
+                          ? <input
+                              list="bulk-linker-produits" defaultValue="" style={st.champ} placeholder="Chercher un produit" aria-label="Chercher un produit"
+                              onChange={e => { const p = produitParNom.get(e.target.value); if (p) { setDecision(g.key, p); setAChanger(null); } }}
+                            />
+                          : <span className="scan-geste"><Btn onClick={() => setAChanger(g.key)}>{produit ? 'Changer de produit' : 'Chercher un autre'}</Btn></span>}
+                        {g.statut === 'aucun' && !produit && <Btn variant="success" onClick={() => creerProduit(g)}>Créer au catalogue</Btn>}
                       </div>
+                      {detectPerteDePrix(g, choisi)
+                        ? <Etat ton="warning">{MOT_PRIX_NUL}</Etat>
+                        : detectUniteSansPrix(g, choisi) && <span className="rangee-detail">{MOT_SANS_CONVERSION}</span>}
+                    </div>
+                    {produit && (
+                      <div className="scan-prix"><strong data-no-translate="">{prixAffiche(resolvePrixProduit(produit), produit.uniteRef)}</strong></div>
                     )}
                   </div>
                 );
               })}
             </div>
-
-            {/* Pied : récapitulatif et application */}
-            <div style={{ padding: '10px 18px', borderTop: '1px solid var(--border)', display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
-              <div style={{ fontSize: 'var(--t1)', color: 'var(--text2)', flex: '1 1 200px', minWidth: 0 }}>
-                {nbSelection === 0
-                  ? 'Aucune liaison sélectionnée.'
-                  : <>
-                      <strong style={{ color: 'var(--text)' }}>{nbSelection}</strong> nom(s),{' '}
-                      <strong style={{ color: 'var(--text)' }}>{nbLignesSelection}</strong> ligne(s) dans{' '}
-                      <strong style={{ color: 'var(--text)' }}>{nbRecettesSelection}</strong> recette(s)
-                    </>}
-              </div>
-              <Btn variant="ghost" onClick={onClose} disabled={!!progress}>Annuler</Btn>
-              <Btn variant="primary" onClick={appliquer} disabled={!nbSelection || !!progress}>
-                Lier {nbSelection || ''}
-              </Btn>
-            </div>
-          </>
-        )}
-      </div>
-
-      {/* Progression de l'écriture */}
-      {progress && (
-        <div style={{ position: 'fixed', inset: 0, zIndex: 9100, background: 'rgba(20,16,12,0.6)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
-          <div style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 'var(--r)', width: 'min(420px,94vw)', padding: 20, boxShadow: '0 24px 60px rgba(0,0,0,0.35)' }}>
-            <div style={{ fontSize: 'var(--t2)', fontWeight: 'var(--g3)', fontFamily: 'var(--font)', color: 'var(--text)', marginBottom: 4 }}>
-              Liaison en cours
-            </div>
-            <div style={{ fontSize: 'var(--t2)', color: 'var(--text2)' }}>
-              {progress.done}/{progress.total} recette(s), {progress.lignes} ligne(s) liée(s)
-              {progress.echecs ? `, ${progress.echecs} échec(s)` : ''}
-            </div>
-            <div style={{ height: 6, background: 'var(--bg)', borderRadius: 3, overflow: 'hidden', border: '1px solid var(--border)', margin: '12px 0' }}>
-              <div style={{ width: `${Math.round((progress.done / progress.total) * 100)}%`, height: '100%', background: 'var(--accent)', transition: 'width .15s linear' }} />
-            </div>
-            <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-              <Btn small variant="danger" onClick={() => { abortRef.current = true; }}>
-                Interrompre
-              </Btn>
-            </div>
           </div>
-        </div>
+        </>
       )}
-    </div>
+    </Fenetre>
   );
 }

@@ -1,8 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  FILTRES_VIDES, TOUS, champsChanges, filtrerJournal, filtresPoses, lireFiltres, listeEnMots, modulesDuJournal,
-  motAction, personnesDuJournal, phraseChangement, regrouperJournal,
+  FILTRES_VIDES, TOUS, champsChanges, filtrerJournal, filtresPoses, lireFiltres, modulesDuJournal,
+  motAction, personnesDuJournal, regrouperJournal,
 } from './journalLogique.js';
 import { lireReglagesModule } from '../../utils/reglagesModules.js';
 
@@ -45,9 +45,7 @@ test('vue ligne par ligne : aucun regroupement', () => {
 
 test('les champs changés se disent en mots, sans les colonnes de service', () => {
   assert.deepEqual(champsChanges(ligne('1', '08:00')), ["lignes de l'inventaire"]);
-  assert.equal(phraseChangement('UPDATE', [ligne('1', '08:00', { colonnes_modifiees: ['nom', 'prix_vente'] })]), 'nom et prix de vente changés');
-  assert.equal(phraseChangement('INSERT', [ligne('1', '08:00')]), '');
-  assert.equal(listeEnMots(['a', 'b', 'c']), 'a, b et c');
+  assert.deepEqual(champsChanges([ligne('1', '08:00', { colonnes_modifiees: ['nom', 'prix_vente'] }), ligne('2', '08:05', { colonnes_modifiees: ['nom'] })]), ['nom', 'prix de vente']);
   assert.equal(motAction('DELETE', 1), 'Suppression');
 });
 

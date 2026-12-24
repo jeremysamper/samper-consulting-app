@@ -43,12 +43,12 @@ export const familleAchats = {
           return parts;
         } },
       ],
-      phrase: 'Montant des factures d\'achat non exclues : total hors TVA, à défaut TVA comprise, à défaut somme des lignes lues. Jour de la date de facture.',
+      phrase: 'Factures d\'achat, hors TVA si le montant est connu, à la date de la facture.',
     },
     {
       id: 'achats.factures', libelle: 'Factures chiffrées', unite: 'nombre', nature: 'flux',
       valeur: (p) => (p.total ? p.n : null),
-      phrase: 'Nombre de factures d\'achat qui portent un montant ; les bons de livraison et de commande ne comptent pas.',
+      phrase: 'Factures d\'achat avec un montant, sans les bons de livraison ni de commande.',
     },
     {
       id: 'achats.prix_produit', libelle: 'Prix d\'achat d\'un produit', unite: 'chf', nature: 'stock',
@@ -57,17 +57,17 @@ export const familleAchats = {
         options: (total) => prixParProduit(total.factures || []).map((x) => ({ cle: x.cle, libelle: `${x.nom} (${x.unite})` })),
       },
       valeur: (p, cle) => dernierPrix(p, cle),
-      phrase: 'Dernier prix unitaire facturé du produit choisi dans le pas, dans son unité, comme le prix d\'un produit des Analyses des dépenses ; un prix ne s\'additionne pas.',
+      phrase: 'Dernier prix facturé du produit choisi, par unité.',
     },
     {
       id: 'achats.reglees', libelle: 'Factures réglées', unite: 'chf', nature: 'flux', reserve: 'factures_achat',
       valeur: (p) => (p.reglements?.n ? p.reglements.montant : null),
-      phrase: 'Montant TTC des factures réglées, au jour du règlement ; une facture sans TTC n\'entre pas dans la somme. Réservé à qui règle les factures.',
+      phrase: 'Factures payées dont le montant TVA comprise est connu, au jour du paiement.',
     },
     {
       id: 'achats.delai', libelle: 'Délai de paiement', unite: 'jour', nature: 'taux', reserve: 'factures_achat',
       valeur: (p) => (p.reglements?.nbDelais ? p.reglements.joursTotal / p.reglements.nbDelais : null),
-      phrase: 'Jours entre la date de la facture et son règlement, en moyenne sur les factures réglées dans le pas ; recalculé sur chaque pas.',
+      phrase: 'Nombre moyen de jours entre la facture et son paiement.',
     },
   ],
 };
