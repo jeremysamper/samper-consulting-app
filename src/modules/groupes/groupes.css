@@ -162,6 +162,18 @@ button.cal-jour:focus-visible { outline: 3px solid var(--focus-ring); outline-of
   .rangee:has(> .grp-relier) > .rangee-corps { flex-basis: 100%; }
   .grp-relier { flex-basis: 100%; text-align: left; text-align-last: left; }
 }
+/* Le récap du mois : le filet des listes entre deux rangées, un segment sous
+   chaque colonne, jamais une ligne pleine (demande de Jérémy du 24.12.2026).
+   Au téléphone, une seule colonne : app.css, « Grille de fiches ». */
+@media (min-width: 768px) and (max-width: 1023.98px) {
+  .grp-recap.grille > :nth-child(n + 3) { --haut: 1px; }
+}
+@media (min-width: 1024px) {
+  .grp-recap.grille > :nth-child(n + 4) { --haut: 1px; }
+}
+@media (min-width: 768px) {
+  .grp-recap.grille > * { background: linear-gradient(var(--filet) 0 0) max(14px, var(--debord, 16px)) 0 / calc(100% - 2 * max(14px, var(--debord, 16px))) var(--haut, 0px) no-repeat !important; }
+}
 .grp-liste-titre { margin: 32px 0 12px; color: var(--text); font-size: var(--t4); font-weight: var(--g2); line-height: 1.25; }
 /* ─────────────────────────────────────────────────────────────────────────────
    Synthèse des plats (SyntheseGroupes.jsx), une pile dans son propre .grp-page.

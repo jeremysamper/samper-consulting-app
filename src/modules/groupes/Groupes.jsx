@@ -670,7 +670,7 @@ export default function Groupes({ user, etablissement }) {
               {!chiffresMois.groupes && status === 'ready' && <><span>Aucun groupe en</span> <span data-no-translate="">{nomDuMois}</span>.</>}
             </h2>
             {duMoisActifs.length > 0 && (
-              <div className="grille">
+              <div className="grille grp-recap">
                 {duMoisActifs.map((g) => <LigneGroupe key={g.id} groupe={g} onClick={() => setFicheId(g.id)} />)}
               </div>
             )}
@@ -681,7 +681,7 @@ export default function Groupes({ user, etablissement }) {
                   <span><span>{voirAnnules ? 'Masquer les groupes annulés' : 'Voir les groupes annulés'}</span> <span data-no-translate="">({chiffresMois.annules})</span></span>
                 </Btn>
                 {voirAnnules && (
-                  <div className="grille" style={{ marginTop: 8 }}>
+                  <div className="grille grp-recap" style={{ marginTop: 8 }}>
                     {duMoisAnnules.map((g) => (
                       <LigneGroupe
                         key={g.id}
