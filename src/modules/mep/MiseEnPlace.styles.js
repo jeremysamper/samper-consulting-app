@@ -7,7 +7,6 @@ export const s = {
   listeDate: { display: 'block', fontSize: 'var(--t1)', color: 'var(--text2)', fontWeight: 'var(--g2)', marginTop: 4 },
   listeTexte: { minWidth: 0, flex: '1 1 auto' },
   progressLabel: { display: 'block', fontSize: 'var(--t1)', color: 'var(--text2)', fontWeight: 'var(--g2)', marginTop: 4 },
-  empty: { padding: '28px 18px', textAlign: 'center', color: 'var(--text3)', fontSize: 'var(--t2)' },
   moduleActions: { display: 'flex', gap: 8, flexWrap: 'wrap' },
 };
 
@@ -18,12 +17,6 @@ export function formatDateService(d) {
   if (parts.length !== 3) return String(d);
   const dt = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
   return dt.toLocaleDateString('fr-CH', { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' });
-}
-
-// « Mercredi 23 décembre » : le jour de l'écran, en tête des listes.
-export function jourEnLettres(iso) {
-  const texte = new Date(`${iso}T12:00:00`).toLocaleDateString('fr-CH', { weekday: 'long', day: 'numeric', month: 'long' });
-  return texte.charAt(0).toUpperCase() + texte.slice(1);
 }
 
 // Formatage horodatage « fait » en Europe/Zurich (stocke en UTC).

@@ -889,7 +889,8 @@ export function installLegacySupabase() {
     // MISE EN PLACE (mep_listes + mep_items)
     // Listes de production : grosse prod (congelable) vs urgent (non congelable).
     // ═══════════════════════════════════════════════════════════════
-    async listMepListes(etabId) {
+    // strict : cf. _readFailed - remonte l'erreur au lieu de renvoyer [].
+    async listMepListes(etabId, { strict = false } = {}) {
       let q = client
         .from('mep_listes')
         .select('*, mep_items(id, fait)')
@@ -897,28 +898,26 @@ export function installLegacySupabase() {
         .order('created_at', { ascending: false });
       if (etabId) q = q.eq('etablissement_id', etabId);
       const { data, error } = await q;
-      if (error) { console.error('[listMepListes]', error); return []; }
+      if (error) return _readFailed('[listMepListes]', error, strict);
       return (data || []).map(this.mapMepListeFromDB);
     },
 
-    async upsertMepListe(liste) {
+    // creation : l'écran a tiré l'identifiant lui-même. Rejouée après une
+    // coupure, la création retombe sur la même ligne au lieu d'en faire deux.
+    async upsertMepListe(liste, { creation = false } = {}) {
       const row = {
         etablissement_id: liste.etablissementId,
         nom: liste.nom,
         date_service: liste.dateService || null,
       };
-      let result;
-      if (liste.id) {
-        const { data, error } = await client.from('mep_listes').update(row).eq('id', liste.id).select('*, mep_items(id, fait)').single();
-        if (error) throw error;
-        result = data;
-      } else {
-        row.created_by = liste.createdBy || null;
-        const { data, error } = await client.from('mep_listes').insert(row).select('*, mep_items(id, fait)').single();
-        if (error) throw error;
-        result = data;
-      }
-      return this.mapMepListeFromDB(result);
+      const auteur = { created_by: liste.createdBy || null };
+      const table = client.from('mep_listes');
+      const ecriture = creation ? table.upsert({ id: liste.id, ...row, ...auteur })
+        : liste.id ? table.update(row).eq('id', liste.id)
+          : table.insert({ ...row, ...auteur });
+      const { data, error } = await ecriture.select('*, mep_items(id, fait)').single();
+      if (error) throw error;
+      return this.mapMepListeFromDB(data);
     },
 
     async deleteMepListe(id) {
@@ -926,18 +925,21 @@ export function installLegacySupabase() {
       if (error) throw error;
     },
 
-    async listMepItems(listeId) {
+    async listMepItems(listeId, { strict = false } = {}) {
       const { data, error } = await client
         .from('mep_items')
         .select('*')
         .eq('liste_id', listeId)
         .order('ordre', { ascending: true })
         .order('created_at', { ascending: true });
-      if (error) { console.error('[listMepItems]', error); return []; }
+      if (error) return _readFailed('[listMepItems]', error, strict);
       return (data || []).map(this.mapMepItemFromDB);
     },
 
-    async upsertMepItem(item) {
+    // creation : cf. upsertMepListe. « fait » n'est écrit que pour rendre une
+    // ligne déjà cochée : une modification ne décoche jamais ce qu'une autre
+    // tablette vient de cocher.
+    async upsertMepItem(item, { creation = false } = {}) {
       const row = {
         liste_id: item.listeId,
         recette_id: item.recetteId || null,
@@ -947,17 +949,14 @@ export function installLegacySupabase() {
         congelable: item.congelable ?? null,
         ordre: item.ordre ?? 0,
       };
-      let result;
-      if (item.id) {
-        const { data, error } = await client.from('mep_items').update(row).eq('id', item.id).select().single();
-        if (error) throw error;
-        result = data;
-      } else {
-        const { data, error } = await client.from('mep_items').insert(row).select().single();
-        if (error) throw error;
-        result = data;
-      }
-      return this.mapMepItemFromDB(result);
+      const coche = item.fait ? { fait: true, fait_par: item.faitPar || null, fait_at: item.faitAt || null } : {};
+      const table = client.from('mep_items');
+      const ecriture = creation ? table.upsert({ id: item.id, ...row, ...coche })
+        : item.id ? table.update(row).eq('id', item.id)
+          : table.insert(row);
+      const { data, error } = await ecriture.select().single();
+      if (error) throw error;
+      return this.mapMepItemFromDB(data);
     },
 
     async deleteMepItem(id) {

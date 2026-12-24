@@ -1,22 +1,18 @@
 /* ─────────────────────────────────────────────────────────────────────────────
-   Module Mise en place : ordre des bandeaux de l'accueil. La pile, les repères,
-   les tuiles et la grille des listes viennent d'app.css. Téléphone : les gros
-   boutons d'abord (« Ma liste du service » reste visible sans défiler), puis
-   les repères, puis les listes. Dès 760 px, les repères remontent.
+   Module Mise en place : les cartes de l'accueil, la liste à cocher, et l'écran
+   qui la remplit. La pile, les bandes, les touches, les mots, la grille des
+   listes et la barre du pied viennent d'app.css. .mep-page est le conteneur de
+   requêtes.
    ───────────────────────────────────────────────────────────────────────────── */
-.mep-page { container-type: inline-size; container-name: mep; min-width: 0; }
-.mep-tuiles { order: 10; }
-.mep-reperes { order: 20; --ton: var(--ton-doux); }
-.mep-pile:not(:has(> .mep-reperes)) > .mep-tuiles { --ton: var(--ton-doux); }
-.mep-pile > :is(.grille, .ui-card) { order: 30; }
-.mep-page .pile-tete { order: 1; }
-@container mep (min-width: 760px) {
-  .mep-reperes { order: 5; }
-  .mep-pile:has(> .mep-tuiles) > .mep-reperes { --ton: var(--zone); }
-  .mep-tuiles { --ton: var(--ton-doux); }
-}
+.mep-page { container-type: inline-size; container-name: mep; min-width: 0; --mep-bord: max(14px, var(--debord, 14px)); }
 
-/* ── Une liste ───────────────────────────────────────────────────────────── */
+/* ── L'accueil : une touche par carte ── */
+.mep-accueil-cartes { margin-inline: calc(-1 * var(--debord, 0px)); padding: 18px var(--mep-bord) 24px; background: var(--zone); }
+.mep-accueil-cartes > .groupe-titre { padding-bottom: 12px; }
+.mep-accueil-cartes > .touches { grid-template-columns: repeat(auto-fill, minmax(min(100%, 150px), 1fr)); }
+.mep-accueil-cartes > .touches > button { min-height: 72px; overflow-wrap: break-word; hyphens: auto; }
+
+/* ── Une liste à cocher ── */
 .mep-consigne { display: block; color: var(--text2); font-size: var(--t2); font-weight: var(--g1); }
 .mep-compte { display: inline-flex; align-items: center; gap: 12px; color: var(--text2); font-size: var(--t2); }
 .mep-ligne { display: flex; align-items: center; gap: 4px 14px; min-height: 60px; }
@@ -30,31 +26,106 @@
 .mep-quantite { flex: none; margin-left: auto; color: var(--text); font-size: var(--t3); font-weight: var(--g3); font-variant-numeric: tabular-nums; }
 .mep-ligne[data-fait] .mep-quantite { color: var(--text2); font-weight: var(--g2); }
 
-/* ── Composer une liste ──────────────────────────────────────────────────── */
-.mep-choix { display: grid; gap: 26px; min-width: 0; margin-inline: calc(-1 * var(--debord, 0px)); padding: 22px max(14px, var(--debord, 14px)); background: var(--zone); }
-.mep-champs { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 14px; }
-.mep-choix > section { display: grid; gap: 10px; min-width: 0; }
-.mep-carte { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
-.mep-carte > select { flex: 1 1 200px; width: auto !important; }
-.mep-recettes { max-height: 340px; overflow-y: auto; }
-.mep-manuel { display: grid; grid-template-columns: minmax(0, 1fr) 96px 96px; gap: 10px; }
-.mep-manuel-pied { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 16px; }
-.mep-composition { min-width: 0; padding-top: 22px; }
-.mep-composition > .groupe-titre { padding-bottom: 10px; }
-.mep-item { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; padding-block: 10px; }
-.mep-item-nom { display: flex; flex: 1 1 190px; flex-direction: column; min-width: 0; color: var(--text); font-size: var(--t2); overflow-wrap: anywhere; }
-.mep-item-quantite { display: flex; flex: 0 1 190px; gap: 8px; min-width: 0; margin-left: auto; }
-.mep-retirer { flex: none; margin-right: -10px; color: var(--text3); }
-@container mep (max-width: 520px) {
-  .mep-manuel { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-  .mep-manuel > :first-child { grid-column: 1 / -1; }
+/* ── Remplir une liste ── La page prend la hauteur de l'écran : la barre du pied
+   reste sous le pouce, même quand la carte est courte. */
+.mep-composer { display: flex; flex-direction: column; min-height: 100%; }
+.mep-composer > .ecran-tete { padding-bottom: 14px; }
+.mep-jour { display: inline-block; }
+.mep-jour::first-letter { text-transform: capitalize; }
+
+/* Les cartes : elles restent en haut, une autre est toujours à un toucher. */
+.mep-cartes { position: sticky; top: calc(-1 * var(--haut-page, 0px)); z-index: 5; margin-inline: calc(-1 * var(--debord, 0px)); padding: 6px var(--mep-bord); background: var(--zone); }
+/* Au téléphone, le nom de la carte choisie reste entier : l'aimantation de la
+   bande le recouperait. */
+.mep-cartes > .segmented-tabs { scroll-snap-type: none; }
+/* La recherche ouverte prend toute la rangée, les cartes reviennent à sa croix ;
+   sur un grand écran, elle tient au bout. */
+.mep-cartes > .search-toggle { flex: 1 1 100%; max-width: none; }
+.mep-cartes .search-toggle-input { font-size: 16px; }
+@container mep (max-width: 1139.98px) { .mep-cartes:has(> .search-toggle) > :first-child { display: none; } }
+@container mep (min-width: 1140px) { .mep-cartes > .search-toggle { flex: 0 0 300px; } }
+.mep-colonnes { flex: 1 0 auto; min-width: 0; }
+.mep-carte { min-width: 0; padding-bottom: 28px; }
+.mep-categories { margin-top: 10px; }
+.mep-categorie { margin: 0; padding-block: 18px 10px; color: var(--text); font-size: var(--t4); font-weight: var(--g2); line-height: 1.25; }
+
+/* Les plats, sur un seul fond ; le filet entre deux rangées, que le bord haut
+   de la première rogne et que le dernier plat prolonge jusqu'au bout. */
+.mep-blocs { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr)); overflow: hidden; background: var(--zone); box-shadow: calc(-1 * var(--mep-bord)) 0 var(--zone), var(--mep-bord) 0 var(--zone); }
+.mep-bloc { position: relative; min-width: 0; margin-top: -1px; padding: 10px 16px 12px 0; }
+.mep-bloc::before { content: ''; position: absolute; inset: 0 0 auto; height: 1px; background: var(--filet); }
+.mep-bloc:last-child::before { right: -100vw; }
+
+/* Une préparation : toute sa ligne se touche. */
+.mep-prep { --pas: 6px; position: relative; display: block; width: 100%; min-height: 0; padding: var(--pas) 8px var(--pas) 30px; border: 0; border-radius: 0; background: transparent; color: var(--text2); font-family: var(--font); font-size: calc(var(--t2) + 1px); font-weight: var(--g1); line-height: 1.3; text-align: left; overflow-wrap: anywhere; cursor: pointer; }
+.mep-prep--plat { color: var(--text); font-size: var(--t3); font-weight: var(--g3); }
+.mep-coche { position: absolute; left: 2px; top: calc(var(--pas) + 0.65em - 10px); display: flex; color: var(--accent-encre); }
+.mep-prep[aria-pressed="true"] { color: var(--text); }
+.mep-prep[aria-pressed="true"] > span:last-child { text-decoration-line: underline; text-decoration-color: var(--accent-encre); text-decoration-thickness: 3px; text-underline-offset: 5px; }
+.mep-prep:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
+@media (hover: hover) { .mep-prep:hover { background: var(--selection); color: var(--text); } }
+@media (pointer: coarse) { .mep-prep { --pas: 11px; } }
+.mep-rien { padding-block: 10px; }
+.mep-tout { margin-top: 14px !important; }
+
+/* ── La liste que l'on remplit ── */
+.mep-feuille { min-width: 0; }
+.mep-autre { padding-block: 16px 8px; }
+.mep-autre > .groupe-titre { padding-bottom: 8px; }
+.mep-autre > div { display: flex; align-items: center; gap: 6px; }
+.mep-autre input { flex: 1 1 auto; min-width: 0; }
+.mep-autre .ui-btn { flex: none; margin-right: -8px; }
+.mep-feuille > .groupe-titre { padding-block: 10px; }
+.mep-item { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0 8px; padding-block: 8px 10px; }
+.mep-item > .rangee-titre { min-width: 0; color: var(--text); line-height: 1.3; overflow-wrap: anywhere; }
+.mep-item[data-fait] > .rangee-titre { color: var(--text2); font-weight: var(--g2); text-decoration: line-through; }
+.mep-retirer { width: 44px; height: 44px; margin-right: -12px; color: var(--text3); }
+/* Le moment à gauche, la quantité et l'unité au bout ; sur une colonne étroite,
+   elles prennent la ligne du dessous en entier. */
+.mep-item-suite { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; min-width: 0; }
+.mep-item-suite > .mots { flex: 999 0 auto; }
+.mep-item-quantite { display: flex; flex: 1 1 204px; gap: 8px; min-width: 0; }
+.mep-item-quantite > input { flex: 1 1 92px; min-width: 0; }
+.mep-item-quantite > input + input { flex-basis: 104px; }
+
+/* ── Le pied : ce qui vient d'être fait, puis « Terminé » ── */
+.mep-pied { margin-top: auto; }
+.mep-message { display: flex; align-items: center; gap: 4px 14px; min-height: 44px; font-size: var(--t2); line-height: 1.35; }
+.mep-message:empty { display: none; }
+/* Un très long nom tient sur deux lignes : la barre ne monte pas sur la liste. */
+.mep-message > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; min-width: 0; overflow: hidden; }
+.mep-message > .ui-btn { flex: none; }
+.mep-pied > .ui-btn { min-height: 48px !important; }
+/* Un bouton en texte s'aligne sur la marge du texte. */
+.mep-vue, .mep-tout, .mep-rien > .ui-btn { margin-left: -8px; }
+.mep-pied > .ui-btn--primary { min-width: 124px; margin-left: auto; }
+
+/* Téléphone : la carte ou la liste, jamais les deux. */
+@container mep (max-width: 659.98px) {
+  .mep-composer[data-vue="carte"] .mep-feuille, .mep-composer[data-vue="liste"] :is(.mep-cartes, .mep-carte) { display: none; }
+  .mep-pied > .mep-message:first-child { flex: 1 1 100%; justify-content: space-between; }
 }
 
+/* Tablette et ordinateur : la carte à gauche, la liste à droite ; elle reste en
+   vue, et seules ses lignes défilent. */
+@container mep (min-width: 660px) {
+  .mep-accueil-cartes > .touches { grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); }
+  /* Le jour se lit en entier : c'est le nom de la liste, à droite, qui se coupe. */
+  .mep-composer > .ecran-tete { flex-wrap: nowrap !important; }
+  .mep-composer > .ecran-tete > .ecran-tete-gauche:not(:last-child) { min-width: max-content !important; }
+  .mep-colonnes { display: grid; grid-template-columns: minmax(0, 1fr) clamp(320px, 43%, 540px); align-items: start; margin-inline: calc(-1 * var(--debord, 0px)); }
+  .mep-carte { padding-inline: var(--mep-bord); }
+  .mep-feuille { --pied: calc(72px + env(safe-area-inset-bottom, 0px)); --debord: 24px; position: sticky; top: calc(var(--mep-barre, 56px) - var(--haut-page, 0px)); display: flex; flex-direction: column; max-height: calc(var(--ecran-h, 100dvh) - var(--app-header-h, 60px) - var(--mep-barre, 56px) - var(--bas-coque, 0px) - var(--pied)); padding-inline: 24px; }
+  /* Le blanc sous la dernière ligne la garde au-dessus de la barre du pied,
+     même quand la page n'a pas encore défilé. */
+  .mep-feuille > .bandes { flex: 0 1 auto; min-height: 0; overflow-y: auto; padding-bottom: calc(var(--pied) + 26px); }
+  .mep-vue { display: none !important; }
+}
+@container mep (min-width: 660px) and (max-width: 939.98px) {
+  .mep-feuille { --debord: 16px; padding-inline: 16px; }
+}
 /* Deux colonnes dès que chacune garde la place d'un nom et de sa quantité. */
 @container mep (min-width: 880px) {
-  .mep-deux[data-deux], .mep-editeur { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; margin-inline: calc(-1 * var(--debord, 0px)); }
+  .mep-deux[data-deux] { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; margin-inline: calc(-1 * var(--debord, 0px)); }
   .mep-deux[data-deux] > .groupe { padding-inline: var(--debord, 0px); }
-  .mep-editeur { align-items: stretch; }
-  .mep-choix { margin-inline: 0; padding-inline: var(--debord, 14px); }
-  .mep-composition { padding-inline: var(--debord, 0px); }
 }
