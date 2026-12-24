@@ -53,6 +53,14 @@ Le ton change d'un bandeau à l'autre, jamais d'une case à l'autre ni d'une lig
 - `--cx-*` : la page de connexion et la borne de pointage, elles seules. `--barre-*` : la barre des espaces, elle seule. `--nav*` : la coque seule (`lint:on-color`).
 - Un jeton de couleur neuf a ses valeurs dans `:root`, dans les deux blocs sombres, et son miroir dans `THEME_VAR_OVERRIDES` (`src/design/brandTokens.js`).
 
+## Sombre
+La même facilité de lecture qu'en clair (demande de Jérémy du 24.12.2026) : un écran neuf ou repris se regarde et se mesure dans les deux thèmes avant de partir.
+- Une limite de fond qui se voit en clair se voit autant en sombre : la page et un bandeau, un bandeau et le suivant, un bandeau de couleur et ce qui l'entoure. Les trois couleurs restent sourdes, et distinctes entre elles.
+- Un texte actif garde un indice APCA de 60 au moins, un picto de 45. Jamais de blanc pur ni d'aplat blanc.
+- `--accent`, `--*-fill` et `--*-bd` sont des aplats et des contours : en sombre, ils s'éteignent dès qu'ils tracent un anneau, une barre ou un point. Un trait ou un repère lit `--accent-encre`, un point d'état `--*-strong`.
+- Dans le jaune, les barres lisent `--carte-soleil-trait` et leurs textes `--carte-soleil-texte` (`Barres`, `encre` et `texte`).
+- Une valeur sombre change au même endroit partout : les deux blocs d'`app.css`, puis `pagesPubliques.css` (`jetons.test.mjs` le vérifie), le verre d'`apparence.css` et `FONDS` d'`accent.js`.
+
 ## Bandeaux de couleur
 Gardés « de temps en temps » à la demande de Jérémy : une rangée par écran au plus, jamais dans une fenêtre, jamais sans une donnée réelle.
 - Jaune (`soleil`) : un volume, en barres. Bleu (`ciel`) : une répartition, en demi-arc, ou le récapitulatif chiffré d'un devis ou d'un plat. Pétrole (`nuit`) : ce qui attend un geste, en liste de deux colonnes. Blanc entre les deux : une liste courte.

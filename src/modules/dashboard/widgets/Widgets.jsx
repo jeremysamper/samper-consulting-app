@@ -227,7 +227,7 @@ export function WidgetPertesSemaines({ t, taille }) {
             libelles={p.nombres.map((_, i) => <span key={i} data-no-translate>{SEMAINES[i]}</span>)}
             fort={p.nombres.length - 1}
             encre="var(--text2)"
-            encreForte="var(--accent)"
+            encreForte="var(--accent-encre)"
             hauteur={taille === 'grand' ? 84 : 48}
           />
         </>

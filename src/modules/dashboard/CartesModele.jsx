@@ -128,7 +128,7 @@ export function CarteSemaine({ couverts, aujourdhui, onOuvrir }) {
       </p>
       {/* La barre du jour en aplat sombre ; les totaux jour par jour sont dits
           par les nombres posés sous chaque barre. */}
-      <Barres valeurs={totaux} libelles={libelles} fort={0} encre="var(--carte-soleil-trait)" />
+      <Barres valeurs={totaux} libelles={libelles} fort={0} encre="var(--carte-soleil-trait)" texte="var(--carte-soleil-texte)" />
     </CarteAvant>
   );
 }

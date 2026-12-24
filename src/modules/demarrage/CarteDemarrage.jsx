@@ -63,7 +63,7 @@ export default function CarteDemarrage({ etat, onContinuer }) {
   return (
     <section className="tdb-panneau" aria-labelledby="carte-demarrage-titre" style={s.carte} data-mise-en-route="">
       <div style={s.gauche}>
-        <Anneau part={n / ETAPES.length} couleur="var(--accent)" taille={56} />
+        <Anneau part={n / ETAPES.length} couleur="var(--accent-encre)" taille={56} />
         <span style={{ minWidth: 0 }}>
           <h2 id="carte-demarrage-titre" className="tdb-titre" style={s.titre}>Mise en route</h2>
           <span style={s.compte}><span data-no-translate>{n}</span>{' '}<span>{n > 1 ? 'étapes faites sur 5' : 'étape faite sur 5'}</span></span>
