@@ -2,8 +2,9 @@ import { useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { formatDateCourte, formatJourSemaine } from '../../utils/dateHelpers.js';
 import {
-  joursAnticipation, joursAvant, libelleEcheance, libelleGroupe, metaStatut,
+  joursAnticipation, joursAvant, libelleEcheance, metaStatut,
 } from './typesGroupe.js';
+import NomGroupe from './NomGroupe.jsx';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Alerte d'anticipation : les groupes des 14 prochains jours.
@@ -48,7 +49,7 @@ export default function AlerteAnticipation({ groupes, aujourdhui, compact = fals
             return (
               <button key={g.id} type="button" className="grp-fiche" onClick={() => onOuvrir?.(g)} title={m.detail}>
                 <span style={presse ? { color: 'var(--danger-text)', fontWeight: 'var(--g3)' } : undefined}>{libelleEcheance(jours)}</span>
-                <span className="grp-fiche-nom" data-no-translate={g.nom ? '' : undefined}>{g.nom || libelleGroupe(g.typeGroupe, g.menuNumero)}</span>
+                <span className="grp-fiche-nom" data-no-translate={g.nom ? '' : undefined}>{g.nom || <NomGroupe g={g} />}</span>
                 <span>{formatJourSemaine(g.dateEvenement)} {formatDateCourte(g.dateEvenement)}, {g.nbPax} <span>{g.nbPax > 1 ? 'couverts' : 'couvert'}</span></span>
                 <span className="grp-etat"><span className="grp-point" style={{ color: m.barre }} aria-hidden="true" />{m.label}</span>
               </button>

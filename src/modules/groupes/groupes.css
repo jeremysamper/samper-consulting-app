@@ -91,10 +91,15 @@ button.cal-jour:focus-visible { outline: 3px solid var(--focus-ring); outline-of
 .grp-menu b { flex: 0 1 auto; min-width: 0; font-weight: var(--g3); overflow-wrap: anywhere; }
 .grp-menu p > span, .grp-menu small { color: var(--text2); font-size: var(--t2); }
 .grp-menu small { flex: 1 1 100%; }
+.grp-menu p > .grp-plat { flex: 0 1 auto; min-width: 0; color: var(--text); overflow-wrap: anywhere; }
+.grp-menu .grp-heures { font-family: var(--font-num); }
 @container grpmenu (min-width: 430px) {
   .grp-menu > div { display: grid; grid-template-columns: 132px minmax(0, 1fr); gap: 0 16px; }
   .grp-menu > div > span { padding-block: 3px; }
 }
+/* Le déroulé garde l'heure devant le moment, au téléphone aussi. */
+.grp-moments > div { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 0 12px; }
+.grp-moments > div > span { padding-block: 3px; }
 
 /* Les menus d'un type de groupe : une case chacun, deux de front, trois sur un
    grand écran. */

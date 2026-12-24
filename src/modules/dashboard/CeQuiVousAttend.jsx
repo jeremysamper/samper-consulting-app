@@ -1,6 +1,6 @@
 import React from 'react';
 import { metaMotif, periodeAbsence } from '../../utils/absences.js';
-import { libelleMenuGroupe } from '../groupes/typesGroupe.js';
+import { libelleMenuDuGroupe } from '../groupes/typesGroupe.js';
 import {
   absencesAVenir as absencesQuiCommencent, couvertsDu, dateLongue, decaler, heureParlee, jourRelatif, nbAllergies,
 } from './tableauLogique.js';
@@ -171,7 +171,7 @@ function CouvertsParService({ c }) {
 // traduction). Le client est nommé par la ligne au-dessus.
 function PhraseGroupe({ g }) {
   const pax = Number(g.nbPax) || 0;
-  const menu = libelleMenuGroupe(g.typeGroupe, g.menuNumero);
+  const menu = libelleMenuDuGroupe(g);
   return (
     <>
       {menu ? <><span>{menu}</span>,{' '}</> : null}

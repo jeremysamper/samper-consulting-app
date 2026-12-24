@@ -7,7 +7,7 @@
 
 import { addDays, isoDate, parseLocalDate } from '../../utils/dateHelpers.js';
 import { absenceDe, absencesDuJour, couvre } from '../../utils/absences.js';
-import { libelleMenuGroupe, metaType } from '../groupes/typesGroupe.js';
+import { libelleMenuDuGroupe, metaType } from '../groupes/typesGroupe.js';
 import { dureeMinutes } from '../planning/dureeHoraire.js';
 import { creneauDuJour } from '../haccp/HACCP.utils.js';
 
@@ -178,7 +178,7 @@ export const groupesDu = (groupes, dateISO) => (groupes || []).filter((g) => g.d
 // « Mariage, menu 2, 14 couverts à 19 h » ; « menu 1, 18 couverts à 19 h » pour un simple groupe
 export function phraseGroupe(g) {
   const heure = g.heure ? ` à ${heureParlee(g.heure)}` : '';
-  const menu = libelleMenuGroupe(g.typeGroupe, g.menuNumero);
+  const menu = libelleMenuDuGroupe(g);
   return `${menu ? `${menu}, ` : ''}${g.nbPax} couvert${g.nbPax > 1 ? 's' : ''}${heure}`;
 }
 

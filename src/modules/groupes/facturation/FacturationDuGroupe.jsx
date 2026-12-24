@@ -1,7 +1,7 @@
 import { Plus } from 'lucide-react';
 import { Btn, Rangee } from '../../../components/ui/index.jsx';
 import { fen } from '../../../components/ui/Fenetres.jsx';
-import { NUMERO_COMPLEMENTS } from '../typesGroupe.js';
+import { NUMERO_COMPLEMENTS, typeMenu } from '../typesGroupe.js';
 import { convives } from '../choixMenu.js';
 import {
   ETATS_FACTURE, STATUTS_DEVIS, chf, dateFr, etatDevis, etatFacture, lignesDepuisGroupe,
@@ -18,7 +18,7 @@ export function devisDepuisGroupe(groupe, ctx) {
   const contact = String(groupe.contact || '');
   const email = (contact.match(/[^\s,;]+@[^\s,;]+/) || [''])[0];
   const telephone = email ? contact.replace(email, '').replace(/[,;]\s*$/, '').trim() : contact;
-  const menu = groupe.menuNumero ? ctx.menuDe(groupe.typeGroupe, groupe.menuNumero) : null;
+  const menu = groupe.menuNumero ? ctx.menuDe(typeMenu(groupe), groupe.menuNumero) : null;
   const c = convives(groupe);
   return {
     groupeEvenementId: groupe.id,
@@ -30,8 +30,10 @@ export function devisDepuisGroupe(groupe, ctx) {
     heure: groupe.heure || '',
     nbPax: groupe.nbPax,
     convives: { adultes: c.adultes, enfants: c.enfants, vegetariens: c.vegetariens },
-    menuNumero: groupe.menuNumero || null,
-    lignes: lignesDepuisGroupe({ groupe, menu, complements: ctx.menuDe(groupe.typeGroupe, NUMERO_COMPLEMENTS), menus: ctx.menus }),
+    // Un devis lit son menu dans son propre type : celui d'un autre type y est
+    // par ses lignes.
+    menuNumero: typeMenu(groupe) === groupe.typeGroupe ? groupe.menuNumero || null : null,
+    lignes: lignesDepuisGroupe({ groupe, menu, complements: ctx.menuDe(typeMenu(groupe), NUMERO_COMPLEMENTS), menus: ctx.menus }),
   };
 }
 

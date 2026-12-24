@@ -6,7 +6,8 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { dateEnClair, jourEtMois } from '../../../i18n/enClair.js';
-import { estRepondue, ESSENTIELS, questionsPour, reponseA, texteQuestion, typeDe } from './questions.js';
+import { trierDeroule } from '../deroule.js';
+import { estRepondue, estUnDeuil, ESSENTIELS, questionsPour, reponseA, texteQuestion, typeDe } from './questions.js';
 
 const LANGUES = new Set(['fr', 'en', 'de', 'it']);
 export const langueDe = (d) => (LANGUES.has(d.langue) ? d.langue : 'fr');
@@ -119,13 +120,18 @@ export function civilite(nom) {
 }
 
 // Ce qui est noté, une ligne par idée : le type, la date, le nombre.
+// « Baptême » en français ; dans une autre langue, le type de groupe. Un repas de
+// deuil ne se nomme pas dans un message.
+const nomPourClient = (d, langue) => (langue === 'fr' && d.occasion && !estUnDeuil(d) ? d.occasion : TYPES[typeDe(d)]?.[langue]) || '';
+
 export function resumePourClient(d, { enPhrase = false } = {}) {
   const langue = langueDe(d);
   const w = MOTS[langue];
   // Au fil d'une phrase, le français et l'italien n'ont pas de majuscule.
   const debut = (s) => (enPhrase && (langue === 'fr' || langue === 'it') ? s.charAt(0).toLowerCase() + s.slice(1) : s);
   const lignes = [];
-  if (TYPES[typeDe(d)]) lignes.push(TYPES[typeDe(d)][langue]);
+  const nom = nomPourClient(d, langue);
+  if (nom) lignes.push(nom);
   if (d.dates.length) {
     const dits = d.dates.map((x) => (x.fin ? `${w.du.toLowerCase()} ${dateEnToutesLettres(x.date, langue)} ${w.au} ${dateEnToutesLettres(x.fin, langue)}` : dateEnToutesLettres(x.date, langue)));
     lignes.push(grande(dits.join(` ${w.ou} `)) + (d.heure ? `, ${w.a} ${heureEnClair(d.heure, langue)}` : ''));
@@ -135,6 +141,18 @@ export function resumePourClient(d, { enPhrase = false } = {}) {
     lignes.push(nombre + (d.enfants ? `, ${w.dont} ${d.enfants} ${d.enfants > 1 ? w.enfants : w.enfant}` : ''));
   }
   return lignes.map(debut);
+}
+
+// Le déroulé convenu, en français seulement : les noms des moments sont ceux de
+// l'équipe.
+function derouleEnClair(d, langue) {
+  const moments = trierDeroule(d.deroule).filter((m) => m.titre);
+  if (langue !== 'fr' || moments.length < 2) return '';
+  return moments.map((m) => {
+    const heures = [m.heure && heureEnClair(m.heure, langue), m.fin && `jusqu'à ${heureEnClair(m.fin, langue)}`].filter(Boolean).join(' ');
+    const reste = [m.lieu, m.nb && m.nb !== d.nbMax ? `${m.nb} ${m.nb > 1 ? 'personnes' : 'personne'}` : ''].filter(Boolean).join(', ');
+    return `${m.titre}${heures ? `, ${heures}` : ''}${reste ? `, ${reste}` : ''}`;
+  }).join('\n');
 }
 
 function essentielsManquants(d) {
@@ -162,7 +180,7 @@ export function ecrireEmail(d, { suite, echeanceDate, echeanceHeure, maison, eta
   const langue = langueDe(d);
   const w = MOTS[langue];
   const { genre, nom } = civilite(d.nom);
-  const blocs = [w.bonjour(genre, nom), surUnGroupe(suite) ? w[suite] : w.merci, resumePourClient(d).join('\n')];
+  const blocs = [w.bonjour(genre, nom), surUnGroupe(suite) ? w[suite] : w.merci, resumePourClient(d).join('\n'), derouleEnClair(d, langue)];
   if (SUR_UN_GROUPE[suite]) blocs.push(w[SUR_UN_GROUPE[suite]]);
   else if (suite === 'confirmee' || suite === 'perdue') blocs.push(w[suite]);
   else if (suite === 'rdv' && echeanceDate) blocs.push(w.rdv(jourProche(echeanceDate, langue), heureEnClair(echeanceHeure, langue)));
@@ -180,7 +198,7 @@ export function ecrireEmail(d, { suite, echeanceDate, echeanceHeure, maison, eta
   const jour = d.dates[0]?.date;
   return {
     a: d.email || '',
-    sujet: [surUnGroupe(suite) ? w.objetResa : TYPES[typeDe(d)]?.[langue] || w.objet, jour ? dateEnToutesLettres(jour, langue) : ''].filter(Boolean).join(', '),
+    sujet: [surUnGroupe(suite) ? w.objetResa : nomPourClient(d, langue) || w.objet, jour ? dateEnToutesLettres(jour, langue) : ''].filter(Boolean).join(', '),
     corps: blocs.filter(Boolean).join('\n\n'),
   };
 }

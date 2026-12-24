@@ -262,7 +262,8 @@ const DEFAUTS = {
   spa_bons: { motif: 'cadeau' },
   // Défauts des colonnes de groupe_evenements ; menu_personnalise : lot 3a des
   // devis (migration 20261202_groupes_menu_personnalise), nul = le menu modèle.
-  groupe_evenements: { statut: 'a_lire', annule: false, allergenes_ids: [], choix: {}, menu_personnalise: null, created_by: () => sessionUid },
+  // occasion, menu_type, menu_type_numero et deroule : migration 20261224_groupes_deroule.
+  groupe_evenements: { statut: 'a_lire', annule: false, allergenes_ids: [], choix: {}, menu_personnalise: null, occasion: null, menu_type: null, menu_type_numero: null, deroule: null, created_by: () => sessionUid },
   // Demandes de groupe (migration 20261223_groupe_demandes).
   groupe_demandes: { statut: 'en_cours', groupe_ids: [], contenu: {}, created_by: () => sessionUid },
   // version_courante : lot 5a des devis (migration 20261204_devis_versions),

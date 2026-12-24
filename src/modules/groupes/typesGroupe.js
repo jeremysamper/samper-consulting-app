@@ -57,6 +57,29 @@ export function libelleGroupe(typeId, numero) {
   return numero ? `${t.label} n°${numero}` : t.label;
 }
 
+// ── Un groupe et son menu ──────────────────────────────────────────────────
+// Un groupe peut porter son propre nom (« Baptême ») et prendre un menu composé
+// pour un autre type : un anniversaire au menu Groupe 3. Tout ce qui lit un menu
+// depuis un groupe passe par typeMenu, tout ce qui le nomme par les libellés
+// ci-dessous.
+export const typeMenu = (g) => (g?.menuNumero && g.menuType) || g?.typeGroupe;
+export const nomEvenement = (g) => String(g?.occasion || '').trim() || metaType(g?.typeGroupe).label;
+
+// « menu n°3 », ou « menu Groupe n°3 » quand il vient d'un autre type.
+export const motMenu = (g) => (!g?.menuNumero ? ''
+  : typeMenu(g) === g.typeGroupe ? `menu n°${g.menuNumero}` : `menu ${metaType(typeMenu(g)).label} n°${g.menuNumero}`);
+
+// « Mariage n°4 », « Baptême, menu n°3 », « Anniversaire, menu Groupe n°3 ».
+export function libelleDuGroupe(g) {
+  if (!g?.menuNumero) return nomEvenement(g);
+  if (!g.occasion && typeMenu(g) === g.typeGroupe) return libelleGroupe(g.typeGroupe, g.menuNumero);
+  return `${nomEvenement(g)}, ${motMenu(g)}`;
+}
+
+// Dans une phrase qui nomme déjà le client : rien pour un simple groupe.
+export const libelleMenuDuGroupe = (g) => (!g?.occasion && typeMenu(g) === g?.typeGroupe
+  ? libelleMenuGroupe(g?.typeGroupe, g?.menuNumero) : libelleDuGroupe(g));
+
 // ── États de préparation ───────────────────────────────────────────────────
 // Rouge : pas encore lu par la brigade. Orange : lu, pas préparé. Vert : lu et
 // préparé. Tokens de thème uniquement, pour que le code couleur tienne en mode
