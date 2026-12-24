@@ -83,7 +83,7 @@ export default function EcranComptage({
   const actionsListe = (
     <>
       {canEditLignes && <Btn onClick={ouvrirPreparation}>Préparer la liste</Btn>}
-      {canEditLignes && <Btn variant="primary" onClick={onTerminer}>Terminer le comptage<PastillePoints n={pointsValidation} coin="ligne" /></Btn>}
+      {canEditLignes && <Btn variant="primary" onClick={onTerminer}>Terminer le comptage<PastillePoints n={pointsValidation} coin="plein" /></Btn>}
       {canManage && estValide && <Btn onClick={onRouvrir}>Rouvrir</Btn>}
     </>
   );

@@ -5,7 +5,9 @@ import React from 'react';
 // du titre du geste. Sans points (n nul), rien n'est rendu : ni nœud, ni style.
 //
 // coin : 'titre' (défaut) dans le texte, collée au dernier mot d'un titre qui
-// peut passer à la ligne ; 'ligne' au bout du libellé d'un bouton ; 'haut' ou
+// peut passer à la ligne ; 'ligne' au bout du libellé d'un bouton ; 'plein' de
+// même, sur un bouton foncé : elle y garde son fond (data-cadre, sans quoi la
+// règle « Pastilles en texte » d'app.css la rend illisible) ; 'haut' ou
 // 'bas' en coin, en position absolue, pour un bouton qui a un fond ou un
 // contour. Une tuile de l'accueil n'en a pas : en coin, la pastille y flotte
 // entre deux tuiles et le bord de l'écran la coupe. En coin, le bouton porteur
@@ -31,6 +33,7 @@ export default function PastillePoints({ n, aide = null, coin = 'titre' }) {
       <span
         className="points-pastille"
         data-points-pastille={n}
+        data-cadre={coin === 'plein' ? '' : undefined}
         role="img"
         aria-labelledby={ids}
         title={aide || undefined}
@@ -56,12 +59,13 @@ const st = {
   },
   // Texte en ligne et non bloc : l'espace insécable la tient au dernier mot, et
   // la ligne du titre garde sa hauteur.
-  titre: { position: 'relative', right: 'auto', display: 'inline', padding: '3px 6px', marginLeft: 3 },
+  titre: { position: 'relative', right: 'auto', display: 'inline', marginLeft: 3 },
   haut: { top: -8 },
   bas: { bottom: -8 },
   // Au bout du libellé, dans le flux : pour un bouton posé dans une rangée qui
   // défile (un rond en coin y serait rogné).
   ligne: { position: 'relative', right: 'auto', marginLeft: 8, verticalAlign: 'middle' },
+  plein: { position: 'relative', right: 'auto', marginLeft: 8, verticalAlign: 'middle' },
   cache: {
     position: 'absolute', width: 1, height: 1, padding: 0, margin: -1, overflow: 'hidden',
     clip: 'rect(0 0 0 0)', whiteSpace: 'nowrap', borderWidth: 0,

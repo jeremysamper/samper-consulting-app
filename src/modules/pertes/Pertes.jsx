@@ -264,7 +264,7 @@ const Pertes = ({ user, etablissement }) => {
         <span className="couleur-sous">{formatDateLongue(zurichToday())}</span>
         {Boolean(perms.pertes) && (
           <Btn variant="primary" onClick={() => setShowForm(true)}>
-            Déclarer une perte<PastillePoints n={pastilles.pastille('perte_declaree')} coin="ligne" />
+            Déclarer une perte<PastillePoints n={pastilles.pastille('perte_declaree')} coin="plein" />
           </Btn>
         )}
       </div>
