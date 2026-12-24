@@ -19,8 +19,9 @@ const couverts = (n) => (n > 1 ? 'couverts' : 'couvert');
 const TON_STATUT = { demande: 'warning', arrive: 'success', no_show: 'danger' };
 
 // ── Une réservation du jour ────────────────────────────────
-// Dans son cadre, à la couleur du service, comme dans la semaine. L'heure, le nom, la tablée, puis ce que la salle doit savoir : l'allergie en
-// rouge avant tout. À droite, un seul geste : la confirmer si elle vient du
+// Dans son cadre, à la couleur du service, comme dans la semaine. L'heure, le
+// nom, la tablée, puis ce que la salle doit savoir : l'allergie en rouge avant
+// tout. À droite, un seul geste : la confirmer si elle vient du
 // site, l'installer si elle est attendue. Le reste des états vit dans sa fiche.
 function LigneResa({ resa, onOuvrir, onStatut, onTraiter, canEdit }) {
   const statut = resa.statut || 'confirme';
