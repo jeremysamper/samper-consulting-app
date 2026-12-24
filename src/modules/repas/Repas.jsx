@@ -1,28 +1,29 @@
 import React from 'react';
-import { BellRing, ChefHat, Croissant, Moon, Plus, Printer, Sun } from 'lucide-react';
+import { BellRing, ChefHat, Croissant, Plus, Printer, X } from 'lucide-react';
 import AccueilModule from '../../components/parcours/AccueilModule.jsx';
 import EcranTache from '../../components/parcours/EcranTache.jsx';
 import OngletsHotel from '../hebergement/OngletsHotel.jsx';
 import { ECRAN_ACCUEIL, useEcranModule } from '../../components/parcours/useEcranModule.js';
 import SegmentedTabs from '../../components/ui/SegmentedTabs.jsx';
 import { Btn } from '../../components/ui/index.jsx';
+import { BandeCouleurs, CarteCouleur } from '../../components/ui/Couleurs.jsx';
 import { BoutonActions, Fenetre, st } from '../../components/ui/Fenetres.jsx';
 import { notify } from '../../components/toast/index.js';
 import { canManageModule } from '../../data/demoData.js';
 import { LigneRegler } from '../../components/ui/BoutonRegler.jsx';
 import { useReglagesModule } from '../../hooks/useReglagesModule.js';
 import { zurichAjouterJours, zurichToday } from '../../utils/zurichTime.js';
-import { Puce } from '../dashboard/tableauUi.jsx';
-import { CarteHotel, Champ, Liste, PageHotel, ReperesHotel, Vide, h } from '../hebergement/hotelUi.jsx';
+import { Champ, Liste, PageHotel, Puce, Vide, enNombre, h } from '../hebergement/hotelUi.jsx';
 import {
   PENSIONS, REPAS, STATUTS_ROOM_SERVICE, chf, commandeOuverte, couvertsRepas, dateCourte, heureZurich, isoZurich, libelleDe, nomPersonne, personnes,
   sejoursActifs, tonDe, totalArticles, useChambres, useHotes, useLignesSejour, useOccupants, useReservationsLegeres, useRoomService, useSejourLiens, useSejours,
   useVigilances,
 } from '../hebergement/hotelData.js';
 import { VigilancesCourtes } from '../../components/vigilance/Vigilance.jsx';
-import { pourLaCuisineEtLaSalle, vigilancesDuSejour } from '../../components/vigilance/vigilances.js';
+import { allergiesSansAlerte, pourLaCuisineEtLaSalle, vigilancesDuSejour } from '../../components/vigilance/vigilances.js';
 import RecapCuisine from './RecapCuisine.jsx';
 import { recapCuisine } from './recapCuisine.js';
+import { labelAllergene } from '../../utils/allergenes.js';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Repas hôtel (branche Hôtel, lot H7) : les couverts des repas d'après les
@@ -42,14 +43,14 @@ import { recapCuisine } from './recapCuisine.js';
 // aussi ceux des fiches des autres personnes du séjour.
 // ─────────────────────────────────────────────────────────────────────────────
 
-const TITRES = { cuisine: 'Récapitulatif cuisine', couverts: 'Les couverts', room_service: 'Le room service' };
+const TITRES = { cuisine: 'Récapitulatif cuisine', couverts: 'Couverts du jour', room_service: 'Room service' };
 // Lot 6b : « 15 petits-déjeuners », jamais « 15 petit-déjeuner ».
 const MOTS_REPAS = {
   petit_dejeuner: ['petit-déjeuner', 'petits-déjeuners'],
   dejeuner: ['déjeuner', 'déjeuners'],
   diner: ['dîner', 'dîners'],
 };
-const motRepas = (id, n) => (MOTS_REPAS[id] || ['', ''])[n === 1 ? 0 : 1];
+const motRepas = (id, n) => (MOTS_REPAS[id] || ['', ''])[n > 1 ? 1 : 0];
 const LIBELLE_FRAIS = 'Frais de service';
 // « 07:00 à 10:30 ».
 const PlageHoraire = ({ plage }) => (plage ? <><span data-no-translate>{plage.debut}</span> <span>à</span> <span data-no-translate>{plage.fin}</span></> : null);
@@ -88,7 +89,7 @@ function CommandeForm({ commande, sejours, chambres, roomService, aujourdhui, ca
   const enregistrer = async () => {
     setErreur('');
     const s = sejours.find((x) => x.id === f.sejourId);
-    if (!s) { setErreur('Choisis un séjour.'); return; }
+    if (!s) { setErreur('Choisissez un séjour.'); return; }
     const articles = f.articles.filter((a) => a.libelle.trim()).map((a) => ({ libelle: a.libelle.trim(), quantite: Math.max(1, Number(a.quantite) || 1), prix: Math.max(0, Number(String(a.prix).replace(',', '.')) || 0) }));
     if (!articles.length) { setErreur('Au moins un article avec un libellé.'); return; }
     if (avecFrais && !articles.some((a) => a.libelle === LIBELLE_FRAIS)) articles.push({ libelle: LIBELLE_FRAIS, quantite: 1, prix: frais });
@@ -116,9 +117,9 @@ function CommandeForm({ commande, sejours, chambres, roomService, aujourdhui, ca
     >
       <div style={h.grille}>
         <Champ label="Séjour" large>
-          <select style={h.saisie} value={f.sejourId} onChange={(ev) => setF((p) => ({ ...p, sejourId: ev.target.value }))} data-no-translate autoFocus>
+          <select style={h.saisie} value={f.sejourId} onChange={(ev) => setF((p) => ({ ...p, sejourId: ev.target.value }))} autoFocus>
             <option value="">{'Choisir…'}</option>
-            {actifs.map((s) => <option key={s.id} value={s.id}>{s.nomHote}{numero(s) ? ` (ch. ${numero(s)})` : ''}</option>)}
+            {actifs.map((s) => <option data-no-translate="" key={s.id} value={s.id}>{s.nomHote}{numero(s) ? ` (ch. ${numero(s)})` : ''}</option>)}
           </select>
         </Champ>
         <Champ label="Heure souhaitée"><input type="time" style={h.saisie} value={f.heure} onChange={(ev) => setF((p) => ({ ...p, heure: ev.target.value }))} /></Champ>
@@ -137,31 +138,39 @@ function CommandeForm({ commande, sejours, chambres, roomService, aujourdhui, ca
       })()}
       {carte.length > 0 && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-          <div style={h.sousTitre}>La carte</div>
-          <div className="segmented-tabs segmented-tabs--retour" role="group" aria-label="La carte" style={{ maxWidth: '100%' }}>
-            {carte.map((art) => (
-              <button key={art.libelle} type="button" className="segmented-tab" onClick={() => ajouterDeLaCarte(art)}>
-                <span data-no-translate>{art.libelle}</span> <span data-no-translate style={{ opacity: 0.75 }}>{chf(art.prix)}</span>
-              </button>
-            ))}
+          <div style={h.sousTitre}>Carte du room service</div>
+          <div className="touches touches--libres repas-carte" role="group" aria-label="Carte du room service" style={{ '--case': '148px' }}>
+            {carte.map((art) => {
+              const pris = Number(f.articles.find((a) => a.libelle.trim().toLowerCase() === art.libelle.toLowerCase())?.quantite) || 0;
+              return (
+                <button key={art.libelle} type="button" aria-pressed={pris > 0} onClick={() => ajouterDeLaCarte(art)}>
+                  <span data-no-translate>{art.libelle}</span>
+                  <span className="repas-carte-prix" data-no-translate>{pris > 1 ? `${pris} x ` : ''}{chf(art.prix)}</span>
+                </button>
+              );
+            })}
           </div>
         </div>
       )}
       <div>
         <div style={h.sousTitre}>Articles</div>
         {f.articles.map((a, i) => (
-          <div key={i} style={{ display: 'flex', gap: 8, alignItems: 'center', marginTop: 6, flexWrap: 'wrap' }}>
-            <input style={{ ...h.saisie, flex: '2 1 180px' }} value={a.libelle} onChange={(ev) => majArticle(i, 'libelle', ev.target.value)} placeholder="Club sandwich, bouteille d'eau…" />
-            <input type="number" min="1" inputMode="numeric" style={{ ...h.saisie, flex: '0 0 72px' }} value={a.quantite} onChange={(ev) => majArticle(i, 'quantite', ev.target.value)} aria-label="Quantité" />
-            <input type="number" min="0" step="0.05" inputMode="decimal" style={{ ...h.saisie, flex: '0 0 96px' }} value={a.prix} onChange={(ev) => majArticle(i, 'prix', ev.target.value)} placeholder="CHF" aria-label="Prix" />
-            {f.articles.length > 1 && <Btn onClick={() => setF((p) => ({ ...p, articles: p.articles.filter((_, j) => j !== i) }))} aria-label="Retirer l'article">×</Btn>}
+          <div key={i} className="repas-article">
+            <input style={h.saisie} aria-label="Article" value={a.libelle} onChange={(ev) => majArticle(i, 'libelle', ev.target.value)} placeholder="Club sandwich, bouteille d'eau…" />
+            <input type="number" min="1" inputMode="numeric" style={h.saisie} value={a.quantite} onChange={(ev) => majArticle(i, 'quantite', ev.target.value)} aria-label="Quantité" />
+            <input type="number" min="0" step="0.05" inputMode="decimal" style={h.saisie} value={a.prix} onChange={(ev) => majArticle(i, 'prix', ev.target.value)} placeholder="CHF" aria-label="Prix" />
+            {f.articles.length > 1 && (
+              <button type="button" className="picto" aria-label="Retirer l'article" title="Retirer l'article" onClick={() => setF((p) => ({ ...p, articles: p.articles.filter((_, j) => j !== i) }))}>
+                <X size={18} strokeWidth={1.75} aria-hidden="true" />
+              </button>
+            )}
           </div>
         ))}
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 8, flexWrap: 'wrap', gap: 8 }}>
           <Btn onClick={() => setF((p) => ({ ...p, articles: [...p.articles, articleVide()] }))}>Ajouter un article</Btn>
-          <span style={{ fontSize: 14, color: 'var(--text)', fontVariantNumeric: 'tabular-nums' }}>
-            {avecFrais && <><span>dont frais de service</span> <span data-no-translate>CHF {chf(frais)}</span>, </>}
-            <span>Total</span> <span data-no-translate>CHF {chf(total)}</span>
+          <span style={{ fontSize: 'var(--t2)', color: 'var(--text2)', fontVariantNumeric: 'tabular-nums' }}>
+            <span style={{ color: 'var(--text)', fontWeight: 'var(--g3)' }}><span>Total</span> <span data-no-translate>CHF {chf(total)}</span></span>
+            {avecFrais && <>, <span>dont frais de service</span> <span data-no-translate>CHF {chf(frais)}</span></>}
           </span>
         </div>
       </div>
@@ -227,13 +236,19 @@ export default function Repas({ user, etablissement }) {
     await changer(c, { portee_sur_note: true }, 'Commande portée sur la note de séjour.');
   };
 
-  const etat = (n, un, plusieurs) => <><span>{n}</span> <span>{n === 1 ? un : plusieurs}</span></>;
   const recapDuSoir = React.useMemo(() => recapCuisine({ sejours: sejours.rows, chambres: chambres.rows, hotes: hotes.rows, vigilances: vigilances.rows, jour: aujourdhui, repas: 'diner' }), [sejours.rows, chambres.rows, hotes.rows, vigilances.rows, aujourdhui]);
   const allergiquesDuSoir = recapDuSoir.lignes.reduce((n, l) => n + l.personnes.length, 0);
+  // La rangée de couleur : les couverts des trois repas, les allergies du
+  // dîner, la part des hôtes présents qui dînent à l'hôtel.
+  const couvertsDuJour = REPAS.map((r) => nb(couvertsRepas(sejours.rows, aujourdhui, r.id)));
+  const totalCouverts = couvertsDuJour.reduce((n, x) => n + x, 0);
+  const allergiesDuSoir = recapDuSoir.lignes.filter((l) => l.personnes.length);
+  const presentsCeSoir = nb(sejours.rows.filter((s) => (s.statut === 'en_maison' || s.statut === 'prevu') && s.arrivee <= aujourdhui && s.depart > aujourdhui));
+  const dinentCeSoir = Math.min(presentsCeSoir, recapDuSoir.couverts);
   const tuiles = [
-    { id: 'cuisine', libelle: 'Récapitulatif cuisine', Icone: ChefHat, etat: <>{etat(recapDuSoir.couverts, 'couvert au dîner', 'couverts au dîner')}, {etat(allergiquesDuSoir, 'personne allergique', 'personnes allergiques')}</>, onClick: () => setEcran('cuisine') },
+    { id: 'cuisine', libelle: 'Récapitulatif cuisine', Icone: ChefHat, etat: <>{enNombre(recapDuSoir.couverts, 'couvert au dîner', 'couverts au dîner', 'Aucun couvert au dîner')}{recapDuSoir.couverts > 0 && <>, {enNombre(allergiquesDuSoir, 'personne allergique', 'personnes allergiques', 'aucune allergie déclarée')}</>}</>, onClick: () => setEcran('cuisine') },
     { id: 'couverts', libelle: 'Couverts du jour', Icone: Croissant, etat: <>{REPAS.map((r, i) => { const n = nb(couvertsRepas(sejours.rows, aujourdhui, r.id)); return <React.Fragment key={r.id}>{i > 0 && <span>, </span>}<span>{n}</span> <span>{motRepas(r.id, n)}</span></React.Fragment>; })}</>, onClick: () => { setJour('aujourdhui'); setEcran('couverts'); } },
-    { id: 'room_service', libelle: 'Room service', Icone: BellRing, etat: <>{etat(ouvertes.length, 'commande à préparer', 'commandes à préparer')}{reglagesRepas.room_service.heures && <>, <span>ouvert de</span> <PlageHoraire plage={reglagesRepas.room_service.heures} /></>}</>, onClick: () => setEcran('room_service') },
+    { id: 'room_service', libelle: 'Room service', Icone: BellRing, etat: <>{enNombre(ouvertes.length, 'commande à préparer', 'commandes à préparer', 'Aucune commande à préparer')}{reglagesRepas.room_service.heures && <>, <span>ouvert de</span> <PlageHoraire plage={reglagesRepas.room_service.heures} /></>}</>, onClick: () => setEcran('room_service') },
     { id: 'nouvelle', libelle: 'Nouvelle commande', Icone: Plus, onClick: () => setForm({ commande: null }) },
   ];
 
@@ -245,16 +260,40 @@ export default function Repas({ user, etablissement }) {
       {!etabId && <Vide>Aucun établissement sélectionné.</Vide>}
       {etabId && ecran === ECRAN_ACCUEIL && (
         <PageHotel>
-          <OngletsHotel page="repas" user={user} etablissement={etablissement} />
-          <AccueilModule tuiles={tuiles} />
-          {sejours.status === 'ready' && (
-            <ReperesHotel reperes={[
-              ...REPAS.map((r, i) => { const n = nb(couvertsRepas(sejours.rows, aujourdhui, r.id)); return { id: r.id, Icone: [Croissant, Sun, Moon][i] || Croissant, valeur: n, libelle: motRepas(r.id, n), detail: 'Couverts du jour' }; }),
-              { id: 'room-service', Icone: BellRing, valeur: ouvertes.length, libelle: ouvertes.length === 1 ? 'commande à préparer' : 'commandes à préparer', detail: 'Room service' },
-            ]} />
-          )}
+          <div className="pile-tete">
+            <OngletsHotel page="repas" user={user} etablissement={etablissement} />
+            <LigneRegler section="repas" user={user} etablissement={etablissement} className="hotel-regler" />
+          </div>
           {etatLecture && <Vide>{etatLecture}</Vide>}
-          <LigneRegler section="repas" user={user} etablissement={etablissement} />
+          {sejours.status === 'ready' && (
+            <BandeCouleurs data-hotel-couleurs="">
+              <CarteCouleur
+                ton="soleil" titre="Couverts du jour" valeur={totalCouverts} unite={totalCouverts > 1 ? 'couverts' : 'couvert'}
+                vide={totalCouverts ? null : 'Personne ne mange à l\'hôtel aujourd\'hui.'}
+                barres={{ valeurs: couvertsDuJour, libelles: ['Matin', 'Midi', 'Soir'] }}
+                onOuvrir={() => { setJour('aujourdhui'); setEcran('couverts'); }} libelleOuvrir="Ouvrir les couverts"
+              />
+              <CarteCouleur
+                titre="Allergies de ce soir" vide={allergiesDuSoir.length ? null : 'Aucune allergie déclarée pour le dîner.'}
+                onOuvrir={() => setEcran('cuisine')} libelleOuvrir="Ouvrir le récapitulatif cuisine"
+                lignes={allergiesDuSoir.slice(0, 4).map((l) => ({
+                  id: l.sejourId, titre: <span data-no-translate>{l.nom}</span>,
+                  detail: <span data-no-translate>{[...new Set(l.personnes.flatMap((p) => [...p.ids.map(labelAllergene), ...p.autres]))].join(', ')}</span>,
+                  droite: l.numero ? <><span>ch.</span> <span data-no-translate>{l.numero}</span></> : null,
+                }))}
+              />
+              {presentsCeSoir > 0 && (
+                <CarteCouleur
+                  ton="ciel" titre="Dîner ce soir" valeur={`${dinentCeSoir} / ${presentsCeSoir}`} unite={presentsCeSoir > 1 ? 'hôtes' : 'hôte'}
+                  arc={{ total: presentsCeSoir, parts: [
+                    { id: 'ici', valeur: dinentCeSoir, mot: 'à l\'hôtel', couleur: 'var(--serie-1)' },
+                    { id: 'dehors', valeur: presentsCeSoir - dinentCeSoir, mot: 'sans dîner', couleur: 'var(--arc-libre)' },
+                  ] }}
+                />
+              )}
+            </BandeCouleurs>
+          )}
+          <AccueilModule tuiles={tuiles} />
         </PageHotel>
       )}
       {etabId && ecran !== ECRAN_ACCUEIL && (
@@ -282,29 +321,32 @@ export default function Repas({ user, etablissement }) {
       {etabId && ecran === 'couverts' && (
         <>
           <SegmentedTabs tabs={[{ id: 'aujourdhui', label: 'Aujourd\'hui' }, { id: 'demain', label: 'Demain' }]} active={jour} onChange={setJour} />
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 260px), 1fr))', gap: 12 }}>
+          <div className="hotel-page"><div className="bandeau"><div className="hotel-colonnes">
             {REPAS.map((r) => (
-              <CarteHotel key={r.id} titre={r.label} sousTitre={<>{reglagesRepas.horaires[r.id] && <><PlageHoraire plage={reglagesRepas.horaires[r.id]} />, </>}<span>{nb(parRepas[r.id])}</span> <span>{nb(parRepas[r.id]) === 1 ? 'couvert' : 'couverts'}</span>, <span>{parRepas[r.id].length}</span> <span>{parRepas[r.id].length === 1 ? 'séjour' : 'séjours'}</span></>}>
+              <section key={r.id} style={{ minWidth: 0 }}>
+                <h2 className="groupe-titre">{r.label}</h2>
+                <div style={{ ...h.detail, marginBottom: 6 }}>{reglagesRepas.horaires[r.id] && <><PlageHoraire plage={reglagesRepas.horaires[r.id]} />, </>}<span>{nb(parRepas[r.id])}</span> <span>{nb(parRepas[r.id]) > 1 ? 'couverts' : 'couvert'}</span>, <span>{parRepas[r.id].length}</span> <span>{parRepas[r.id].length === 1 ? 'séjour' : 'séjours'}</span></div>
                 {!parRepas[r.id].length && <div style={h.detail}>Personne pour ce repas.</div>}
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
                   {parRepas[r.id].map((s) => {
                     const ho = hoteDe(s);
                     const vigs = vigilancesDe(s, jourChoisi);
+                    const allergies = allergiesSansAlerte(ho?.allergies, vigs.slice(0, 3), s.nomHote);
                     return (
-                      <div key={s.id} style={{ display: 'flex', gap: 8, alignItems: 'baseline', flexWrap: 'wrap', padding: '4px 0', borderBottomWidth: 1, borderBottomStyle: 'solid', borderBottomColor: 'var(--rule-soft)' }}>
-                        <span style={{ fontSize: 14, color: 'var(--text)' }} data-no-translate>{s.nomHote}</span>
+                      <div key={s.id} style={{ display: 'flex', gap: '2px 10px', alignItems: 'baseline', flexWrap: 'wrap', padding: '7px 0' }}>
+                        <span style={h.nomHote} data-no-translate>{s.nomHote}</span>
                         <span style={h.detail}>{numero(s) && <><span>ch.</span> <span data-no-translate>{numero(s)}</span>, </>}<span data-no-translate>{personnes(s)}</span> <span>{personnes(s) > 1 ? 'personnes' : 'personne'}</span>, <span>{libelleDe(PENSIONS, s.pension)}</span></span>
-                        {ho?.allergies && <span style={{ ...h.detail, color: 'var(--danger-text)' }} data-no-translate>{ho.allergies}</span>}
+                        {allergies && <span style={{ ...h.detail, color: 'var(--danger-text)' }} data-no-translate>{allergies}</span>}
                         {s.allergiesEtat === 'refus' && <span style={h.detail}>Refus de répondre sur les allergies</span>}
-                        {vigs.length > 0 && <span style={{ flex: '1 1 100%', minWidth: 0 }}><VigilancesCourtes vigilances={vigs} /></span>}
+                        {vigs.length > 0 && <span style={{ flex: '1 1 100%', minWidth: 0 }}><VigilancesCourtes vigilances={vigs} max={3} /></span>}
                         {s.demandesSpeciales && <span style={h.detail} data-no-translate>{s.demandesSpeciales}</span>}
                       </div>
                     );
                   })}
                 </div>
-              </CarteHotel>
+              </section>
             ))}
-          </div>
+          </div></div></div>
         </>
       )}
 
@@ -344,7 +386,7 @@ export default function Repas({ user, etablissement }) {
                   <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
                     <span style={h.detail}><span>Prise par</span> <span data-no-translate>{nomPersonne(c.createdBy)}</span>{c.livreePar && <>, <span>livrée par</span> <span data-no-translate>{nomPersonne(c.livreePar)}</span></>}</span>
                     <span style={{ flex: 1 }} />
-                    {visibles.map((a) => <Btn key={a.titre} onClick={a.onClick}>{a.titre}</Btn>)}
+                    {visibles.map((a, i) => <Btn key={a.titre} variant={i === 0 && commandeOuverte(c) ? 'success' : 'ghost'} onClick={a.onClick}>{a.titre}</Btn>)}
                     {auMenu.length > 0 && (
                       <BoutonActions id={`repas-gerer-${c.id}`} label="Gérer" style={st.secondaire} titre="Gérer" sections={[{ items: auMenu }]} />
                     )}

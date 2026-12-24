@@ -206,7 +206,7 @@ export function nettoyerVue(brute, mesuresVisibles, aujourdhui) {
   // vingt-quatre au plus.
   const chiffres = (Array.isArray(brute.chiffres) ? brute.chiffres : []).filter((id, i, a) => parId.has(id) && a.indexOf(id) === i).slice(0, MAX_CHIFFRES);
   const tableaux = (Array.isArray(brute.tableaux) ? brute.tableaux : (brute.tableau ? [brute.tableau] : [])).map((t) => tableauNettoye(t, parId)).filter(Boolean).slice(0, MAX_TABLEAUX);
-  // Explication sous les lignes (« D'où viennent ces chiffres ») : seulement
+  // Explication sous les lignes (« Source des chiffres ») : seulement
   // quand l'écran d'origine la montrait (vue d'ensemble de la Comptabilité).
   const explications = brute.explications === true && chiffres.length > 0;
   if (!graphiques.length || graphiques.every((g) => !g.mesures.length)) return { ...defaut, periode, pas, comparaison, filtres, chiffres, tableaux, explications };

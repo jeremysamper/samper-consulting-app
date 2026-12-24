@@ -84,8 +84,8 @@ function MenuCategoriesPerso({ user, etablissement }) {
       intro={(
         <p className="nav-organizer-intro">
           {perso
-            ? "Votre propre menu, pour vous seul dans cet établissement. Il passe avant le menu de l'établissement."
-            : "Vous suivez le menu de l'établissement. Rangez-le à votre façon : ce rangement ne vaudra que pour vous."}
+            ? "Votre menu personnel dans cet établissement."
+            : "Vous utilisez le menu de l'établissement. Changez son ordre pour vous seul."}
           {' '}Le tableau de bord reste en tête.
         </p>
       )}
@@ -136,8 +136,8 @@ function MenuCategoriesMaison({ user, etablissement }) {
       libelleRevenir="Revenir au menu par défaut"
       intro={(
         <p className="nav-organizer-intro">
-          Le menu de toute l'équipe dans cet établissement. Chacun ne voit que les modules auxquels il a droit, et peut ranger son propre menu.
-          {perso ? " Vous avez votre propre menu : il reste tel quel pour vous." : ''}
+          Menu de toute l&apos;équipe. Chacun ne voit que ses modules et peut ranger son menu.
+          {perso ? " Votre menu personnel ne change pas." : ''}
         </p>
       )}
     />

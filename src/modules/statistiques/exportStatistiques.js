@@ -45,7 +45,7 @@ export function feuilleDe(tableau, { nom, libelleComparaison = '' }) {
     rangs.push(rang([]));
     tableau.arrondis.forEach((a) => rangs.push(rang([`Arrondi, ${a.libelle}`, `la somme des lignes diffère du total de ${a.ecart.toFixed(2)}`])));
   }
-  if (tableau.etat) rangs.push(rang([]), rang(["Valeurs d'aujourd'hui, aux prix et coûts actuels : la période ne s'applique pas."]));
+  if (tableau.etat) rangs.push(rang([]), rang(["Valeurs d'aujourd'hui, aux prix et aux coûts actuels."]));
   return { nom, colonnes, rangs };
 }
 

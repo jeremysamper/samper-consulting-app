@@ -1,5 +1,5 @@
 import React from 'react';
-import { Panneau } from '../../components/ui/index.jsx';
+import { Btn, Panneau } from '../../components/ui/index.jsx';
 import { Fenetre, st } from './planningUi.jsx';
 import { REGLES } from './conformiteCcnt.js';
 
@@ -21,7 +21,7 @@ const COULEURS = {
 const COURTS = {
   reposQuotidien: 'Repos court',
   joursConsecutifs: 'Jours d\'affilée',
-  pauses: 'Pause',
+  pauses: 'Pauses',
   amplitude: 'Amplitude',
 };
 
@@ -55,10 +55,10 @@ export function MarqueCcnt({ constats }) {
 
 // Une ligne de constat : quand (jour ou semaine), la règle, la valeur, la
 // phrase, l'article.
-function LigneConstat({ c, nom = null, derniere = false }) {
+function LigneConstat({ c, nom = null }) {
   const regle = REGLES[c.regle];
   return (
-    <div style={{ display: 'flex', gap: 10, alignItems: 'flex-start', padding: '10px 0', borderBottomWidth: derniere ? 0 : 1, borderBottomStyle: 'solid', borderBottomColor: 'var(--rule-soft)' }}>
+    <div style={{ display: 'flex', gap: 10, alignItems: 'flex-start', padding: '8px 0' }}>
       <span style={{ paddingTop: 6, display: 'flex' }}><Point niveau={c.niveau} /></span>
       <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
         <div style={{ fontSize: 'var(--t2)', color: 'var(--text)', display: 'flex', flexWrap: 'wrap', gap: '0 6px' }}>
@@ -110,7 +110,7 @@ export function PanneauCcnt({ constats, personnes, nomDe, pointsMaison = null })
   const aDire = lignes.length > 0 || maison.length > 0;
   const deplie = ouvert && aDire;
   return (
-    <Panneau style={{ padding: 16, marginTop: 24 }}>
+    <Panneau className="no-print">
       <div data-ccnt-panneau="" data-ccnt-deplie={deplie ? '' : undefined} style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
         <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '4px 16px' }}>
           <h3 style={{ margin: 0, fontSize: 'var(--t3)', fontWeight: 'var(--g3)', color: 'var(--text)' }}>Conformité CCNT</h3>
@@ -120,20 +120,16 @@ export function PanneauCcnt({ constats, personnes, nomDe, pointsMaison = null })
             {aDire && infractions === 0 && <span style={{ fontSize: 'var(--t2)', color: 'var(--text2)' }}>Aucune infraction</span>}
             {!aDire && <span style={{ fontSize: 'var(--t2)', color: 'var(--text2)' }}>Aucun point à signaler sur la période affichée.</span>}
           </div>
-          {aDire && (
-            <button type="button" style={st.secondaire} aria-expanded={deplie} onClick={() => setOuvert(v => !v)}>
-              {deplie ? 'Masquer le détail' : 'Voir le détail'}
-            </button>
-          )}
         </div>
+        {aDire && <div><Btn aria-expanded={deplie} onClick={() => setOuvert(v => !v)}>{deplie ? 'Masquer le détail' : 'Voir le détail'}</Btn></div>}
         {deplie && (
           <div style={{ fontSize: 'var(--t1)', color: 'var(--text2)', lineHeight: 1.4 }}>
-            Ces repères se calculent sur les horaires prévus de la période affichée : repos, jours de repos, jours d'affilée, pauses et durée de la journée.
+            Calcul sur les horaires prévus de la période affichée.
           </div>
         )}
         {deplie && maison.length > 0 && (
           <div data-ccnt-maison="">
-            {maison.map((c, i) => <LigneConstat key={c.cle} c={c} derniere={i === maison.length - 1} />)}
+            {maison.map((c) => <LigneConstat key={c.cle} c={c} />)}
           </div>
         )}
         {deplie && lignes.map(p => {
@@ -141,7 +137,7 @@ export function PanneauCcnt({ constats, personnes, nomDe, pointsMaison = null })
           return (
             <div key={p.id} style={{ paddingTop: 8 }}>
               <div data-no-translate style={{ fontSize: 'var(--t2)', fontWeight: 'var(--g3)', color: 'var(--text)' }}>{nomDe(p.id)}</div>
-              {siens.map((c, i) => <LigneConstat key={c.cle} c={c} derniere={i === siens.length - 1} />)}
+              {siens.map((c) => <LigneConstat key={c.cle} c={c} />)}
             </div>
           );
         })}
@@ -172,11 +168,11 @@ export function ConfirmationCcnt({ infractions, nomDe, onRepondre }) {
     >
       <div style={{ fontSize: 'var(--t2)', color: 'var(--text)', lineHeight: 1.5 }}>
         {infractions.length > 1
-          ? 'Cet enregistrement ne respecte pas les règles suivantes. Vous pouvez revenir pour corriger l\'horaire, ou enregistrer quand même.'
-          : 'Cet enregistrement ne respecte pas la règle suivante. Vous pouvez revenir pour corriger l\'horaire, ou enregistrer quand même.'}
+          ? 'Cet horaire ne respecte pas ces règles. Corrigez-le ou enregistrez quand même.'
+          : 'Cet horaire ne respecte pas cette règle. Corrigez-le ou enregistrez quand même.'}
       </div>
       <div data-ccnt-confirmation="">
-        {montrees.map((c, i) => <LigneConstat key={c.cle} c={c} nom={nomDe(c.userId)} derniere={i === montrees.length - 1 && reste === 0} />)}
+        {montrees.map((c) => <LigneConstat key={c.cle} c={c} nom={nomDe(c.userId)} />)}
       </div>
       {reste > 0 && (
         <div style={{ fontSize: 'var(--t1)', color: 'var(--text2)' }}>

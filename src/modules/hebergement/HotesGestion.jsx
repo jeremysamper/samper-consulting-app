@@ -5,8 +5,7 @@ import SearchToggle from '../../components/ui/SearchToggle.jsx';
 import { Fenetre, st } from '../../components/ui/Fenetres.jsx';
 import { notify } from '../../components/toast/index.js';
 import { makeSearchMatcher } from '../../utils/searchText.js';
-import { Puce } from '../dashboard/tableauUi.jsx';
-import { Champ, Liste, Vide, h } from './hotelUi.jsx';
+import { Case, Champ, DuAu, Liste, Puce, Vide, h } from './hotelUi.jsx';
 import {
   LANGUES, STATUTS_SEJOUR, dateCourte, dateHeureZurich, libelleDe, nomHote, nomPersonne, personnes, tonDe,
 } from './hotelData.js';
@@ -89,31 +88,22 @@ export function HoteForm({ hote, nomInitial, hotes, resaClients, spaClients, onC
         <Champ label="Préférences" large><textarea style={{ ...h.saisie, minHeight: 56 }} value={f.preferences} onChange={champ('preferences')} placeholder="Étage calme, oreiller ferme, café au réveil…" /></Champ>
         <Champ label="Notes" large><textarea style={{ ...h.saisie, minHeight: 56 }} value={f.notes} onChange={champ('notes')} /></Champ>
         <Champ label="Même personne au restaurant">
-          <select style={h.saisie} value={f.resaClientId} onChange={champ('resaClientId')} data-no-translate>
+          <select style={h.saisie} value={f.resaClientId} onChange={champ('resaClientId')}>
             <option value="">Aucune fiche reliée</option>
-            {resaClients.filter((c) => !c.archive || c.id === f.resaClientId).map((c) => <option key={c.id} value={c.id}>{libelleClient(c)}</option>)}
+            {resaClients.filter((c) => !c.archive || c.id === f.resaClientId).map((c) => <option data-no-translate="" key={c.id} value={c.id}>{libelleClient(c)}</option>)}
           </select>
         </Champ>
         <Champ label="Même personne au spa">
-          <select style={h.saisie} value={f.spaClientId} onChange={champ('spaClientId')} data-no-translate>
+          <select style={h.saisie} value={f.spaClientId} onChange={champ('spaClientId')}>
             <option value="">Aucune fiche reliée</option>
-            {spaClients.filter((c) => !c.archive || c.id === f.spaClientId).map((c) => <option key={c.id} value={c.id}>{libelleClient(c)}</option>)}
+            {spaClients.filter((c) => !c.archive || c.id === f.spaClientId).map((c) => <option data-no-translate="" key={c.id} value={c.id}>{libelleClient(c)}</option>)}
           </select>
         </Champ>
       </div>
-      <label style={{ display: 'flex', alignItems: 'center', gap: 10, minHeight: 44, cursor: 'pointer' }}>
-        <input type="checkbox" checked={!!f.vip} onChange={coche('vip')} style={{ width: 18, height: 18, accentColor: 'var(--accent)' }} />
-        <span style={{ fontSize: 14, color: 'var(--text)' }}>Hôte VIP (attention particulière)</span>
-      </label>
-      <label style={{ display: 'flex', alignItems: 'center', gap: 10, minHeight: 44, cursor: 'pointer' }}>
-        <input type="checkbox" checked={!!f.consentementMarketing} onChange={coche('consentementMarketing')} style={{ width: 18, height: 18, accentColor: 'var(--accent)' }} />
-        <span style={{ fontSize: 14, color: 'var(--text)' }}>Accepte de recevoir nos actualités (consentement daté à l'enregistrement)</span>
-      </label>
+      <Case checked={!!f.vip} onChange={coche('vip')}>Hôte VIP (attention particulière)</Case>
+      <Case checked={!!f.consentementMarketing} onChange={coche('consentementMarketing')}>Accepte de recevoir nos actualités (consentement daté à l'enregistrement)</Case>
       {hote && (
-        <label style={{ display: 'flex', alignItems: 'center', gap: 10, minHeight: 44, cursor: 'pointer' }}>
-          <input type="checkbox" checked={!!f.archive} onChange={coche('archive')} style={{ width: 18, height: 18, accentColor: 'var(--accent)' }} />
-          <span style={{ fontSize: 14, color: 'var(--text)' }}>Fiche archivée</span>
-        </label>
+        <Case checked={!!f.archive} onChange={coche('archive')}>Fiche archivée</Case>
       )}
       {erreur && <div style={h.erreur} role="alert">{erreur}</div>}
     </Fenetre>
@@ -142,7 +132,7 @@ export function HoteFiche({ hote: ho, sejours, demandes, resaClients, spaClients
       largeur={600}
       pied={(
         <>
-          {peutSupprimer && <button type="button" style={st.secondaire} onClick={onSupprimer}>Supprimer</button>}
+          {peutSupprimer && <Btn variant="danger" style={{ marginRight: 'auto' }} onClick={onSupprimer}>Supprimer</Btn>}
           {peutGerer && <button type="button" style={st.primaire} onClick={onModifier}>Modifier</button>}
         </>
       )}
@@ -167,10 +157,10 @@ export function HoteFiche({ hote: ho, sejours, demandes, resaClients, spaClients
         <div style={h.sousTitre}><span>Séjours</span> <span>{mesSejours.length}</span></div>
         {!mesSejours.length && <div style={h.detail}>Aucun séjour relié à cette fiche.</div>}
         {mesSejours.map((s) => (
-          <button key={s.id} type="button" className="tdb-lien" style={{ ...h.ligne, minHeight: 48, marginTop: 6 }} onClick={() => onOuvrirSejour?.(s)}>
+          <button key={s.id} type="button" className="hotel-ligne" style={{ ...h.ligne, minHeight: 48, marginTop: 6 }} onClick={() => onOuvrirSejour?.(s)}>
             <span style={h.ligneGauche}>
-              <span style={h.detail} data-no-translate>{dateCourte(s.arrivee)} - {dateCourte(s.depart)}</span>
-              <span style={h.detail}>{s.chambreId ? <><span>Chambre</span> <span data-no-translate>{numero(s.chambreId)}</span></> : <span>Sans chambre</span>}<span aria-hidden="true"> </span><span>{personnes(s)}</span> <span>{personnes(s) > 1 ? 'personnes' : 'personne'}</span></span>
+              <span style={h.nomHote}><DuAu du={s.arrivee} au={s.depart} /></span>
+              <span style={h.detail}>{s.chambreId ? <><span>Chambre</span> <span data-no-translate>{numero(s.chambreId)}</span></> : <span>Sans chambre</span>}, <span>{personnes(s)}</span> <span>{personnes(s) > 1 ? 'personnes' : 'personne'}</span></span>
             </span>
             <Puce ton={tonDe(STATUTS_SEJOUR, s.statut)}>{libelleDe(STATUTS_SEJOUR, s.statut)}</Puce>
           </button>
@@ -202,36 +192,36 @@ export default function HotesGestion({ hotes, sejours, demandes, resaClients, sp
 
   return (
     <section style={{ display: 'flex', flexDirection: 'column', gap: 14, minWidth: 0 }}>
-      <div className="module-actions">
-        {peutGerer && (
-          <Btn variant="primary" onClick={() => setForm({ hote: null })} style={{ minHeight: 48, padding: '10px 16px', fontSize: 14 }}>
-            <Plus size={18} strokeWidth={1.75} aria-hidden="true" />
-            <span>Nouvelle fiche hôte</span>
-          </Btn>
-        )}
+      <div className="module-actions tete-courte">
         <SearchToggle value={recherche} onChange={setRecherche} placeholder="Nom, e-mail, téléphone…" />
         <label style={{ display: 'inline-flex', alignItems: 'center', gap: 8, minHeight: 44, fontSize: 13, color: 'var(--text2)', cursor: 'pointer' }}>
           <input type="checkbox" checked={archives} onChange={(ev) => setArchives(ev.target.checked)} style={{ width: 18, height: 18, accentColor: 'var(--accent)' }} />
           <span>Voir les fiches archivées</span>
         </label>
+        {peutGerer && (
+          <Btn variant="primary" onClick={() => setForm({ hote: null })} style={{ marginLeft: 'auto' }}>
+            <Plus size={18} strokeWidth={1.75} aria-hidden="true" />
+            <span>Nouvelle fiche hôte</span>
+          </Btn>
+        )}
       </div>
       {hotes.status === 'absent' && <Vide>Le fichier des hôtes n'est pas encore activé sur la base de données.</Vide>}
       {hotes.status === 'ready' && !liste.length && <Vide>Aucune fiche hôte pour l'instant.</Vide>}
       {liste.length > 0 && (
         <Liste>
           {liste.map((ho) => (
-            <button key={ho.id} type="button" className="tdb-lien" style={h.ligne} onClick={() => setFicheId(ho.id)} data-hote={ho.id}>
+            <button key={ho.id} type="button" className="hotel-ligne" style={h.ligne} onClick={() => setFicheId(ho.id)} data-hote={ho.id}>
               <span style={h.ligneGauche}>
                 <span style={h.nomHote} data-no-translate>{nomHote(ho)}</span>
                 <span style={h.detail}>
                   {ho.email && <span data-no-translate>{ho.email}</span>}
-                  {ho.telephone && <><span aria-hidden="true"> </span><span data-no-translate>{ho.telephone}</span></>}
-                  <span aria-hidden="true"> </span><span>{nbSejours(ho)}</span> <span>{nbSejours(ho) > 1 ? 'séjours' : 'séjour'}</span>
+                  {ho.telephone && <>{ho.email && ', '}<span data-no-translate>{ho.telephone}</span></>}
+                  {(ho.email || ho.telephone) && ', '}<span>{nbSejours(ho)}</span> <span>{nbSejours(ho) > 1 ? 'séjours' : 'séjour'}</span>
                 </span>
               </span>
               <span style={h.ligneDroite}>
                 {ho.vip && <Puce ton="warning">VIP</Puce>}
-                <Puce ton="neutre">{libelleDe(LANGUES, ho.langue)}</Puce>
+                <span style={h.detail}>{libelleDe(LANGUES, ho.langue)}</span>
                 {ho.archive && <Puce ton="neutre">Archivée</Puce>}
               </span>
             </button>

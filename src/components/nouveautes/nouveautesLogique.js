@@ -53,7 +53,7 @@ const MODULES = [
   {
     id: 'dashboard',
     picto: 'dashboard',
-    titre: 'Votre tableau de bord',
+    titre: 'Tableau de bord',
     droit: (d) => d.has('dashboard'),
     lignes: [
       ["Avec « Personnaliser », ajoutez, retirez ou déplacez les widgets."],
@@ -204,7 +204,7 @@ export function composerNote({ jour, vues, droits, gereFacturesAchat = false, po
 
 // Toutes les chaînes à traduire (titres, lignes, boutons) : le test vérifie
 // qu'elles sont dans les deux glossaires.
-export const BOUTONS = { passer: 'Passer', suivant: 'Suivant', fin: "C'est parti" };
+export const BOUTONS = { passer: 'Passer', suivant: 'Suivant', fin: "Commencer" };
 export function textesATraduire() {
   const cartes = [POINTS_EQUIPE, POINTS_GESTION, ...MODULES];
   const textes = new Set(Object.values(BOUTONS));

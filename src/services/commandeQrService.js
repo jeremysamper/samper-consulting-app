@@ -11,7 +11,7 @@ import { APPEL_MAX_MS } from '../modules/caisse/appelsTable.js';
 //   par les RPC commande_qr_accepter et commande_qr_refuser, que la base
 //   réserve à qui a la caisse dans l'établissement.
 //   Appels des tables (lot 3 de la carte par QR, caisse_appels_table) : lus
-//   par l'équipe, écrits par la carte (carte_appeler) ; « C'est fait » par
+//   par l'équipe, écrits par la carte (carte_appeler) ; « Fait » par
 //   caisse_appel_traiter, pour qui a la caisse. Les deux gestes s'allument
 //   dans les réglages (appel_serveur, demande_addition), éteints par défaut.
 //

@@ -9,6 +9,12 @@ import { envoyerDocument, lireEtatEnvoi } from '../../services/envoiDocumentsSer
 import { signalerReglage, useReglageModifie } from '../../services/reglagesSignal.js';
 import { DEFAULT_EMAIL_SUBJECT, DEFAULT_FACTURE_TEXTS, SIGNAL_NOTIFICATION, choisirClientTextes, factureTextsKey, lireReglagesEmail, mergeFactureTexts, delaiPaiement, derniereFactureKey, lireDerniereFacture } from './reglagesFactures.js';
 import { BRAND, WEB_TYPE } from '../../design/brandTokens.js';
+import { Btn, Etat, GroupeListe, Rangee, encadreStyle, encadreTitreStyle } from '../../components/ui/index.jsx';
+import { fen, st } from '../../components/ui/Fenetres.jsx';
+import Interrupteur from '../roles/Interrupteur.jsx';
+import { useIsMobile } from '../../hooks/useIsMobile.js';
+import { usePageActive } from '../../components/parcours/pageActive.js';
+import './factures.css';
 import {
   construireQrFacture, formaterIban, formaterReference, matriceQr,
   montantLisible, parserAdresse, payloadSpc, validerQrFacture,
@@ -350,14 +356,15 @@ const Factures = ({ user, etablissement }) => {
   });
 
   // Fermeture de la modale avec la touche Échap (UX standard)
+  const pageActive = usePageActive();
   React.useEffect(() => {
-    if (!showEmailModal) return;
+    if (!pageActive || !showEmailModal) return;
     const onKey = (e) => {
       if (e.key === 'Escape') setShowEmailModal(false);
     };
     browserWindow?.addEventListener('keydown', onKey);
     return () => browserWindow?.removeEventListener('keydown', onKey);
-  }, [showEmailModal]);
+  }, [showEmailModal, pageActive]);
 
   // Charger les factures récentes (depuis le dossier Factures dans Documents)
   React.useEffect(() => {
@@ -673,6 +680,7 @@ const Factures = ({ user, etablissement }) => {
     || (selectedEtabId === etabId ? etablissement?.nom : '')
     || 'cet établissement';
   const textsCustomized = isCustomFactureTexts(factureTexts);
+  const isMobile = useIsMobile();
 
   if (!isConsultant) {
     return (
@@ -683,491 +691,365 @@ const Factures = ({ user, etablissement }) => {
     );
   }
 
+  const champ = (cle, libelle, props = {}) => (
+    <div>
+      <label style={st.label} htmlFor={`fac-${cle}`}>{libelle}</label>
+      <input id={`fac-${cle}`} type="text" style={st.champ} value={form[cle]} onChange={e => updateForm(cle, e.target.value)} {...props} />
+    </div>
+  );
+  const gestes = (
+    <>
+      <Btn onClick={() => generatePDF(false)} disabled={busy}>Télécharger le PDF</Btn>
+      <Btn variant="primary" onClick={() => generatePDF(true)} disabled={busy}>{busy ? 'Génération…' : 'Envoyer dans Documents'}</Btn>
+    </>
+  );
+
   return (
-    <div style={fac.root}>
-      <div style={fac.header}>
-        <div>
-          <h2 style={fac.title}>Facturation</h2>
-          <div style={fac.sub}>Génération de factures de prestation</div>
+    <div className="factures-page">
+      <div className="pile">
+        <div className="pile-tete no-print">
+          <Btn style={{ marginLeft: -8 }} onClick={newFacture}>Nouvelle facture</Btn>
+          {!isMobile && <div className="module-actions">{gestes}</div>}
         </div>
-        <button style={{ ...fac.ghostBtn, flex: 'none', minWidth: 0 }} onClick={newFacture}>+ Nouvelle facture</button>
-      </div>
+        {savedToDocs && (
+          <p role="status" style={{ ...encadreStyle('succes'), margin: '0 0 18px' }}>
+            Facture enregistrée dans Documents, dossier Factures, {new Date(form.dateFacturation + 'T12:00:00').getFullYear()}, {String(new Date(form.dateFacturation + 'T12:00:00').getMonth() + 1).padStart(2, '0')} - {capitalize(new Date(form.dateFacturation + 'T12:00:00').toLocaleDateString('fr-CH', { month: 'long' }))}.
+          </p>
+        )}
 
-      <div style={fac.layout}>
-        {/* ═══ Formulaire de saisie (gauche) ═══ */}
-        <div style={fac.formCol}>
-          <div style={fac.section}>
-            <div style={fac.sectionTitle}>Informations facture</div>
+        <div className="fac-corps">
+          {/* ═══ Formulaire de saisie ═══ */}
+          <div className="fac-form bandeaux">
+            <section className="bandeau">
+              <h2 className="groupe-titre">Facture</h2>
+              <div className="fac-champs">
+                {champ('numero', 'Numéro')}
+                {champ('referenceContratDevis', 'Contrat ou devis', { placeholder: 'Facultatif' })}
+                {champ('dateFacturation', 'Date de facturation', { type: 'date' })}
+                {champ('dateEcheance', "Date d'échéance", { type: 'date' })}
+              </div>
+            </section>
 
-            <div style={fac.row2}>
-              <div>
-                <label style={fac.label}>N° de facture</label>
-                <input style={fac.input} value={form.numero} onChange={e => updateForm('numero', e.target.value)} />
-              </div>
-              <div>
-                <label style={fac.label}>Référence contrat / devis</label>
-                <input style={fac.input} value={form.referenceContratDevis} onChange={e => updateForm('referenceContratDevis', e.target.value)} placeholder="Ex: 20260224" />
-              </div>
-            </div>
-
-            <div style={fac.datesRow}>
-              <div>
-                <label style={fac.label}>Date de facturation</label>
-                <input type="date" style={fac.input} value={form.dateFacturation} onChange={e => updateForm('dateFacturation', e.target.value)} />
-              </div>
-              <div>
-                <label style={fac.label}>Date d'échéance paiement</label>
-                <input type="date" style={fac.input} value={form.dateEcheance} onChange={e => updateForm('dateEcheance', e.target.value)} />
-              </div>
-            </div>
-
-            <label style={fac.label}>Destinataire (établissement client)</label>
-            <div style={fac.etabPicker}>
-              {etabsAll.map(et => {
-                const sel = selectedEtabId === et.id;
-                return (
-                  <button
-                    key={et.id}
-                    style={{ ...fac.etabChip, ...(sel ? fac.etabChipActive : {}) }}
-                    onClick={() => setSelectedEtabId(et.id)}
-                    type="button"
-                  >
-                    <span style={{ width: 8, height: 8, borderRadius: '50%', background: et.couleur || 'var(--accent)', outline: sel ? '2px solid var(--on-accent)' : 'none' }} />
+            <section className="bandeau">
+              <h2 className="groupe-titre">Client</h2>
+              <div className="mots" role="group" aria-label="Établissement client" data-no-translate="">
+                {etabsAll.map(et => (
+                  <button key={et.id} type="button" aria-pressed={selectedEtabId === et.id} onClick={() => setSelectedEtabId(et.id)}>
+                    <span aria-hidden="true" data-couleur-maison="" className="fac-point" style={{ background: et.couleur || 'var(--accent)' }} />
                     {et.nom}
                   </button>
-                );
-              })}
-            </div>
-            <textarea
-              style={{ ...fac.input, minHeight: 80, resize: 'vertical', marginTop: 8 }}
-              value={form.destinataire}
-              onChange={e => updateForm('destinataire', e.target.value)}
-              rows={4}
-              placeholder="Détails du destinataire (modifiable)"
-            />
-          </div>
-
-          <div style={fac.section}>
-            <div style={fac.sectionTitle}>Détail de la prestation</div>
-            {derniere && !form.montant && (
-              <button type="button" style={{ ...fac.smallBtn, marginBottom: 12, minHeight: 44 }} onClick={reprendreDerniere}>
-                <span>Reprendre la dernière facture</span> <span data-no-translate>({derniere.numero ? `${derniere.numero}, ` : ''}{derniere.devise} {derniere.montant})</span>
-              </button>
-            )}
-            <textarea
-              style={{ ...fac.input, minHeight: 60, resize: 'vertical' }}
-              value={form.prestation}
-              onChange={e => updateForm('prestation', e.target.value)}
-              rows={3}
-              placeholder="Mission de consulting culinaire"
-            />
-
-            <div style={{ ...fac.row2, marginTop: 14 }}>
-              <div style={{ flex: 2 }}>
-                <label style={fac.label}>Montant</label>
-                <input style={fac.input} type="number" step="0.01" value={form.montant} onChange={e => updateForm('montant', e.target.value)} placeholder="2900.00" />
-              </div>
-              <div>
-                <label style={fac.label}>Devise</label>
-                <select style={fac.input} value={form.devise} onChange={e => updateForm('devise', e.target.value)}>
-                  <option value="CHF">CHF</option>
-                  <option value="EUR">EUR</option>
-                </select>
-              </div>
-              <div>
-                <label style={fac.label}>HT/TTC</label>
-                <select style={fac.input} value={form.htOuTtc} onChange={e => updateForm('htOuTtc', e.target.value)}>
-                  <option value="HT">HT</option>
-                  <option value="TTC">TTC</option>
-                </select>
-              </div>
-            </div>
-          </div>
-
-          <div style={fac.section}>
-            <div style={fac.sectionTitle}>Signature</div>
-            <label style={fac.label}>Fait à...</label>
-            <input style={fac.input} value={form.faitALe} onChange={e => updateForm('faitALe', e.target.value)} />
-          </div>
-
-          <div style={fac.section}>
-            <div style={{ ...fac.sectionTitle, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-              <span>Textes du document</span>
-              {textsCustomized && <span style={fac.badge}>Personnalisés</span>}
-            </div>
-            <div style={{ fontSize: 'var(--t1)', color: 'var(--text2)', marginBottom: 10, lineHeight: 1.5 }}>
-              Émetteur, bloc client, coordonnées de paiement, mention TVA et signature sont
-              enregistrés pour <strong>{selectedEtabNom}</strong>. Chaque client peut avoir ses propres textes.
-            </div>
-            <button style={fac.smallBtn} onClick={openTextsEditor}>
-              Modifier les textes de la facture
-            </button>
-          </div>
-
-          <div style={fac.section}>
-            <div style={{ ...fac.sectionTitle, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-              <span>QR-facture</span>
-              {!donneesQr && <span style={fac.badge}>Désactivée</span>}
-              {donneesQr && qrPret && <span style={fac.badgeOk}>Conforme</span>}
-              {donneesQr && !qrPret && <span style={fac.badgeWarn}>À compléter</span>}
-            </div>
-
-            {!donneesQr ? (
-              <div style={{ fontSize: 'var(--t1)', color: 'var(--text2)', marginBottom: 10, lineHeight: 1.5 }}>
-                Le PDF sort sans récépissé ni section paiement. Le client saisit l'IBAN à la main pour payer.
-              </div>
-            ) : (
-              <>
-                <div style={{ fontSize: 'var(--t1)', color: 'var(--text2)', marginBottom: 10, lineHeight: 1.5 }}>
-                  Récépissé et section paiement ajoutés au bas de la page, générés depuis le montant,
-                  le numéro de facture et le bloc client.
-                </div>
-                <div style={fac.qrLignes}>
-                  <div style={fac.qrLigne}>
-                    <span style={fac.qrLigneLabel}>Compte</span>
-                    <span style={fac.qrLigneVal}>{formaterIban(donneesQr.iban) || 'non renseigné'}</span>
-                  </div>
-                  <div style={fac.qrLigne}>
-                    <span style={fac.qrLigneLabel}>Référence</span>
-                    <span style={fac.qrLigneVal}>
-                      {donneesQr.reference ? formaterReference(donneesQr.reference) : 'Aucune'}
-                    </span>
-                  </div>
-                  <div style={fac.qrLigne}>
-                    <span style={fac.qrLigneLabel}>Payable par</span>
-                    <span style={fac.qrLigneVal}>
-                      {debiteurQr
-                        ? `${debiteurQr.nom}, ${debiteurQr.npa} ${debiteurQr.localite}`
-                        : 'Champ laissé vide, à remplir à la main'}
-                    </span>
-                  </div>
-                </div>
-
-                {!debiteurQr && (
-                  <div style={{ ...fac.noticeWarn, marginTop: 10 }}>
-                    L'adresse du client n'a pas pu être lue. La norme n'accepte que les adresses
-                    structurées : écrivez le bloc destinataire sur trois lignes : nom, rue et numéro,
-                    puis NPA et localité.
-                  </div>
-                )}
-
-                {erreursQr.length > 0 && (
-                  <div style={{ ...fac.noticeDanger, marginTop: 10 }}>
-                    <strong>QR impossible à générer :</strong>
-                    <ul style={{ margin: '6px 0 0', paddingLeft: 18 }}>
-                      {erreursQr.map((e, i) => <li key={i}>{e}</li>)}
-                    </ul>
-                  </div>
-                )}
-              </>
-            )}
-          </div>
-
-          <div style={fac.section}>
-            <div style={{ ...fac.sectionTitle, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <span>Notification client</span>
-              <label style={{ display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer', fontSize: 'var(--t1)', color: 'var(--text2)', fontWeight: 'var(--g2)' }}>
-                <input
-                  type="checkbox"
-                  checked={emailEnabled}
-                  onChange={e => setEmailEnabled(e.target.checked)}
-                  style={{ accentColor: 'var(--accent)', width: 16, height: 16 }}
-                />
-                {emailEnabled ? 'Activée' : 'Désactivée'}
-              </label>
-            </div>
-            <div style={{ fontSize: 'var(--t1)', color: 'var(--text2)', marginBottom: 10, lineHeight: 1.5 }}>
-              {!emailEnabled
-                ? 'Aucune notification ne sera proposée après l\'envoi dans Documents.'
-                : envoiBrevo?.configure
-                  ? 'Après envoi dans Documents, le message prérempli s\'ouvre : un clic sur « Envoyer » le fait partir par Brevo, la facture en pièce jointe.'
-                  : 'Après envoi dans Documents, un brouillon prérempli s\'ouvre directement dans Gmail (objet, destinataire et message).'}
-            </div>
-            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-              <button
-                style={fac.smallBtn}
-                onClick={openTemplateEditor}
-              >
-                Modifier le message type
-              </button>
-              {emailDraft && (
-                <button
-                  style={fac.smallBtn}
-                  onClick={() => setShowEmailModal(true)}
-                  title={`Brouillon de la facture ${emailDraft.fileName}`}
-                >
-                  Rouvrir le dernier brouillon
-                </button>
-              )}
-            </div>
-          </div>
-
-          <div style={fac.actions}>
-            <button
-              style={{ ...fac.primaryBtn, opacity: busy ? 0.6 : 1 }}
-              onClick={() => generatePDF(true)}
-              disabled={busy}
-            >
-              {busy ? 'Génération…' : 'Envoyer dans Documents'}
-            </button>
-            <button
-              style={{ ...fac.ghostBtn, opacity: busy ? 0.6 : 1 }}
-              onClick={() => generatePDF(false)}
-              disabled={busy}
-            >
-              Télécharger PDF
-            </button>
-          </div>
-
-          {savedToDocs && (
-            <div style={fac.successBanner}>
-              Facture enregistrée dans Documents › Factures › {new Date(form.dateFacturation + 'T12:00:00').getFullYear()} › {String(new Date(form.dateFacturation + 'T12:00:00').getMonth() + 1).padStart(2, '0')} - {capitalize(new Date(form.dateFacturation + 'T12:00:00').toLocaleDateString('fr-CH', { month: 'long' }))}
-            </div>
-          )}
-
-          {recentFactures.length > 0 && (
-            <div style={fac.section}>
-              <div style={fac.sectionTitle}>Dernières factures envoyées</div>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                {recentFactures.map(f => (
-                  <div key={f.id} style={fac.recentRow}>
-                    <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: 'var(--t1)', fontWeight: 'var(--g3)' }}>{f.nom}</span>
-                    <span style={{ fontSize: 'var(--t1)', color: 'var(--text2)' }}>{new Date(f.createdAt).toLocaleDateString('fr-CH', { day: '2-digit', month: 'short' })}</span>
-                  </div>
                 ))}
               </div>
-            </div>
-          )}
-        </div>
-
-        {/* ═══ Aperçu (droite) ═══ */}
-        <div style={fac.previewCol}>
-          <div style={fac.previewLabel}>Aperçu</div>
-          <FactureRender form={form} etablissement={etablissement} textes={factureTexts} />
-
-          {qrPret && (
-            <div style={fac.qrCard}>
-              <QrApercu payload={payloadSpc(donneesQr)} />
-              <div style={{ minWidth: 0 }}>
-                <div style={fac.previewLabel}>Swiss QR Code</div>
-                <div style={{ fontSize: 'var(--t1)', color: 'var(--text)', marginTop: 6, lineHeight: 1.5 }}>
-                  {donneesQr.montant != null
-                    ? `${donneesQr.devise} ${montantLisible(donneesQr.montant)}`
-                    : 'Montant laissé libre'}
-                </div>
-                <div style={{ fontSize: 'var(--t1)', color: 'var(--text2)', marginTop: 6, lineHeight: 1.5 }}>
-                  Scannez-le avec votre application bancaire pour vérifier le compte, le montant et
-                  la référence avant d'envoyer la facture.
+              <div className="fac-champs">
+                <div className="fac-large">
+                  <label style={st.label} htmlFor="fac-destinataire">Nom et adresse sur la facture</label>
+                  <textarea
+                    id="fac-destinataire"
+                    style={{ ...st.champ, resize: 'vertical', minHeight: 96, lineHeight: 1.5 }}
+                    value={form.destinataire}
+                    onChange={e => updateForm('destinataire', e.target.value)}
+                    rows={4}
+                  />
                 </div>
               </div>
-            </div>
-          )}
+            </section>
+
+            <section className="bandeau">
+              <h2 className="groupe-titre">Prestation</h2>
+              {derniere && !form.montant && (
+                <Btn style={{ alignSelf: 'flex-start', marginLeft: -8, whiteSpace: 'normal', textAlign: 'left' }} onClick={reprendreDerniere}>
+                  <span>Reprendre la dernière facture <span data-no-translate="">({derniere.numero ? `${derniere.numero}, ` : ''}{derniere.devise} {derniere.montant})</span></span>
+                </Btn>
+              )}
+              <div className="fac-champs">
+                <div className="fac-large">
+                  <label style={st.label} htmlFor="fac-prestation">Description</label>
+                  <textarea
+                    id="fac-prestation"
+                    style={{ ...st.champ, resize: 'vertical', minHeight: 72, lineHeight: 1.5 }}
+                    value={form.prestation}
+                    onChange={e => updateForm('prestation', e.target.value)}
+                    rows={3}
+                    placeholder="Mission de consulting culinaire"
+                  />
+                </div>
+                {champ('montant', 'Montant', { type: 'number', step: '0.01', placeholder: '2900.00' })}
+                <div className="fac-paire">
+                  <div>
+                    <label style={st.label} htmlFor="fac-devise">Devise</label>
+                    <select id="fac-devise" style={st.champ} value={form.devise} onChange={e => updateForm('devise', e.target.value)}>
+                      <option value="CHF">CHF</option>
+                      <option value="EUR">EUR</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label style={st.label} htmlFor="fac-taxe">HT ou TTC</label>
+                    <select id="fac-taxe" style={st.champ} value={form.htOuTtc} onChange={e => updateForm('htOuTtc', e.target.value)}>
+                      <option value="HT">HT</option>
+                      <option value="TTC">TTC</option>
+                    </select>
+                  </div>
+                </div>
+                <div className="fac-large">{champ('faitALe', 'Lieu et date')}</div>
+              </div>
+            </section>
+
+            <section className="bandeau">
+              <h2 className="groupe-titre">Avec la facture</h2>
+              <Rangee
+                titre="Textes du document"
+                detail={<><span>Émetteur, paiement, TVA et signature, enregistrés pour</span> <span data-no-translate="">{selectedEtabNom}</span>.{textsCustomized && <> <Etat>Personnalisés</Etat></>}</>}
+                geste={<Btn onClick={openTextsEditor}>Modifier</Btn>}
+              />
+              <Rangee
+                titre="QR-facture"
+                detail={!donneesQr
+                  ? "Le PDF sort sans section de paiement. Le client saisit l'IBAN à la main."
+                  : 'Le récépissé et la section de paiement sont ajoutés au bas de la page.'}
+                droite={!donneesQr ? <Etat>Désactivée</Etat> : <Etat ton={qrPret ? 'success' : 'warning'}>{qrPret ? 'Conforme' : 'À compléter'}</Etat>}
+              />
+              {donneesQr && (
+                <>
+                  <dl className="fac-qr">
+                    <dt>Compte</dt>
+                    <dd data-no-translate={donneesQr.iban ? '' : undefined}>{formaterIban(donneesQr.iban) || 'non renseigné'}</dd>
+                    <dt>Référence</dt>
+                    <dd data-no-translate={donneesQr.reference ? '' : undefined}>{donneesQr.reference ? formaterReference(donneesQr.reference) : 'Aucune'}</dd>
+                    <dt>Payable par</dt>
+                    <dd data-no-translate={debiteurQr ? '' : undefined}>{debiteurQr ? `${debiteurQr.nom}, ${debiteurQr.npa} ${debiteurQr.localite}` : 'Champ laissé vide, à remplir à la main'}</dd>
+                  </dl>
+                  {!debiteurQr && (
+                    <p style={{ ...encadreStyle('alerte'), margin: '0 0 10px' }}>
+                      Adresse du client incomplète. Écrivez-la sur trois lignes : nom, rue et numéro, NPA et localité.
+                    </p>
+                  )}
+                  {erreursQr.length > 0 && (
+                    <div style={{ ...encadreStyle('erreur'), margin: '0 0 10px' }}>
+                      <span style={encadreTitreStyle('erreur')}>Le QR ne peut pas être généré.</span>
+                      <ul style={{ margin: '6px 0 0', paddingLeft: 18 }}>
+                        {erreursQr.map((e, i) => <li key={i}>{e}</li>)}
+                      </ul>
+                    </div>
+                  )}
+                </>
+              )}
+              <Rangee
+                titre="Message au client"
+                detail={!emailEnabled
+                  ? "Aucun message n'est proposé après l'envoi dans Documents."
+                  : envoiBrevo?.configure
+                    ? "Après l'envoi dans Documents, un message déjà rempli s'ouvre, facture jointe."
+                    : "Après l'envoi dans Documents, un brouillon déjà rempli s'ouvre dans Gmail."}
+                geste={<Interrupteur checked={emailEnabled} onChange={() => setEmailEnabled(!emailEnabled)} label="Message au client" />}
+              />
+              <div className="fac-suite">
+                <Btn onClick={openTemplateEditor}>Modifier le message type</Btn>
+                {emailDraft && <Btn onClick={() => setShowEmailModal(true)} title={`Brouillon de la facture ${emailDraft.fileName}`}>Rouvrir le dernier brouillon</Btn>}
+              </div>
+            </section>
+          </div>
+
+          {/* ═══ Aperçu ═══ */}
+          <div className="fac-apercu">
+            <h2 className="groupe-titre">Aperçu</h2>
+            <FactureRender form={form} etablissement={etablissement} textes={factureTexts} />
+
+            {qrPret && (
+              <div className="fac-scan">
+                <QrApercu payload={payloadSpc(donneesQr)} />
+                <div style={{ minWidth: 0 }}>
+                  <div style={{ ...fen.rubrique, marginBottom: 4 }}>
+                    {donneesQr.montant != null ? `${donneesQr.devise} ${montantLisible(donneesQr.montant)}` : 'Montant laissé libre'}
+                  </div>
+                  <p className="phrase" style={{ paddingBlock: 0 }}>
+                    Scannez ce code avec votre application bancaire pour vérifier la facture avant l&apos;envoi.
+                  </p>
+                </div>
+              </div>
+            )}
+          </div>
         </div>
+
+        {recentFactures.length > 0 && (
+          <GroupeListe titre="Dernières factures envoyées">
+            {recentFactures.map(f => (
+              <Rangee key={f.id} brut titre={f.nom} droite={new Date(f.createdAt).toLocaleDateString('fr-CH', { day: '2-digit', month: 'short' })} />
+            ))}
+          </GroupeListe>
+        )}
+        {isMobile && <div className="barre-bas no-print">{gestes}</div>}
       </div>
 
-      {/* ═══════════════════════════════════════════════════════════════
-          MODALE 1 : Brouillon email après upload facture
-         ═══════════════════════════════════════════════════════════════ */}
+      {/* Le message au client, après l'envoi dans Documents. Le voile ne ferme
+          pas la fenêtre (trop fragile pour une zone de saisie) : la croix,
+          ou Échap. */}
       {showEmailModal && emailDraft && (
-        // L'overlay ne ferme PAS la modale au clic (UX trop fragile pour une zone de saisie).
-        // Fermeture uniquement via : bouton ✕, bouton "Fermer", ou touche Échap.
         <div className="modal-full-overlay" style={fac.overlay}>
-          <div className="modal-full" style={{ ...fac.modal, width: 640, maxWidth: '94vw', maxHeight: '92vh', display: 'flex', flexDirection: 'column' }}>
-            <div style={fac.modalHeader}>
+          <div className="modal-full" style={{ ...fen.cadre, width: 640 }} role="dialog" aria-modal="true" aria-labelledby="fac-message-titre">
+            <div style={fen.entete}>
               <div style={{ minWidth: 0 }}>
-                <div style={{ fontWeight: 'var(--g3)', fontSize: 'var(--t3)', fontFamily: 'var(--font)' }}>Notifier le client</div>
-                <div style={{ fontSize: 'var(--t1)', color: 'var(--text2)', marginTop: 2 }}>
-                  Facture n° {form.numero} pour <strong>{emailDraft.etabNom || 'client'}</strong>
-                </div>
+                <div id="fac-message-titre" style={fen.titre}>Message au client</div>
+                <div style={fen.sousTitre}><span>Facture</span> <span data-no-translate="">{form.numero}</span>{emailDraft.etabNom && <span data-no-translate="">, {emailDraft.etabNom}</span>}</div>
               </div>
-              <button style={fac.closeBtn} onClick={() => setShowEmailModal(false)} title="Fermer (Échap)">✕</button>
+              <button type="button" className="ui-fermer" aria-label="Fermer" style={fen.fermer} onClick={() => setShowEmailModal(false)}>×</button>
             </div>
 
-            <div style={{ flex: 1, overflowY: 'auto', padding: 20, display: 'flex', flexDirection: 'column', gap: 14 }}>
-              {/* Destinataires */}
-              <div style={fac.modalRow2}>
-                <div style={{ minWidth: 0 }}>
-                  <label style={fac.modalLabel}>Destinataire</label>
+            <div style={{ ...fen.corps, display: 'flex', flexDirection: 'column', gap: 16 }}>
+              <div className="fac-champs">
+                <div>
+                  <label style={st.label} htmlFor="fac-mail-a">Destinataire</label>
                   <input
+                    id="fac-mail-a"
                     type="email"
                     value={emailDraft.to}
                     onChange={e => setEmailDraft({ ...emailDraft, to: e.target.value })}
-                    placeholder="email@client.ch"
-                    style={fac.modalInput}
+                    placeholder="nom@exemple.ch"
+                    style={st.champ}
                   />
                 </div>
-                <div style={{ minWidth: 0 }}>
-                  <label style={fac.modalLabel}>Copie (Cc)</label>
+                <div>
+                  <label style={st.label} htmlFor="fac-mail-cc">Copie</label>
                   <input
+                    id="fac-mail-cc"
                     type="email"
                     value={emailDraft.cc || ''}
                     onChange={e => setEmailDraft({ ...emailDraft, cc: e.target.value })}
-                    placeholder="facultatif"
-                    style={fac.modalInput}
+                    placeholder="Facultatif"
+                    style={st.champ}
                   />
                 </div>
-              </div>
-              {!emailDraft.to && (
-                <div style={fac.noticeWarn}>
-                  Aucune adresse enregistrée pour cet établissement. Renseignez-la ci-dessus, ou dans sa fiche pour les prochaines factures.
+                {!emailDraft.to && (
+                  <p className="fac-large" style={{ ...encadreStyle('alerte'), margin: 0 }}>
+                    Aucune adresse e-mail. Écrivez-la ci-dessus ou dans la fiche de l&apos;établissement.
+                  </p>
+                )}
+                <div className="fac-large">
+                  <label style={st.label} htmlFor="fac-mail-objet">Objet</label>
+                  <input
+                    id="fac-mail-objet"
+                    type="text"
+                    value={emailDraft.subject}
+                    onChange={e => setEmailDraft({ ...emailDraft, subject: e.target.value })}
+                    style={st.champ}
+                  />
                 </div>
-              )}
-
-              {/* Objet */}
-              <div>
-                <label style={fac.modalLabel}>Objet</label>
-                <input
-                  type="text"
-                  value={emailDraft.subject}
-                  onChange={e => setEmailDraft({ ...emailDraft, subject: e.target.value })}
-                  style={fac.modalInput}
-                />
-              </div>
-
-              {/* Corps */}
-              <div style={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 }}>
-                  <label style={fac.modalLabel}>Message</label>
-                  <button
-                    style={fac.linkBtn}
-                    onClick={openTemplateEditor}
-                    title="Modifier le message type utilisé pour toutes les factures"
-                  >
-                    Modifier le message type
-                  </button>
+                <div className="fac-large">
+                  <label style={st.label} htmlFor="fac-mail-texte">Message</label>
+                  <textarea
+                    id="fac-mail-texte"
+                    value={emailDraft.body}
+                    onChange={e => setEmailDraft({ ...emailDraft, body: e.target.value })}
+                    rows={12}
+                    style={{ ...st.champ, resize: 'vertical', lineHeight: 1.55, minHeight: 240 }}
+                  />
+                  <Btn style={{ justifySelf: 'start', marginLeft: -8 }} onClick={openTemplateEditor} title="Modifier le message type utilisé pour toutes les factures">Modifier le message type</Btn>
                 </div>
-                <textarea
-                  value={emailDraft.body}
-                  onChange={e => setEmailDraft({ ...emailDraft, body: e.target.value })}
-                  rows={12}
-                  style={{ ...fac.modalInput, resize: 'vertical', fontFamily: 'inherit', lineHeight: 1.55, minHeight: 240 }}
-                />
               </div>
 
-              {/* Envoi par Brevo : le PDF part en pièce jointe depuis Documents. */}
-              {envoiDirect && (
-                <div style={fac.attachBox}>
-                  <div style={{ fontSize: 'var(--t1)', fontWeight: 'var(--g3)' }}>Pièce jointe</div>
-                  <div style={{ fontSize: 'var(--t1)', opacity: 0.85, wordBreak: 'break-all' }}>{emailDraft.fileName}</div>
-                  <div style={{ fontSize: 'var(--t1)', marginTop: 8, lineHeight: 1.5, opacity: 0.9 }}>
-                    La facture part jointe au message, depuis l'adresse {envoiBrevo.expediteur || 'de votre compte Brevo'}.
+              {/* Envoi par Brevo : le PDF part en pièce jointe depuis Documents.
+                  Sinon, Gmail ne permet pas de joindre un fichier par une
+                  adresse : le PDF se récupère ici. */}
+              <div style={encadreStyle(!envoiDirect && attachmentSaved ? 'succes' : 'info')}>
+                <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '0 16px' }}>
+                  <div style={{ flex: '1 1 200px', minWidth: 0 }}>
+                    <div style={{ fontWeight: 'var(--g3)' }}>Pièce jointe</div>
+                    <div data-no-translate="" style={{ overflowWrap: 'anywhere' }}>{emailDraft.fileName}</div>
                   </div>
+                  {!envoiDirect && (
+                    <Btn
+                      disabled={!emailDraft.blob}
+                      onClick={() => {
+                        if (!emailDraft.blob) return;
+                        const ok = downloadBlob(browserWindow, emailDraft.blob, emailDraft.fileName);
+                        if (ok) {
+                          setAttachmentSaved(true);
+                          notifyLegacy('PDF téléchargé, glissez-le dans la fenêtre Gmail.', 'success');
+                        } else {
+                          notifyLegacy('Téléchargement impossible. Récupérez le PDF dans Documents.', 'error');
+                        }
+                      }}
+                    >
+                      {attachmentSaved ? 'Téléchargé' : 'Récupérer le PDF'}
+                    </Btn>
+                  )}
                 </div>
-              )}
+                <div style={{ marginTop: 6, lineHeight: 1.5 }}>
+                  {envoiDirect
+                    ? <><span>La facture part jointe au message, depuis l'adresse</span> <span data-no-translate="">{envoiBrevo.expediteur || 'Brevo'}</span>.</>
+                    : attachmentSaved
+                      ? "PDF téléchargé. Glissez-le dans la fenêtre Gmail."
+                      : 'Facture classée dans Documents. Téléchargez-la ici pour la joindre.'}
+                </div>
+              </div>
+            </div>
 
-              {/* Pièce jointe : Gmail ne permet pas de joindre un fichier par URL,
-                  on met donc le PDF à un clic de la fenêtre de rédaction. */}
-              {!envoiDirect && (
-              <div style={attachmentSaved ? fac.attachBoxDone : fac.attachBox}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-                  <div style={{ flex: 1, minWidth: 180 }}>
-                    <div style={{ fontSize: 'var(--t1)', fontWeight: 'var(--g3)' }}>Pièce jointe</div>
-                    <div style={{ fontSize: 'var(--t1)', opacity: 0.85, wordBreak: 'break-all' }}>{emailDraft.fileName}</div>
-                  </div>
-                  <button
-                    style={fac.attachBtn}
-                    disabled={!emailDraft.blob}
+            <div style={fen.pied}>
+              {envoiDirect ? (
+                <>
+                  <Btn
+                    title="Ouvrir le message en brouillon Gmail plutôt que de l'envoyer d'ici"
                     onClick={() => {
-                      if (!emailDraft.blob) return;
-                      const ok = downloadBlob(browserWindow, emailDraft.blob, emailDraft.fileName);
-                      if (ok) {
-                        setAttachmentSaved(true);
-                        notifyLegacy('PDF téléchargé, glissez-le dans la fenêtre Gmail.', 'success');
+                      const win = browserWindow?.open(buildGmailUrl(emailDraft), '_blank', 'noopener,noreferrer');
+                      if (!win) notifyLegacy('Gmail a été bloqué par le navigateur. Autorisez les fenêtres pop-up pour ce site.', 'warning');
+                    }}
+                  >
+                    Brouillon Gmail
+                  </Btn>
+                  <Btn variant="primary" onClick={envoyerParBrevo} disabled={envoiEnCours} aria-busy={envoiEnCours}>
+                    {envoiEnCours ? 'Envoi en cours…' : 'Envoyer'}
+                  </Btn>
+                </>
+              ) : (
+                <>
+                  {/* Copier dans le presse-papiers (secours si Gmail n'est pas le client utilisé) */}
+                  <Btn
+                    title="Copier l'objet et le message"
+                    onClick={() => {
+                      const txt = `Objet : ${emailDraft.subject}\n\n${emailDraft.body}`;
+                      const clipboard = browserWindow?.navigator?.clipboard;
+                      if (clipboard?.writeText) {
+                        clipboard.writeText(txt)
+                          .then(() => notifyLegacy('Message copié dans le presse-papiers.', 'success'))
+                          .catch(() => notifyLegacy('Impossible de copier. Sélectionnez le texte manuellement.', 'error'));
                       } else {
-                        notifyLegacy('Téléchargement impossible. Récupérez le PDF dans Documents.', 'error');
+                        notifyLegacy('Presse-papiers non disponible. Sélectionnez le texte manuellement.', 'warning');
                       }
                     }}
                   >
-                    {attachmentSaved ? 'Téléchargé' : 'Récupérer le PDF'}
-                  </button>
-                </div>
-                <div style={{ fontSize: 'var(--t1)', marginTop: 8, lineHeight: 1.5, opacity: 0.9 }}>
-                  {attachmentSaved
-                    ? 'Le PDF est dans vos téléchargements : glissez-le dans la fenêtre Gmail avant d\'envoyer.'
-                    : 'La facture est déjà classée dans Documents. Récupérez-la ici pour la joindre au message en une fois.'}
-                </div>
-              </div>
+                    Copier
+                  </Btn>
+
+                  {/* Repli pour une autre messagerie que Gmail */}
+                  <Btn
+                    title="Ouvrir dans la messagerie de cet ordinateur"
+                    onClick={() => {
+                      const url = buildMailtoUrl(emailDraft);
+                      if (url.length > 2000 && !confirmLegacy('Le message est long : certaines messageries vont le couper. Continuer quand même ?')) return;
+                      if (browserWindow) browserWindow.location.href = url;
+                    }}
+                  >
+                    Autre messagerie
+                  </Btn>
+
+                  {/* Brouillon Gmail prérempli, dans un nouvel onglet */}
+                  <Btn
+                    variant="primary"
+                    onClick={() => {
+                      if (!emailDraft.to && !confirmLegacy('Aucune adresse e-mail. Ouvrir quand même Gmail (vous la saisirez dans le brouillon) ?')) return;
+                      const url = buildGmailUrl(emailDraft);
+                      const win = browserWindow?.open(url, '_blank', 'noopener,noreferrer');
+                      if (!win) {
+                        notifyLegacy('Gmail a été bloqué par le navigateur. Autorisez les fenêtres pop-up pour ce site.', 'warning');
+                        return;
+                      }
+                      setTimeout(() => setShowEmailModal(false), 400);
+                    }}
+                  >
+                    Ouvrir le brouillon Gmail
+                  </Btn>
+                </>
               )}
             </div>
-
-            {/* Pas d'espaceur flex ici : le bouton principal occupe la place restante,
-                donc il passe pleine largeur quand la barre se réorganise sur mobile. */}
-            {envoiDirect ? (
-            <div style={fac.modalFooter}>
-              <button style={fac.modalGhostBtn} onClick={() => setShowEmailModal(false)}>Fermer</button>
-              <button
-                style={fac.modalGhostBtn}
-                title="Ouvrir le message en brouillon Gmail plutôt que de l'envoyer d'ici"
-                onClick={() => {
-                  const win = browserWindow?.open(buildGmailUrl(emailDraft), '_blank', 'noopener,noreferrer');
-                  if (!win) notifyLegacy('Gmail a été bloqué par le navigateur. Autorisez les fenêtres pop-up pour ce site.', 'warning');
-                }}
-              >
-                Brouillon Gmail
-              </button>
-              <button
-                style={{ ...fac.modalPrimaryBtn, flexGrow: 1, minWidth: 200, opacity: envoiEnCours ? 0.7 : 1 }}
-                onClick={envoyerParBrevo}
-                disabled={envoiEnCours}
-                aria-busy={envoiEnCours}
-              >
-                {envoiEnCours ? 'Envoi en cours…' : 'Envoyer'}
-              </button>
-            </div>
-            ) : (
-            <div style={fac.modalFooter}>
-              <button style={fac.modalGhostBtn} onClick={() => setShowEmailModal(false)}>Fermer</button>
-
-              {/* Copier dans le presse-papiers (secours si Gmail n'est pas le client utilisé) */}
-              <button
-                style={fac.modalGhostBtn}
-                title="Copier objet + message"
-                onClick={() => {
-                  const txt = `Objet : ${emailDraft.subject}\n\n${emailDraft.body}`;
-                  const clipboard = browserWindow?.navigator?.clipboard;
-                  if (clipboard?.writeText) {
-                    clipboard.writeText(txt)
-                      .then(() => notifyLegacy('Message copié dans le presse-papiers.', 'success'))
-                      .catch(() => notifyLegacy('Impossible de copier. Sélectionnez le texte manuellement.', 'error'));
-                  } else {
-                    notifyLegacy('Presse-papiers non disponible. Sélectionnez le texte manuellement.', 'warning');
-                  }
-                }}
-              >
-                Copier
-              </button>
-
-              {/* Repli pour un autre client mail que Gmail */}
-              <button
-                style={fac.modalGhostBtn}
-                title="Ouvrir dans le client mail par défaut du poste"
-                onClick={() => {
-                  const url = buildMailtoUrl(emailDraft);
-                  if (url.length > 2000 && !confirmLegacy('Le message est long : certains clients mail vont le tronquer. Continuer quand même ?')) return;
-                  if (browserWindow) browserWindow.location.href = url;
-                }}
-              >
-                Autre client mail
-              </button>
-
-              {/* Brouillon Gmail prérempli, dans un nouvel onglet */}
-              <button
-                style={{ ...fac.modalPrimaryBtn, flexGrow: 1, minWidth: 200 }}
-                onClick={() => {
-                  if (!emailDraft.to && !confirmLegacy('Aucune adresse email. Ouvrir quand même Gmail (vous la saisirez dans le brouillon) ?')) return;
-                  const url = buildGmailUrl(emailDraft);
-                  const win = browserWindow?.open(url, '_blank', 'noopener,noreferrer');
-                  if (!win) {
-                    notifyLegacy('Gmail a été bloqué par le navigateur. Autorisez les fenêtres pop-up pour ce site.', 'warning');
-                    return;
-                  }
-                  setTimeout(() => setShowEmailModal(false), 400);
-                }}
-              >
-                Ouvrir le brouillon Gmail
-              </button>
-            </div>
-            )}
           </div>
         </div>
       )}
@@ -1175,7 +1057,6 @@ const Factures = ({ user, etablissement }) => {
   );
 };
 
-// ═══════════════════════════════════════════════════════════════
 // Aperçu du Swiss QR Code
 // ───────────────────────────────────────────────────────────────
 // Même encodeur et même charge utile que le PDF : ce qui s'affiche ici est
@@ -1252,17 +1133,17 @@ const FactureRender = ({ form, etablissement, textes }) => {
   return (
     <div id="facture-print" style={fr.page}>
       <div style={fr.titleBar}>
-        {t.titre} N° {form.numero}
+        {t.titre} <span data-no-translate="">N° {form.numero}</span>
       </div>
 
       <div style={fr.twoColTop}>
         <div style={fr.partyBox}>
           <div style={fr.partyLabel}>Émetteur :</div>
-          <div style={{ ...fr.partyText, whiteSpace: 'pre-line' }}>{t.emetteur}</div>
+          <div style={{ ...fr.partyText, whiteSpace: 'pre-line' }} data-no-translate="">{t.emetteur}</div>
         </div>
         <div style={fr.partyBox}>
           <div style={fr.partyLabel}>Client :</div>
-          <div style={{ ...fr.partyText, whiteSpace: 'pre-line' }}>{form.destinataire}</div>
+          <div style={{ ...fr.partyText, whiteSpace: 'pre-line' }} data-no-translate="">{form.destinataire}</div>
         </div>
       </div>
 
@@ -1271,7 +1152,7 @@ const FactureRender = ({ form, etablissement, textes }) => {
           <tr><td style={fr.detailLabel}>Date de facturation :</td><td style={fr.detailVal}>{formatDateFr(form.dateFacturation)}</td></tr>
           <tr><td style={fr.detailLabel}>Prestation :</td><td style={fr.detailVal}>{form.prestation}</td></tr>
           {form.referenceContratDevis && (
-            <tr><td style={fr.detailLabel}>Référence contrat / devis :</td><td style={fr.detailVal}>{form.referenceContratDevis}</td></tr>
+            <tr><td style={fr.detailLabel}>Référence contrat / devis :</td><td style={fr.detailVal} data-no-translate="">{form.referenceContratDevis}</td></tr>
           )}
           <tr style={fr.totalRow}>
             <td style={{ ...fr.detailLabel, ...fr.totalLabel }}>Montant total :</td>
@@ -1281,7 +1162,7 @@ const FactureRender = ({ form, etablissement, textes }) => {
           </tr>
           <tr><td style={fr.detailLabel}>Échéance paiement :</td><td style={fr.detailVal}>{formatDateFr(form.dateEcheance)}</td></tr>
           {t.adresseEmission && (
-            <tr><td style={fr.detailLabel}>Adresse d'émission :</td><td style={fr.detailVal}>{t.adresseEmission}</td></tr>
+            <tr><td style={fr.detailLabel}>Adresse d'émission :</td><td style={fr.detailVal} data-no-translate="">{t.adresseEmission}</td></tr>
           )}
         </tbody>
       </table>
@@ -1296,10 +1177,10 @@ const FactureRender = ({ form, etablissement, textes }) => {
                   {l.label ? (
                     <>
                       <td style={fr.bankLabel}>{l.label} :</td>
-                      <td style={fr.bankVal}>{l.value}</td>
+                      <td style={fr.bankVal} data-no-translate="">{l.value}</td>
                     </>
                   ) : (
-                    <td style={fr.bankVal} colSpan={2}>{l.value}</td>
+                    <td style={fr.bankVal} colSpan={2} data-no-translate="">{l.value}</td>
                   )}
                 </tr>
               ))}
@@ -1313,8 +1194,8 @@ const FactureRender = ({ form, etablissement, textes }) => {
       )}
 
       <div style={fr.signature}>
-        <div style={fr.signatureLine}>Fait à {form.faitALe}</div>
-        <div style={{ ...fr.signatureSig, whiteSpace: 'pre-line' }}>{t.signature}</div>
+        <div style={fr.signatureLine} data-no-translate="">Fait à {form.faitALe}</div>
+        <div style={{ ...fr.signatureSig, whiteSpace: 'pre-line' }} data-no-translate="">{t.signature}</div>
       </div>
     </div>
   );
@@ -1355,134 +1236,7 @@ function capitalize(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
 // Styles
 // ═══════════════════════════════════════════════════════════════
 const fac = {
-  root: { display: 'flex', flexDirection: 'column', gap: 16 },
-  header: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 },
-  title: { fontSize: 'var(--t6)', fontWeight: 'var(--g2)', fontFamily: 'var(--font)', color: 'var(--text)', margin: 0, lineHeight: 1.15 },
-  sub: { fontSize: 'var(--t2)', color: 'var(--text2)', marginTop: 4 },
-
-  // min(380px, 100%) : 2 colonnes sur desktop, empilement naturel sur mobile
-  layout: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(380px, 100%), 1fr))', gap: 18 },
-
-  formCol: { display: 'flex', flexDirection: 'column', gap: 16, minWidth: 0 },
-  previewCol: { display: 'flex', flexDirection: 'column', gap: 8 },
-  previewLabel: { fontSize: 'var(--t1)', color: 'var(--text2)', fontWeight: 'var(--g3)' },
-
-  // Direction Galet : chaque bloc du formulaire est une carte blanche.
-  section: { padding: '16px 18px', borderRadius: 'var(--r-lg)', background: 'var(--zone)', boxShadow: 'inset 0 0 0 1px var(--rule-soft), var(--sh)' },
-  sectionTitle: { fontSize: 'var(--t3)', fontWeight: 'var(--g3)', color: 'var(--text)', fontFamily: 'var(--font)', marginBottom: 8 },
-
-  label: { display: 'block', fontSize: 'var(--t1)', fontWeight: 'var(--g3)', color: 'var(--text2)', marginBottom: 4, marginTop: 10 },
-  input: { width: '100%', padding: '8px 11px', borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--champ-bord)', borderRadius: 'var(--r)', fontSize: 'var(--t2)', fontFamily: 'var(--font)', background: 'var(--surface)', color: 'var(--text)', boxSizing: 'border-box' },
-  // minmax(0,1fr) : sans le minimum 0, la largeur intrinsèque des input[type=date]
-  // élargit les colonnes et fait déborder la 2e date du cadre sur mobile.
-  row2: { display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 10 },
-  // Rangée des deux dates (facturation / échéance) : auto-fit pour qu'elles
-  // s'empilent sous ~330px au lieu de rester serrées et de tronquer la valeur.
-  datesRow: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 10 },
-
-  actions: { display: 'flex', gap: 10, flexWrap: 'wrap' },
-  primaryBtn: { flex: 1, padding: '12px 18px', background: 'var(--accent)', color: 'var(--on-accent)', border: 'none', borderRadius: 'var(--r-full)', fontSize: 'var(--t2)', fontWeight: 'var(--g3)', cursor: 'pointer', fontFamily: 'var(--font)', minWidth: 200 },
-  ghostBtn: { flex: 1, padding: '12px 18px', background: 'var(--btn-fond)', color: 'var(--btn-texte)', borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--btn-bord)', borderRadius: 'var(--r-full)', fontSize: 'var(--t2)', fontWeight: 'var(--g2)', cursor: 'pointer', fontFamily: 'var(--font)', minWidth: 180 },
-
-  successBanner: { background: 'var(--success-bg)', border: '1px solid var(--success-bd)', color: 'var(--success-text)', padding: '10px 14px', borderRadius: 'var(--r)', fontSize: 'var(--t2)', fontWeight: 'var(--g3)' },
-
-  smallBtn: { padding: '7px 14px', background: 'var(--btn-fond)', borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--btn-bord)', borderRadius: 'var(--r-full)', fontSize: 'var(--t1)', cursor: 'pointer', color: 'var(--btn-texte)', fontFamily: 'var(--font)', fontWeight: 'var(--g2)' },
-
-  badge: {
-    padding: '2px 10px', borderRadius: 'var(--r-full)', background: 'var(--info-bg-soft)',
-    border: '1px solid var(--info-bd)', color: 'var(--info-text)',
-    fontSize: 'var(--t1)', fontWeight: 'var(--g3)',
-    fontFamily: 'var(--font)', whiteSpace: 'nowrap',
-  },
-
-  badgeOk: {
-    padding: '2px 10px', borderRadius: 'var(--r-full)', background: 'var(--success-bg-soft)',
-    border: '1px solid var(--success-bd)', color: 'var(--success-text)',
-    fontSize: 'var(--t1)', fontWeight: 'var(--g3)',
-    fontFamily: 'var(--font)', whiteSpace: 'nowrap',
-  },
-  badgeWarn: {
-    padding: '2px 10px', borderRadius: 'var(--r-full)', background: 'var(--warning-bg)',
-    border: '1px solid var(--warning-bd)', color: 'var(--warning-text)',
-    fontSize: 'var(--t1)', fontWeight: 'var(--g3)',
-    fontFamily: 'var(--font)', whiteSpace: 'nowrap',
-  },
-
-  recentRow: { display: 'flex', alignItems: 'center', gap: 8, padding: '6px 10px', background: 'var(--piste)', borderRadius: 'var(--r)' },
-
-  // ─── QR-facture ───
-  qrLignes: { display: 'flex', flexDirection: 'column', gap: 6 },
-  // Colonne d'étiquettes fixe, valeur souple : sans minmax(0,1fr) un IBAN long
-  // repousserait la colonne et ferait déborder le cadre sur mobile.
-  qrLigne: { display: 'grid', gridTemplateColumns: '78px minmax(0, 1fr)', gap: 8, alignItems: 'baseline' },
-  qrLigneLabel: { fontSize: 'var(--t1)', fontWeight: 'var(--g3)', color: 'var(--text2)' },
-  qrLigneVal: { fontSize: 'var(--t1)', color: 'var(--text)', wordBreak: 'break-word' },
-  qrCard: {
-    display: 'flex', gap: 14, alignItems: 'flex-start', flexWrap: 'wrap',
-    borderRadius: 'var(--r-lg)', background: 'var(--zone)', boxShadow: 'inset 0 0 0 1px var(--rule-soft), var(--sh)', padding: '14px 16px',
-  },
-
-  etabPicker: { display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 4 },
-  etabChip: {
-    display: 'inline-flex', alignItems: 'center', gap: 7,
-    padding: '7px 12px', borderRadius: 'var(--r-full)',
-    background: 'var(--btn-fond)',
-    borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--btn-bord)',
-    color: 'var(--text)', fontSize: 'var(--t1)', fontWeight: 'var(--g3)',
-    cursor: 'pointer', fontFamily: 'var(--font)',
-    transition: 'all 0.15s',
-  },
-  // Direction Galet : l'établissement choisi est un aplat sombre.
-  etabChipActive: {
-    background: 'var(--accent)', borderColor: 'var(--accent)', color: 'var(--on-accent)',
-  },
-
-  // ─── Modales email ───
-  // (elles vivaient par erreur dans l'objet `fr` réservé à la facture imprimable,
-  //  donc toutes les clés `fac.modal*` sortaient undefined et les modales
-  //  s'affichaient sans mise en forme)
-  overlay: { position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, padding: 12 },
-  modal: { background: 'var(--surface)', borderRadius: 'var(--r)', boxShadow: '0 10px 40px rgba(0,0,0,0.28)', display: 'flex', flexDirection: 'column', overflow: 'hidden' },
-  modalHeader: { padding: '16px 20px', borderBottom: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexShrink: 0 },
-  modalFooter: { padding: '12px 20px', borderTop: '1px solid var(--border)', display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', flexShrink: 0, background: 'var(--surface)' },
-  modalLabel: { fontSize: 'var(--t1)', fontWeight: 'var(--g3)', color: 'var(--text2)', display: 'block', marginBottom: 4 },
-  modalInput: { width: '100%', padding: '9px 12px', borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--champ-bord)', borderRadius: 'var(--r)', fontSize: 'var(--t2)', fontFamily: 'var(--font)', background: 'var(--surface)', color: 'var(--text)', boxSizing: 'border-box' },
-  modalPrimaryBtn: { padding: '9px 16px', background: 'var(--accent)', color: 'var(--on-accent)', border: 'none', borderRadius: 'var(--r)', cursor: 'pointer', fontFamily: 'var(--font)', fontSize: 'var(--t2)', fontWeight: 'var(--g3)' },
-  modalGhostBtn: { padding: '8px 14px', background: 'var(--btn-fond)', color: 'var(--btn-texte)', fontWeight: 'var(--g2)', borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--btn-bord)', borderRadius: 'var(--r)', cursor: 'pointer', fontFamily: 'var(--font)', fontSize: 'var(--t2)' },
-  closeBtn: { background: 'none', border: 'none', fontSize: 'var(--t4)', cursor: 'pointer', color: 'var(--text2)', lineHeight: 1, flexShrink: 0 },
-
-  // Destinataire + Cc côte à côte, empilés dès que la modale est étroite
-  modalRow2: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(220px, 100%), 1fr))', gap: 12 },
-
-  linkBtn: {
-    background: 'none', border: 'none', padding: 0, cursor: 'pointer',
-    color: 'var(--lien)', fontFamily: 'var(--font)', fontSize: 'var(--t1)', fontWeight: 'var(--g3)',
-    textDecoration: 'underline', textUnderlineOffset: 2,
-  },
-
-  noticeWarn: {
-    padding: '9px 12px', background: 'var(--warning-bg)', border: '1px solid var(--warning-bd)',
-    color: 'var(--warning-text)', borderRadius: 'var(--r)', fontSize: 'var(--t1)', lineHeight: 1.5,
-  },
-
-  noticeDanger: {
-    padding: '9px 12px', background: 'var(--danger-bg-soft)', border: '1px solid var(--danger-bd)',
-    color: 'var(--danger-strong)', borderRadius: 'var(--r)', fontSize: 'var(--t1)', lineHeight: 1.5,
-  },
-
-  attachBox: {
-    padding: 12, borderRadius: 'var(--r)',
-    background: 'var(--info-bg-soft)', border: '1px solid var(--info-bd)', color: 'var(--info-text)',
-  },
-  attachBoxDone: {
-    padding: 12, borderRadius: 'var(--r)',
-    background: 'var(--success-bg-soft)', border: '1px solid var(--success-bd)', color: 'var(--success-text)',
-  },
-  attachBtn: {
-    padding: '8px 13px', background: 'var(--surface)', color: 'var(--text)',
-    border: '1px solid var(--border)', borderRadius: 'var(--r)', cursor: 'pointer',
-    fontFamily: 'var(--font)', fontSize: 'var(--t1)', fontWeight: 'var(--g3)', whiteSpace: 'nowrap', flexShrink: 0,
-  },
+  overlay: { position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.45)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, padding: 12 },
 };
 
 // ─── Styles facture imprimable (FR = facture render) ──────────────────────

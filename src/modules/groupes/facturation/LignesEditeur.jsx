@@ -1,3 +1,5 @@
+import { Plus } from 'lucide-react';
+import { Btn } from '../../../components/ui/index.jsx';
 import { st } from '../../../components/ui/Fenetres.jsx';
 import {
   TAUX_TVA, chf, libelleTaux, montantLigne, nouvelleLigne, normaliserPrix, normaliserQuantite, totaux,
@@ -43,10 +45,10 @@ export default function LignesEditeur({ lignes, onChange, lectureSeule = false, 
       )}
       {lignes.length === 0 && <div style={{ ...sf.remarque, padding: '10px 0' }}>Aucune ligne pour l'instant.</div>}
       {lignes.map((l) => (lectureSeule ? (
-        <div key={l.id} style={{ display: 'flex', gap: 12, alignItems: 'baseline', padding: '8px 0', borderBottomWidth: 1, borderBottomStyle: 'solid', borderBottomColor: 'var(--rule-soft)' }}>
+        <div key={l.id} style={{ display: 'flex', gap: 12, alignItems: 'baseline', padding: '7px 0' }}>
           <span style={{ flex: '1 1 auto', minWidth: 0 }}>
             <span style={{ display: 'block', fontSize: 'var(--t2)', color: 'var(--text)' }}>{l.libelle}</span>
-            {l.detail && <span style={{ display: 'block', fontSize: 'var(--t1)', color: 'var(--text3)' }}>{l.detail}</span>}
+            {l.detail && <span style={{ display: 'block', fontSize: 'var(--t1)', color: 'var(--text2)' }}>{l.detail}</span>}
             <span style={{ display: 'block', fontSize: 'var(--t1)', color: 'var(--text2)' }} data-no-translate>
               {String(l.quantite).replace('.', ',')} x {chf(l.prixUnitaire)}{assujettiTva ? `, ${libelleTaux(l.tvaTaux)}` : ''}
             </span>
@@ -87,11 +89,9 @@ export default function LignesEditeur({ lignes, onChange, lectureSeule = false, 
       )))}
 
       {!lectureSeule && (
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, paddingTop: 10 }}>
-          <button type="button" style={st.secondaire} onClick={() => ajouter({})}>Ajouter une ligne</button>
-          {RACCOURCIS.map((r) => (
-            <button key={r.libelle} type="button" style={sf.pilule(false)} onClick={() => ajouter(r)}>{r.libelle}</button>
-          ))}
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0 20px', paddingTop: 10 }}>
+          <Btn onClick={() => ajouter({})}><Plus size={18} strokeWidth={1.75} aria-hidden="true" /><span>Ajouter une ligne</span></Btn>
+          {RACCOURCIS.map((r) => <Btn key={r.libelle} onClick={() => ajouter(r)}>{r.libelle}</Btn>)}
         </div>
       )}
 

@@ -3,6 +3,9 @@ import { confirmLegacy, notifyLegacy } from '../../../legacy/legacyApi.js';
 import { dbService } from '../../../services/dbService.js';
 import { messageErreur } from '../../../utils/messageErreur.js';
 import { ALLERGENES_OPTIONS } from '../../consultant-tools/ConsultantTools.constants.js';
+import { Anneau, Btn } from '../../../components/ui/index.jsx';
+import { Fenetre } from '../../../components/ui/Fenetres.jsx';
+import '../../catalogue/catalogue.css';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Détection des allergènes de toutes les fiches (IA, consultant seul), dans
@@ -10,20 +13,24 @@ import { ALLERGENES_OPTIONS } from '../../consultant-tools/ConsultantTools.const
 // trois, ajoute sans retirer, interruptible. Les archivées ne sont pas
 // analysées ; les cachées le sont (leurs allergènes comptent dans les plats).
 // commandesRef : la détection part du menu « Gérer » de l'écran d'arrivée
-// (commandesRef.current.lancer()) ; le composant ne rend alors que son voile
-// de progression, « style » restant celui de son bouton Annuler.
+// (commandesRef.current.lancer()) ; le composant ne rend que la fenêtre de son
+// avancement. La refermer n'arrête rien : la fin se dit par un message.
 // ─────────────────────────────────────────────────────────────────────────────
 
-export default function DetectionAllergenes({ recettes = [], style, onFini, commandesRef }) {
+export default function DetectionAllergenes({ recettes = [], onFini, commandesRef }) {
   const legacySB = dbService.getBridge();
   const [progression, setProgression] = React.useState(null);
+  const [cachee, setCachee] = React.useState(false);
+  const [arret, setArret] = React.useState(false);
   const annulerRef = React.useRef(false);
 
   const lancer = async () => {
     const cibles = recettes.filter(r => r.statut !== 'archivée' && (r.ingredients || []).length > 0);
     if (!cibles.length) { notifyLegacy('Aucune fiche avec des ingrédients à analyser.', 'info'); return; }
-    if (!confirmLegacy(`Détecter les allergènes de ${cibles.length} fiche(s) ?\n\nCela lance ${cibles.length} analyse(s). Les allergènes détectés sont ajoutés sans retirer les existants.`)) return;
+    if (!confirmLegacy(`Détecter les allergènes de ${cibles.length > 1 ? `${cibles.length} fiches` : 'la fiche'} ?\n\nLes allergènes trouvés s'ajoutent. Aucun n'est retiré.`)) return;
     annulerRef.current = false;
+    setArret(false);
+    setCachee(false);
     setProgression({ fait: 0, total: cibles.length, ajoutes: 0 });
     let fait = 0;
     let ajoutes = 0;
@@ -50,36 +57,28 @@ export default function DetectionAllergenes({ recettes = [], style, onFini, comm
       notifyLegacy('Détection groupée interrompue. ' + messageErreur(err, 'recettes'), 'error');
     }
     setProgression(null);
-    notifyLegacy(`Détection terminée : ${fait} fiche(s) analysée(s), ${ajoutes} allergène(s) ajouté(s)${annulerRef.current ? ', interrompue' : ''}.`, 'success');
+    notifyLegacy(`${annulerRef.current ? 'Détection interrompue.' : 'Détection terminée.'} Fiches analysées : ${fait}. Allergènes ajoutés : ${ajoutes}.`, 'success');
     onFini?.();
   };
 
   // Sans dépendances : lancer lit la liste de fiches du rendu en cours.
-  React.useImperativeHandle(commandesRef, () => ({ lancer: () => { if (!progression) lancer(); } }));
-
+  React.useImperativeHandle(commandesRef, () => ({ lancer: () => { if (progression) setCachee(false); else lancer(); } }));
+  if (!progression || cachee) return null;
   return (
-    <>
-      {!commandesRef && (
-        <button type="button" style={style} onClick={lancer} disabled={!!progression} title="Analyse des ingrédients de chaque fiche, à vérifier ensuite">
-          Détecter les allergènes
-        </button>
-      )}
-      {progression && (
-        <div className="no-print" style={{ position: 'fixed', inset: 0, zIndex: 9000, background: 'rgba(20,16,12,0.55)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
-          <div style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 'var(--r)', width: 'min(420px,94vw)', padding: 20, boxShadow: '0 24px 60px rgba(0,0,0,0.35)' }}>
-            <div style={{ fontSize: 'var(--t2)', fontWeight: 'var(--g3)', fontFamily: 'var(--font)', color: 'var(--text)', marginBottom: 4 }}>Détection des allergènes</div>
-            <div style={{ fontSize: 'var(--t2)', color: 'var(--text2)' }}>
-              <span data-no-translate>{progression.fait} / {progression.total}</span> fiche(s), <span data-no-translate>{progression.ajoutes}</span> allergène(s) ajouté(s)
-            </div>
-            <div style={{ height: 10, background: 'var(--bg)', borderRadius: 'var(--r)', margin: '12px 0', overflow: 'hidden', border: '1px solid var(--border)' }}>
-              <div style={{ height: '100%', width: `${progression.total ? (progression.fait / progression.total) * 100 : 0}%`, background: 'var(--accent)' }} />
-            </div>
-            <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-              <button type="button" style={{ ...style, color: 'var(--danger-strong)' }} onClick={() => { annulerRef.current = true; }}>Annuler</button>
-            </div>
-          </div>
-        </div>
-      )}
-    </>
+    <Fenetre
+      id="detection-allergenes"
+      titre="Détection des allergènes"
+      onClose={() => setCachee(true)}
+      largeur={440}
+      pied={<Btn variant="danger" disabled={arret} onClick={() => { annulerRef.current = true; setArret(true); }}>{arret ? 'Arrêt en cours…' : 'Arrêter'}</Btn>}
+    >
+      <div className="imp-avance" role="status">
+        <Anneau part={progression.total ? progression.fait / progression.total : 0} taille={56} />
+        <span>
+          <span data-no-translate="">{progression.fait}</span> <span>sur</span> <span data-no-translate="">{progression.total}</span> <span>fiches</span>
+          <span className="rangee-detail"><span>Allergènes ajoutés :</span> <span data-no-translate="">{progression.ajoutes}</span></span>
+        </span>
+      </div>
+    </Fenetre>
   );
 }

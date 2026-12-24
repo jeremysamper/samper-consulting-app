@@ -1,10 +1,9 @@
 /* ─────────────────────────────────────────────────────────────────────────────
-   Module Réservations : la barre de l'écran d'arrivée (direction Galet), sur
-   le modèle de Cartes & Recettes : le champ de recherche (.rc-recherche, de
-   recettes.css), puis les actions, poussées à droite tant qu'elles tiennent à
-   côté du champ. Elles passent à la ligne plutôt que de défiler : chaque
-   bouton reste en vue, au téléphone aussi (la barre .module-actions défile
-   d'ordinaire sous 768 px).
+   Module Réservations : la barre de l'écran d'arrivée, sur le modèle de Cartes
+   & Recettes : le champ de recherche (.rc-recherche, de recettes.css), puis les
+   actions, poussées à droite. Elles passent à la ligne plutôt que de défiler :
+   chaque bouton reste en vue, au téléphone aussi (la barre .module-actions
+   défile d'ordinaire sous 768 px).
    .resa-page est le conteneur de requêtes et ne porte que la barre : le
    planning, le plan de salle et leurs fenêtres fixes restent hors de lui (un
    conteneur de requêtes devient le bloc de référence des éléments fixes).
@@ -27,15 +26,152 @@
   overflow-x: visible;
 }
 
-/* Place étroite (tablette debout, téléphone) : le champ prend sa ligne, les
-   actions suivent, alignées à gauche sous lui. */
+/* Tablette debout : le champ se serre, tout tient sur une rangée. */
 @container resa (max-width: 899px) {
-  .resa-tete .rc-recherche {
-    flex: 1 1 100%;
-    max-width: none;
-  }
-  .resa-actions.module-actions { margin-left: 0; }
+  .resa-tete .rc-recherche { flex-basis: 180px; }
 }
+/* Téléphone : le champ et l'action sur la première rangée, les écrans sur la
+   seconde, alignés sur le bord du champ. L'action ne garde que son signe. */
+@container resa (max-width: 679px) {
+  .resa-tete { gap: 4px 12px; }
+  .resa-actions.module-actions { display: contents; }
+  .resa-tete .rc-recherche { order: -2; flex: 1 1 0; min-width: calc(100% - 57px); max-width: none; }
+  .resa-tete .resa-principal { order: -1; width: 44px; min-width: 44px; min-height: 44px !important; margin-left: auto; padding: 0 !important; justify-content: center; }
+  .resa-tete .resa-principal > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .resa-tete .resa-actions > .ui-btn:not(.resa-principal) { margin-inline: 0 6px !important; padding-inline: 0 !important; }
+}
+
+/* ── La semaine : un jour par bandeau ─────────────────────────────────────────
+   Une rangée par jour, une case par service (.quadrille, app.css). Dans une
+   case, les réservations se lisent de haut en bas dans l'ordre des heures, sur
+   autant de colonnes que la place en tient. Au téléphone, un bandeau par jour. */
+.sem-date { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; border: 0; border-radius: 0; color: var(--text2); font: inherit; font-size: var(--t2); line-height: 1.35; text-align: left; cursor: pointer; }
+.sem-service { cursor: pointer; }
+.sem-couverts { display: block; margin-bottom: 4px; color: var(--text2); font-size: var(--t2); }
+.sem-couverts > :first-child { color: var(--text); font-family: var(--font-num); font-size: var(--t4); }
+.sem-allergies { color: var(--danger-text); font-size: var(--t2); font-weight: var(--g2); line-height: 1.35; }
+.sem-liste { columns: 176px; column-gap: 28px; }
+.sem-resa {
+  display: grid; grid-template-columns: 42px minmax(0, 1fr) auto; align-items: center; gap: 0 8px; break-inside: avoid;
+  width: calc(100% + 16px); min-height: 34px; margin-inline: -8px; padding: 0 8px; border: 0; border-radius: var(--r); background: transparent;
+  color: var(--text); font-family: var(--font); font-size: var(--t2); line-height: 1.3; text-align: left; cursor: pointer;
+}
+.sem-heure { color: var(--text2); font-family: var(--font-num); font-size: var(--t2); }
+.sem-qui { display: flex; align-items: center; gap: 6px; min-width: 0; font-weight: var(--g2); }
+.sem-qui > :last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sem-qui[data-groupe] { font-weight: var(--g3); }
+.sem-point { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--danger-text); }
+.sem-nb { font-family: var(--font-num); font-size: var(--t2); }
+/* Une demande venue du site n'est pas encore une réservation : son nom est en
+   pointillés. Passeport gourmand : le nom en vert. Absent : barré. */
+.sem-resa[data-etat="demande"] .sem-qui > :last-child, .sem-legende-demande { text-decoration: underline dotted var(--warning-strong) 2px; text-underline-offset: 4px; }
+.sem-resa[data-passeport] .sem-qui { color: var(--success-text); font-weight: var(--g3); }
+.sem-resa[data-etat="absent"] { color: var(--text2); }
+.sem-resa[data-etat="absent"] .sem-qui > :last-child { text-decoration: line-through; }
+.sem-telephone-tete { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; width: 100%; min-height: 44px; padding: 0; border: 0; background: transparent; color: var(--text2); font: inherit; font-size: var(--t2); text-align: left; cursor: pointer; }
+.sem-service-nom { display: flex; align-items: center; gap: 8px; margin: 6px 0 2px; color: var(--text); font-size: var(--t2); font-weight: var(--g3); }
+@media (hover: hover) {
+  .sem-resa:hover { background: var(--piste); }
+}
+.sem-resa:focus-visible, .sem-telephone-tete:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 0; }
+.sem-date:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: -4px; }
+
+/* ── Un jour : ses réservations service par service ─────────────────────────── */
+.resa-jour::first-letter { text-transform: capitalize; }
+.resa-jour { display: inline-block; }
+/* Au téléphone, le jour et les onglets tiennent sur la même ligne. */
+@media (max-width: 767px) { .ecran-tete-gauche:has(.resa-jour) { flex-basis: 150px !important; } }
+/* Un jour ouvert depuis la semaine, sous les demandes en ligne. */
+.resa-un-jour { padding-top: 14px; }
+.resa-jour-etat strong { color: var(--success-text); font-weight: var(--g3); }
+.resa-heure { flex: none; width: 50px; color: var(--text2); font-family: var(--font-num); font-size: var(--t3); }
+.resa-nb { color: var(--text2); font-size: var(--t2); font-weight: var(--g1); }
+.resa-details { display: flex; flex-wrap: wrap; gap: 2px 14px; min-width: 0; }
+.resa-allergie { color: var(--danger-text); font-weight: var(--g3); }
+.resa-passeport { color: var(--success-text); font-weight: var(--g3); }
+.resa-serre { color: var(--warning-text); font-weight: var(--g3); }
+/* Passeport gourmand : le nom en vert, comme dans la semaine. Partie ou absente :
+   la ligne s'efface, sans disparaître. */
+.resa-ligne[data-passeport] .rangee-titre > :first-child { color: var(--success-text); }
+.resa-ligne:is([data-etat="parti"], [data-etat="no_show"]) .rangee-titre { color: var(--text2); font-weight: var(--g2); }
+.resa-ligne[data-etat="no_show"] .rangee-titre > :first-child { text-decoration: line-through; }
+
+.resa-service { display: inline-flex; align-items: center; gap: 9px; }
+@media (max-width: 767px) {
+  .resa-client .rangee-droite { max-width: 44%; }
+  .resa-client-mail { display: none; }
+}
+
+/* ── Une réservation ouverte ────────────────────────────────────────────────── */
+.resa-fiche { display: grid; grid-template-columns: minmax(84px, auto) minmax(0, 1fr); gap: 10px 20px; margin: 0; font-size: var(--t2); line-height: 1.45; }
+.resa-fiche dt { color: var(--text2); }
+.resa-fiche dd { margin: 0; color: var(--text); overflow-wrap: anywhere; white-space: pre-line; }
+.resa-fiche dd[data-ton="danger"] { color: var(--danger-text); font-weight: var(--g3); }
+.resa-fiche a { color: var(--lien); font-weight: var(--g3); text-decoration: none; }
+.resa-demande { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 16px; }
+.resa-demande > .phrase { flex: 1 1 200px; padding-block: 0; }
+.resa-demande > .module-actions { flex-wrap: nowrap; margin-left: auto; }
+.resa-pied-phrase { flex: 1 1 100%; padding-block: 0; }
+
+/* ── Saisir une réservation ─────────────────────────────────────────────────── */
+.touches.resa-cases > button:not(.pdf-render-root *) { min-height: 48px; padding: 6px 4px !important; font-family: var(--font-num); }
+.touches.resa-cases > button[data-doux]:not(.pdf-render-root *) { color: var(--text2) !important; font-family: var(--font); font-size: var(--t2) !important; font-weight: var(--g2) !important; }
+.touches:is(.resa-services, .resa-statuts) > button:not(.pdf-render-root *) { font-family: var(--font); font-size: var(--t2) !important; }
+/* « Angekommen » est plus long que « Parti » : une case ne descend jamais sous son mot. */
+.touches.resa-statuts { grid-template-columns: repeat(var(--n, 4), minmax(min-content, 1fr)); }
+@media (max-width: 345px) { .touches.resa-statuts { grid-template-columns: 1fr 1fr; } }
+.resa-autre {
+  grid-column: span 2; box-sizing: border-box; width: 100%; min-width: 0; min-height: 48px; padding: 0 8px;
+  border: 1px solid var(--champ-bord); border-radius: var(--r); background: var(--surface); color: var(--text);
+  font-family: var(--font-num); font-size: var(--t3); text-align: center;
+}
+.resa-autre[data-choisi] { border-width: 2px; border-color: var(--accent-encre); font-weight: var(--g3); }
+.resa-date { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-width: 0; }
+.resa-date > strong { min-width: 0; color: var(--text); font-size: var(--t3); font-weight: var(--g3); line-height: 1.3; }
+/* La bande des jours : elle défile, la dernière touche coupée le dit. */
+.touches.resa-bande { position: relative; display: flex; overflow-x: auto; scrollbar-width: none; }
+.touches.resa-bande::-webkit-scrollbar { display: none; }
+.touches.resa-bande > button:not(.pdf-render-root *) { display: flex; flex: 1 0 58px; flex-direction: column; align-items: center; justify-content: center; gap: 1px; min-height: 58px; padding: 4px 8px !important; font-family: var(--font-num); white-space: nowrap !important; }
+.resa-bande small { color: var(--text2); font-family: var(--font); font-size: var(--t1); font-weight: var(--g2); }
+.resa-calendrier { display: grid; gap: 8px; min-width: 0; padding-top: 12px; }
+.mots.resa-bande-mois { position: relative; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+.resa-bande-mois::-webkit-scrollbar { display: none; }
+.resa-bande-mois > button { flex: none; }
+.resa-mois { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; text-align: center; }
+.resa-mois > span { padding-bottom: 2px; color: var(--text2); font-size: var(--t1); }
+.resa-mois > button { min-width: 0; min-height: 44px; padding: 0; border: 0; border-radius: 0; background: transparent; color: var(--text); font-family: var(--font-num); font-size: var(--t2); cursor: pointer; }
+.resa-mois > button[data-aujourdhui] { font-weight: var(--g3); }
+.resa-mois > button[aria-pressed="true"] { background: var(--ton-doux); box-shadow: inset 0 -3px 0 var(--accent-encre); font-weight: var(--g3); }
+.resa-mois > button:disabled { color: var(--text2); opacity: 0.65; cursor: default; }
+.resa-mois > button:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
+@media (hover: hover) { .resa-mois > button:not(:disabled, [aria-pressed="true"]):hover { background: var(--piste); } }
+.resa-savoir { display: grid; gap: 8px; min-width: 0; }
+.resa-savoir .mots > button[data-allergie] { color: var(--danger-text); }
+.resa-fiche-reprise { color: var(--text2); font-size: var(--t2); line-height: 1.5; }
+.resa-resume { margin-right: auto; min-width: 0; color: var(--text2); font-size: var(--t2); font-weight: var(--g2); }
+
+/* Deux colonnes dès que la place les tient : quand et combien, puis qui. */
+.resa-form { container-type: inline-size; container-name: resaform; min-width: 0; }
+.resa-form-grille { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px 40px; }
+.resa-form-col { display: grid; align-content: start; gap: 16px; min-width: 0; }
+.resa-form-oui { display: grid; gap: 2px 40px; }
+@container resaform (min-width: 640px) {
+  .resa-form-grille { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .resa-form-large { grid-column: 1 / -1; }
+  .resa-form-oui { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+/* Téléphone : la saisie prend tout l'écran, son pied reste en vue. */
+.resa-plein { position: fixed; inset: 0; z-index: 1000; display: flex; flex-direction: column; background: var(--surface); }
+.resa-plein-corps { flex: 1; display: flex; flex-direction: column; gap: 20px; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 4px 22px 24px; }
+.resa-plein-corps > * { flex: none; }
+.resa-plein-pied { padding: 10px 22px max(12px, env(safe-area-inset-bottom)); background: var(--surface); box-shadow: var(--sh-lg); }
+.resa-plein-pied > :last-child { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-top: 8px; }
+.resa-plus { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 52px; padding: 4px 0; border: 0; background: transparent; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.resa-plus strong { display: block; font-size: var(--t2); font-weight: var(--g3); }
+.resa-plus small { display: block; margin-top: 2px; color: var(--text2); font-size: var(--t2); }
+.resa-plus svg { flex: none; color: var(--text2); transition: transform var(--mvt-2) var(--courbe); }
+.resa-plus[aria-expanded="true"] svg { transform: rotate(180deg); }
 
 /* ─────────────────────────────────────────────────────────────────────────────
    Fiche client (lot L8) : le fil d'activité au centre, les propriétés à
@@ -48,6 +184,7 @@
   container-name: fiche-client;
   min-width: 0;
 }
+.fiche-client-detail { display: block; color: var(--text2); }
 .fiche-client-grille {
   display: grid;
   grid-template-columns: minmax(0, 1fr);

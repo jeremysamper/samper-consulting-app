@@ -18,8 +18,6 @@ import { GripVertical } from 'lucide-react';
 //     rendu={(item) => <...le contenu du rang...>} />
 // ─────────────────────────────────────────────────────────────────────────────
 
-const ECART = 6;
-
 function deplacer(liste, de, vers) {
   const suite = [...liste];
   const [x] = suite.splice(de, 1);
@@ -51,7 +49,7 @@ export default function ListeTriable({ items, cle, onOrdonner, rendu, desactive 
     const depart = visibles.indexOf(id);
     geste.current = {
       id, y0: e.clientY, depart, index: depart,
-      pas: rang.offsetHeight + ECART, ordre: [...visibles], initial: JSON.stringify(visibles),
+      pas: rang.offsetHeight, ordre: [...visibles], initial: JSON.stringify(visibles),
     };
     setGlisse({ id, decalage: 0 });
 
@@ -93,7 +91,7 @@ export default function ListeTriable({ items, cle, onOrdonner, rendu, desactive 
   }
 
   return (
-    <div style={st.liste}>
+    <div className="bandes">
       {visibles.map((id) => {
         const item = parId.get(String(id));
         const enMain = glisse?.id === id;
@@ -101,9 +99,10 @@ export default function ListeTriable({ items, cle, onOrdonner, rendu, desactive 
           <div
             key={id}
             data-rang-triable={id}
+            data-en-main={enMain ? '' : undefined}
             style={{
               ...st.rang,
-              ...(enMain ? { transform: `translateY(${glisse.decalage}px)`, zIndex: 2, boxShadow: 'var(--sh-lg)', background: 'var(--surface)' } : null),
+              ...(enMain ? { transform: `translateY(${glisse.decalage}px)`, zIndex: 2, outline: '3px solid var(--accent-encre)', outlineOffset: -3 } : null),
             }}
           >
             {!desactive && (
@@ -127,15 +126,11 @@ export default function ListeTriable({ items, cle, onOrdonner, rendu, desactive 
 }
 
 const st = {
-  liste: { display: 'flex', flexDirection: 'column', gap: ECART },
-  rang: {
-    display: 'flex', alignItems: 'center', gap: 4, minHeight: 52, position: 'relative',
-    borderBottomWidth: 1, borderBottomStyle: 'solid', borderBottomColor: 'var(--border)',
-  },
+  rang: { display: 'flex', alignItems: 'center', gap: 4, minHeight: 56, position: 'relative' },
   // touch-action none ICI seulement : posé sur le rang, il bloquerait le
   // défilement de la liste au doigt.
   poignee: {
-    width: 44, minHeight: 44, flexShrink: 0, display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+    width: 44, minHeight: 44, marginLeft: -12, flexShrink: 0, display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
     background: 'none', border: 'none', color: 'var(--text2)', cursor: 'grab', touchAction: 'none', padding: 0,
   },
   contenu: { flex: 1, minWidth: 0 },

@@ -62,7 +62,8 @@ const EXCEPTIONS_CHIFFRES = new Set([
 ]);
 
 test('chaque traduction garde les nombres de sa clé', () => {
-  const chiffres = (s) => (s.match(/\d+/g) || []).sort().join(',');
+  // « à # h » s'écrit « alle #:00 » : l'heure ronde prend ses deux zéros.
+  const chiffres = (s) => (s.replace(/#:00/g, '#').match(/\d+/g) || []).sort().join(',');
   const ecarts = Object.keys(UI_GLOSSARY_PT)
     .filter((k) => !EXCEPTIONS_CHIFFRES.has(k) && chiffres(k) !== chiffres(UI_GLOSSARY_PT[k]));
   assert.deepEqual(ecarts, []);

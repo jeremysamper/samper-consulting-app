@@ -1,7 +1,7 @@
 import React from 'react';
-import { ImageOff } from 'lucide-react';
+import { Camera } from 'lucide-react';
 import { Btn, Input } from '../../components/ui/index.jsx';
-import { useBackLayer } from '../../hooks/useBackLayer.js';
+import { Fenetre, fen, st as fst } from '../../components/ui/Fenetres.jsx';
 import { notify } from '../../components/toast/index.js';
 import { dbService } from '../../services/dbService.js';
 import {
@@ -12,7 +12,7 @@ import { ChoixCouleur, ChoixPicto } from './ChoixHabillage.jsx';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Habillage d'un bouton produit (consultant, patron, resp_cuisine) : nom
-// court, couleur de la palette caisse, picto. Feuille refermable par le geste
+// court, couleur de la palette caisse, picto. Fenêtre refermable par le geste
 // retour et Échap ; un seul Enregistrer (l'habillage n'est pas un geste de
 // service, pas besoin d'écritures immédiates). Tout vide = bouton redevenu
 // neutre (la ligne d'habillage est retirée).
@@ -39,23 +39,6 @@ export default function BoutonFiche({
   const [envoiPhoto, setEnvoiPhoto] = React.useState(false);
   const [enCours, setEnCours] = React.useState(false);
   const fichierRef = React.useRef(null);
-  const voileRef = React.useRef(null);
-
-  useBackLayer(true, onClose, 'caisse-bouton-fiche');
-
-  React.useEffect(() => {
-    const echap = (e) => {
-      if (e.key !== 'Escape' || e.defaultPrevented) return;
-      if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target?.tagName || '')) return;
-      // Une fenêtre ouverte par-dessus (feuille de disponibilité) se ferme seule.
-      const voiles = document.querySelectorAll('[data-fenetre]');
-      if (voiles.length && voiles[voiles.length - 1] !== voileRef.current) return;
-      e.preventDefault();
-      onClose();
-    };
-    document.addEventListener('keydown', echap, true);
-    return () => document.removeEventListener('keydown', echap, true);
-  }, [onClose]);
 
   if (!plat) return null;
 
@@ -111,16 +94,23 @@ export default function BoutonFiche({
   }
 
   return (
-    <div ref={voileRef} className="modal-sheet-overlay" data-fenetre="" style={st.overlay} onClick={onClose}>
-      <div className="modal-sheet" role="region" aria-label="Habillage du bouton" style={st.feuille} onClick={(e) => e.stopPropagation()}>
-        <div style={st.enTete}>
-          <div style={st.titre} data-no-translate>{plat.nom}</div>
-          <Btn variant="ghost" onClick={onClose} style={st.btn44}>Fermer</Btn>
-        </div>
-
+    <Fenetre
+      id="caisse-bouton-fiche"
+      titre={plat.nom}
+      brut
+      largeur={640}
+      onClose={onClose}
+      pied={(
+        <>
+          <Btn onClick={onClose}>Annuler</Btn>
+          <Btn variant="primary" onClick={enregistrer} disabled={enCours || envoiPhoto}>Enregistrer</Btn>
+        </>
+      )}
+    >
+      <div style={fen.colonne}>
         {onDisponibilite && disponibilite && (
-          <div style={st.ruptureRang} data-caisse-fiche-rupture={disponibilite.etat}>
-            <p style={st.ruptureTexte}>
+          <div style={st.dispo} data-caisse-fiche-rupture={disponibilite.etat}>
+            <p style={st.dispoTexte}>
               {disponibilite.etat === 'epuise' && 'Épuisé jusqu\'à nouvel arrivage. La case reste grisée sur toutes les caisses.'}
               {disponibilite.etat === 'rupture' && 'En rupture jusqu\'à demain matin. La case est grisée sur toutes les caisses.'}
               {disponibilite.etat === 'compte' && (
@@ -128,92 +118,67 @@ export default function BoutonFiche({
               )}
               {disponibilite.etat === 'en_vente' && 'En vente sur toutes les caisses.'}
             </p>
-            <Btn variant="ghost" onClick={onDisponibilite} style={st.btn44}>Changer la disponibilité</Btn>
+            <Btn onClick={onDisponibilite} style={{ marginInline: -8 }}>Changer la disponibilité</Btn>
           </div>
         )}
 
-        <div style={st.rangTitre}>Nom court</div>
-        <Input
-          value={nomCourt}
-          onChange={(e) => setNomCourt(e.target.value.slice(0, 24))}
-          placeholder={nomCourtDefaut(plat.nom)}
-          style={{ minHeight: 44, width: '100%' }}
-        />
-
-        <div style={st.rangTitre}>Photo</div>
-        <div style={st.photoRang} data-caisse-photo-fiche="">
-          {photoVue ? (
-            <img src={photoVue} alt="" style={st.photoApercu} />
-          ) : (
-            <span style={st.photoVide}><ImageOff size={22} strokeWidth={1.75} aria-hidden="true" /></span>
-          )}
-          <span style={st.photoActions}>
-            <Btn variant="ghost" disabled={envoiPhoto} onClick={() => fichierRef.current?.click()} style={st.btn44}>
-              {envoiPhoto ? 'Envoi en cours' : (photoVue ? 'Changer la photo' : 'Choisir une photo')}
-            </Btn>
-            {photoVue && <Btn variant="ghost" disabled={envoiPhoto} onClick={() => setPhoto('')} style={st.btn44}>Sans photo</Btn>}
-            {photoFiche && photo !== null && (
-              <Btn variant="ghost" disabled={envoiPhoto} onClick={() => setPhoto(null)} style={st.btn44}>Photo de la fiche</Btn>
-            )}
-          </span>
-          <input
-            ref={fichierRef}
-            type="file"
-            accept=".jpg,.jpeg,.png,.webp,.heic,.heif,image/jpeg,image/png,image/webp,image/heic,image/heif"
-            style={{ display: 'none' }}
-            onChange={choisirPhoto}
+        <label style={fst.section}><span style={fst.label}>Nom court</span>
+          <Input
+            value={nomCourt}
+            onChange={(e) => setNomCourt(e.target.value.slice(0, 24))}
+            placeholder={nomCourtDefaut(plat.nom)}
+            style={{ minHeight: 44, width: '100%' }}
           />
+        </label>
+
+        <div style={fst.section}>
+          <span style={fst.label}>Photo</span>
+          <div style={st.photoRang} data-caisse-photo-fiche="">
+            {photoVue && <img src={photoVue} alt="" style={st.photo} />}
+            <span style={st.photoGestes}>
+              <Btn disabled={envoiPhoto} onClick={() => fichierRef.current?.click()} style={st.geste}>
+                <Camera size={18} strokeWidth={1.75} aria-hidden="true" />
+                <span>{envoiPhoto ? 'Envoi en cours' : (photoVue ? 'Changer la photo' : 'Choisir une photo')}</span>
+              </Btn>
+              {photoVue && <Btn disabled={envoiPhoto} onClick={() => setPhoto('')} style={st.geste}>Sans photo</Btn>}
+              {photoFiche && photo !== null && (
+                <Btn disabled={envoiPhoto} onClick={() => setPhoto(null)} style={st.geste}>Photo de la fiche</Btn>
+              )}
+            </span>
+            <input
+              ref={fichierRef}
+              type="file"
+              accept=".jpg,.jpeg,.png,.webp,.heic,.heif,image/jpeg,image/png,image/webp,image/heic,image/heif"
+              style={{ display: 'none' }}
+              onChange={choisirPhoto}
+            />
+          </div>
+          <span style={fst.remarque}>
+            {photo === null && photoFiche && 'La case montre la photo de la fiche du plat.'}
+            {photo === null && !photoFiche && "La fiche du plat n'a pas de photo. La case garde sa couleur et son picto."}
+            {photo === '' && 'La case garde sa couleur et son picto, sans photo.'}
+            {photo && 'Photo propre à la caisse.'}
+          </span>
         </div>
-        <p style={st.photoAide}>
-          {photo === null && photoFiche && 'La case montre la photo de la fiche du plat.'}
-          {photo === null && !photoFiche && "La fiche du plat n'a pas de photo. La case garde sa couleur et son picto."}
-          {photo === '' && 'La case garde sa couleur et son picto, sans photo.'}
-          {photo && 'Photo propre à la caisse.'}
-        </p>
 
-        <div style={st.rangTitre}>Couleur</div>
-        <ChoixCouleur valeur={couleur} onChange={setCouleur} />
+        <section>
+          <h3 style={fen.rubrique}>Couleur</h3>
+          <ChoixCouleur valeur={couleur} onChange={setCouleur} />
+        </section>
 
-        <div style={st.rangTitre}>Pictogramme</div>
-        <ChoixPicto valeur={picto} onChange={setPicto} />
-
-        <div style={st.pied}>
-          <Btn variant="primary" onClick={enregistrer} disabled={enCours || envoiPhoto} style={st.btn44}>Enregistrer</Btn>
-        </div>
+        <section>
+          <h3 style={fen.rubrique}>Pictogramme</h3>
+          <ChoixPicto valeur={picto} onChange={setPicto} />
+        </section>
       </div>
-    </div>
+    </Fenetre>
   );
 }
-
 const st = {
-  overlay: {
-    position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.45)',
-    display: 'flex', alignItems: 'center', justifyContent: 'center',
-    zIndex: 1200, padding: 16,
-  },
-  feuille: {
-    background: 'var(--surface)',
-    borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--border)',
-    borderRadius: 'var(--r-lg)', padding: '20px 22px', width: 640, maxWidth: '100%',
-    maxHeight: '90vh', overflowY: 'auto',
-    boxShadow: 'var(--sh-lg)', boxSizing: 'border-box',
-  },
-  enTete: { display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12, marginBottom: 6 },
-  titre: { fontSize: 18, fontWeight: 500, fontFamily: 'var(--font-serif)', color: 'var(--text)', lineHeight: 1.2, minWidth: 0 },
-  rangTitre: { fontSize: 12, fontWeight: 600, color: 'var(--text3)', margin: '14px 0 6px' },
-  pied: { display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 18 },
-  photoRang: { display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', minWidth: 0 },
-  photoApercu: { width: 96, height: 72, objectFit: 'cover', borderRadius: 'var(--r)', flexShrink: 0, background: 'var(--piste)' },
-  photoVide: {
-    width: 96, height: 72, borderRadius: 'var(--r)', flexShrink: 0, background: 'var(--piste)', color: 'var(--text3)',
-    display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-  },
-  photoActions: { display: 'flex', gap: 8, flexWrap: 'wrap', minWidth: 0 },
-  photoAide: { margin: '6px 0 0', fontSize: 'var(--t1)', color: 'var(--text3)', lineHeight: 1.4 },
-  btn44: { minHeight: 44, flexShrink: 0 },
-  ruptureRang: {
-    display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', marginTop: 10, padding: '10px 12px', minWidth: 0,
-    background: 'var(--piste)', borderRadius: 'var(--r)',
-  },
-  ruptureTexte: { margin: 0, flex: '1 1 220px', minWidth: 0, fontSize: 'var(--t2)', lineHeight: 1.4, color: 'var(--text)' },
+  dispo: { display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '0 16px', minWidth: 0 },
+  dispoTexte: { flex: '1 1 240px', minWidth: 0, margin: 0, color: 'var(--text)', fontSize: 'var(--t2)', lineHeight: 1.45 },
+  photoRang: { display: 'flex', alignItems: 'center', gap: 16, flexWrap: 'wrap', minWidth: 0 },
+  photo: { width: 96, height: 72, objectFit: 'cover', borderRadius: 'var(--r)', flexShrink: 0, background: 'var(--piste)' },
+  photoGestes: { display: 'flex', flexWrap: 'wrap', gap: '0 10px', minWidth: 0, marginLeft: -8 },
+  geste: { marginInline: 0 },
 };

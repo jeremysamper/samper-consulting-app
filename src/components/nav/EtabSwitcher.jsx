@@ -9,7 +9,8 @@ import { Check, ChevronDown } from 'lucide-react';
 // Sur téléphone, il n'apparaissait qu'en ouvrant le tiroir.
 //
 //   ligne 1 : titre du module
-//   ligne 2 : ● établissement ⌄, dans une pilule à la couleur des cartes
+//   ligne 2 : l'établissement, à même la barre ; sa couleur et un chevron
+//             s'il y en a plusieurs
 //
 //   - un seul établissement : simple repère, rien à choisir ;
 //   - plusieurs : le bloc entier est un bouton qui ouvre la liste (même modèle
@@ -59,7 +60,7 @@ export default function EtabSwitcher({ etabs = [], current, onSelect, title, bet
   // Un changement d'établissement (ici, par la palette ou ailleurs) referme la liste.
   React.useEffect(() => { setOpen(false); }, [current?.id]);
 
-  const dot = (etab) => <span style={{ ...s.dot, background: etab.couleur || 'var(--accent)' }} aria-hidden="true" />;
+  const dot = (etab) => <span data-couleur-maison="" style={{ ...s.dot, background: etab.couleur || 'var(--accent)' }} aria-hidden="true" />;
   const align = mobile ? s.alignCenter : s.alignStart;
 
   const body = (
@@ -69,8 +70,8 @@ export default function EtabSwitcher({ etabs = [], current, onSelect, title, bet
         <span>{title}</span>{beta && <span className="sc-badge-beta">Bêta</span>}
       </span>
       {current && (
-        <span data-cadre="" style={{ ...s.line, ...(mobile ? s.lineMobile : null) }}>
-          {dot(current)}
+        <span style={{ ...s.line, ...(mobile ? s.lineMobile : null) }}>
+          {multiple && dot(current)}
           <span style={s.etabName} data-no-translate="">{current.nom}</span>
           {multiple && <ChevronDown size={13} aria-hidden="true" style={s.chevron} />}
         </span>
@@ -166,13 +167,9 @@ const s = {
   line: {
     display: 'flex', alignItems: 'center', gap: 5, minWidth: 0,
     fontSize: 12, fontWeight: 500, color: 'var(--text2)', lineHeight: 1.35, whiteSpace: 'nowrap',
-    // L'établissement en pilule : data-cadre la garde (règle « Pastilles en
-    // texte » d'app.css). Les marges négatives et la largeur maximale laissent
-    // la pilule déborder dans le retrait du bloc : le nom garde la largeur
-    // qu'il avait sans pilule, et reste aligné sur le titre.
-    padding: '1px 8px 1px 6px', margin: '0 -8px 0 -6px', maxWidth: 'calc(100% + 14px)', borderRadius: 'var(--r-full)', background: 'var(--surface)',
+    maxWidth: '100%',
   },
-  lineMobile: { fontSize: 12, justifyContent: 'center', padding: '1px 8px', margin: '0 -8px', maxWidth: 'calc(100% + 16px)' },
+  lineMobile: { justifyContent: 'center' },
   etabName: { minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
   dot: { width: 8, height: 8, borderRadius: '50%', flexShrink: 0 },
   chevron: { flexShrink: 0, opacity: 0.8 },

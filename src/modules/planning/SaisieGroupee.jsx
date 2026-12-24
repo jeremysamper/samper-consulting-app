@@ -5,8 +5,9 @@ import { cleCase } from './planningGlisser.js';
 import { messageErreur } from '../../utils/messageErreur.js';
 import { Fenetre } from './planningUi.jsx';
 import { pls } from './Planning.styles.js';
-import { chevauche, filetType, libelleModele, TYPES_HORAIRE } from './planningModeles.js';
-import { encadreStyle, encadreTitreStyle } from '../../components/ui/index.jsx';
+import { chevauche, libelleModele, TYPES_HORAIRE } from './planningModeles.js';
+import { Btn, Compte, encadreStyle, encadreTitreStyle } from '../../components/ui/index.jsx';
+import { fen } from '../../components/ui/fenetreStyles.js';
 import { calcHeures } from './soldesHeures.js';
 
 // Saisie groupée (lot E : sortie de Planning.jsx) : plusieurs personnes, une
@@ -66,7 +67,7 @@ export default function SaisieGroupee({
     const segments = batchSegments();
     if (segments.some(s => !s.debut || !s.fin)) { alertLegacy('Renseignez le créneau (début et fin).'); return; }
     const dates = buildBatchDates();
-    if (dates.length === 0) { alertLegacy('Aucune date valide (vérifie la plage et les jours sélectionnés).'); return; }
+    if (dates.length === 0) { alertLegacy('Aucune date ne correspond. Vérifiez la période et les jours choisis.'); return; }
 
     const ouverture = batchOuvertureRef.current;
     setBatchSaving(true);
@@ -111,7 +112,7 @@ export default function SaisieGroupee({
       }
 
       if (toCreate.length === 0) {
-        notifyLegacy(skipped > 0 ? `Aucun horaire créé - ${skipped} conflit(s) ignoré(s).` : 'Aucun horaire à créer.', 'warning');
+        notifyLegacy(skipped > 0 ? `Aucun horaire créé. Conflits ignorés : ${skipped}.` : 'Aucun horaire à créer.', 'warning');
         setBatchSaving(false);
         return;
       }
@@ -132,11 +133,10 @@ export default function SaisieGroupee({
 
       setPlanning(prev => [...prev.filter(s => !idsToRemove.has(s.id)), ...createdShifts]);
 
-      const empCount = batchUserIds.size;
-      let msg = `${createdShifts.length} horaire${createdShifts.length > 1 ? 's' : ''} créé${createdShifts.length > 1 ? 's' : ''} pour ${empCount} employé${empCount > 1 ? 's' : ''} sur ${dates.length} jour${dates.length > 1 ? 's' : ''}`;
-      if (idsToRemove.size > 0) msg += ` (${idsToRemove.size} remplacé${idsToRemove.size > 1 ? 's' : ''})`;
-      if (skipped > 0) msg += ` - ${skipped} conflit${skipped > 1 ? 's' : ''} ignoré${skipped > 1 ? 's' : ''}`;
-      if (absents.size > 0) msg += `, ${absents.size} ${accord(absents.size, 'jour d\'absence sauté', 'jours d\'absence sautés')}`;
+      let msg = `Horaires créés : ${createdShifts.length}.`;
+      if (idsToRemove.size > 0) msg += ` Horaires remplacés : ${idsToRemove.size}.`;
+      if (skipped > 0) msg += ` Conflits ignorés : ${skipped}.`;
+      if (absents.size > 0) msg += ` Jours d'absence sautés : ${absents.size}.`;
       notifyLegacy(msg, 'success');
       if (batchOuvertureRef.current === ouverture) setShowBatchModal(false);
     } catch (err) {
@@ -173,27 +173,25 @@ export default function SaisieGroupee({
   const heuresCreneau = segs.reduce((t, s) => t + (calcHeures(s.debut, s.fin, s.pause) || 0), 0);
   return (
     <Fenetre id="planning-saisie-groupee" titre="Saisie groupée d'horaires" onClose={() => setShowBatchModal(false)} largeur={720}>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
 
           {/* ── Employés ── */}
           <div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-              <label style={pls.fieldLabel}>Employés ({batchUserIds.size} sélectionné{batchUserIds.size > 1 ? 's' : ''})</label>
-              <button type="button" style={{ ...pls.exportBtn, fontSize: 'var(--t1)', padding: '4px 8px' }}
-                onClick={() => setBatchUserIds(allEmpSelected ? new Set() : new Set(employees.map(e => e.id)))}>
+            <div style={pls.tete}>
+              <h3 style={{ ...fen.rubrique, margin: 0 }}><Compte titre="Personnes" n={batchUserIds.size} /></h3>
+              <Btn onClick={() => setBatchUserIds(allEmpSelected ? new Set() : new Set(employees.map(e => e.id)))}>
                 {allEmpSelected ? 'Tout désélectionner' : 'Tout sélectionner'}
-              </button>
+              </Btn>
             </div>
             {/* Sélection d'un groupe entier (ajoute ses membres, ou les retire s'ils sont tous cochés) */}
             {groupesActifs && (
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 6 }}>
+              <div className="mots">
                 {groupesEtab.groupes.map(g => {
                   const ids = employees.filter(e => groupeDeId(e.id) === g.id).map(e => e.id);
                   if (!ids.length) return null;
                   const tousCoches = ids.every(id => batchUserIds.has(id));
                   return (
-                    <button key={g.id} type="button"
-                      style={{ ...pls.exportBtn, fontSize: 'var(--t1)', padding: '4px 10px', ...(tousCoches ? { background: 'var(--selection)', borderColor: 'var(--onglet)', color: 'var(--lien)' } : {}) }}
+                    <button key={g.id} type="button" aria-pressed={tousCoches}
                       onClick={() => setBatchUserIds(prev => {
                         const next = new Set(prev);
                         ids.forEach(id => (tousCoches ? next.delete(id) : next.add(id)));
@@ -205,27 +203,22 @@ export default function SaisieGroupee({
                 })}
               </div>
             )}
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: 6, maxHeight: 200, overflowY: 'auto' }}>
-              {employees.map(emp => {
-                const role = demoData.roles[emp.role];
-                const checked = batchUserIds.has(emp.id);
-                return (
-                  <label key={emp.id} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '7px 10px', border: '1px solid transparent', borderRadius: 'var(--r)', fontSize: 'var(--t1)', cursor: 'pointer', background: checked ? 'var(--selection)' : 'var(--surface)' }}>
-                    <input type="checkbox" checked={checked} onChange={() => toggleBatchUser(emp.id)} />
-                    <div style={{ ...pls.empAvatar, background: 'var(--surface2)', color: 'var(--text2)', width: 22, height: 22, fontSize: 'var(--t1)' }}>{emp.avatar}</div>
-                    <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                      <span data-no-translate>{emp.prenom} {emp.nom}</span>
-                      <span style={{ fontSize: 'var(--t1)', color: 'var(--text3)', marginLeft: 4 }}>{role?.label}</span>
-                    </span>
-                  </label>
-                );
-              })}
+            <div className="cases" style={{ maxHeight: 210, overflowY: 'auto' }}>
+              {employees.map(emp => (
+                <label key={emp.id}>
+                  <input type="checkbox" checked={batchUserIds.has(emp.id)} onChange={() => toggleBatchUser(emp.id)} />
+                  <span>
+                    <span data-no-translate>{emp.prenom} {emp.nom}</span>
+                    <span className="cases-aide">{demoData.roles[emp.role]?.label}</span>
+                  </span>
+                </label>
+              ))}
             </div>
           </div>
 
           {/* ── Plage de dates ── */}
           <div>
-            <label style={pls.fieldLabel}>Plage de dates ({dates.length} jour{dates.length > 1 ? 's' : ''})</label>
+            <h3 style={fen.rubrique}><Compte titre="Jours" n={dates.length} /></h3>
             {/* base a 200px : le champ date iOS occupe ~192px, il faut
                 qu'une colonne trop etroite provoque le passage a la ligne */}
             <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
@@ -239,13 +232,11 @@ export default function SaisieGroupee({
               </div>
             </div>
             <div style={{ marginTop: 8 }}>
-              <div style={{ fontSize: 'var(--t1)', color: 'var(--text2)', marginBottom: 4 }}>Jours concernés :</div>
-              <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
+              <div className="mots">
                 {WEEKDAY_LABELS.map((lbl, idx) => {
                   const checked = batchWeekdays.has(idx);
                   return (
-                    <button key={lbl} type="button" onClick={() => toggleBatchWeekday(idx)}
-                      style={{ padding: '5px 10px', fontSize: 'var(--t1)', fontWeight: 'var(--g3)', border: '1px solid transparent', background: checked ? 'var(--selection)' : 'var(--surface)', color: checked ? 'var(--text)' : 'var(--text2)', borderRadius: 'var(--r)', cursor: 'pointer', fontFamily: 'var(--font)' }}>
+                    <button key={lbl} type="button" aria-pressed={checked} onClick={() => toggleBatchWeekday(idx)}>
                       {lbl}
                     </button>
                   );
@@ -256,8 +247,8 @@ export default function SaisieGroupee({
 
           {/* ── Créneau ── */}
           <div>
-            <label style={pls.fieldLabel}>Créneau</label>
-            <div style={{ display: 'flex', gap: 6, marginBottom: 10, flexWrap: 'wrap' }}>
+            <h3 style={fen.rubrique}>Horaire</h3>
+            <div className="mots" style={{ marginBottom: 10 }}>
               {modeles.map(m => {
                 const seg = m.segments[0];
                 const active = m.segments.length > 1
@@ -268,8 +259,7 @@ export default function SaisieGroupee({
                     onClick={() => {
                       if (m.segments.length > 1) { setBatchModele(m); return; }
                       setBatchModele(null); setBatchTypeShift(seg.typeShift); setBatchDebut(seg.debut); setBatchFin(seg.fin); setBatchPause(seg.pause || 0);
-                    }}
-                    style={{ flex: '1 1 110px', padding: '10px 8px', minHeight: 44, borderRadius: 'var(--r)', fontSize: 'var(--t2)', background: active ? 'var(--selection)' : 'var(--surface)', borderWidth: 1, borderStyle: 'solid', borderColor: active ? 'var(--onglet)' : 'var(--border)', color: active ? 'var(--text)' : 'var(--text2)', fontWeight: 'var(--g2)', cursor: 'pointer', fontFamily: 'var(--font)' }}>
+                    }}>
                     {m.nom}
                   </button>
                 );
@@ -282,10 +272,10 @@ export default function SaisieGroupee({
               </div>
             ) : (
               <>
-                <div style={{ display: 'flex', gap: 6, marginBottom: 8, flexWrap: 'wrap' }}>
+                <div className="mots" style={{ marginBottom: 8 }}>
                   {Object.entries(TYPES_HORAIRE).map(([id, t]) => (
-                    <button key={id} type="button" aria-pressed={batchTypeShift === id} onClick={() => setBatchTypeShift(id)}
-                      style={{ padding: '6px 10px', minHeight: 36, borderRadius: 'var(--r)', fontSize: 'var(--t1)', fontWeight: 'var(--g2)', cursor: 'pointer', fontFamily: 'var(--font)', borderWidth: 1, borderStyle: 'solid', borderColor: batchTypeShift === id ? 'var(--onglet)' : 'transparent', background: batchTypeShift === id ? 'var(--selection)' : 'transparent', boxShadow: filetType(t), color: batchTypeShift === id ? 'var(--text)' : 'var(--text2)' }}>
+                    <button key={id} type="button" aria-pressed={batchTypeShift === id} onClick={() => setBatchTypeShift(id)}>
+                      <span className="pg-point" style={{ color: t.teinte }} aria-hidden="true" />
                       {t.label}
                     </button>
                   ))}
@@ -301,23 +291,23 @@ export default function SaisieGroupee({
               <label style={{ ...pls.fieldLabel, fontSize: 'var(--t1)' }}>Poste / Tâche (optionnel)</label>
               <input type="text" style={pls.fieldInput} value={batchPoste} placeholder="Ex : Cuisine, Salle…" onChange={e => setBatchPoste(e.target.value)} />
             </div>
-            <div style={{ fontSize: 'var(--t1)', color: 'var(--text2)', marginTop: 8 }}>Durée par horaire : <strong>{heuresCreneau ? dureeLisible(heuresCreneau) : '-'}</strong></div>
+            <div style={{ fontSize: 'var(--t2)', color: 'var(--text)', marginTop: 10 }}>Durée par horaire : <strong>{heuresCreneau ? dureeLisible(heuresCreneau) : '-'}</strong></div>
           </div>
 
           {/* ── Gestion des conflits ── */}
           {conflictCount > 0 && (
             <div style={{ ...encadreStyle('alerte') }}>
               <div style={{ fontSize: 'var(--t1)', ...encadreTitreStyle('alerte'), marginBottom: 8 }}>
-                {conflictCount} conflit{conflictCount > 1 ? 's' : ''} détecté{conflictCount > 1 ? 's' : ''} (créneau qui en chevauche un autre)
+                {conflictCount > 1 ? `${conflictCount} créneaux en chevauchent un autre` : `${conflictCount} créneau en chevauche un autre`}
               </div>
-              <div style={{ display: 'flex', gap: 14, fontSize: 'var(--t1)', color: 'var(--text)', flexWrap: 'wrap' }}>
+              <div className="cases cases--une">
                 {[
                   { v: 'skip', label: 'Ignorer', desc: 'Ne crée pas les créneaux qui se chevauchent' },
                   { v: 'replace', label: 'Écraser', desc: 'Remplace seulement le créneau chevauché' },
                 ].map(opt => (
-                  <label key={opt.v} style={{ display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer' }}>
+                  <label key={opt.v}>
                     <input type="radio" name="batchConflictMode" value={opt.v} checked={batchConflictMode === opt.v} onChange={() => setBatchConflictMode(opt.v)} />
-                    <span><strong>{opt.label}</strong> <span style={{ color: 'var(--text2)', fontSize: 'var(--t1)' }}>- {opt.desc}</span></span>
+                    <span>{opt.label}<span className="cases-aide">{opt.desc}</span></span>
                   </label>
                 ))}
               </div>
@@ -325,16 +315,16 @@ export default function SaisieGroupee({
           )}
 
           {/* ── Footer + aperçu ── */}
-          <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', alignItems: 'center', paddingTop: 8, borderTop: '1px solid var(--border)' }}>
-            <span style={{ flex: 1, fontSize: 'var(--t1)', color: willCreate > 0 ? 'var(--text)' : 'var(--text2)' }}>
+          <div style={pls.pied}>
+            <span style={pls.apercu}>
               {willCreate > 0
-                ? <>Aperçu : <strong>{willCreate}</strong> horaire{willCreate > 1 ? 's' : ''} {willCreate > 1 ? 'seront créés' : 'sera créé'}{conflictCount > 0 && batchConflictMode === 'skip' ? ` (${conflictCount} ignoré${conflictCount > 1 ? 's' : ''})` : ''}{sautes && <>, {sautes}</>}</>
-                : sautes ? <>Aucun horaire à créer : {sautes}.</> : 'Configuration incomplète'}
+                ? <><span>Aperçu :</span> <strong>{willCreate}</strong> <span>{willCreate > 1 ? 'horaires seront créés' : 'horaire sera créé'}</span>{conflictCount > 0 && batchConflictMode === 'skip' && <>, <span>{conflictCount > 1 ? `${conflictCount} ignorés` : `${conflictCount} ignoré`}</span></>}{sautes && <>, {sautes}</>}</>
+                : sautes ? <>Aucun horaire à créer&nbsp;: {sautes}.</> : 'Configuration incomplète'}
             </span>
-            <button style={pls.exportBtn} onClick={() => setShowBatchModal(false)}>{batchSaving ? 'Fermer' : 'Annuler'}</button>
-            <button style={{ ...pls.addBtn, opacity: willCreate === 0 || batchSaving || !groupeePrete ? 0.5 : 1 }} onClick={doBatchCreate} disabled={willCreate === 0 || batchSaving || !groupeePrete}>
+            <Btn onClick={() => setShowBatchModal(false)}>{batchSaving ? 'Fermer' : 'Annuler'}</Btn>
+            <Btn variant="primary" onClick={doBatchCreate} disabled={willCreate === 0 || batchSaving || !groupeePrete}>
               {batchSaving ? 'Création…' : `Créer (${willCreate})`}
-            </button>
+            </Btn>
           </div>
         </div>
     </Fenetre>

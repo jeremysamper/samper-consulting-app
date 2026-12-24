@@ -1,7 +1,7 @@
 import {
   alwaysOnModuleKeys, defaultEtabModuleKeys, etabToggleableModules, isModuleActiveForEtab, MODULES_SPA, navItems, estTypeHotel, estTypeSpa,
 } from '../moduleConfig.js';
-import { construireEspaces, dernierAccesRetire, groupesEspaces, IDS_ESPACES, libelleEspace, MODULES_GLOBAUX } from '../../utils/espaces.js';
+import { construireEspaces, dernierAccesRetire, espacesDuModule, groupesEspaces, IDS_ESPACES, libelleEspace, MODULES_GLOBAUX } from '../../utils/espaces.js';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Première configuration d'un établissement (22.12.2026), la part pure : ce que
@@ -92,20 +92,58 @@ export function poserPays(maison, id) {
 
 // ── Priorités et modules recommandés ────────────────────────────────────────
 
+// À quoi sert chaque module, en une ligne. Une priorité peut le dire à sa façon
+// (`motifs`) : la même page ne sert pas à la même chose partout.
+export const DESCRIPTION_MODULE = {
+  cartes: 'Fiches techniques et cartes',
+  mep: 'Préparations du jour, par poste',
+  kds: 'Commandes affichées en cuisine',
+  haccp: 'Relevés et contrôles du jour',
+  commande: 'Produits à commander, par fournisseur',
+  catalogue: 'Produits et prix d\'achat',
+  inventaire: 'Quantités et valeur du stock',
+  pertes: 'Produits jetés et leur coût',
+  previsions: 'Réservations et couverts attendus',
+  groupes: 'Groupes, menus et devis',
+  caisse: 'Commandes et encaissements',
+  bons_cadeaux: 'Bons vendus et soldes',
+  boissons: 'Vins, boissons et prix',
+  fiches_salle: 'Présentation des plats aux clients',
+  planning: "Horaires et pointage de l'équipe",
+  documents: 'Documents de l\'établissement',
+  sop: "Procédures de l'équipe",
+  achats: 'Factures et prix d\'achat',
+  comptabilite: 'Entrées, sorties et TVA',
+  notes_frais: "Frais avancés par l'équipe",
+  statistiques: 'Évolution des chiffres',
+  journal: 'Historique des actions',
+  points: "Points de l'équipe et cadeaux",
+  hebergement: 'Arrivées, départs et chambres',
+  etages: 'Ménage et remise des chambres',
+  demandes: 'Demandes des hôtes',
+  activites: 'Programme et inscriptions',
+  passations: 'Consignes entre deux équipes',
+  repas: 'Pensions et repas des hôtes',
+  technique: 'Pannes et réparations',
+  spa: 'Soins et rendez-vous',
+};
+
 export const PRIORITES = [
-  { id: 'cuisine', label: 'Organiser la cuisine', modules: { cartes: 'Vos fiches et vos cartes au même endroit', mep: 'La mise en place, poste par poste', haccp: 'Les relevés et les contrôles du jour', commande: 'Les produits à commander, par fournisseur' } },
-  { id: 'diner', label: 'Servir le dîner', modules: { previsions: 'Les réservations et les couverts attendus', mep: 'Préparer selon les couverts attendus', fiches_salle: 'Présenter les plats aux clients' } },
-  { id: 'table', label: 'Servir à table', modules: { caisse: 'Prendre les commandes à table', kds: 'Envoyer les plats en cuisine', previsions: 'Les réservations et le plan de salle', fiches_salle: 'Présenter les plats aux clients' } },
-  { id: 'comptoir', label: 'Vendre au comptoir', modules: { caisse: 'Vendre au comptoir et à emporter', catalogue: 'Vos produits et leurs prix' } },
-  { id: 'evenements', label: 'Accueillir des événements', modules: { groupes: 'Les groupes, leurs menus et leurs devis', previsions: 'Les événements à côté des réservations' } },
-  { id: 'sejours', label: 'Gérer les séjours', modules: { hebergement: 'Les arrivées, les départs et les chambres', etages: 'Le ménage et la remise des chambres', demandes: 'Les demandes des hôtes', passations: 'Les consignes entre deux équipes', technique: 'Les pannes et les réparations' } },
-  { id: 'spa', label: 'Faire vivre le spa', modules: { spa: 'Les soins et les rendez-vous', planning: "Les horaires et le pointage de l'équipe" } },
-  { id: 'equipes', label: "Organiser l'équipe", modules: { planning: "Les horaires et le pointage de l'équipe", sop: "Les gestes à suivre, pour toute l'équipe", documents: 'Les documents utiles à portée de main' } },
-  { id: 'cout_matiere', label: 'Suivre le coût matière', modules: { cartes: 'Le coût de chaque fiche', catalogue: 'Vos produits et leurs prix', inventaire: 'Ce que vous avez en stock', pertes: 'Ce qui part à la poubelle', statistiques: 'Vos chiffres dans le temps' } },
-  { id: 'achats', label: 'Suivre les achats', modules: { achats: 'Vos factures et leurs prix', commande: 'Les produits à commander, par fournisseur', catalogue: 'Vos produits et leurs prix', inventaire: 'Ce que vous avez en stock' } },
-  { id: 'gestion', label: 'Piloter la gestion', modules: { comptabilite: 'Les entrées, les sorties et la TVA', statistiques: 'Vos chiffres dans le temps', notes_frais: "Les frais avancés par l'équipe" } },
+  { id: 'cuisine', espace: 'cuisine', label: 'Organiser la cuisine', description: "Fiches, mise en place, hygiène et commandes.", modules: ['cartes', 'mep', 'haccp', 'commande'] },
+  { id: 'diner', espace: 'salle', label: 'Servir le dîner', description: 'Réservations et préparations pour le nombre de couverts.', modules: ['previsions', 'mep', 'fiches_salle'], motifs: { mep: 'Préparation selon les couverts' } },
+  { id: 'table', espace: 'salle', label: 'Servir à table', description: 'Commandes à table, envoi en cuisine et encaissement.', modules: ['caisse', 'kds', 'previsions', 'fiches_salle'], motifs: { caisse: 'Commandes à table', previsions: 'Réservations et plan de salle' } },
+  { id: 'comptoir', espace: 'salle', label: 'Vendre au comptoir', description: 'Encaissement au comptoir et vente à emporter.', modules: ['caisse', 'catalogue'], motifs: { caisse: 'Vente au comptoir et à emporter' } },
+  { id: 'evenements', espace: 'salle', label: 'Accueillir des événements', description: 'Groupes, mariages et séminaires, avec menus et devis.', modules: ['groupes', 'previsions'], motifs: { previsions: 'Événements et réservations' } },
+  { id: 'sejours', espace: 'chambres', label: 'Gérer les séjours', description: 'Arrivées, ménage, demandes des hôtes et réparations.', modules: ['hebergement', 'etages', 'demandes', 'passations', 'technique'] },
+  { id: 'spa', espace: 'chambres', label: 'Gérer le spa', description: "Soins, rendez-vous et horaires de l'équipe.", modules: ['spa', 'planning'] },
+  { id: 'equipes', espace: 'administratif', label: "Organiser l'équipe", description: "Horaires, pointage et documents de l'équipe.", modules: ['planning', 'sop', 'documents'] },
+  { id: 'cout_matiere', espace: 'cuisine', label: 'Suivre le coût matière', description: 'Coût des plats, stock et pertes.', modules: ['cartes', 'catalogue', 'inventaire', 'pertes', 'statistiques'], motifs: { cartes: 'Coût de chaque fiche' } },
+  { id: 'achats', espace: 'administratif', label: 'Suivre les achats', description: 'Factures, commandes et prix des produits.', modules: ['achats', 'commande', 'catalogue', 'inventaire'] },
+  { id: 'gestion', espace: 'administratif', label: 'Piloter la gestion', description: 'Entrées, sorties, TVA et notes de frais.', modules: ['comptabilite', 'statistiques', 'notes_frais'] },
 ];
 export const IDS_PRIORITES = PRIORITES.map((p) => p.id);
+// Les priorités sous les mêmes catégories que les modules.
+export const PRIORITES_PAR_ESPACE = IDS_ESPACES.map((id) => ({ id, label: libelleEspace(id), priorites: PRIORITES.filter((p) => p.espace === id) }));
 export const libellePriorite = (id) => PRIORITES.find((p) => p.id === id)?.label || '';
 
 const PRIORITES_DU_TYPE = {
@@ -159,25 +197,25 @@ export const MODULES_A_RANGER = navItems.filter((i) => !MODULES_GLOBAUX.includes
 //   actif(id) : déjà allumé dans l'établissement
 export function recommander({ type, priorites = [], pensions = null, caisse = '' }) {
   const motifs = new Map();
-  const proposer = (id, motif, pour = null) => {
+  const proposer = (id, motif = DESCRIPTION_MODULE[id]) => {
     if (!parId.has(id) || motifs.has(id)) return;
     if (caisse === 'externe' && CAISSE_EXTERNE_ECARTE.includes(id)) return;
-    motifs.set(id, { id, motif, pour });
+    motifs.set(id, { id, motif });
   };
   PRIORITES.filter((p) => priorites.includes(p.id))
     .sort((a, b) => priorites.indexOf(a.id) - priorites.indexOf(b.id))
-    .forEach((p) => Object.entries(p.modules).forEach(([id, motif]) => proposer(id, motif, p.id)));
-  if (questionsUtiles({ type, priorites }).pensions && pensions === true) proposer('repas', 'Les pensions et les repas des hôtes', 'sejours');
-  if (estTypeSpa(type)) MODULES_SPA.forEach((id) => proposer(id, id === 'spa' ? 'Les soins et les rendez-vous' : "Les horaires et le pointage de l'équipe"));
+    .forEach((p) => p.modules.forEach((id) => proposer(id, p.motifs?.[id])));
+  if (questionsUtiles({ type, priorites }).pensions && pensions === true) proposer('repas');
+  if (estTypeSpa(type)) MODULES_SPA.forEach((id) => proposer(id));
   // Le planning porte le pointage : chaque équipe en a besoin.
-  if (type || priorites.length) proposer('planning', "Les horaires et le pointage de l'équipe");
+  if (type || priorites.length) proposer('planning');
   // Ce dont un module proposé a besoin vient avec lui.
   for (let ajout = true; ajout;) {
     ajout = false;
     [...motifs.keys()].forEach((id) => (DEPENDANCES[id] || []).forEach((besoin) => {
       if (motifs.has(besoin)) return;
-      proposer(besoin, null, null);
-      if (motifs.has(besoin)) { motifs.get(besoin).pourModule = id; ajout = true; }
+      proposer(besoin);
+      if (motifs.has(besoin)) ajout = true;
     }));
   }
   return [...motifs.values()];
@@ -214,11 +252,15 @@ export function accorderGroupes(groupes, retenus, config = null, retires = []) {
   });
 }
 export const espacesDe = (groupes, module) => groupes.filter((g) => g.ids.includes(module)).map((g) => g.id);
-export function basculerEspace(groupes, module, espace) {
-  return groupes.map((g) => {
-    if (g.id !== espace) return g;
-    return { ...g, ids: g.ids.includes(module) ? g.ids.filter((m) => m !== module) : [...g.ids, module] };
-  });
+// L'espace sous lequel l'étape des modules range chacun : son espace d'origine
+// s'il y est encore, sinon le premier où on l'a mis. Un module, une seule ligne.
+export function modulesParEspace(modules, groupes) {
+  const principal = (item) => {
+    const origine = espacesDuModule(item);
+    const places = espacesDe(groupes, item.id);
+    return origine.find((e) => places.includes(e)) || places[0] || origine[0];
+  };
+  return IDS_ESPACES.map((id) => ({ id, label: libelleEspace(id), modules: modules.filter((i) => principal(i) === id) })).filter((e) => e.modules.length);
 }
 
 // ── Activation (etablissements.modules_actifs) ──────────────────────────────

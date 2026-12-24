@@ -1,6 +1,6 @@
 import React from 'react';
 import { Printer } from 'lucide-react';
-import { CarteAvant, Btn, SegmentedTabs, carteAvantStyles } from '../../components/ui/index.jsx';
+import { Btn, SegmentedTabs } from '../../components/ui/index.jsx';
 import { notify } from '../../components/toast/index.js';
 import { canManageModule } from '../../data/demoData.js';
 import { mapGroupeFromDB } from '../../hooks/useGroupes.js';
@@ -16,7 +16,7 @@ import { construireBons } from '../kds/bons.js';
 import { serviceParDefaut } from '../previsions/statutsReservation.js';
 import { entreesDepuisRpc, recapCuisine } from '../repas/recapCuisine.js';
 import { couvertsDuService, feuilleImprimee, miseEnPlaceParPoste } from './accueils.js';
-import { Carte, Compte, Etat, Ligne, Liste, Nombre, allerA, etatDesLectures, ouvrirSi, useMoment } from './pieces.jsx';
+import { Carte, Chiffre, Compte, Etat, Ligne, Liste, Nombre, allerA, etatDesLectures, ouvrirSi, useMoment } from './pieces.jsx';
 
 // Accueil Cuisine : la feuille d'un service. Les couverts comptent chaque
 // personne une fois (accueils.js) ; la mise en place se coche et se corrige
@@ -29,12 +29,18 @@ const COLONNES_COMPTE = 'id, date_evenement, heure, nb_pax, annule';
 const COLONNES_GROUPE = `${COLONNES_COMPTE}, nom, allergenes_ids, allergies_note`;
 const SERVICES = [{ id: 'midi', label: 'Midi' }, { id: 'soir', label: 'Soir' }];
 const JOURS = [{ id: 'aujourdhui', label: "Aujourd'hui" }, { id: 'demain', label: 'Demain' }];
+// Les allergies sont celles des hôtes attendus au service choisi : le titre le
+// dit en entier.
+const ALLERGIES = {
+  aujourdhui: { midi: 'Allergies de ce midi', soir: 'Allergies de ce soir' },
+  demain: { midi: 'Allergies de demain midi', soir: 'Allergies de demain soir' },
+};
 const ECHEANCES = {
   retard: ['danger', 'En retard'], aujourdhui: ['alerte', "Pour aujourd'hui"], demain: ['info', 'Pour demain'],
 };
 const dateLongue = (iso) => new Intl.DateTimeFormat('fr-CH', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(`${iso}T12:00:00Z`));
 
-export default function Cuisine({ user, etablissement, peut, active }) {
+export default function Cuisine({ user, etablissement, peut, active, tete }) {
   const etabId = etablissement.id;
   const { jour: aujourdhui } = useMoment();
   const [quand, setQuand] = React.useState('aujourdhui');
@@ -120,124 +126,120 @@ export default function Cuisine({ user, etablissement, peut, active }) {
     } catch { /* pdfUtils a déjà dit l'échec. */ } finally { setImpression(false); }
   };
 
-  const nuit = carteAvantStyles('nuit');
-  const tuiles = [
+  const parts = [
     avecPensions && pensionsLues && ['En pension', couverts.pensions],
     avecResas && ['Sur réservation', couverts.individuels],
     avecGroupes && ['En groupe', couverts.groupes],
   ].filter(Boolean);
 
+  const cartePasse = avecPasse && (
+    <Carte titre="Au passe" className="esp-bons" compte={bons.length || null} etat={etatDesLectures(passe.status)} onReessayer={passe.reload}
+      vide={bons.length ? null : 'Aucun bon en cours.'} onOuvrir={() => allerA('kds')} libelleOuvrir="Ouvrir le passe">
+      <Liste>
+        {bons.slice(0, 8).map((b) => (
+          <Ligne key={b.cle} titre={<><span>Table</span> <span data-no-translate="">{b.tableNo || '-'}</span></>}
+            detail={b.nbTenus > 0 ? <><Nombre>{b.nbTenus}</Nombre> <span>à suivre</span></> : null}
+            droite={b.nbAFaire > 0 ? <Etat ton="alerte"><Nombre>{b.nbAFaire}</Nombre> <span>à faire</span></Etat> : <Etat ton="succes">Prêt</Etat>}
+            onClick={() => allerA('kds')} />
+        ))}
+      </Liste>
+    </Carte>
+  );
   return (
     <>
-      <div className="esp-barre">
-        <SegmentedTabs tabs={JOURS} active={quand} onChange={setQuand} deroulant={false} intitule="Jour" />
-        <SegmentedTabs tabs={SERVICES} active={service} onChange={setService} deroulant={false} intitule="Service" />
-        {avecMep && <Btn variant="primary" onClick={imprimer} disabled={impression || mep.status === 'loading'} ariaLabel="Imprimer la feuille" style={{ marginLeft: 'auto' }}>
-          <Printer size={18} strokeWidth={1.75} aria-hidden="true" /><span className="esp-large">Imprimer la feuille</span>
-        </Btn>}
-      </div>
+      {tete(
+        <>
+          <div className="esp-choix">
+            <SegmentedTabs tabs={JOURS} active={quand} onChange={setQuand} deroulant={false} intitule="Jour" />
+            <SegmentedTabs tabs={SERVICES} active={service} onChange={setService} deroulant={false} intitule="Service" />
+          </div>
+          {avecMep && (
+            <div className="esp-gestes">
+              <Btn variant="primary" onClick={imprimer} disabled={impression || mep.status === 'loading'} ariaLabel="Imprimer la feuille">
+                <Printer size={18} strokeWidth={1.75} aria-hidden="true" /><span>Imprimer la feuille</span>
+              </Btn>
+            </div>
+          )}
+        </>,
+      )}
 
-      <div className="esp-colonnes">
-        <div className="esp-colonne">
-          {(avecResas || avecGroupes || avecPensions) && (
-            <CarteAvant ton="nuit" titre="Couverts du service" data-accueil="couverts">
-              {etatCouverts === 'lecture' && <p style={nuit.libelle} role="status">Chargement…</p>}
-              {etatCouverts === 'erreur' && (
-                <div className="esp-echec" role="alert">
-                  <p style={nuit.libelle}>Les couverts n'ont pas pu être lus.</p>
-                  <Btn small onClick={() => { resas.reload(); groupes.reload(); recap.reload?.(); }}>Réessayer</Btn>
-                </div>
-              )}
-              {etatCouverts === 'pret' && (
-                <>
-                  <div style={nuit.chiffre} data-no-translate="" data-couverts-total="">{couverts.total}</div>
-                  <div className="esp-tuiles-nuit">
-                    {tuiles.map(([libelle, n]) => (
-                      <div key={libelle} style={nuit.tuile}>
-                        <div style={{ ...nuit.chiffre, fontSize: 'var(--t5)' }} data-no-translate="">{n}</div>
-                        <div style={nuit.libelle}>{libelle}</div>
-                      </div>
-                    ))}
-                  </div>
-                  {avecPensions && !pensionsLues && <p style={nuit.libelle}>Les hôtes en pension ne sont pas comptés ici.</p>}
-                </>
-              )}
-            </CarteAvant>
-          )}
-          {voitGroupes && (
-            <Carte titre="Groupes du service" compte={couverts.nbGroupes || null} etat={etatDesLectures(groupes.status)} onReessayer={groupes.reload}
-              vide={couverts.listeGroupes.length ? null : 'Aucun groupe à ce service.'} onOuvrir={() => allerA('groupes')} libelleOuvrir="Ouvrir les groupes">
-              <Liste>
-                {couverts.listeGroupes.map((g) => (
-                  <Ligne key={g.id} repere={g.heure || '-'} titre={<span data-no-translate="">{g.nom}</span>}
-                    detail={g.allergenesIds.length || g.allergiesNote ? (
-                      <><span>Allergies :</span> {g.allergenesIds.map(labelAllergene).join(', ')}{g.allergenesIds.length && g.allergiesNote ? '. ' : ''}{g.allergiesNote}</>
-                    ) : null}
-                    droite={<Compte n={g.nbPax} un="couvert" des="couverts" />}
-                    onClick={() => ouvrirGroupe(g.id, g.dateEvenement)} />
-                ))}
-              </Liste>
-            </Carte>
-          )}
-          {allergies.length > 0 && (
-            <Carte titre="Allergies des hôtes" compte={allergies.length} onOuvrir={ouvrirSi(peut('repas'), () => allerA('repas'))} libelleOuvrir="Ouvrir les repas de l'hôtel">
-              <Liste>
-                {allergies.map((a) => (
-                  <Ligne key={a.id} titre={a.label} detail={a.lignes.some((l) => l.numero) ? <><span>Chambres :</span> <span data-no-translate="">{a.lignes.map((l) => l.numero).filter(Boolean).join(', ')}</span></> : null}
-                    droite={a.critique ? <Etat ton="danger">Critique</Etat> : <Nombre>{a.personnes}</Nombre>} />
-                ))}
-              </Liste>
-            </Carte>
-          )}
-          {avecPasse && (
-            <Carte titre="Au passe" compte={bons.length || null} etat={etatDesLectures(passe.status)} onReessayer={passe.reload}
-              vide={bons.length ? null : 'Aucun bon en cours.'} onOuvrir={() => allerA('kds')} libelleOuvrir="Ouvrir le passe">
-              <Liste>
-                {bons.slice(0, 6).map((b) => (
-                  <Ligne key={b.cle} titre={<><span>Table</span> <span data-no-translate="">{b.tableNo || '-'}</span></>}
-                    detail={b.nbTenus > 0 ? <><Nombre>{b.nbTenus}</Nombre> <span>à suivre</span></> : null}
-                    droite={b.nbAFaire > 0 ? <Etat ton="alerte"><Nombre>{b.nbAFaire}</Nombre> <span>à faire</span></Etat> : <Etat ton="succes">Prêt</Etat>}
-                    onClick={() => allerA('kds')} />
-                ))}
-              </Liste>
-            </Carte>
-          )}
-        </div>
-
-        {avecMep && (
-          <Carte titre="Mise en place" compte={null} etat={etatDesLectures(mep.status)} onReessayer={mep.reload} data-accueil="mise-en-place"
-            vide={postes.length ? null : 'Aucune liste de mise en place pour ce jour.'} onOuvrir={() => allerA('mep')} libelleOuvrir="Ouvrir la mise en place">
-            <p className="esp-muet" data-mep-reste="">
-              {reste > 0 ? <><span>Reste à faire :</span> <Nombre>{reste}</Nombre></> : 'Tout est prêt.'}
-            </p>
-            {postes.map((p) => (
-              <section key={p.poste || 'tous'} className="esp-poste" data-poste={p.poste}>
-                <div className="esp-poste-tete">
-                  <h4 className="esp-poste-nom">{p.poste ? <span data-no-translate="">{p.poste}</span> : 'Toute la cuisine'}</h4>
-                  <span className="esp-muet" data-no-translate="">{p.faites} / {p.total}</span>
-                </div>
-                {p.listes.map((l) => {
-                  const e = ECHEANCES[l.echeance];
-                  return (
-                    <div key={l.id}>
-                      <button type="button" className="esp-liste-nom" onClick={() => allerA('mep', { listeId: l.id })}>
-                        <span>{l.nom}</span>{e && <Etat ton={e[0]}>{e[1]}</Etat>}
-                      </button>
-                      {!l.items.length && <p className="esp-muet">Aucune préparation dans cette liste.</p>}
-                      <Liste>
-                        {l.items.map((i) => (
-                          <LignePreparation key={i.id} item={i} modifiable={peutEcrire}
-                            onCocher={() => ecrire(i, { fait: !i.fait }, () => db.setMepItemFait(i.id, !i.fait, user?.id || null))}
-                            onQuantite={(quantite) => ecrire(i, { quantite }, () => db.upsertMepItem({ ...i, quantite }))} />
-                        ))}
-                      </Liste>
-                    </div>
-                  );
-                })}
-              </section>
-            ))}
+      <div className="bandeaux">
+        {(avecResas || avecGroupes || avecPensions) && (
+          <Carte titre="Nombre de couverts" ton="soleil" etat={etatCouverts} echec="Les couverts n'ont pas pu être lus." data-accueil="couverts"
+            onReessayer={() => { resas.reload(); groupes.reload(); recap.reload?.(); }}>
+            <div className="esp-chiffres">
+              <Chiffre total valeur={couverts.total} data-couverts-total="" />
+              {parts.map(([libelle, n]) => <Chiffre key={libelle} valeur={n} libelle={libelle} />)}
+            </div>
+            {avecPensions && !pensionsLues && <p className="esp-muet">Les hôtes en pension ne sont pas comptés ici.</p>}
           </Carte>
         )}
+        {(voitGroupes || allergies.length > 0) && (
+          <div className="paire">
+            {voitGroupes && (
+              <Carte titre="Groupes attendus" compte={couverts.nbGroupes || null} etat={etatDesLectures(groupes.status)} onReessayer={groupes.reload}
+                vide={couverts.listeGroupes.length ? null : 'Aucun groupe à ce service.'} onOuvrir={() => allerA('groupes')} libelleOuvrir="Ouvrir les groupes">
+                <Liste>
+                  {couverts.listeGroupes.map((g) => (
+                    <Ligne key={g.id} repere={g.heure || '-'} titre={<span data-no-translate="">{g.nom}</span>}
+                      detail={g.allergenesIds.length || g.allergiesNote ? (
+                        <><span>Allergies :</span> {g.allergenesIds.map(labelAllergene).join(', ')}{g.allergenesIds.length && g.allergiesNote ? '. ' : ''}{g.allergiesNote}</>
+                      ) : null}
+                      droite={<Compte n={g.nbPax} un="couvert" des="couverts" />}
+                      onClick={() => ouvrirGroupe(g.id, g.dateEvenement)} />
+                  ))}
+                </Liste>
+              </Carte>
+            )}
+            {allergies.length > 0 && (
+              <Carte titre={ALLERGIES[quand][service]} compte={allergies.length} onOuvrir={ouvrirSi(peut('repas'), () => allerA('repas'))} libelleOuvrir="Ouvrir les repas de l'hôtel" data-accueil="allergies">
+                <Liste>
+                  {allergies.map((a) => (
+                    <Ligne key={a.id} titre={a.label} detail={a.lignes.some((l) => l.numero) ? <><span>Chambres :</span> <span data-no-translate="">{a.lignes.map((l) => l.numero).filter(Boolean).join(', ')}</span></> : null}
+                      droite={a.critique ? <Etat ton="danger">Critique</Etat> : <Nombre>{a.personnes}</Nombre>} />
+                  ))}
+                </Liste>
+              </Carte>
+            )}
+          </div>
+        )}
+        {avecMep && (
+          <Carte titre="Mise en place" etat={etatDesLectures(mep.status)} onReessayer={mep.reload} data-accueil="mise-en-place"
+            vide={postes.length ? null : 'Aucune liste de mise en place pour ce jour.'} onOuvrir={() => allerA('mep')} libelleOuvrir="Ouvrir la mise en place">
+            <p className="esp-muet" data-mep-reste="" style={{ marginBottom: 12 }}>
+              {reste > 0 ? <><span>Reste à faire :</span> <Nombre>{reste}</Nombre></> : 'Tout est prêt.'}
+            </p>
+            <div className="esp-postes">
+              {postes.map((p) => (
+                <section key={p.poste || 'tous'} className="esp-poste" data-poste={p.poste}>
+                  <div className="esp-poste-tete">
+                    <h4 className="esp-poste-nom">{p.poste ? <span data-no-translate="">{p.poste}</span> : 'Toute la cuisine'}</h4>
+                    <span className="esp-muet" data-no-translate="">{p.faites} / {p.total}</span>
+                  </div>
+                  {p.listes.map((l) => {
+                    const e = ECHEANCES[l.echeance];
+                    return (
+                      <div key={l.id}>
+                        <button type="button" className="esp-liste-nom" onClick={() => allerA('mep', { listeId: l.id })}>
+                          <span>{l.nom}</span>{e && <Etat ton={e[0]}>{e[1]}</Etat>}
+                        </button>
+                        {!l.items.length && <p className="esp-muet">Aucune préparation dans cette liste.</p>}
+                        <Liste>
+                          {l.items.map((i) => (
+                            <LignePreparation key={i.id} item={i} modifiable={peutEcrire}
+                              onCocher={() => ecrire(i, { fait: !i.fait }, () => db.setMepItemFait(i.id, !i.fait, user?.id || null))}
+                              onQuantite={(quantite) => ecrire(i, { quantite }, () => db.upsertMepItem({ ...i, quantite }))} />
+                          ))}
+                        </Liste>
+                      </div>
+                    );
+                  })}
+                </section>
+              ))}
+            </div>
+          </Carte>
+        )}
+        {cartePasse}
       </div>
     </>
   );
@@ -255,13 +257,13 @@ function LignePreparation({ item, modifiable, onCocher, onQuantite }) {
     if (n !== (item.quantite ?? null)) onQuantite(n);
   };
   return (
-    <li className="esp-rang esp-preparation" data-fait={item.fait ? 'oui' : 'non'}>
+    <li className="esp-preparation" data-fait={item.fait ? 'oui' : 'non'}>
       <label className="esp-preparation-case">
         <input type="checkbox" checked={item.fait === true} disabled={!modifiable} onChange={onCocher} />
         <span id={id}>{item.label}</span>
       </label>
       {modifiable ? (
-        <input className="esp-quantite" type="text" inputMode="decimal" aria-labelledby={id} data-no-translate="" value={saisie ?? (item.quantite ?? '')}
+        <input className="esp-quantite" data-saisie-libre="" type="text" inputMode="decimal" aria-labelledby={id} data-no-translate="" value={saisie ?? (item.quantite ?? '')}
           onChange={(e) => setSaisie(e.target.value)} onBlur={valider} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); if (e.key === 'Escape') setSaisie(null); }} />
       ) : <Nombre>{item.quantite ?? ''}</Nombre>}
       <span className="esp-unite">{item.unite || ''}</span>

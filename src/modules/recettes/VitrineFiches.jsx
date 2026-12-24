@@ -1,17 +1,16 @@
 import React from 'react';
 import { Btn } from '../../components/ui/index.jsx';
-import { Clock, Users } from 'lucide-react';
-import VignetteFiche from '../../components/fiches/VignetteFiche.jsx';
-import SectionFiches, { GrilleFiches } from '../../components/fiches/SectionFiches.jsx';
-import PhotoFiche from '../../components/fiches/PhotoFiche.jsx';
+import { Tag } from 'lucide-react';
+import ColonnesFiches, { BandeauFiches, LigneFiche, TexteAllergenes, hauteurLigne, longueurAllergenes } from '../../components/fiches/ColonnesFiches.jsx';
+import { NomsDesPlats } from './VitrineCarte.jsx';
 import {
-  platsDeRecette, photoDeRecette, platsACompleter, platsAEcrire, sectionsDeFiches,
+  platsDeRecette, platsACompleter, platsAEcrire, sectionsDeFiches,
 } from '../../components/fiches/rangementFiches.js';
 import { categorieDuPlat } from '../../utils/categoriesPlat.js';
 
-// ─── VitrineFiches : la bibliothèque, une grille de fiches ──────────────────
+// ─── VitrineFiches : la bibliothèque, en colonnes ───────────────────────────
 // L'onglet « Bibliothèque recettes » de l'écran d'arrivée, et le résultat de
-// sa recherche. Chaque fiche visible est une vignette, rangée par catégorie
+// sa recherche. Chaque fiche visible est une ligne, rangée par catégorie
 // dans l'ordre de service (les préparations de base ensuite, en une seule
 // section), et dit dans quel plat elle sert quand ce plat ne porte pas déjà
 // son nom. La recherche porte sur le nom de la fiche ET des plats qui la
@@ -21,7 +20,7 @@ import { categorieDuPlat } from '../../utils/categoriesPlat.js';
 // de l'établissement et son Modifier, y compris celui qu'aucun onglet ne
 // montre, sur une carte archivée ou désactivé), puis « Archivées », repliée,
 // ouverte d'office par une recherche qui en trouve.
-// Sélection (droit « fiches », menu Gérer) : une case sur chaque vignette,
+// Sélection (droit « fiches », menu Gérer) : une case sur chaque ligne,
 // toucher coche au lieu d'ouvrir ; les sections de plats et les archivées
 // laissent la place.
 // Aucun montant.
@@ -36,30 +35,12 @@ export function fichesTrouvees(recettesEtab, plats, match) {
   return (recettesEtab || []).filter((r) => match(r.nom, platsDeRecette(r.id, plats).map((p) => p.nom)));
 }
 
-// « Plat : Velouté », « Plats : a, b », « Plats : a, b et 2 autres ». Chaque
-// nom dans son propre nœud : il se traduit comme partout ailleurs, sans faire
-// de la liste une phrase inédite par fiche.
-function textePlats(plats) {
-  if (!plats.length) return null;
-  const montres = plats.slice(0, 2);
-  const reste = plats.length - montres.length;
-  return (
-    <>
-      <span>{plats.length > 1 ? 'Plats :' : 'Plat :'}</span>{' '}
-      {montres.map((p, i) => (
-        <React.Fragment key={p.id}>{i > 0 && ', '}<span>{p.nom}</span></React.Fragment>
-      ))}
-      {reste > 0 && <>{' '}<span>et</span> <span data-no-translate="">{reste}</span> <span>autres</span></>}
-    </>
-  );
-}
-
 export default function VitrineFiches({
   recettesEtab, recettesArchivees, plats, match, q, recherche,
   canFiches, canEtiqueter, voirArchivees, onBasculerArchivees,
   voirPlats = false, onBasculerPlats, selection = null,
   onOuvrir, onEtiquette, onModifierPlat, ficheQuitteeId, refQuittee,
-  onImporter = null, importParPhoto = false,
+  onImporter = null, importParPhoto = false, largeur,
 }) {
   const visiblesParId = React.useMemo(() => new Map((recettesEtab || []).map((r) => [r.id, r])), [recettesEtab]);
   const platsParRecette = React.useMemo(() => {
@@ -80,47 +61,44 @@ export default function VitrineFiches({
   const archivees = gere ? (recettesArchivees || []).filter((r) => match(r.nom)).sort(parNom) : [];
   const archiveesOuvertes = Boolean(voirArchivees || q);
 
-  const vignette = (r, archivee = false) => {
+  // Étiquette : au survol et au clavier ; pendant une recherche, sur chaque
+  // ligne (peu de fiches, et c'est le geste que l'on vient faire). La fiche
+  // ouverte et le menu la portent aussi.
+  const ligneFiche = (r, archivee = false) => {
     const cle = cleFiche(r);
-    const portions = Number(r.portions) || 0;
-    const temps = Number(r.tempsTotal) || 0;
+    const ailleurs = platsAEcrire(r, platsDe(r));
+    const etat = archivee ? 'Archivée' : (r.statut === 'brouillon' ? 'Brouillon' : null);
     return (
-      <VignetteFiche
+      <LigneFiche
         key={r.id}
-        refVignette={cle === ficheQuitteeId ? refQuittee : undefined}
-        titre={r.nom}
-        photo={photoDeRecette(r, plats, visiblesParId)}
-        categorie={categorieDuPlat(r)}
-        texte={textePlats(platsAEcrire(r, platsDe(r)))}
-        allergenes={r.allergenesIds}
-        meta={[
-          temps > 0 && { cle: 'temps', Icone: Clock, contenu: <><span data-no-translate="">{temps}</span> min</> },
-          portions > 0 && { cle: 'portions', Icone: Users, contenu: <><span data-no-translate="">{portions}</span> {portions > 1 ? 'portions' : 'portion'}</> },
-        ]}
-        pastille={archivee ? 'Archivée' : (r.statut === 'brouillon' ? 'Brouillon' : null)}
+        refLigne={cle === ficheQuitteeId ? refQuittee : undefined}
+        nom={r.nom}
         attenuee={archivee}
+        precisions={(
+          <>
+            {etat && <span className="cf-detail cf-marque">{etat}</span>}
+            <TexteAllergenes ids={r.allergenesIds} />
+            {ailleurs.length > 0 && <NomsDesPlats plats={ailleurs} avant={<><span>{ailleurs.length > 1 ? 'Plats :' : 'Plat :'}</span>{' '}</>} />}
+          </>
+        )}
         onOuvrir={() => onOuvrir(r, cle)}
         selection={selection ? { coche: selection.isSelected(r.id), onBasculer: () => selection.toggle(r.id) } : null}
-        actions={canEtiqueter && !archivee && !selection ? (nommer) => (
-          <button type="button" className="fv-action" {...nommer('etiquette')} onClick={() => onEtiquette(r)}>Étiquette</button>
-        ) : null}
+        action={canEtiqueter && !archivee ? { libelle: 'Étiquette', Icone: Tag, onClick: () => onEtiquette(r) } : null}
       />
     );
   };
+  const hauteurFiche = (r, piste) => hauteurLigne({ nom: r.nom, detail: longueurAllergenes(r.allergenesIds) + platsAEcrire(r, platsDe(r)).slice(0, 2).reduce((s, p) => s + String(p.nom || '').length + 4, 0) }, piste);
 
-  // Une ligne de plat : miniature, nom, une précision, Modifier.
+  // Une ligne de plat : nom, une précision, Modifier.
   const lignePlat = (plat, precision, prefixe) => (
-    <li key={plat.id} className="fv-ligne">
-      <span className="fv-miniature">
-        <PhotoFiche src={plat.photoUrl} categorie={categorieDuPlat(plat)} nom={plat.nom} variante="miniature" />
-      </span>
-      <span className="fv-ligne-texte">
-        <span className="fv-ligne-nom" id={`${idLignes}-${prefixe}-${plat.id}`}>{plat.nom}</span>
-        <span className="fv-ligne-raison">{precision}</span>
+    <li key={plat.id} className="cf-ligne">
+      <span>
+        <span className="cf-nom" id={`${idLignes}-${prefixe}-${plat.id}`}>{plat.nom}</span>
+        <span className="cf-detail">{precision}</span>
       </span>
       <button
         type="button"
-        className="fv-action"
+        className="cf-ligne-bouton"
         id={`${idLignes}-${prefixe}-${plat.id}-modifier`}
         aria-labelledby={`${idLignes}-${prefixe}-${plat.id}-modifier ${idLignes}-${prefixe}-${plat.id}`}
         onClick={() => onModifierPlat(plat)}
@@ -141,22 +119,22 @@ export default function VitrineFiches({
   const rien = !fiches.length && !aCompleter.length && !tousLesPlats.length && !archivees.length;
 
   return (
-    <GrilleFiches>
+    <>
       {rien && q && (
-        <p className="fv-vide-recherche">
+        <p className="cf-vide">
           Aucune fiche ne correspond à «&nbsp;<span data-no-translate="">{String(recherche || '').trim()}</span>&nbsp;».
         </p>
       )}
       {rien && !q && (
         // Écran vide d'un établissement neuf (lot A2) : la prochaine action,
         // importer les fiches qui existent déjà, plutôt que les retaper.
-        <div className="fv-vide-recherche" data-vide-fiches="">
+        <div className="cf-vide" data-vide-fiches="">
           <p style={{ margin: 0 }}>
             {!canFiches
               ? 'Aucune recette pour cet établissement.'
               : importParPhoto
-                ? "Aucune fiche pour l'instant. Photographiez vos fiches papier ou importez un fichier Excel : l'app les lit, vous relisez."
-                : "Aucune fiche pour l'instant. Importez vos fiches depuis le modèle Excel, ou créez-en une avec « Nouvelle fiche »."}
+                ? "Aucune fiche. Photographiez vos fiches papier ou importez un fichier Excel."
+                : "Aucune fiche. Importez le modèle Excel ou touchez « Ajouter », puis « Nouvelle fiche »."}
           </p>
           {canFiches && onImporter && (
             <div style={{ marginTop: 12 }}><Btn onClick={onImporter}>Importer des fiches</Btn></div>
@@ -164,42 +142,33 @@ export default function VitrineFiches({
         </div>
       )}
 
-      {groupes.map(([cat, items]) => (
-        <SectionFiches key={cat} titre={cat} nombre={items.length}>
-          {items.slice().sort(parNom).map((r) => vignette(r))}
-        </SectionFiches>
-      ))}
+      <ColonnesFiches
+        groupes={groupes.map(([cat, items]) => [cat, items.slice().sort(parNom)])}
+        largeur={largeur}
+        compter
+        crayons={Boolean(q) && canEtiqueter}
+        hauteur={hauteurFiche}
+      >
+        {(r) => ligneFiche(r)}
+      </ColonnesFiches>
 
       {aCompleter.length > 0 && (
-        <SectionFiches titre="Plats à compléter" nombre={aCompleter.length} grille={false}>
-          <ul className="fv-lignes">
-            {aCompleter.map(({ plat, raison }) => lignePlat(plat, raison === 'sansFiche' ? 'aucune fiche' : 'sur aucune carte', 'c'))}
-          </ul>
-        </SectionFiches>
+        <BandeauFiches titre="Plats à compléter" nombre={aCompleter.length}>
+          {aCompleter.map(({ plat, raison }) => lignePlat(plat, raison === 'sansFiche' ? 'aucune fiche' : 'sur aucune carte', 'c'))}
+        </BandeauFiches>
       )}
 
       {tousLesPlats.length > 0 && (
-        <SectionFiches
-          titre="Tous les plats"
-          nombre={tousLesPlats.length}
-          grille={false}
-          repliable={{ ouvert: voirPlats, onBasculer: onBasculerPlats }}
-        >
-          <ul className="fv-lignes">
-            {tousLesPlats.map((plat) => lignePlat(plat, compositionDuPlat(plat), 'p'))}
-          </ul>
-        </SectionFiches>
+        <BandeauFiches titre="Tous les plats" nombre={tousLesPlats.length} repliable={{ ouvert: voirPlats, onBasculer: onBasculerPlats }}>
+          {tousLesPlats.map((plat) => lignePlat(plat, compositionDuPlat(plat), 'p'))}
+        </BandeauFiches>
       )}
 
       {archivees.length > 0 && (
-        <SectionFiches
-          titre="Archivées"
-          nombre={archivees.length}
-          repliable={{ ouvert: archiveesOuvertes, onBasculer: onBasculerArchivees }}
-        >
-          {archivees.map((r) => vignette(r, true))}
-        </SectionFiches>
+        <BandeauFiches titre="Archivées" nombre={archivees.length} repliable={{ ouvert: archiveesOuvertes, onBasculer: onBasculerArchivees }}>
+          {archivees.map((r) => ligneFiche(r, true))}
+        </BandeauFiches>
       )}
-    </GrilleFiches>
+    </>
   );
 }

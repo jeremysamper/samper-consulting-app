@@ -7,6 +7,8 @@ import { Btn, Input, SegmentedTabs } from '../../components/ui/index.jsx';
 import { BoutonActions, Choix, Fenetre, st as fen } from '../../components/ui/Fenetres.jsx';
 import { notify } from '../../components/toast/index.js';
 import { useBackLayer } from '../../hooks/useBackLayer.js';
+import { usePageActive } from '../../components/parcours/pageActive.js';
+import { fenetreOuverte } from '../../components/ui/fenetreOuverte.js';
 import { makeSearchMatcher } from '../../utils/searchText.js';
 import { zurichDateHeure, zurichToday } from '../../utils/zurichTime.js';
 import * as caisse from '../../services/caisseService.js';
@@ -19,7 +21,8 @@ import { reperesRetrait } from './retrait.js';
 import BoutonFiche from './BoutonFiche.jsx';
 import CorrigerClient from './CorrigerClient.jsx';
 import Encaissement from './Encaissement.jsx';
-import { allergenesEnConflit, allergenesIdsDe, allergiesDe } from './clients.js';
+import { allergenesEnConflit, allergenesIdsDe, allergiesDe, clientApresReunion } from './clients.js';
+import { articleSansPrix, ligneSansPrix } from './sansPrix.js';
 import { libelleOption } from './options.js';
 import { pictoCategorieDefaut, pictoDefaut, pictoParId } from './boutons.js';
 import { ID_TOUT, rangerArticles, sousGroupesAutres } from './categories.js';
@@ -118,7 +121,7 @@ const SERVICES = [['entrees', 'Entrée', 'Entrées'], ['plats', 'Plat', 'Plats']
 const DUREE_SORTIE_FEUILLE = 180;
 
 export default function TicketEcran({
-  ticket, articles, formules = [], allergenesFiches = null, boutons = {}, categories = [], reglages = REGLAGES_DEFAUT,
+  ticket, articles, formatsLus = true, formules = [], allergenesFiches = null, boutons = {}, categories = [], reglages = REGLAGES_DEFAUT,
   peutHabiller = false, onBoutonsChange,
   ticketsMemeTable, onDeplacer, onFusionne, onClos, onEncaissementEnvoye, reload,
   carteServiceId = null, onCarteServiceChange, afficherFichesService = null,
@@ -249,18 +252,19 @@ export default function TicketEcran({
   React.useEffect(() => { if (tablette) setFeuille('fermee'); }, [tablette]);
   // Le geste retour et Échap referment la feuille avant de quitter l'écran.
   useBackLayer(feuille === 'ouverte' && !tablette, fermerFeuille, 'caisse-commande');
+  const pageActive = usePageActive();
   React.useEffect(() => {
-    if (feuille !== 'ouverte') return undefined;
+    if (!pageActive || feuille !== 'ouverte') return undefined;
     const echap = (e) => {
       if (e.key !== 'Escape' || e.defaultPrevented) return;
       if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target?.tagName || '')) return;
-      if (document.querySelector('[data-fenetre]')) return;
+      if (fenetreOuverte('[data-fenetre]')) return;
       e.preventDefault();
       fermerFeuille();
     };
     document.addEventListener('keydown', echap);
     return () => document.removeEventListener('keydown', echap);
-  }, [feuille, fermerFeuille]);
+  }, [feuille, fermerFeuille, pageActive]);
 
   // Rupture (L2) : l'habillage, plus le serveur (RPC caisse_poser_rupture).
   const peutRupture = peutMettreEnRupture(role);
@@ -659,7 +663,18 @@ export default function TicketEcran({
   async function fusionner() {
     const autre = ticketsMemeTable[0];
     if (!autre) return;
-    if (!window.confirm('Réunir les deux tickets de cette table en un seul ?')) return;
+    const { rattacher, perte } = clientApresReunion(ticket, autre);
+    if (!window.confirm(`Réunir les deux tickets de cette table en un seul ?${perte
+      ? ' Le client de l\'autre ticket ne sera plus relié : notez d\'abord ses allergies.' : ''}`)) return;
+    // La réservation passe sur ce ticket avant que l'autre disparaisse : les
+    // bons suivants gardent les allergies de la table.
+    if (rattacher && !modeTest) {
+      const { error: refus } = await caisse.corrigerReservation({
+        etablissementId: ticket.etablissement_id, ticketId: ticket.id, reservationId: rattacher,
+      });
+      if (erreur(refus)) return;
+      onReservationsChange?.();
+    }
     const { error } = await caisse.fusionnerTickets(autre.id, ticket.id);
     if (erreur(error)) return;
     onFusionne();
@@ -772,6 +787,9 @@ export default function TicketEcran({
   // Prix d'une case : celui du plat, le prix de son format unique, ou « dès »
   // le plus petit prix de ses formats (chaque nombre dans son nœud).
   function prixCase(a) {
+    // Formats pas encore lus : le prix d'un verre n'est pas « sans prix », il est inconnu.
+    if (articleSansPrix(a) && !formatsLus) return <span style={st.casePrix} data-caisse-prix="" />;
+    if (articleSansPrix(a)) return <span style={st.sansPrix} data-caisse-prix="" data-sans-prix="">Sans prix</span>;
     const { prix, des } = prixAffiche(a);
     return (
       <span style={st.casePrix} data-caisse-prix="">
@@ -969,7 +987,7 @@ export default function TicketEcran({
       {SERVICES.map(([cle, un, plusieurs]) => (
         <span key={cle} style={st.service} data-service={cle}>
           <span style={st.serviceChiffre}>{comptes[cle]}</span>
-          <span style={st.serviceLibelle}>{comptes[cle] === 1 ? un : plusieurs}</span>
+          <span style={st.serviceLibelle}>{comptes[cle] > 1 ? plusieurs : un}</span>
         </span>
       ))}
     </span>
@@ -1120,7 +1138,7 @@ export default function TicketEcran({
                       <button
                         type="button"
                         style={st.ligneBouton}
-                        title={attenteLigne ? undefined : (l.statut === 'servi' ? 'Toucher pour remettre en envoyé' : 'Toucher pour marquer servi, si vous le souhaitez')}
+                        title={attenteLigne ? undefined : (l.statut === 'servi' ? 'Toucher pour remettre en envoyé' : 'Toucher pour marquer servi')}
                         onClick={() => (attenteLigne ? setFicheLigneId(l.id) : basculerServi(l))}
                       >
                         <span style={st.ligneQte}>{q}</span>
@@ -1132,6 +1150,7 @@ export default function TicketEcran({
                             </span>
                           )}
                           {params && <span style={st.ligneNote} data-no-translate>{params}</span>}
+                          {ligneSansPrix(l) && <span style={st.sansPrix} data-ligne-sans-prix="">Sans prix</span>}
                           {/* Remise ou offert posés par un responsable (v7). */}
                           {l.offert && <span style={st.ligneNote} data-ligne-offerte="">Offert</span>}
                           {!l.offert && l.prix_origine != null && (
@@ -1337,6 +1356,7 @@ export default function TicketEcran({
         <div style={st.rechercheRang} data-caisse-recherche="">
           <Input
             autoFocus
+            data-saisie-libre=""
             value={recherche}
             onChange={(e) => setRecherche(e.target.value)}
             onKeyDown={(e) => { if (e.key === 'Escape') { e.preventDefault(); setRecherche(''); setRechercheOuverte(false); } }}
@@ -1421,7 +1441,7 @@ export default function TicketEcran({
           >
             {modeService ? (
               <div className="service-recap-titre">
-                <h2>Récap{titre && <> · {titre}</>}</h2>
+                <h2>Récap{titre && <>, {titre}</>}</h2>
                 <button type="button" aria-label="Fermer le récap" className="service-fermer-recap" onClick={fermerFeuille}><X size={21} aria-hidden="true" /></button>
               </div>
             ) : (
@@ -1491,13 +1511,13 @@ export default function TicketEcran({
               <p style={st.appuiTexte}>
                 {ruptures.some((a) => dispoDe(a).etat === 'epuise')
                   ? (peutRupture
-                    ? 'Les ruptures du jour reviennent en vente tout seules demain matin. Un produit épuisé attend que vous le remettiez en vente.'
-                    : 'Les ruptures du jour reviennent en vente demain matin. Un produit épuisé revient quand un responsable le remet en vente.')
+                    ? 'Rupture du jour : retour en vente demain matin. Produit épuisé : à remettre en vente vous-même.'
+                    : 'Rupture du jour : retour en vente demain matin. Produit épuisé : remis en vente par un responsable.')
                   : (peutRupture
-                    ? 'Ils reviennent en vente tout seuls demain matin. Vous pouvez les remettre en vente avant.'
+                    ? 'Retour en vente demain matin. Vous pouvez les remettre en vente avant.'
                     : 'Ils reviennent en vente demain matin, ou quand un responsable les remet en vente.')}
               </p>
-              <div style={st.rupturesListe} data-caisse-ruptures-liste="">
+              <div className="bandes" style={st.rupturesListe} data-caisse-ruptures-liste="">
                 {ruptures.map((a) => (
                   <div key={a.id} style={st.ruptureRang} data-rupture-produit={a.id}>
                     <span style={st.ruptureNomEtat}>
@@ -1641,9 +1661,9 @@ export default function TicketEcran({
       {cartesOuvert && (
         <Fenetre id="caisse-carte-affichee" titre="Carte affichée" onClose={() => setCartesOuvert(false)} largeur={420}>
           <div style={st.carteListe}>
-            <Btn variant={carte ? 'ghost' : 'primary'} onClick={() => { setCarteChoisie(null); setCartesOuvert(false); }} style={st.btn44}>Toutes les cartes</Btn>
+            <Btn choisi={!carte} onClick={() => { setCarteChoisie(null); setCartesOuvert(false); }} style={st.btn44}>Toutes les cartes</Btn>
             {cartes.map((c) => (
-              <Btn key={c.id} variant={carte?.id === c.id ? 'primary' : 'ghost'} onClick={() => { setCarteChoisie(c.id); setCartesOuvert(false); }} style={st.btn44}>
+              <Btn key={c.id} choisi={carte?.id === c.id} onClick={() => { setCarteChoisie(c.id); setCartesOuvert(false); }} style={st.btn44}>
                 <span data-no-translate>{c.nom}</span>
               </Btn>
             ))}
@@ -1692,7 +1712,7 @@ export default function TicketEcran({
           largeur={420}
         >
           <div style={fen.titre} data-no-translate>{boutons[choixFormat.id]?.nom_court || choixFormat.nom}</div>
-          <div style={st.formatsListe} data-caisse-formats="">
+          <div className="bandes" data-caisse-formats="">
             {(choixFormat.formats || []).map((f) => (
               <button
                 key={f.id}
@@ -1727,11 +1747,9 @@ export default function TicketEcran({
 
 const st = {
   // Fenêtre « Choisir le format » : une ligne par format, au doigt.
-  formatsListe: { display: 'flex', flexDirection: 'column' },
   formatChoix: {
     display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, width: '100%', minHeight: 56,
-    padding: '10px 4px', background: 'transparent', borderWidth: 0, borderBottomWidth: 1, borderStyle: 'solid',
-    borderColor: 'var(--rule-soft)', borderRadius: 0, cursor: 'pointer', fontFamily: 'var(--font)', color: 'var(--text)', textAlign: 'left',
+    paddingBlock: 10, borderWidth: 0, borderRadius: 0, cursor: 'pointer', fontFamily: 'var(--font)', color: 'var(--text)', textAlign: 'left',
   },
   formatLibelle: { fontSize: 'var(--t3)', fontWeight: 'var(--g2)' },
   formatPrix: { fontFamily: 'var(--font-num)', fontWeight: 'var(--g-chiffre)', fontSize: 'var(--t3)' },
@@ -1740,54 +1758,49 @@ const st = {
   // avec la barre du haut et les raccourcis, et le plein écran se demande au
   // bouton de l'en-tête). Une carte à la hauteur de la zone ; position
   // relative : le voile et la feuille de la commande au téléphone s'y posent.
-  // #root porte les zones de sécurité : l'écran n'en ajoute aucune.
+  // #root porte les zones de sécurité : l'écran n'en ajoute aucune. Il va
+  // jusqu'aux bords de la page (--debord, --bas-page).
   plein: {
-    position: 'relative', height: '100%', minHeight: 0, display: 'flex', flexDirection: 'column', minWidth: 0,
+    position: 'relative', height: 'calc(100% + var(--bas-page, 0px))', minHeight: 0, display: 'flex', flexDirection: 'column', minWidth: 0,
     boxSizing: 'border-box', overflow: 'hidden',
+    marginInline: 'calc(-1 * var(--debord, 0px))', marginBottom: 'calc(-1 * var(--bas-page, 0px))',
     background: 'var(--bg)', color: 'var(--text)', fontFamily: 'var(--font)',
-    borderRadius: 'var(--r-lg)', boxShadow: 'var(--sh)',
-    borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--rule-soft)',
   },
   entete: {
     display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0, minWidth: 0, boxSizing: 'border-box',
-    padding: '8px 10px', background: 'var(--surface)',
-    borderBottomWidth: 1, borderBottomStyle: 'solid', borderBottomColor: 'var(--rule-soft)',
+    padding: '0 max(8px, var(--debord, 8px)) 8px',
   },
-  // Bouton à picto seul : un cercle de 40 px dans une cible de 44 px.
+  // Bouton à picto seul, sans case, dans une cible de 44 px.
   rond: {
     width: 44, height: 44, flexShrink: 0, display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-    padding: 0, cursor: 'pointer', color: 'var(--text)', background: 'var(--piste)',
-    borderRadius: 'var(--r-full)', borderWidth: 2, borderStyle: 'solid', borderColor: 'var(--surface)',
-    boxSizing: 'border-box', fontFamily: 'var(--font)',
+    padding: 0, cursor: 'pointer', color: 'var(--text)', background: 'transparent',
+    borderRadius: 0, borderWidth: 0, boxSizing: 'border-box', fontFamily: 'var(--font)',
   },
-  rondActif: { background: 'var(--accent)', color: 'var(--on-accent)' },
-  enteteTitre: { display: 'flex', flexDirection: 'column', minWidth: 0, flexShrink: 1, marginRight: 4 },
+  rondActif: { boxShadow: 'inset 0 -3px 0 var(--accent-encre)' },
+  enteteTitre: { display: 'flex', flexDirection: 'column', minWidth: 0, flexShrink: 1, marginRight: 20 },
   enteteTable: {
     fontSize: 'var(--t3)', fontWeight: 'var(--g2)', lineHeight: 1.2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
   },
   enteteDetail: { fontSize: 'var(--t1)', color: 'var(--text3)', whiteSpace: 'nowrap' },
   modesZone: { flex: '1 1 auto', minWidth: 0, display: 'flex' },
   modeCompte: {
-    fontFamily: 'var(--font-num)', fontSize: 'var(--t1)', fontWeight: 'var(--g3)', minWidth: 22, height: 22, padding: '0 6px',
-    display: 'inline-flex', alignItems: 'center', justifyContent: 'center', boxSizing: 'border-box',
-    borderRadius: 'var(--r-full)', background: 'var(--surface)', color: 'var(--text)', marginLeft: 8,
+    fontFamily: 'var(--font-num)', fontWeight: 'var(--g1)', color: 'var(--text2)', marginLeft: 8,
   },
   horsEcran: { position: 'absolute', width: 1, height: 1, overflow: 'hidden', clipPath: 'inset(50%)', whiteSpace: 'nowrap' },
   rechercheRang: {
-    display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0, padding: '8px 10px', background: 'var(--surface)',
-    borderBottomWidth: 1, borderBottomStyle: 'solid', borderBottomColor: 'var(--rule-soft)',
+    display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0, padding: '0 max(10px, var(--debord, 10px)) 10px',
   },
   editionRang: {
-    display: 'flex', alignItems: 'center', gap: 10, flexShrink: 0, padding: '8px 12px', flexWrap: 'wrap',
-    background: 'var(--carte-ciel)', color: 'var(--carte-ciel-texte)',
+    display: 'flex', alignItems: 'center', gap: 10, flexShrink: 0, padding: '8px max(12px, var(--debord, 12px))', flexWrap: 'wrap',
+    background: 'var(--zone)', color: 'var(--text)',
   },
   editionTexte: { flex: '1 1 220px', fontSize: 'var(--t2)', lineHeight: 1.35, minWidth: 0 },
   corps: { flex: '1 1 auto', minHeight: 0, display: 'grid', minWidth: 0 },
-  // Rail des catégories : pictos dans leur cercle, nom dessous.
+  // Rail des catégories : le picto et son nom ; la catégorie ouverte est
+  // soulignée.
   rail: {
     display: 'flex', flexDirection: 'column', gap: 2, padding: '8px 4px', overflowY: 'auto', overscrollBehavior: 'contain',
-    background: 'var(--surface)', boxSizing: 'border-box', minHeight: 0,
-    borderRightWidth: 1, borderRightStyle: 'solid', borderRightColor: 'var(--rule-soft)',
+    boxSizing: 'border-box', minHeight: 0,
   },
   railBouton: {
     display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4, width: '100%', minHeight: 64, padding: '6px 2px',
@@ -1795,33 +1808,31 @@ const st = {
     cursor: 'pointer', color: 'var(--text2)', fontFamily: 'var(--font)', flexShrink: 0,
   },
   railCercle: {
-    width: 44, height: 44, borderRadius: 'var(--r-full)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-    background: 'var(--piste)', color: 'var(--text)', flexShrink: 0,
+    height: 30, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text2)', flexShrink: 0,
   },
-  railCercleActif: { background: 'var(--accent)', color: 'var(--on-accent)' },
+  railCercleActif: { color: 'var(--text)' },
   railLibelle: {
-    fontSize: 'var(--t1)', lineHeight: 1.2, textAlign: 'center', maxWidth: '100%', overflowWrap: 'anywhere',
+    fontSize: 'var(--t1)', lineHeight: 1.2, textAlign: 'center', maxWidth: '100%', overflowWrap: 'anywhere', paddingBottom: 6,
     display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden',
   },
-  railLibelleActif: { color: 'var(--text)', fontWeight: 'var(--g2)' },
+  railLibelleActif: { color: 'var(--text)', fontWeight: 'var(--g3)', boxShadow: 'inset 0 -3px 0 var(--accent-encre)' },
   zoneGrille: {
     minWidth: 0, minHeight: 0, overflowY: 'auto', overscrollBehavior: 'contain', boxSizing: 'border-box',
-    padding: '12px 12px 20px', display: 'flex', flexDirection: 'column', gap: 6,
+    padding: '4px 12px 20px', display: 'flex', flexDirection: 'column', gap: 6,
   },
   sectionGrille: { minWidth: 0 },
-  categorie: { fontSize: 'var(--t2)', fontWeight: 'var(--g3)', color: 'var(--text2)', margin: '8px 2px 8px' },
-  sousCategorie: { fontSize: 'var(--t1)', color: 'var(--text3)', margin: '8px 2px 6px' },
-  grille: { display: 'grid', gap: 10 },
+  categorie: { fontSize: 'var(--t3)', fontWeight: 'var(--g3)', color: 'var(--text)', margin: '10px 0 8px' },
+  sousCategorie: { fontSize: 'var(--t2)', color: 'var(--text2)', margin: '8px 0 6px' },
+  grille: { display: 'grid', gap: 8 },
   // Une case : la photo (ou la couleur et le picto) en haut, le nom et le prix
-  // dessous. Bloc en bouton : rayon --r, carte blanche à filet doux.
+  // dessous, sans contour ni ombre.
   case: {
     display: 'flex', flexDirection: 'column', alignItems: 'stretch', padding: 0, minWidth: 0, overflow: 'hidden',
-    background: 'var(--zone)', color: 'var(--text)', borderRadius: 'var(--r)', boxShadow: 'var(--sh)',
-    borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--rule-soft)',
+    background: 'var(--zone)', color: 'var(--text)', borderRadius: 'var(--r)', borderWidth: 0,
     cursor: 'pointer', fontFamily: 'var(--font)', textAlign: 'left', boxSizing: 'border-box',
     WebkitTouchCallout: 'none', userSelect: 'none',
   },
-  caseAllergene: { borderWidth: 2, borderColor: 'var(--danger-text)' },
+  caseAllergene: { outline: '2px solid var(--danger-text)', outlineOffset: -2 },
   caseVisuel: {
     position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'center', width: '100%',
     aspectRatio: '4 / 3', color: 'var(--text)', flexShrink: 0, overflow: 'hidden',
@@ -1831,11 +1842,11 @@ const st = {
     position: 'absolute', top: 6, right: 6, minWidth: 26, height: 26, padding: '0 7px', boxSizing: 'border-box',
     display: 'inline-flex', alignItems: 'center', justifyContent: 'center', borderRadius: 'var(--r-full)',
     background: 'var(--accent)', color: 'var(--on-accent)', fontFamily: 'var(--font-num)', fontSize: 'var(--t2)',
-    fontWeight: 'var(--g3)', boxShadow: 'var(--sh)',
+    fontWeight: 'var(--g3)',
   },
   caseCrayon: {
     position: 'absolute', top: 6, left: 6, width: 28, height: 28, display: 'inline-flex', alignItems: 'center',
-    justifyContent: 'center', borderRadius: 'var(--r-full)', background: 'var(--surface)', color: 'var(--text)', boxShadow: 'var(--sh)',
+    justifyContent: 'center', borderRadius: 'var(--r-full)', background: 'var(--surface)', color: 'var(--text)',
   },
   caseTexte: { display: 'flex', flexDirection: 'column', gap: 3, padding: '8px 10px 10px', minWidth: 0, flex: '1 1 auto' },
   caseNom: {
@@ -1846,32 +1857,30 @@ const st = {
     display: 'inline-flex', alignItems: 'center', gap: 4, minWidth: 0,
     fontSize: 'var(--t1)', fontWeight: 'var(--g3)', color: 'var(--danger-text)', lineHeight: 1.2, overflowWrap: 'anywhere',
   },
-  casePrix: { fontSize: 'var(--t1)', color: 'var(--text2)', fontFamily: 'var(--font-num)' },
-  // Case en rupture (L2) : fond gris, sans ombre, visuel en gris à 0,65 (le
-  // plancher d'un élément éteint), nom et mot « Rupture » à pleine encre.
-  caseRupture: { background: 'var(--piste)', boxShadow: 'none', borderWidth: 1, borderColor: 'var(--rule-soft)', cursor: 'default' },
+  casePrix: { fontSize: 'var(--t2)', color: 'var(--text2)', fontFamily: 'var(--font-num)' },
+  sansPrix: { fontSize: 'var(--t2)', fontWeight: 'var(--g3)', color: 'var(--warning-text)', lineHeight: 1.3 },
+  // Case en rupture (L2) : fond gris, visuel en gris à 0,65 (le plancher d'un
+  // élément éteint), nom et mot « Rupture » à pleine encre.
+  caseRupture: { background: 'var(--piste)', cursor: 'default' },
   caseVisuelRupture: { opacity: 0.65, filter: 'grayscale(1)' },
   caseNomRupture: { color: 'var(--text2)' },
   caseRuptureMot: {
-    alignSelf: 'flex-start', padding: '1px 9px', borderRadius: 'var(--r-full)', background: 'var(--surface)', color: 'var(--text)',
-    borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--rule-soft)', fontSize: 'var(--t1)', fontWeight: 'var(--g3)', lineHeight: 1.4,
+    alignSelf: 'flex-start', color: 'var(--text)', fontSize: 'var(--t1)', fontWeight: 'var(--g3)', lineHeight: 1.4,
   },
-  // Compteur des ruptures : une petite pilule dans une cible de 44 px.
+  // Compteur des ruptures : une phrase soulignée, dans une cible de 44 px.
   compteRupture: {
     alignSelf: 'flex-start', display: 'inline-flex', alignItems: 'center', minHeight: 44, padding: 0, flexShrink: 0,
     background: 'transparent', borderWidth: 0, borderStyle: 'solid', borderColor: 'transparent', cursor: 'pointer',
     color: 'var(--text)', fontFamily: 'var(--font)',
   },
   compteRupturePilule: {
-    display: 'inline-flex', alignItems: 'center', gap: '0.3em', minHeight: 32, padding: '0 12px', boxSizing: 'border-box',
-    borderRadius: 'var(--r-full)', background: 'var(--surface)', borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--rule-soft)',
-    fontSize: 'var(--t1)', fontWeight: 'var(--g2)', color: 'var(--text)', whiteSpace: 'nowrap',
+    display: 'inline-block', fontSize: 'var(--t2)', fontWeight: 'var(--g3)', color: 'var(--danger-text)', whiteSpace: 'nowrap',
+    textDecoration: 'underline', textUnderlineOffset: '0.25em',
   },
   appuiTexte: { margin: '6px 0 0', fontSize: 'var(--t2)', lineHeight: 1.45, color: 'var(--text2)' },
-  rupturesListe: { display: 'flex', flexDirection: 'column', marginTop: 10, minWidth: 0 },
+  rupturesListe: { marginTop: 10 },
   ruptureRang: {
-    display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, minHeight: 52, padding: '4px 0', minWidth: 0,
-    borderBottomWidth: 1, borderBottomStyle: 'solid', borderBottomColor: 'var(--rule-soft)',
+    display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, minHeight: 52, paddingBlock: 4, minWidth: 0,
   },
   ruptureNomEtat: { display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 },
   ruptureEtat: { fontSize: 'var(--t1)', color: 'var(--text2)', lineHeight: 1.4 },
@@ -1879,16 +1888,14 @@ const st = {
   vide: { color: 'var(--text2)', fontSize: 'var(--t2)', margin: '12px 2px' },
   // Panneau de la commande, à droite sur tablette.
   panneau: {
-    display: 'flex', flexDirection: 'column', minHeight: 0, minWidth: 0, background: 'var(--surface)',
-    borderLeftWidth: 1, borderLeftStyle: 'solid', borderLeftColor: 'var(--rule-soft)',
+    display: 'flex', flexDirection: 'column', minHeight: 0, minWidth: 0, background: 'var(--zone)',
   },
   commandeEntete: { display: 'flex', alignItems: 'center', gap: 10, padding: '12px 16px 8px', flexShrink: 0, minWidth: 0 },
   commandeTitre: { fontSize: 'var(--t4)', fontWeight: 'var(--g2)', lineHeight: 1.2 },
   commandeDetail: { fontSize: 'var(--t1)', color: 'var(--text3)', marginTop: 2 },
   commandeTable: { color: 'var(--text2)', fontWeight: 'var(--g2)' },
   bandeauClient: {
-    display: 'flex', alignItems: 'center', gap: 10, flexShrink: 0, margin: '0 12px 6px', padding: '10px 12px', minWidth: 0,
-    background: 'var(--piste)', borderRadius: 'var(--r)',
+    display: 'flex', alignItems: 'center', gap: 10, flexShrink: 0, padding: '10px 16px', minWidth: 0, background: 'var(--ton-doux)',
   },
   bandeauCorps: { display: 'flex', flexDirection: 'column', gap: 2, flex: 1, minWidth: 0 },
   nowrap: { whiteSpace: 'nowrap' },
@@ -1896,19 +1903,16 @@ const st = {
   bandeauNom: { fontSize: 'var(--t3)', fontWeight: 'var(--g3)', color: 'var(--text)', lineHeight: 1.2, overflowWrap: 'anywhere' },
   bandeauDetail: { display: 'flex', flexWrap: 'wrap', gap: '2px 10px', fontSize: 'var(--t1)', color: 'var(--text2)' },
   bandeauAllergies: { fontSize: 'var(--t1)', fontWeight: 'var(--g3)', color: 'var(--warning-text)', lineHeight: 1.3, overflowWrap: 'anywhere' },
-  lignesZone: { flex: '1 1 auto', minHeight: 0, overflowY: 'auto', overscrollBehavior: 'contain', padding: '0 16px', minWidth: 0 },
+  lignesZone: { flex: '1 1 auto', minHeight: 0, overflowY: 'auto', overscrollBehavior: 'contain', minWidth: 0 },
   bloc: { paddingBottom: 6 },
-  blocTitre: { display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 8, margin: '12px 0 2px' },
+  blocTitre: { display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 8, padding: '14px 16px 6px' },
   blocNomRang: { display: 'inline-flex', alignItems: 'center', gap: 6, minWidth: 0 },
   blocPoint: { width: 8, height: 8, borderRadius: 'var(--r-full)', background: 'var(--accent)', flexShrink: 0 },
-  blocNom: { fontSize: 'var(--t2)', fontWeight: 'var(--g3)', color: 'var(--text)' },
-  blocEtat: { fontSize: 'var(--t1)', color: 'var(--text3)' },
-  // Une ligne : son toucher ouvre sa fiche (ou bascule servi), le cercle à
-  // droite retire d'un toucher.
-  ligneRang: {
-    display: 'flex', alignItems: 'center', gap: 8, minWidth: 0,
-    borderBottomWidth: 1, borderBottomStyle: 'solid', borderBottomColor: 'var(--rule-soft)',
-  },
+  blocNom: { fontSize: 'var(--t3)', fontWeight: 'var(--g3)', color: 'var(--text)' },
+  blocEtat: { fontSize: 'var(--t2)', color: 'var(--text2)' },
+  // Une ligne : son toucher ouvre sa fiche (ou bascule servi), le picto à
+  // droite retire d'un toucher. Un ton sur deux (caisse.css, .caisse-bloc).
+  ligneRang: { display: 'flex', alignItems: 'center', gap: 4, minWidth: 0, padding: '0 16px' },
   ligneBouton: {
     display: 'flex', alignItems: 'flex-start', gap: 10, flex: 1, minWidth: 0, minHeight: 52, padding: '10px 0',
     textAlign: 'left', background: 'transparent', borderWidth: 0, borderStyle: 'solid', borderColor: 'transparent',
@@ -1918,27 +1922,24 @@ const st = {
   ligneCorps: { display: 'flex', flexDirection: 'column', gap: 2, flex: 1, minWidth: 0 },
   ligneNom: { fontWeight: 'var(--g2)', lineHeight: 1.25, overflowWrap: 'anywhere' },
   ligneNote: { fontSize: 'var(--t1)', color: 'var(--text2)', lineHeight: 1.3 },
-  etat: { display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 'var(--t1)', color: 'var(--text3)' },
+  etat: { display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 'var(--t1)', color: 'var(--text2)' },
   etatServi: { color: 'var(--success-text)', fontWeight: 'var(--g3)' },
   pret: {
-    display: 'inline-flex', alignItems: 'center', gap: 5, alignSelf: 'flex-start', padding: '2px 9px',
-    borderRadius: 'var(--r-full)', background: 'var(--success-bg-soft)', color: 'var(--success-text)',
-    fontSize: 'var(--t1)', fontWeight: 'var(--g3)',
+    display: 'inline-flex', alignItems: 'center', gap: 5, alignSelf: 'flex-start', color: 'var(--success-text)',
+    fontSize: 'var(--t2)', fontWeight: 'var(--g3)',
   },
   lignePrix: { fontFamily: 'var(--font-num)', flexShrink: 0, paddingTop: 2 },
   ligneRetrait: {
-    width: 44, height: 44, flexShrink: 0, display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-    padding: 0, cursor: 'pointer', color: 'var(--text)', background: 'var(--piste)',
-    borderRadius: 'var(--r-full)', borderWidth: 2, borderStyle: 'solid', borderColor: 'var(--surface)', boxSizing: 'border-box',
+    width: 44, height: 44, marginRight: -13, flexShrink: 0, display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+    padding: 0, cursor: 'pointer', color: 'var(--text)', background: 'transparent', borderRadius: 0, borderWidth: 0, boxSizing: 'border-box',
   },
   ligneRetraitSupprimer: { color: 'var(--danger-text)' },
   commandePied: {
-    display: 'flex', flexDirection: 'column', gap: 10, flexShrink: 0, padding: '12px 16px 14px',
-    borderTopWidth: 1, borderTopStyle: 'solid', borderTopColor: 'var(--rule-soft)',
+    display: 'flex', flexDirection: 'column', gap: 10, flexShrink: 0, padding: '12px 16px 14px', background: 'var(--bg)',
   },
   totalRang: { display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' },
   totalBloc: { display: 'flex', flexDirection: 'column', gap: 2 },
-  totalLibelle: { fontSize: 'var(--t1)', color: 'var(--text3)' },
+  totalLibelle: { fontSize: 'var(--t2)', color: 'var(--text2)' },
   totalValeur: { fontSize: 'var(--t6)', fontWeight: 'var(--g-chiffre)', fontFamily: 'var(--font-num)', lineHeight: 1.05 },
   devise: { fontSize: 'var(--t2)', fontWeight: 'var(--g1)', color: 'var(--text3)', fontFamily: 'var(--font)' },
   services: { display: 'inline-flex', gap: 14, alignItems: 'flex-end' },
@@ -1949,16 +1950,15 @@ const st = {
   btnSecondaire: { minHeight: 44, width: '100%', flexShrink: 0 },
   principalTexte: { display: 'inline-flex', flexDirection: 'column', alignItems: 'flex-start', lineHeight: 1.15 },
   principalDetail: { fontSize: 'var(--t1)', fontWeight: 'var(--g2)' },
-  // Téléphone : barre du bas, le résumé en tuile, l'action dessous.
+  // Téléphone : barre du bas, le résumé puis l'action.
   barre: {
     display: 'flex', flexDirection: 'column', gap: 8, flexShrink: 0,
-    padding: '10px 12px', background: 'var(--surface)', boxShadow: 'var(--sh-lg)',
-    borderTopWidth: 1, borderTopStyle: 'solid', borderTopColor: 'var(--rule-soft)',
+    padding: '8px 14px 12px', background: 'var(--zone)',
   },
   resume: {
-    display: 'flex', flexDirection: 'column', gap: 4, width: '100%', padding: '8px 14px 10px', boxSizing: 'border-box',
-    background: 'var(--piste)', color: 'var(--text)', borderRadius: 'var(--r)', cursor: 'pointer', textAlign: 'left',
-    borderWidth: 0, borderStyle: 'solid', borderColor: 'transparent', fontFamily: 'var(--font)',
+    display: 'flex', flexDirection: 'column', gap: 4, width: '100%', padding: 0, boxSizing: 'border-box',
+    background: 'transparent', color: 'var(--text)', borderRadius: 0, cursor: 'pointer', textAlign: 'left',
+    borderWidth: 0, fontFamily: 'var(--font)',
   },
   resumeHaut: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, minWidth: 0 },
   resumeTable: {

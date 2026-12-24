@@ -54,7 +54,7 @@ export default function SectionConnexions({ user, etablissement }) {
   return (
     <div style={ui.liste} data-connexions>
       <p style={s.intro}>
-        Les comptes que la maison relie elle-même. Chaque clé est rangée au coffre de la base : personne ne peut la relire, l'écran n'en montre que la fin.
+        Comptes reliés par l&apos;établissement. Les clés sont chiffrées, seule leur fin reste visible.
       </p>
       {lecture.statut === 'echec' && (
         <div style={s.alerte} role="alert">
@@ -213,8 +213,7 @@ function BlocBrevo({ etabId, lecture, onBrevo }) {
       <Bloc nom="brevo">
         <Entete titre="E-mails et SMS par Brevo" etat="Pas relié" />
         <p style={ui.aide}>
-          Les confirmations de réservation, les e-mails du Spa et les SMS partent du compte Brevo de la maison, à son nom.
-          Dans Brevo : menu SMTP et API, onglet Clés API, « Générer une nouvelle clé ». Collez-la ici.
+          Envoie les confirmations de réservation, les e-mails du Spa et les SMS. Créez une clé dans Brevo, menu SMTP et API, puis collez-la ici.
         </p>
         {champCle}
       </Bloc>
@@ -243,7 +242,7 @@ function BlocBrevo({ etabId, lecture, onBrevo }) {
         <Ligne titre="Nouvelle clé" colonne>{champCle}</Ligne>
       ) : null}
 
-      <Ligne titre="Adresse d'envoi" aide="Une adresse validée dans Brevo (menu Expéditeurs). Les réponses des clients vont à l'adresse de réponse des réglages du Spa ou de la maison.">
+      <Ligne titre="Adresse d'envoi" aide="Adresse validée dans Brevo, menu Expéditeurs. Les réponses des clients vont à l'adresse de réponse de vos réglages.">
         {expediteurs === null ? (
           <span style={s.discret}>Lecture…</span>
         ) : expediteurs.length ? (
@@ -273,7 +272,7 @@ function BlocBrevo({ etabId, lecture, onBrevo }) {
       </Ligne>
       <Ligne
         titre="Nom des SMS"
-        aide={`11 lettres ou chiffres, sans espace ni accent. Vide : aucun SMS. Portables suisses et du Liechtenstein seulement, 3 SMS par numéro et 300 par jour au plus.${credits != null ? ` Crédits SMS : ${credits}.` : ''}`}
+        aide={`11 lettres ou chiffres au plus, sans espace ni accent. Vide : aucun SMS. Suisse et Liechtenstein, 3 SMS par numéro et 300 par jour au plus.${credits != null ? ` Crédits SMS : ${credits}.` : ''}`}
       >
         <Input
           value={form.smsExpediteur}
@@ -361,7 +360,7 @@ function BlocLightspeed({ etablissement }) {
     try {
       const res = await callPosEdge(POS_BACKFILL_FN, null, { connectionId: statut.id, days: statut.last_sync_at ? 7 : 14 });
       if ((res.daysProcessed ?? 0) === 0 && (res.daysErrored ?? 0) > 0) notify(`Synchronisation échouée : ${res.errors?.[0]?.error || 'erreur inconnue'}`, 'error');
-      else notify(`Synchronisé : ${res.salesTotal ?? 0} vente(s) sur ${res.daysProcessed} jour(s).`, 'success');
+      else notify(`Synchronisation terminée. Ventes : ${res.salesTotal ?? 0}. Jours : ${res.daysProcessed}.`, 'success');
     } catch (err) {
       notify(`Synchronisation impossible. ${messageErreur(err, 'caisse')}`, 'error');
     } finally {
@@ -465,8 +464,7 @@ function BlocTerminal({ etablissement, role, lecture }) {
         </ul>
       )}
       <p style={ui.aide}>
-        Un terminal se relie dans les réglages de la caisse : le prestataire, sa clé, puis le code affiché sur le terminal.
-        L'argent va directement du terminal au compte de la maison chez son prestataire.
+        Le terminal se relie dans les réglages de la caisse. L&apos;argent va directement sur votre compte chez le prestataire.
       </p>
       <ul style={s.liste} aria-label="Prestataires à venir">
         {TERMINAUX_A_VENIR.map((nom) => (
@@ -477,7 +475,7 @@ function BlocTerminal({ etablissement, role, lecture }) {
         ))}
       </ul>
       <p style={ui.aide}>
-        Chaque prestataire est branché dès qu'une maison a son compte d'essai chez lui. Seul le terminal d'essai, pour les tickets de test, l'est aujourd'hui.
+        Seul le terminal d&apos;essai est disponible aujourd&apos;hui.
       </p>
       {!caisseActive && <p style={ui.aide}>La caisse n'est pas activée dans cette maison.</p>}
       {peutRelier && (

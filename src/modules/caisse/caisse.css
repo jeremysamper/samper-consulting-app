@@ -15,12 +15,59 @@
   margin-bottom: 12px;
 }
 
-/* Liste dans une carte blanche (tickets ouverts, réservations sans ticket,
-   historique, tables ouvertes du plan) : les lignes sont séparées par leur
-   filet (style en ligne de la ligne) ; la dernière n'en porte pas.
-   !important : le filet est posé en style en ligne. */
-.caisse-liste > :last-child { border-bottom-width: 0 !important; }
-.caisse-bons-liste > :last-child { border-bottom-width: 0 !important; }
+/* Accueil : le plan sur un bandeau au second ton, de toute la largeur ; ce qui
+   presse à sa droite, sur blanc, ou dessous quand la place manque. */
+.caisse-corps { min-width: 0; margin-inline: calc(-1 * var(--debord, 0px)); }
+.caisse-corps[data-colonnes="2"] { display: grid; grid-template-columns: minmax(0, 1fr) 320px; align-items: stretch; }
+.caisse-sol { min-width: 0; background: var(--ton-doux); }
+.caisse-cote { min-width: 0; background: var(--zone); }
+.caisse-cote > .caisse-service { padding: 18px max(16px, var(--debord, 16px)) 20px 20px; }
+.caisse-titre { margin: 0; padding: 18px max(16px, var(--debord, 16px)) 8px 20px; color: var(--text); font-size: var(--t3); font-weight: var(--g3); line-height: 1.3; }
+.caisse-vide { margin: 0; padding: 0 max(16px, var(--debord, 16px)) 20px 20px; color: var(--text2); font-size: var(--t2); }
+.caisse-rangs > * { padding: 10px max(16px, var(--debord, 16px)) 10px 20px; background: var(--zone); }
+.caisse-rangs > :nth-child(odd) { background: var(--ton-doux); }
+[data-colonnes="1"] > .caisse-cote > * > .caisse-titre, [data-colonnes="1"] .caisse-vide, [data-colonnes="1"] .caisse-rangs > * { padding-left: max(16px, var(--debord, 16px)); }
+
+/* Commandes QR à valider : un bandeau au-dessus du plan, ou dans sa colonne. */
+.caisse-qr { display: flex; flex-direction: column; gap: 8px; min-width: 0; margin-inline: calc(-1 * var(--debord, 0px)); padding: 12px max(16px, var(--debord, 16px)); background: var(--zone); }
+/* Contre le plan : l'écart de la colonne se referme. */
+.caisse-qr:has(+ .caisse-corps) { margin-bottom: -12px; }
+.caisse-cote > .caisse-qr { margin-inline: 0; padding-left: 20px; background: var(--ton-doux); }
+
+/* Un avis de la caisse (jour non clôturé, coordonnées à compléter, être
+   prévenu) : une phrase et ses gestes, à même la page. */
+.caisse-avis { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 20px; min-width: 0; padding-bottom: 14px; color: var(--text); font-size: var(--t2); line-height: 1.4; }
+.caisse-avis > :first-child { flex: 1 1 300px; min-width: 0; margin: 0; }
+
+/* Dans une fenêtre : une réponse par rang, jusqu'aux bords, un ton sur deux. */
+.caisse-choix { display: flex; flex-direction: column; min-width: 0; margin-inline: -18px; }
+.caisse-choix > button { background: var(--surface); }
+.caisse-choix > button:nth-child(odd):not([style*="--accent"]) { background: var(--ton-doux); }
+@media (hover: hover) { .caisse-choix > button:not([style*="--accent"], :disabled):hover { background: var(--piste); } }
+/* Des réponses en mots, l'une après l'autre : la choisie est soulignée. */
+.caisse-mots { display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; min-width: 0; }
+.caisse-mots > .ui-btn--ghost { margin-inline: 0 !important; }
+.caisse-mots:has(> .ui-btn--ghost:first-child) { margin-left: -8px; }
+/* Un nombre entre moins et plus (Pas.jsx). */
+.caisse-pas { display: inline-flex; align-items: center; gap: 8px; margin-left: -14px; }
+.caisse-pas > .picto { width: 48px; height: 48px; color: var(--text); }
+/* Les produits d'une étape de formule : le nom d'abord, à gauche. */
+.touches.caisse-etape { --case: 156px; }
+.touches.caisse-etape > button:not(.pdf-render-root *) { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px; padding-inline: 14px !important; font-size: var(--t2) !important; line-height: 1.3; text-align: left; overflow-wrap: anywhere; }
+.caisse-etape > button[aria-disabled="true"] { opacity: 0.65; cursor: default; }
+.caisse-etape > button[aria-disabled="true"] > span:first-child { text-decoration: line-through; }
+/* Prendre un bon en photo : un geste en texte, qui ouvre l'appareil photo. */
+.caisse-photo-bon { position: relative; display: inline-flex; align-items: center; gap: 8px; align-self: flex-start; min-height: 44px; color: var(--lien); font-size: var(--t2); font-weight: var(--g3); cursor: pointer; }
+.caisse-photo-bon:focus-within { outline: 2px solid var(--focus-ring); outline-offset: 4px; border-radius: var(--r); }
+/* Un écran de la caisse sans plan : ses requêtes de largeur se lisent sur lui. */
+.caisse-ecran { container-type: inline-size; min-width: 0; }
+.caisse-lignes { min-width: 0; margin-inline: -22px; }
+.caisse-lignes > :nth-child(odd) { background: var(--ton-doux); }
+
+/* Listes de tickets et de réservations : une bande par ligne. */
+.caisse-liste { min-width: 0; margin-inline: calc(-1 * var(--debord, 0px)); }
+.caisse-liste > * { padding-inline: max(14px, var(--debord, 14px)) !important; background: var(--zone) !important; border-width: 0 !important; }
+.caisse-liste > :nth-child(even) { background: var(--ton-doux) !important; }
 
 /* ─── Écran de prise de commande (21.11.2026) ────────────────────────────────
    Plein écran, en grille (TicketEcran.jsx). La feuille de la commande monte
@@ -43,31 +90,33 @@
 .caisse-rail button:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
 .caisse-rail { scrollbar-width: none; }
 .caisse-rail::-webkit-scrollbar { display: none; }
-/* Dernière ligne d'un mode : pas de filet sous elle. !important : le filet
-   est posé en style en ligne. */
-.caisse-bloc > :last-child { border-bottom-width: 0 !important; }
+/* Les lignes d'un envoi : un ton sur deux. Le premier enfant est le titre. */
+.caisse-bloc > [data-ligne]:nth-child(even) { background: var(--ton-doux); }
 
 @media (prefers-reduced-motion: reduce) {
   .caisse-feuille, .caisse-feuille--sortie, .caisse-voile, .caisse-voile--sortie { animation: none; }
   .caisse-case { transition: none; }
 }
-/* Modes dans l'en-tête de l'écran de commande : un cran plus serrés que la
-   barre d'avant, pour que deux modes tiennent à côté de la loupe et du menu
-   au téléphone ; la bande défile au-delà. */
-.caisse-plein .caisse-modes .segmented-tab { min-height: 44px; padding: 8px 14px; }
 
 /* ─── Addition partagée (lot L1, 22.11.2026) ─────────────────────────────────
-   La feuille d'encaissement en deux cartes (Encaissement.jsx) : le partage à
-   gauche, le récap et les moyens à droite, côte à côte dès 660 px de contenu
-   (tablette), l'une sous l'autre au téléphone. La grille est sur un enfant du
-   conteneur de requêtes. Le pourboire tient sur une ligne de cinq pilules. */
-.caisse-addition { container-type: inline-size; }
-.caisse-addition-grille { display: grid; gap: 16px; }
+   La feuille d'encaissement en deux volets (Encaissement.jsx) : le partage à
+   gauche sur blanc, le compte et les moyens à droite au second ton, jusqu'aux
+   bords de la feuille. Côte à côte dès 660 px de contenu (tablette), l'un
+   sous l'autre au téléphone. La grille est sur un enfant du conteneur de
+   requêtes. */
+.caisse-addition { container-type: inline-size; margin: 0 -22px -20px; }
+.caisse-addition-grille { display: grid; }
+.caisse-volet { display: flex; flex-direction: column; gap: 14px; min-width: 0; padding: 14px 22px 22px; box-sizing: border-box; }
+.caisse-volet--compte { --case-fond: var(--zone); background: var(--ton-doux); }
+.caisse-reste { margin-inline: -22px; padding: 14px 22px; background: var(--zone); }
+.caisse-volet .caisse-bloc { margin-inline: -22px; }
+.caisse-volet .caisse-bloc > * { padding-inline: 14px 22px !important; }
+.caisse-volet .caisse-bloc > :nth-child(odd) { background: var(--ton-doux); }
 @container (min-width: 660px) {
-  .caisse-addition-grille { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); align-items: start; }
+  .caisse-addition-grille { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); align-items: stretch; }
 }
-.caisse-pourboires { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
-.caisse-addition-modes .segmented-tab { flex: 1 1 0; justify-content: center; min-height: 44px; }
+.caisse-pourboires { display: flex; flex-wrap: wrap; gap: 0 8px; }
+.caisse-addition-modes .segmented-tab { min-height: 44px; }
 [data-caisse-coche]:focus-visible,
 [data-caisse-partage] button:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
 [data-caisse-partage] button:disabled { opacity: 0.65; cursor: default; }
@@ -77,10 +126,10 @@
    chiffres, arrivées, prévues, en retard, no-show. Réglé par la largeur de
    son conteneur : sous 560 px le nom du service part, sous 420 px le détail
    (couverts, prochaine arrivée) aussi, les quatre chiffres restent. */
-.caisse-service { container-type: inline-size; margin-bottom: 4px; }
+.caisse-service { container-type: inline-size; }
 .caisse-service-grille { grid-template-columns: auto repeat(4, minmax(0, 1fr)); }
 .caisse-service-grille > button:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
-.caisse-service-grille > button:hover { background-color: var(--selection); }
+@media (hover: hover) { .caisse-service-grille > button:hover .caisse-service-libelle { text-decoration: underline; text-underline-offset: 3px; } }
 @container (max-width: 559px) {
   .caisse-service-grille { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .caisse-service-titre { display: none; }
@@ -92,7 +141,6 @@
 /* Bandeau dans la colonne de droite du plan (grand écran, 26.11.2026) : le
    nom du service en tête, puis les quatre chiffres deux par deux, avec leurs
    couverts. Après les requêtes de conteneur ci-dessus, qu'il remplace. */
-.caisse-service--colonne { margin-bottom: 0; }
 .caisse-service--colonne .caisse-service-grille { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.caisse-service--colonne .caisse-service-titre { display: block; grid-column: 1 / -1; padding: 6px 10px 0; }
+.caisse-service--colonne .caisse-service-titre { display: block; grid-column: 1 / -1; }
 .caisse-service--colonne .caisse-service-detail { display: inline; }

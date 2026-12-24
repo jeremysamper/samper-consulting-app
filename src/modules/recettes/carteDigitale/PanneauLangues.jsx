@@ -1,6 +1,7 @@
 import React from 'react';
-import { Btn, Panneau, ligneStyle } from '../../../components/ui/index.jsx';
+import { Btn, Etat, GroupeListe, Rangee } from '../../../components/ui/index.jsx';
 import { Fenetre, st as fst } from '../../../components/ui/Fenetres.jsx';
+import { fen } from '../../../components/ui/fenetreStyles.js';
 import { notify } from '../../../components/toast/index.js';
 import { zurichToday } from '../../../utils/zurichTime.js';
 import { translateTexts } from '../../../services/translationService.js';
@@ -17,21 +18,6 @@ import { messageErreur } from './carteDigitaleService.js';
 // Les traductions vivent dans carte_traductions : une version en ligne se
 // traduit sans republier. Réservé à qui gère les cartes.
 // ─────────────────────────────────────────────────────────────────────────────
-
-const sl = {
-  carte: { padding: '18px 20px', display: 'flex', flexDirection: 'column', gap: 12, minWidth: 0 },
-  titre: { margin: 0, fontSize: 'var(--t3)', fontWeight: 'var(--g3)', color: 'var(--text)' },
-  note: { margin: 0, fontSize: 'var(--t2)', color: 'var(--text2)', lineHeight: 1.5 },
-  ligne: { ...ligneStyle(), display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', minWidth: 0 },
-  langue: { flex: '1 1 200px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2 },
-  nom: { fontSize: 'var(--t2)', fontWeight: 'var(--g3)', color: 'var(--text)' },
-  etat: { fontSize: 'var(--t2)', color: 'var(--text2)' },
-  point: (complete) => ({ display: 'inline-block', width: 8, height: 8, borderRadius: '50%', marginRight: 6, background: complete ? 'var(--success-strong)' : 'var(--text3)' }),
-  actions: { display: 'flex', gap: 8, flexWrap: 'wrap' },
-  source: { fontSize: 'var(--t2)', color: 'var(--text)', overflowWrap: 'anywhere' },
-  liste: { display: 'flex', flexDirection: 'column', gap: 14, maxHeight: '60vh', overflowY: 'auto', paddingRight: 4 },
-  erreur: { fontSize: 'var(--t2)', color: 'var(--danger-text)' },
-};
 
 const ECHEC_TRADUCTION = 'La traduction a échoué. Réessayez.';
 
@@ -88,46 +74,42 @@ export default function PanneauLangues({ etabId, version, suggestions }) {
   }
 
   return (
-    <Panneau style={sl.carte} data-cd-langues="">
-      <h3 style={sl.titre}>Langues</h3>
-      <p style={sl.note}>
-        La page de la carte s'affiche aussi en anglais et en allemand quand tous ses textes sont traduits. Une version en ligne se traduit sans être republiée.
-      </p>
+    <GroupeListe titre="Langues" data-cd-langues="" style={{ paddingTop: 40 }}>
       {erreur && (
-        <div style={sl.actions}>
-          <span style={sl.erreur}>Les traductions n'ont pas pu être lues.</span>
+        <div className="rangee">
+          <span className="rangee-corps" role="alert" style={{ color: 'var(--danger-text)' }}>Les traductions n'ont pas pu être lues.</span>
           <Btn onClick={lire}>Réessayer</Btn>
         </div>
       )}
-      {!erreur && !paires && <p style={sl.note}>Lecture en cours</p>}
-      {!erreur && paires && (
-        <div>
-          {LANGUES_TRADUITES.map((langue) => {
-            const c = couverture(textes, paires[langue]);
-            return (
-              <div key={langue} style={sl.ligne} data-cd-langue={langue}>
-                <div style={sl.langue}>
-                  <span style={sl.nom} data-no-translate="">{NOMS_LANGUES_CARTE[langue]}</span>
-                  <span style={sl.etat}><span aria-hidden="true" style={sl.point(c.complete)} />{phraseCouverture(c)}</span>
-                </div>
-                <div style={sl.actions}>
-                  {(c.manquants.length > 0 || (perimees[langue]?.size || 0) > 0) && (
-                    <Btn onClick={() => traduireManquants(langue)} disabled={Boolean(enCours)}>
-                      {enCours === langue ? 'Traduction en cours…' : 'Traduire ce qui manque'}
-                    </Btn>
-                  )}
-                  {c.total > 0 && <Btn onClick={() => setCorrection(langue)}>Corriger</Btn>}
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      )}
+      {!erreur && !paires && <p>Lecture en cours…</p>}
+      {!erreur && paires && LANGUES_TRADUITES.map((langue) => {
+        const c = couverture(textes, paires[langue]);
+        const aTraduire = c.manquants.length > 0 || (perimees[langue]?.size || 0) > 0;
+        return (
+          <Rangee
+            key={langue}
+            data-cd-langue={langue}
+            brut
+            titre={NOMS_LANGUES_CARTE[langue]}
+            detail={<Etat ton={c.complete ? 'success' : 'neutre'}>{phraseCouverture(c)}</Etat>}
+            geste={(aTraduire || c.total > 0) && (
+              <span className="rangee-gestes">
+                {c.total > 0 && <Btn onClick={() => setCorrection(langue)}>Corriger</Btn>}
+                {aTraduire && (
+                  <Btn onClick={() => traduireManquants(langue)} disabled={Boolean(enCours)}>
+                    {enCours === langue ? 'Traduction en cours…' : 'Traduire ce qui manque'}
+                  </Btn>
+                )}
+              </span>
+            )}
+          />
+        );
+      })}
       {correction && paires && (
         <FenetreCorrection etabId={etabId} langue={correction} textes={textes} paires={paires[correction]}
           onFait={lire} onClose={() => setCorrection(null)} />
       )}
-    </Panneau>
+    </GroupeListe>
   );
 }
 
@@ -166,27 +148,24 @@ function FenetreCorrection({ etabId, langue, textes, paires, onFait, onClose }) 
     onFait();
     if (ouvert.current) fermer();
   }
-
   return (
-    <Fenetre id="carte-digitale-traductions" titre="Corriger les traductions" sousTitre={NOMS_LANGUES_CARTE[langue]} largeur={620} onClose={fermer}
+    <Fenetre id="carte-digitale-traductions" titre="Corriger les traductions" sousTitre={<span data-no-translate="">{NOMS_LANGUES_CARTE[langue]}</span>} largeur={620} onClose={fermer}
       pied={(
         <>
-          <button type="button" style={fst.secondaire} onClick={fermer}>{enCours ? 'Fermer' : 'Annuler'}</button>
-          <button type="submit" form="carte-digitale-traductions-form" style={{ ...fst.primaire, opacity: enCours ? 0.65 : 1 }} disabled={enCours}>
-            {enCours ? 'Enregistrement…' : 'Enregistrer'}
-          </button>
+          {erreur && <p className="phrase" data-ton="danger" role="alert" style={{ flex: '1 1 100%', paddingBlock: 0 }}>{erreur}</p>}
+          <Btn onClick={fermer}>{enCours ? 'Fermer' : 'Annuler'}</Btn>
+          <Btn variant="primary" type="submit" form="carte-digitale-traductions-form" disabled={enCours}>{enCours ? 'Enregistrement…' : 'Enregistrer'}</Btn>
         </>
       )}>
-      <form id="carte-digitale-traductions-form" onSubmit={enregistrer} style={sl.liste}>
+      <form id="carte-digitale-traductions-form" onSubmit={enregistrer} style={{ ...fen.colonne, gap: 16 }}>
         {ordre.map((t) => (
           <label key={t} style={fst.section}>
-            <span style={sl.source} data-no-translate="" lang="fr">{t}</span>
-            <input value={saisies[t]} lang={langue} maxLength={600}
+            <span style={{ fontSize: 'var(--t2)', color: 'var(--text)', overflowWrap: 'anywhere' }} data-no-translate="" lang="fr">{t}</span>
+            <input value={saisies[t]} lang={langue} maxLength={600} placeholder="Pas encore traduit"
               onChange={(e) => { const v = e.target.value; setSaisies((p) => ({ ...p, [t]: v })); }}
               style={fst.champ} autoComplete="off" />
           </label>
         ))}
-        {erreur && <div style={sl.erreur} role="alert">{erreur}</div>}
       </form>
     </Fenetre>
   );

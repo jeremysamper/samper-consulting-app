@@ -15,7 +15,7 @@
 // Rien de tout ça n'appelle l'IA : elle n'intervient qu'à la lecture.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { matchIngredient, normalizeName, tokenize } from '../../services/recipeProductMatching.js';
+import { matchIngredient, motsUtiles, nomsContraires, normalizeName, tokenize } from '../../services/recipeProductMatching.js';
 import { cleProduit, estCompte, ligneLibre } from './inventaireLignes.js';
 import { tvaIncoherente } from './tvaAchats.js';
 
@@ -162,13 +162,37 @@ export function nomDepuisLibelle(libelle, conditionnement) {
 // libellé, jamais retirés du nom affiché.
 const MOTS_QUALIFICATIFS = new Set(['bio', 'frais', 'fraiche', 'env', 'ca', 'pce', 'pc', 'st', 'kg', 'sac', 'carton', 'ctn', 'bte', 'boite']);
 
+// Mots qui nomment une sorte de produit, complétée par un autre mot : « Lait coco »
+// n'est pas du lait, « Purée tomates » n'est pas une tomate.
+const MOTS_DE_BASE = new Set(['jus', 'nectar', 'sirop', 'limonade', 'puree', 'coulis', 'concentre', 'compote', 'confiture', 'gelee',
+  'sorbet', 'glace', 'soupe', 'bouillon', 'sauce', 'pate', 'poudre', 'farine', 'fecule', 'flocon', 'huile', 'vinaigre', 'moutarde',
+  'beurre', 'creme', 'lait', 'yaourt', 'fromage', 'eau', 'vin', 'the', 'infusion', 'chocolat', 'sucre', 'sel', 'pain', 'tarte',
+  'biscuit', 'chips', 'noix', 'riz']);
+
+// Le libellé est-il ce produit, ou un autre aliment qui le contient ? « Jus de
+// pomme » n'est pas de la pomme, ni « Lait de coco » du lait : une personne confirme.
+function autreAliment(nom, motsLibelle, produit, tokens) {
+  const places = motsLibelle.map((m, i) => (tokens.includes(m.t) ? i : -1)).filter(i => i >= 0);
+  const premier = places[0];
+  const dernier = places[places.length - 1];
+  const autour = motsLibelle.filter((_, i) => i < premier || i > dernier);
+  if (!autour.length) return motsLibelle.length === tokens.length && nomsContraires(nom, produit.nom);
+  // « Clémentines a. feuilles » : le fruit vendu avec ses feuilles.
+  const relie = m => m && m.t !== 'feuille' && (m.liaison === 'de' || m.liaison === 'a');
+  if ((premier > 0 && relie(motsLibelle[premier])) || relie(motsLibelle[dernier + 1])) return true;
+  if (autour.some(m => MOTS_DE_BASE.has(m.t))) return true;
+  return tokens.length === 1 && MOTS_DE_BASE.has(tokens[0]);
+}
+
 // Produits de l'inventaire entièrement contenus dans le libellé : « Tomates
 // cerises » dans « Tomates cerises bio 1 kg », « Purée de tomates » dans
 // « PARMADORO PUREE TOMATES 6 x 850 g ». Le plus long l'emporte. Un produit
 // d'un seul mot ne gagne que sur un libellé court : « Tomates » ne doit pas
 // happer « Purée de tomates Parmadoro ».
 function rapprochementParInclusion(libelle, conditionnement, ctx) {
-  const mots = new Set(tokenize(nomDepuisLibelle(libelle, conditionnement)).filter(t => !MOTS_QUALIFICATIFS.has(t)));
+  const nom = nomDepuisLibelle(libelle, conditionnement);
+  const motsLibelle = motsUtiles(nom).filter(m => !MOTS_QUALIFICATIFS.has(m.t));
+  const mots = new Set(motsLibelle.map(m => m.t));
   if (!mots.size) return null;
   let meilleurScore = 0;
   let meilleurs = [];
@@ -180,7 +204,10 @@ function rapprochementParInclusion(libelle, conditionnement, ctx) {
     else if (score === meilleurScore) meilleurs.push(produit);
   });
   if (!meilleurs.length) return null;
-  if (meilleurs.length === 1) return { produit: meilleurs[0], mode: 'auto', suggestions: [] };
+  if (meilleurs.length === 1) {
+    const { tokens } = ctx.tokensProduits.find(x => x.produit === meilleurs[0]);
+    if (!autreAliment(nom, motsLibelle, meilleurs[0], tokens)) return { produit: meilleurs[0], mode: 'auto', suggestions: [] };
+  }
   return { produit: null, mode: 'ambigu', suggestions: meilleurs.slice(0, 3).map(p => ({ produit: p, confidence: 80 })) };
 }
 

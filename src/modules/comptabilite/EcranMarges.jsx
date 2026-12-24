@@ -1,6 +1,6 @@
 import React from 'react';
 import EcranTache from '../../components/parcours/EcranTache.jsx';
-import SegmentedTabs from '../../components/ui/SegmentedTabs.jsx';
+import { ChoixFiltre, Precisions, SegmentedTabs } from '../../components/ui/index.jsx';
 import SearchToggle from '../../components/ui/SearchToggle.jsx';
 import { dbService } from '../../services/dbService.js';
 import { buildProduitIndex } from '../../services/prixResolution.js';
@@ -9,7 +9,7 @@ import { makeSearchMatcher } from '../../utils/searchText.js';
 import BandeauNonActualise from '../previsions/BandeauNonActualise.jsx';
 import { useLecture } from './comptaService.js';
 import { PHRASE_MARGES } from './serieMarges.js';
-import { Chf, pctTexte, pluriel, st as ui } from './comptaUi.jsx';
+import { Chf, pctTexte, pluriel } from './comptaUi.jsx';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Marges (D15) : coût matière, prix de vente et marge par plat et par carte,
@@ -112,68 +112,67 @@ export default function EcranMarges({ etabId, user, onRetour }) {
 
   return (
     <EcranTache titre="Marges" etat={etat} onRetour={onRetour}>
-      <div style={ui.page} data-marges="">
+      <div className="pile" data-marges="">
         {lecture.enEchec && <BandeauNonActualise onRetry={lecture.reload} />}
-        <SegmentedTabs
-          tabs={[{ id: 'cartes', label: 'Cartes' }, { id: 'fiches', label: 'Fiches' }]}
-          active={onglet}
-          onChange={setOnglet}
-        />
-        {lecture.status === 'loading' || lecture.status === 'inactif' ? <p style={ui.remarque}>Chargement…</p>
-          : lecture.status === 'error' ? <p style={{ ...ui.remarque, color: 'var(--danger-text)' }}>Lecture des fiches impossible pour l'instant. Nouvel essai en cours.</p>
+        <div className="pile-tete">
+          <SegmentedTabs
+            tabs={[{ id: 'cartes', label: 'Cartes' }, { id: 'fiches', label: 'Fiches' }]}
+            active={onglet}
+            onChange={setOnglet}
+          />
+          {onglet === 'fiches' && <SearchToggle value={recherche} onChange={setRecherche} placeholder="Rechercher une fiche…" />}
+          {onglet === 'cartes' && cartes.length > 1 && (
+            <span data-no-translate="">
+              <ChoixFiltre libelle="Carte" valeur={carte?.id || ''} options={cartes.map(c => ({ id: c.id, label: c.nom }))} onChange={setCarteId} />
+            </span>
+          )}
+        </div>
+        {lecture.status === 'loading' || lecture.status === 'inactif' ? <p className="phrase">Chargement…</p>
+          : lecture.status === 'error' ? <p className="phrase" data-ton="danger">Lecture des fiches impossible pour l'instant. Nouvel essai en cours.</p>
             : onglet === 'cartes' ? (
-              <OngletCartes cartes={cartes} carte={carte} calcul={calculCarte} onCarte={setCarteId} />
+              <OngletCartes cartes={cartes} calcul={calculCarte} />
             ) : (
-              <section style={ui.section} data-onglet-fiches="">
-                <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-                  <SearchToggle value={recherche} onChange={setRecherche} placeholder="Rechercher une fiche…" />
-                </div>
-                {!fiches.length && <p style={ui.remarque}>{recherche ? 'Aucune fiche ne correspond.' : 'Aucune fiche avec un prix de vente.'}</p>}
+              <section data-onglet-fiches="">
+                {!fiches.length && <p className="phrase">{recherche ? 'Aucune fiche ne correspond.' : 'Aucune fiche avec un prix de vente.'}</p>}
                 {fiches.length > 0 && (
-                  <div className="compta-marges compta-marges--fiches">
+                  <div className="compta-marges--fiches">
                     <EnTete colonnes={['Coût par portion', 'Food cost', 'Marge par portion']} />
-                    {fiches.map(({ r, c, sansPrix }) => (
-                      <div key={r.id} className="compta-marge" data-fiche={r.id}>
-                        <span className="compta-marge-nom">
-                          <span data-no-translate>{r.nom}</span>
-                          {sansPrix > 0 && <span style={st.note}><span>{sansPrix}</span> <span>{pluriel(sansPrix, 'ingrédient sans prix', 'ingrédients sans prix')}</span></span>}
-                        </span>
-                        <span className="compta-marge-chiffres">
-                          <Cellule lib="coût par portion"><Chf v={c.coutPortion} /></Cellule>
-                          <Cellule lib="food cost"><FoodCost v={c.foodCost} /></Cellule>
-                          <Cellule lib="marge par portion"><span style={{ color: c.margeBrute < 0 ? 'var(--danger-text)' : undefined }}><Chf v={c.margeBrute} /></span></Cellule>
-                        </span>
-                      </div>
-                    ))}
+                    <div className="bandes">
+                      {fiches.map(({ r, c, sansPrix }) => (
+                        <div key={r.id} className="compta-marge" data-fiche={r.id}>
+                          <span className="compta-marge-nom">
+                            <b style={st.nom} data-no-translate>{r.nom}</b>
+                            {sansPrix > 0 && <span style={st.note}><span>{sansPrix}</span> <span>{pluriel(sansPrix, 'ingrédient sans prix', 'ingrédients sans prix')}</span></span>}
+                          </span>
+                          <span className="compta-marge-chiffres">
+                            <Cellule lib="coût par portion"><Chf v={c.coutPortion} /></Cellule>
+                            <Cellule lib="food cost"><FoodCost v={c.foodCost} /></Cellule>
+                            <Cellule lib="marge par portion"><span style={{ color: c.margeBrute < 0 ? 'var(--danger-text)' : undefined }}><Chf v={c.margeBrute} /></span></Cellule>
+                          </span>
+                        </div>
+                      ))}
+                    </div>
                   </div>
                 )}
               </section>
             )}
-        <p style={{ ...ui.remarque, margin: 0 }}>{PHRASE}</p>
+        <Precisions><p>{PHRASE}</p></Precisions>
       </div>
     </EcranTache>
   );
 }
 
-function OngletCartes({ cartes, carte, calcul, onCarte }) {
-  if (!cartes.length) return <p style={ui.remarque}>Aucune carte : rattachez vos plats à une carte dans Cartes & Recettes.</p>;
+function OngletCartes({ cartes, calcul }) {
+  if (!cartes.length) return <p className="phrase">Aucune carte : rattachez vos plats à une carte dans Cartes & Recettes.</p>;
+  if (!calcul?.plats.length) return <p className="phrase">Aucun plat sur cette carte.</p>;
   return (
-    <section style={ui.section} data-onglet-cartes="">
-      {cartes.length > 1 && (
-        <label style={st.choix}>
-          <span style={{ fontSize: 'var(--t1)', fontWeight: 'var(--g2)', color: 'var(--text2)' }}>Carte</span>
-          <select value={carte?.id || ''} onChange={e => onCarte(e.target.value)} style={st.select} data-no-translate>
-            {cartes.map(c => <option key={c.id} value={c.id}>{c.nom}</option>)}
-          </select>
-        </label>
-      )}
-      {!calcul?.plats.length ? <p style={ui.remarque}>Aucun plat sur cette carte.</p> : (
-        <div className="compta-marges">
-          <EnTete colonnes={['Prix', 'Coût', 'Food cost', 'Marge']} />
+    <section data-onglet-cartes="">
+      <EnTete colonnes={['Prix', 'Coût', 'Food cost', 'Marge']} />
+      <div className="bandes">
           {calcul.plats.map((l) => (
             <div key={l.plat.id} className="compta-marge" data-plat={l.plat.id}>
               <span className="compta-marge-nom">
-                <span data-no-translate>{l.plat.nom}</span>
+                <b style={st.nom} data-no-translate>{l.plat.nom}</b>
                 {l.cout == null && <span style={st.note}>aucune fiche rattachée</span>}
                 {l.cout != null && l.prix == null && <span style={st.note}>prix à saisir dans le Chiffrage</span>}
                 {l.sourcePrix === 'fiche' && <span style={st.noteDiscrete}>prix de la fiche</span>}
@@ -196,26 +195,20 @@ function OngletCartes({ cartes, carte, calcul, onCarte }) {
               <Cellule lib="marge"><Chf v={calcul.marge} /></Cellule>
             </span>
           </div>
-          {(calcul.sansPrix > 0 || calcul.sansFiche > 0) && (
-            <p style={{ ...ui.remarque, margin: '8px 0 0' }}>
-              <span>Pas comptés dans le total :</span>{' '}
-              {calcul.sansPrix > 0 && <><span>{calcul.sansPrix}</span> <span>{pluriel(calcul.sansPrix, 'plat sans prix', 'plats sans prix')}</span></>}
-              {calcul.sansPrix > 0 && calcul.sansFiche > 0 && ', '}
-              {calcul.sansFiche > 0 && <><span>{calcul.sansFiche}</span> <span>{pluriel(calcul.sansFiche, 'plat sans fiche', 'plats sans fiche')}</span></>}.
-            </p>
-          )}
-        </div>
+      </div>
+      {(calcul.sansPrix > 0 || calcul.sansFiche > 0) && (
+        <p className="phrase">
+          <span>Pas comptés dans le total :</span>{' '}
+          {calcul.sansPrix > 0 && <><span>{calcul.sansPrix}</span> <span>{pluriel(calcul.sansPrix, 'plat sans prix', 'plats sans prix')}</span></>}
+          {calcul.sansPrix > 0 && calcul.sansFiche > 0 && ', '}
+          {calcul.sansFiche > 0 && <><span>{calcul.sansFiche}</span> <span>{pluriel(calcul.sansFiche, 'plat sans fiche', 'plats sans fiche')}</span></>}.
+        </p>
       )}
     </section>
   );
 }
-
 const st = {
-  note: { display: 'block', fontSize: 'var(--t1)', color: 'var(--warning-text)', lineHeight: 1.4 },
-  noteDiscrete: { display: 'block', fontSize: 'var(--t1)', color: 'var(--text2)', lineHeight: 1.4 },
-  choix: { display: 'flex', flexDirection: 'column', gap: 4, maxWidth: 360 },
-  select: {
-    minHeight: 44, padding: '8px 12px', borderRadius: 8, borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--border)',
-    background: 'var(--bg)', color: 'var(--text)', fontFamily: 'var(--font)', fontSize: 'var(--t2)',
-  },
+  nom: { fontWeight: 'var(--g3)' },
+  note: { display: 'block', fontSize: 'var(--t2)', color: 'var(--warning-text)', lineHeight: 1.4 },
+  noteDiscrete: { display: 'block', fontSize: 'var(--t2)', color: 'var(--text2)', lineHeight: 1.4 },
 };

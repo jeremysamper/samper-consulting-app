@@ -1,114 +1,44 @@
 /* ─────────────────────────────────────────────────────────────────────────────
-   Module HACCP : mise en page de l'accueil et des écrans (direction Galet).
-   Les couleurs passent par les jetons d'app.css, jamais par une fonction de
-   couleur. Tout ce qui habille une zone capturée en PDF (haccp-dashboard-print,
+   Module HACCP : ordre des bandeaux et détails de l'accueil. La pile, les
+   repères, les tuiles et les tons viennent d'app.css (.pile, .bande, .doux).
+   Tout ce qui habille une zone capturée en PDF (haccp-dashboard-print,
    haccp-controls-print) est écrit ici, sur une classe exclue de
    .pdf-render-root : la capture ne lit que les styles en ligne, inchangés, et
-   l'export sort identique au pixel. La fenêtre d'impression ne charge pas
-   cette feuille : elle rend la zone telle qu'avant.
+   l'export sort identique au pixel.
    ───────────────────────────────────────────────────────────────────────────── */
 
-/* Tuiles de l'accueil (AccueilHaccp.jsx), sur la grille partagée
-   .accueil-grille : toutes à la hauteur de la plus haute ; quatre tuiles se
-   rangent en 2 + 2 sur iPad portrait au lieu de 3 + 1. */
-.haccp-accueil .accueil-grille { grid-auto-rows: 1fr; }
-@media (min-width: 768px) and (max-width: 1023.98px) {
-  .haccp-accueil[data-tuiles="4"] .accueil-grille { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-}
-
-/* ── Accueil ──────────────────────────────────────────────────────────────────
-   Par la largeur réellement disponible (rail ou menu déplié), pas par celle de
-   la fenêtre : requêtes de conteneur, paliers 560, 760 et 1080 px comme le
-   tableau de bord. Le conteneur ne porte aucune fenêtre du module : un
-   conteneur de requêtes peut ancrer un élément fixe à sa propre boîte.
-   Ordre au téléphone et à la tablette étroite : la carte « Maintenant » et les
-   tuiles d'abord (le bouton du relevé et la première tuile restent visibles
-   sans défiler), les repères ensuite. Dès 760 px, les repères remontent sous
-   l'en-tête. */
-.haccp-page {
-  container-type: inline-size;
-  container-name: haccp;
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  min-width: 0;
-}
-.haccp-entete {
-  order: 10;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 8px 12px;
-  min-width: 0;
-}
-.haccp-haut {
-  order: 20;
-  display: grid;
-  gap: 16px;
-  grid-template-columns: minmax(0, 1fr);
-  align-items: stretch;
-  min-width: 0;
-}
-.haccp-page > [data-haccp-aide] { order: 25; }
-.haccp-reperes {
-  order: 30;
-  display: grid;
-  gap: 10px;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  align-items: stretch;
-  min-width: 0;
-}
+/* Par la largeur réellement disponible, pas par celle de la fenêtre. Le
+   conteneur ne porte aucune fenêtre du module : un conteneur de requêtes peut
+   ancrer un élément fixe à sa propre boîte.
+   Téléphone et tablette étroite : ce qu'il faut relever maintenant et les
+   tuiles d'abord, les repères ensuite. Dès 760 px, les repères remontent. */
+.haccp-page { container-type: inline-size; container-name: haccp; min-width: 0; }
+.haccp-page .pile-tete { order: 10; }
+.haccp-maintenant { order: 20; }
+.haccp-accueil { order: 22; }
+.haccp-reperes { order: 30; }
 /* Ligne « N relevés attendent le réseau » (lot 08) : toujours sous les repères. */
-.haccp-attente { order: 31; margin: 0; min-width: 0; }
+.haccp-attente { order: 31; margin: 0; padding-block: 12px; min-width: 0; }
+.haccp-page [data-haccp-aide] { order: 40; min-width: 0; }
 .haccp-jour { order: 50; min-width: 0; }
-.haccp-pied { order: 60; }
+.haccp-pied { order: 60; padding-top: 14px; }
 
-/* La carte de repère est une primitive (CarteRepere) : seuls son retrait et
-   son picto suivent la largeur de l'écran (!important : le cercle pose son
-   display en style inline). */
-.haccp-page .ui-repere { padding: 12px; }
-.haccp-page .ui-repere-icone { display: none !important; }
-
-/* Carte « Maintenant » (carte nuit) : le texte en tête (le registre s'ouvre
-   par sa tuile), le bouton du relevé dessous, puis une tuile par heure de
-   relevé. */
-.haccp-maintenant-tete {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  align-items: start;
-  gap: 12px 16px;
-  min-width: 0;
-}
-.haccp-maintenant-action { min-width: 0; }
-.haccp-tournees {
-  display: grid;
-  gap: 10px;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  min-width: 0;
-}
-/* Sans heures de relevé : une seule tuile, sur toute la largeur. */
+/* Une colonne par heure de relevé. */
+.haccp-tournees { display: grid; gap: 16px 32px; grid-template-columns: repeat(2, minmax(0, 1fr)); min-width: 0; }
 .haccp-tournees.haccp-tournees--une { grid-template-columns: minmax(0, 1fr); }
-.haccp-page [data-carte-avant="nuit"] button:focus-visible {
-  outline: 2px solid var(--carte-nuit-texte);
-  outline-offset: 2px;
-}
 
-/* Cartes blanches posées dans une zone capturée : par classe, hors capture. */
-.haccp-carte:not(.pdf-render-root *) {
-  background: var(--zone);
-  border-radius: var(--r-lg);
-  box-shadow: 0 0 0 1px var(--rule-soft), var(--sh);
-  padding: 14px 14px 6px;
-  min-width: 0;
-}
-/* Le programme du jour reste dans l'export ; à l'écran, la carte
-   « Maintenant » le dit par ses tuiles. */
+/* Bandeaux posés dans une zone capturée : par classe, hors capture. */
+.haccp-carte:not(.pdf-render-root *) { padding-block: 22px; min-width: 0; }
+.haccp-jour:not(.pdf-render-root *) { gap: 0 !important; }
+.haccp-carte:not(.pdf-render-root *) > div:first-child { font-size: var(--t3) !important; }
+/* Un frigo : sa température et « Relever » devant, son nom à côté. */
+.haccp-zone-haut:not(.pdf-render-root *) { flex-direction: row-reverse; justify-content: flex-end !important; gap: 14px !important; }
+.haccp-zone-chiffre:not(.pdf-render-root *) { align-items: flex-start !important; width: 98px; gap: 0 !important; }
+.haccp-zone-chiffre:not(.pdf-render-root *) > button { margin-left: -8px; }
+/* Le programme du jour reste dans l'export ; à l'écran, le bandeau du moment
+   le dit heure par heure. */
 .haccp-impression:not(.pdf-render-root *) { display: none !important; }
 
-@media (min-width: 600px) {
-  .haccp-page { gap: 24px; }
-}
 /* Téléphone : deux repères sur une ligne (!important : la carte pose son
    display en style inline). */
 @container haccp (max-width: 559.98px) {
@@ -116,39 +46,84 @@
   .haccp-reperes > [data-repere="a-revoir"] { display: none !important; }
 }
 @container haccp (min-width: 560px) {
-  .haccp-page .ui-repere { padding: 14px 16px; }
-  .haccp-page .ui-repere-icone { display: inline-flex !important; }
-  .haccp-reperes { gap: 12px; }
-  .haccp-maintenant-action { max-width: 340px; }
   .haccp-tournees { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
-  .haccp-carte:not(.pdf-render-root *) { padding: 18px 20px 10px; }
 }
 @container haccp (min-width: 760px) {
-  .haccp-reperes { order: 15; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .haccp-reperes { order: 15; }
   .haccp-attente { order: 16; }
-  /* La carte « Maintenant » à côté des tuiles, en deux colonnes, qui prennent
-     sa hauteur : la première tuile reste visible sans défiler à la tablette. */
-  .haccp-haut { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .haccp-haut .haccp-accueil,
-  .haccp-haut .accueil-grille { height: 100%; }
-  .haccp-haut .accueil-grille { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .haccp-accueil:not(:has(~ [data-haccp-aide])) { --ton: var(--ton-doux); }
 }
-@container haccp (min-width: 1080px) {
-  .haccp-haut { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 24px; }
-  /* Les frigos à gauche, « À surveiller » à droite (!important : la zone pose
-     son display en style inline, que l'export garde). */
-  .haccp-jour--deux:not(.pdf-render-root *) {
-    display: grid !important;
-    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
-    align-items: start;
-    gap: 24px !important;
-  }
+/* Un ton sur deux, dans l'ordre où l'écran les montre. */
+@container haccp (max-width: 759.98px) {
+  .haccp-reperes { --ton: var(--ton-doux); }
+  .haccp-page [data-haccp-aide] > .doux { --ton: var(--zone); }
+  .haccp-page [data-haccp-aide] ~ .haccp-jour > .haccp-carte { --ton: var(--ton-doux); }
+  .haccp-page [data-haccp-aide] ~ .haccp-jour > .haccp-carte.doux { --ton: var(--zone); }
 }
 
-/* ── Écran des contrôles : chaque section en carte, hors capture ──────────── */
-.haccp-controles-section:not(.pdf-render-root *) {
-  background: var(--zone);
-  border-radius: var(--r-lg);
-  box-shadow: 0 0 0 1px var(--rule-soft), var(--sh);
-  padding: 10px 16px 2px;
+/* ── Écran des contrôles : un bandeau par section, hors capture ───────────── */
+.haccp-controles:not(.pdf-render-root *) { gap: 0 !important; }
+.haccp-controles > :nth-child(even) { --ton: var(--ton-doux); }
+/* Les gestes d'une ligne s'écrivent à même le bandeau, 44 px au doigt : ce qui
+   est fait en vert, le reste à l'encre. */
+.haccp-gestes:not(.pdf-render-root *) { flex: 0 1 auto !important; gap: 4px 22px !important; }
+.haccp-gestes:not(.pdf-render-root *) > button,
+.haccp-geste:not(.pdf-render-root *) { flex: 0 0 auto !important; min-width: 44px; margin: 0 !important; padding: 8px 0 !important; border-color: transparent !important; background: transparent !important; color: var(--lien) !important; font-weight: var(--g3) !important; }
+.haccp-gestes:not(.pdf-render-root *) > button[data-controle-fait] { color: var(--success-text) !important; }
+
+/* ── Relevé guidé : le nom à gauche, le chiffre à droite, aux trois postes. Dès
+   760 px, deux appareils de front, un ton par rangée : le champ reste près de
+   son nom, et cinq frigos tiennent dans l'écran. ──────────────────────────── */
+.hr-ecran { container-type: inline-size; container-name: hreleve; min-width: 0; }
+.hr-liste { display: grid; min-width: 0; margin-inline: calc(-1 * var(--debord, 0px)); background: var(--zone); }
+.hr-ligne { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; align-content: start; gap: 10px 14px; min-width: 0; padding: 14px max(14px, var(--debord, 14px)); box-sizing: border-box; }
+.hr-ligne:nth-child(even) { background: var(--ton-doux); }
+.hr-texte { min-width: 0; }
+.hr-nom { color: var(--text); font-size: var(--t2); font-weight: var(--g3); line-height: 1.3; }
+.hr-plage { margin-top: 2px; color: var(--text2); font-size: var(--t2); line-height: 1.4; }
+.hr-etat { min-height: 20px; margin-top: 2px; color: var(--text2); font-size: var(--t1); line-height: 1.5; }
+.hr-saisie { display: flex; align-items: center; gap: 6px; }
+.hr-saisie > .picto { flex: none; margin-right: -11px; }
+.hr-ecran .hr-champ { width: 128px; height: 56px; padding: 0 10px; border: 1px solid var(--champ-bord); border-radius: var(--r); background: var(--surface); color: var(--text); font-family: var(--font-num); font-size: var(--t6) !important; font-weight: var(--g-chiffre); text-align: center; box-sizing: border-box; }
+.hr-ecran .hr-champ[data-hors-plage] { border-color: var(--danger-strong) !important; color: var(--danger-text); }
+.hr-unite { width: 26px; color: var(--text2); font-size: var(--t3); }
+.hr-suite { grid-column: 1 / -1; }
+@container hreleve (max-width: 559.98px) {
+  .hr-ecran .hr-champ { width: 88px; padding: 0 4px; font-size: var(--t5) !important; }
+  .hr-ligne { column-gap: 10px; }
+  .hr-saisie { gap: 4px; }
+  .hr-unite { width: 22px; font-size: var(--t2); }
 }
+@container hreleve (min-width: 760px) {
+  .hr-liste { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .hr-ligne:nth-child(even) { background: transparent; }
+  .hr-ligne:is(:nth-child(4n+3), :nth-child(4n+4)) { background: var(--ton-doux); }
+  .hr-ligne:last-child:nth-child(odd) { grid-column: 1 / -1; padding-right: calc(50% + max(14px, var(--debord, 14px))); }
+}
+
+/* Le titre et la phrase vide d'un tableau capturé s'alignent sur ses lignes. */
+.haccp-tete-table:not(.pdf-render-root *) { padding-inline: max(14px, var(--debord, 14px)) !important; font-size: var(--t3) !important; }
+.haccp-vide:not(.pdf-render-root *) { padding-inline: max(14px, var(--debord, 14px)) !important; }
+
+/* Le programme d'un jour du registre : une heure, son nom et son état tiennent
+   sur une ligne. */
+.haccp-programme:not(.pdf-render-root *) > div:last-child { grid-template-columns: repeat(auto-fill, minmax(min(100%, 270px), 1fr)) !important; }
+
+/* Tout l'historique, au téléphone : une ligne empilée par contrôle, d'un bord à
+   l'autre comme les bandeaux au-dessus. */
+.haccp-histo:not(.pdf-render-root *) { margin-inline: calc(-1 * var(--debord, 0px)); border-width: 0 !important; border-radius: 0 !important; }
+.haccp-histo:not(.pdf-render-root *) > :is([data-historique-controle], [data-registre-releve]) { padding-inline: max(14px, var(--debord, 14px)) !important; }
+.haccp-histo:not(.pdf-render-root *) > :is([data-historique-controle], [data-registre-releve]):nth-child(even) { background: var(--ton-doux); }
+
+/* ── Étiquettes : la ligne se coche en entier ─────────────────────────────── */
+.haccp-lot-choix { display: flex; align-items: center; gap: 14px; flex: 1 1 220px; min-width: 0; min-height: 44px; cursor: pointer; }
+.haccp-lot-choix > input { flex: none; width: 22px; height: 22px; margin: 0; accent-color: var(--accent); cursor: inherit; }
+.haccp-lot-dates { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 14px 28px; }
+.haccp-lot-dates > div { flex: 0 1 220px; }
+.haccp-lot-dates > .haccp-lot-note { flex: 1 1 260px; margin: 0; padding-bottom: 10px; color: var(--text2); font-size: var(--t2); line-height: 1.45; }
+.haccp-pas { display: inline-flex; align-items: center; flex: none; }
+
+/* ── Photos de traçabilité : une case par année, par mois, par jour ───────── */
+.tuile-date { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; min-width: 0; min-height: 76px; border: 0; font-family: var(--font); text-align: left; cursor: pointer; }
+.tuile-date-titre { color: var(--text); font-size: var(--t3); font-weight: var(--g3); line-height: 1.3; }
+.tuile-date-n { color: var(--text2); font-size: var(--t2); }

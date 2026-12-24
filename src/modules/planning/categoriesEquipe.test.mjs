@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  bilanSuppression, categorieDe, changementsRoles, ecrituresOrdre, ordreApresDeplacement,
+  bilanSuppression, categorieDe, changementsRoles, ecrituresOrdre,
   regleCiteCategorie, rolesDeCategorie, rolesOfficeDepuisFamilles, rolesOfficeDepuisLignes,
 } from './categoriesEquipe.js';
 
@@ -89,14 +89,6 @@ test('bilan d\'une suppression : affectées, entrées par le rôle, rôles, comp
 
   const spa = bilanSuppression({ groupeId: 'g-spa', personnes, affectations, rolesOffice, groupes: GROUPES, postesParCompte });
   assert.equal(spa.vide, true);
-});
-
-test('ordre : monter, descendre, bords', () => {
-  assert.deepEqual(ordreApresDeplacement(GROUPES, 'g-cuisine', -1), ['g-cuisine', 'g-salle', 'g-spa']);
-  assert.deepEqual(ordreApresDeplacement(GROUPES, 'g-cuisine', 1), ['g-salle', 'g-spa', 'g-cuisine']);
-  assert.equal(ordreApresDeplacement(GROUPES, 'g-salle', -1), null);
-  assert.equal(ordreApresDeplacement(GROUPES, 'g-spa', 1), null);
-  assert.equal(ordreApresDeplacement(GROUPES, 'inconnue', 1), null);
 });
 
 test('écritures d\'ordre : seulement les rangs qui changent, doublons réparés', () => {

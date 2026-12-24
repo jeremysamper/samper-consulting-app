@@ -32,10 +32,10 @@ export const FREQ_OPTIONS = [
 // l'établissement a des heures de relevé.
 export const ECRANS_HACCP = {
   tournee: 'Relevé des températures',
-  etiquettes: "J'imprime une étiquette",
-  tracabilite: 'Je photographie une étiquette',
-  controles: 'Je coche un contrôle',
-  releves: 'Le registre',
+  etiquettes: "Imprimer une étiquette",
+  tracabilite: 'Photographier une étiquette',
+  controles: 'Cocher un contrôle',
+  releves: 'Registre',
   config: 'Réglages',
 };
 

@@ -1,7 +1,7 @@
 import React from 'react';
-import { Gift, HandCoins, Wallet } from 'lucide-react';
+import { Gift, HandCoins, Plus, Wallet } from 'lucide-react';
 import EcranTache from '../../../components/parcours/EcranTache.jsx';
-import { Btn, CarteRepere, Panneau, SegmentedTabs } from '../../../components/ui/index.jsx';
+import { Btn, CarteRepere, Rangee, SegmentedTabs } from '../../../components/ui/index.jsx';
 import { Fenetre } from '../../../components/ui/Fenetres.jsx';
 import SearchToggle from '../../../components/ui/SearchToggle.jsx';
 import { notify } from '../../../components/toast/index.js';
@@ -14,6 +14,7 @@ import FenetreNouveauBon from './FenetreNouveauBon.jsx';
 import FicheBonCadeau, { PastilleEtat } from './FicheBonCadeau.jsx';
 import LecteurBon from './LecteurBon.jsx';
 import RegistreBons from './RegistreBons.jsx';
+import '../caisse.css';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Bons cadeaux (caisse) : vendre un bon sur mesure, le retrouver par le nom, le
@@ -117,30 +118,30 @@ export default function BonsCadeaux({
     <EcranTache
       titre="Bons cadeaux"
       etat={horsCaisse
-        ? "Vendre un bon, le débiter quand il paie un repas, suivre ce qu'il reste à honorer"
-        : "Vendre un bon sur mesure, le retrouver, suivre ce qu'il reste à honorer"}
+        ? "Vente, débit et solde des bons"
+        : "Vente et solde des bons"}
       onRetour={onRetour}
       actions={(
         <>
           {peutGerer && <SegmentedTabs tabs={VUES} active={vue} onChange={setVue} size="sm" />}
           <Btn onClick={() => setLecture(true)} style={s.btn44}>Lire un bon</Btn>
-          {peutVendre && <Btn variant="primary" onClick={() => setNouveau(true)} style={s.btn44}>Nouveau bon cadeau</Btn>}
+          {peutVendre && <Btn variant="primary" onClick={() => setNouveau(true)} style={s.btn44}><Plus size={18} strokeWidth={1.75} aria-hidden="true" /><span>Nouveau bon cadeau</span></Btn>}
         </>
       )}
     >
       {vue === 'registre' && peutGerer ? (
         <RegistreBons etablissement={etablissement} bons={bons} horsCaisse={horsCaisse} />
       ) : (
-      <div style={s.page} data-bons-cadeaux="">
+      <div className="caisse-ecran" style={s.page} data-bons-cadeaux="">
         {erreur && (
-          <Panneau style={s.alerte}>
+          <div className="bandeau-alerte" role="alert">
             <span>{erreur}</span>
-            <Btn onClick={charger} style={s.btn44}>Réessayer</Btn>
-          </Panneau>
+            <Btn onClick={charger}>Réessayer</Btn>
+          </div>
         )}
 
         {bons && bons.length > 0 && (
-          <div style={s.reperes}>
+          <div>
             <CarteRepere
               Icone={Wallet}
               valeur={<span><span>{chf(circulation.montant)}</span> <span style={s.devise}>CHF</span></span>}
@@ -162,41 +163,47 @@ export default function BonsCadeaux({
           </div>
         )}
 
-        <Panneau style={s.panneau}>
-          <div style={s.barre}>
+        <section className="groupe">
+          <div className="groupe-tete">
             <SegmentedTabs tabs={FILTRES} active={filtre} onChange={setFiltre} size="sm" />
             <SearchToggle value={recherche} onChange={setRecherche} placeholder="Nom, téléphone ou code" />
           </div>
           {bons == null && !erreur && <p style={s.vide}>Lecture des bons.</p>}
           {bons && bons.length === 0 && (
             <p style={s.vide}>{horsCaisse
-              ? "Aucun bon cadeau pour l'instant. « Nouveau bon cadeau » en crée un sur mesure, une fois l'argent encaissé sur la caisse de la maison : le montant, le nom et le téléphone."
-              : "Aucun bon cadeau pour l'instant. « Nouveau bon cadeau » en crée un sur mesure : le montant, le nom et le téléphone, et la caisse l'encaisse."}</p>
+              ? "Aucun bon cadeau. Encaissez d'abord la vente sur votre caisse, puis touchez « Nouveau bon cadeau »."
+              : "Aucun bon cadeau. Touchez « Nouveau bon cadeau » pour en vendre un."}</p>
           )}
           {bons && bons.length > 0 && visibles.length === 0 && (
             <p style={s.vide}>{match.active ? 'Aucun bon ne correspond à cette recherche.' : 'Aucun bon dans ce filtre.'}</p>
           )}
-          <div className="caisse-bons-liste">
+          <div className="bandes">
             {visibles.map((b) => {
               const e = etatBon(b, aujourdhui);
               return (
-                <button key={b.id} type="button" style={s.ligne} onClick={() => setFiche(b)} data-bon={b.code}>
-                  <span style={s.ligneTexte}>
-                    <span style={s.nom} data-no-translate>{b.nom}</span>
-                    <span style={s.ligneDetail}>
+                <Rangee
+                  key={b.id}
+                  data-bon={b.code}
+                  brut
+                  titre={b.nom}
+                  detail={(
+                    <>
                       <span style={s.num} data-no-translate>{b.code}</span>
-                      {b.valable_jusqu_au && <>{', '}<span>jusqu'au</span> <span style={s.num}>{dateCH(b.valable_jusqu_au)}</span></>}
+                      {b.valable_jusqu_au && <><span>, jusqu'au</span> <span style={s.num}>{dateCH(b.valable_jusqu_au)}</span></>}
+                    </>
+                  )}
+                  droite={(
+                    <span style={s.droite}>
+                      {e !== 'actif' && <PastilleEtat etat={e} />}
+                      <span style={s.montant}><span>{chf(b.solde)}</span> <span style={s.devise}>CHF</span></span>
                     </span>
-                  </span>
-                  <span style={s.ligneDroite}>
-                    <span style={s.montant}><span>{chf(b.solde)}</span> <span style={s.devise}>CHF</span></span>
-                    {e !== 'actif' && <PastilleEtat etat={e} />}
-                  </span>
-                </button>
+                  )}
+                  onClick={() => setFiche(b)}
+                />
               );
             })}
           </div>
-        </Panneau>
+        </section>
       </div>
       )}
 
@@ -233,21 +240,9 @@ export default function BonsCadeaux({
 
 const s = {
   btn44: { minHeight: 44 },
-  page: { display: 'flex', flexDirection: 'column', gap: 24, marginTop: 16, minWidth: 0 },
-  reperes: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 16 },
-  panneau: { padding: '8px 18px 4px', display: 'flex', flexDirection: 'column', minWidth: 0 },
-  barre: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', padding: '8px 0 10px' },
-  alerte: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', color: 'var(--danger-text)' },
+  page: { display: 'flex', flexDirection: 'column', marginTop: 16, minWidth: 0 },
   vide: { margin: '8px 0 16px', fontSize: 'var(--t2)', color: 'var(--text2)', lineHeight: 1.5 },
-  ligne: {
-    display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, width: '100%', minHeight: 'var(--ligne-aeree)',
-    padding: '8px 0', background: 'transparent', borderWidth: 0, borderBottomWidth: 1, borderStyle: 'solid', borderColor: 'var(--rule-soft)',
-    borderRadius: 0, cursor: 'pointer', textAlign: 'left', fontFamily: 'var(--font)', color: 'var(--text)',
-  },
-  ligneTexte: { display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 },
-  nom: { fontSize: 'var(--t2)', fontWeight: 'var(--g2)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
-  ligneDetail: { fontSize: 'var(--t1)', color: 'var(--text2)' },
-  ligneDroite: { display: 'flex', alignItems: 'center', gap: 10, flexShrink: 0 },
+  droite: { display: 'inline-flex', alignItems: 'baseline', flexWrap: 'wrap', justifyContent: 'flex-end', gap: '2px 16px' },
   montant: { fontFamily: 'var(--font-num)', fontWeight: 'var(--g-chiffre)', fontSize: 'var(--t3)' },
   devise: { fontSize: 'var(--t1)', color: 'var(--text2)' },
   num: { fontFamily: 'var(--font-num)', fontWeight: 'var(--g-chiffre)' },

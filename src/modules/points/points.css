@@ -1,78 +1,63 @@
 /* ─────────────────────────────────────────────────────────────────────────────
-   Module Points & boutique : mise en page (direction Galet). Les couleurs
-   passent par les jetons d'app.css ; cette feuille ne règle que les grilles,
-   par la largeur réellement disponible (requêtes de conteneur, paliers 560,
-   760 et 1080 px). .points-page est le conteneur, la grille vit sur ses
-   enfants ; aucune fenêtre du module n'y est posée (elles vont dans <body>).
-   Téléphone : la carte du solde d'abord, deux repères sur une ligne (le
-   troisième revient dès 560 px), la boutique en grille de deux vignettes.
+   Module Points & boutique. Bandeaux, grilles, listes et lignes viennent
+   d'app.css ; il reste ici le solde et son prochain cadeau, le podium et la
+   case d'un cadeau. .points-page est le conteneur ; aucune fenêtre du module
+   n'y est posée (elles vont dans <body>).
    ───────────────────────────────────────────────────────────────────────────── */
 .points-page { container-type: inline-size; container-name: points; min-width: 0; }
-.points-grille { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
-.points-titre { margin: 0; font-size: var(--t6); font-weight: var(--g2); color: var(--text); line-height: 1.15; }
-.points-haut { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); min-width: 0; }
-.points-reperes { display: grid; gap: 10px; grid-template-columns: repeat(2, minmax(0, 1fr)); min-width: 0; }
-.points-page .ui-repere { padding: 12px; }
-.points-page .ui-repere-icone { display: none !important; }
-/* Au téléphone, deux repères au plus sur une ligne. */
-.points-page .points-repere-3 { display: none !important; }
-.points-nuit-corps { display: flex; align-items: center; gap: 16px; min-width: 0; flex-wrap: wrap; }
-/* Boutique : grille de vignettes (photo, nom, coût, Commander), deux de front
-   au téléphone, trois dès 560 px, quatre dès 1080 px. Le catalogue de la
-   gestion (onglet Boutique) prend la même grille, ses vignettes en boutons
-   (!important : le fond de la vignette est posé en style en ligne). */
-.points-boutique { display: grid; gap: 10px; grid-template-columns: repeat(2, minmax(0, 1fr)); min-width: 0; align-items: stretch; }
-.points-vignette:hover { background: var(--selection) !important; }
-.points-bas { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); min-width: 0; align-items: start; }
-.points-liste > :last-child { border-bottom-width: 0 !important; }
-.points-section-titre { margin: 0 0 4px; font-size: var(--t3); font-weight: var(--g3); color: var(--text); }
-.points-aide { margin: 0; font-size: var(--t1); color: var(--text2); line-height: 1.5; }
+.points-doux { color: var(--text2); font-size: var(--t2); }
+
+/* Mon solde à gauche, le prochain cadeau à droite ; l'un sous l'autre au
+   téléphone. */
+.points-solde { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 18px 48px; }
+.points-solde > :first-child { display: grid; gap: 8px; }
+.points-prochain { display: flex; align-items: center; gap: 14px; min-width: 0; }
+.points-prochain > div { display: grid; gap: 2px; min-width: 0; color: var(--text2); font-size: var(--t2); line-height: 1.35; }
+.points-prochain b { color: var(--text); font-size: var(--t3); font-weight: var(--g3); overflow-wrap: anywhere; }
+
+/* La case d'un cadeau : la photo jusqu'aux bords, puis le nom ; le prix et le
+   geste tombent sur la même ligne d'une case à l'autre. */
+.points-vitrine:not(.pdf-render-root *) > .points-case { display: flex; flex-direction: column; margin: 0; padding: 0 !important; color: var(--text); font-family: var(--font); font-size: var(--t2); line-height: 1.4; text-align: left; }
+button.points-case { cursor: pointer; }
+.points-case-texte { display: flex; flex: 1 1 auto; flex-direction: column; gap: 4px; min-width: 0; padding: 18px max(14px, var(--debord, 16px)) 16px; }
+.points-case-nom { font-size: var(--t3); font-weight: var(--g3); line-height: 1.25; overflow-wrap: anywhere; }
+.points-case-pied { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 18px; min-height: 32px; margin-top: auto; padding-top: 10px; color: var(--text2); }
+.points-case-pied > :first-child { color: var(--text); }
+.points-geste { display: inline-flex; align-items: center; gap: 7px; color: var(--lien); font-weight: var(--g3); }
+button.points-case:focus-visible, button.points-podium-place:focus-visible { outline: 3px solid var(--accent-encre); outline-offset: -4px; z-index: 1; }
+@media (hover: hover) { button.points-case:hover .points-case-nom { text-decoration: underline; text-underline-offset: 3px; } }
 /* Crédits des photos : un lien discret sous la boutique (licences CC BY). */
-.points-credits { margin-top: 12px; padding: 0; min-height: 44px; background: none; border-width: 0; color: var(--text3); font-family: var(--font); font-size: var(--t1); text-decoration: underline; cursor: pointer; }
-.points-credits:hover { color: var(--text2); }
-.points-bareme { display: grid; gap: 8px; grid-template-columns: minmax(0, 1fr) 84px 84px; align-items: center; min-width: 0; }
-/* Podium de l'onglet Équipe (17.11.2026, retouché le jour même à la demande
-   de Jérémy) : trois cartes distinctes, une médaille chacune, le 1er au
-   centre et plus haut, le 2e à gauche, le 3e à droite. L'ordre du DOM reste
-   1, 2, 3 (lecteur d'écran) ; la place vient de grid-column. Largeur bornée :
-   à l'ordinateur, trois cartes de 400 px ne se liraient plus comme un podium.
-   Carte en bouton : celle de la primitive Card (--zone, --r-lg, --sh, filet
-   --rule-soft), comme les vignettes du catalogue. */
-.points-podium-section { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
-.points-podium { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; align-items: end; width: 100%; max-width: 600px; margin: 0 auto; min-width: 0; }
-.points-podium-place { grid-row: 1; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0; margin: 0; padding: 14px 8px; background: var(--zone); border-width: 1px; border-style: solid; border-color: var(--rule-soft); border-radius: var(--r-lg); box-shadow: var(--sh); color: var(--text); font-family: var(--font); text-align: center; cursor: pointer; }
-.points-podium-place[data-place="1"] { grid-column: 2; padding-top: 22px; padding-bottom: 20px; }
+.points-credits { margin: 8px 0 0; padding: 0; min-height: 44px; background: none; border-width: 0; color: var(--text2); font-family: var(--font); font-size: var(--t2); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+
+/* Podium : trois médailles sur un seul fond, le 1er au centre et plus grand.
+   L'ordre du DOM reste 1, 2, 3 ; la place vient de grid-column. */
+.points-podium { background: var(--zone); display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) minmax(0, 1fr); margin-inline: calc(-1 * var(--debord, 0px)); min-width: 0; }
+.points-podium[data-places="2"] { grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); }
+.points-podium[data-places="1"] { grid-template-columns: minmax(0, 1fr); }
+.points-podium-place { grid-row: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 4px; min-width: 0; margin: 0; padding: 20px 8px; border-width: 0; border-radius: 0; background: transparent; color: var(--text); font-family: var(--font); font-size: var(--t2); line-height: 1.3; text-align: center; }
+button.points-podium-place { cursor: pointer; }
+.points-podium-place[data-place="1"] { grid-column: 2; }
 .points-podium-place[data-place="2"] { grid-column: 1; }
 .points-podium-place[data-place="3"] { grid-column: 3; }
-/* Carte en bouton (gestion) seulement : la carte de l'équipe ne s'ouvre pas. */
-div.points-podium-place { cursor: default; }
-button.points-podium-place:hover { border-color: var(--btn-bord); }
-button.points-podium-place:active { background: var(--selection); }
-.points-podium-place:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
-.points-medaille { display: block; flex-shrink: 0; width: 40px; height: 50px; }
-.points-podium-place[data-place="1"] .points-medaille { width: 52px; height: 65px; }
-.points-podium-vous { font-size: var(--t1); color: var(--text3); }
-.points-podium-prenom { max-width: 100%; font-size: var(--t2); font-weight: var(--g3); line-height: 1.25; overflow-wrap: anywhere; }
-/* Rang d'une ligne du classement, à partir de la 4e place. */
-.points-rang { flex: 0 0 28px; font-family: var(--font-num); font-size: var(--t3); font-weight: var(--g-chiffre); font-variant-numeric: tabular-nums; color: var(--text3); text-align: center; }
+.points-podium[data-places="1"] > .points-podium-place { grid-column: 1; }
+.points-medaille { display: block; flex-shrink: 0; width: 40px; height: 50px; margin-bottom: 6px; }
+.points-podium-place[data-place="1"] .points-medaille { width: 56px; height: 70px; }
+.points-podium-prenom { max-width: 100%; font-size: var(--t3); font-weight: var(--g3); line-height: 1.25; overflow-wrap: anywhere; }
+@media (hover: hover) { button.points-podium-place:hover .points-podium-prenom { text-decoration: underline; text-underline-offset: 3px; } }
 
-@container points (min-width: 560px) {
-  .points-grille { gap: 24px; }
-  .points-page .ui-repere { padding: 14px 16px; }
-  .points-page .ui-repere-icone { display: inline-flex !important; }
-  .points-page .points-repere-3 { display: flex !important; }
-  .points-reperes { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
-  .points-boutique { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
-  .points-podium { gap: 16px; }
-  .points-podium-place { padding: 18px 12px; }
-  .points-podium-place[data-place="1"] { padding-top: 30px; padding-bottom: 26px; }
-  .points-medaille { width: 48px; height: 60px; }
-  .points-podium-place[data-place="1"] .points-medaille { width: 64px; height: 80px; }
-  .points-podium-prenom { font-size: var(--t3); }
+/* Rang d'une ligne du classement. */
+.points-rang { flex: none; width: 28px; font-family: var(--font-num); font-size: var(--t3); font-weight: var(--g-chiffre); font-variant-numeric: tabular-nums; color: var(--text2); }
+
+/* Réglages > Points. */
+.points-aide { margin: 0; font-size: var(--t2); color: var(--text2); line-height: 1.5; }
+.points-bareme { display: grid; gap: 8px 14px; grid-template-columns: minmax(0, 1fr) 84px 84px; align-items: center; min-width: 0; }
+
+@container points (max-width: 559.98px) {
+  .points-page .points-repere-3 { display: none !important; }
+  .points-prochain { flex: 1 1 100%; }
 }
-@container points (min-width: 1080px) {
-  .points-haut { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 24px; align-items: stretch; }
-  .points-reperes { align-content: stretch; }
-  .points-boutique { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px; }
-  .points-bas { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; }
+@container points (min-width: 560px) {
+  .points-podium-place { padding-block: 26px; }
+  .points-medaille { width: 48px; height: 60px; }
+  .points-podium-place[data-place="1"] .points-medaille { width: 68px; height: 85px; }
 }

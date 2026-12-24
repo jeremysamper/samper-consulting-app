@@ -36,7 +36,7 @@ export default function AccueilHaccp({ controles, canWrite, onOuvrir }) {
     { id: 'tracabilite', Icone: Camera, etat: canWrite ? <>Garder l'étiquette d'un produit reçu</> : <>Voir les photos des étiquettes</>,
       pastille: canWrite ? <PastillePoints n={pastilles.pastille('photo_tracabilite')} /> : null },
     { id: 'controles', Icone: ClipboardCheck, etat: etatControles, pastille: <PastillePoints n={pastilles.pastille('controle_haccp')} /> },
-    { id: 'releves', Icone: BookOpen, etat: <>Les relevés jour par jour</> },
+    { id: 'releves', Icone: BookOpen, etat: <>Relevés jour par jour</> },
   ].map(t => ({ ...t, libelle: ECRANS_HACCP[t.id], onClick: () => onOuvrir(t.id) }));
   const rendues = tuiles.filter(t => !('visible' in t) || Boolean(t.visible)).length;
   return (

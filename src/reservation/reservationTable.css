@@ -1,210 +1,115 @@
-/* Réservation d'une table en ligne (/table/<adresse>) : états et mouvements.
-   Page publique autonome, sans app.css : elle reprend la direction de l'app
-   (cartes blanches, pilules, aplat sombre pour le choix) avec ses propres
-   jetons --t-*, posés en ligne sur .rt-racine par ReservationTable.jsx.
-   Mouvements courts et doux, coupés quand le système demande moins
-   d'animations. */
+/* Réservation d'une table en ligne (/table/<adresse>) : le plan de la salle.
+   Tout le reste vient de la feuille commune des pages publiques
+   (src/publique/pagesPubliques.css). */
 
-.rt-racine { -webkit-tap-highlight-color: transparent; }
-.rt-racine ::selection { background: var(--t-selection); }
+/* La baie vitrée du plan : un trait bleuté, distinct du mur gris. */
+:root { --vitre: #7aa6d6; }
+[data-theme="dark"] { --vitre: #5d8fc4; }
 
-/* ── Entrées ── (par « translate » et non « transform » : l'enfoncement
-   au toucher, en transform, reste libre une fois l'entrée finie) */
-@keyframes rt-entree {
-  from { opacity: 0; translate: 0 10px; }
-  to { opacity: 1; translate: 0 0; }
-}
-@keyframes rt-apparait {
-  from { opacity: 0; translate: 0 4px; }
-  to { opacity: 1; translate: 0 0; }
-}
-.rt-entree { animation: rt-entree 0.46s cubic-bezier(0.2, 0.7, 0.2, 1) both; animation-delay: var(--rt-delai, 0ms); }
-.rt-apparait { animation: rt-apparait 0.32s cubic-bezier(0.2, 0.7, 0.2, 1) both; animation-delay: var(--rt-delai, 0ms); }
+/* ── Combien et quand ── */
+.rt-groupe { margin-top: 10px; }
 
-/* ── Pilules de choix : nombre de personnes, jours, heures ── */
-.rt-choix {
-  display: inline-flex; align-items: center; justify-content: center;
-  cursor: pointer; font-family: var(--font); color: var(--t-ink); background: var(--t-surface);
-  border-width: 1px; border-style: solid; border-color: var(--t-btn-bord);
-  font-variant-numeric: tabular-nums;
-  transition: background-color 0.18s ease, color 0.18s ease, border-color 0.18s ease, transform 0.14s ease, box-shadow 0.18s ease;
-}
-.rt-choix:active:not(:disabled) { transform: scale(0.95); }
-.rt-choix[data-actif="1"] {
-  background: var(--t-accent); color: var(--t-on-accent); border-color: var(--t-accent);
-  box-shadow: var(--t-sh);
-}
-.rt-choix:disabled { cursor: default; background: transparent; border-color: transparent; color: var(--t-ink3); }
-@media (hover: hover) {
-  .rt-choix:not([data-actif="1"]):not(:disabled):hover { background: var(--t-selection); border-color: var(--t-selection); }
-}
-
-.rt-puce { width: 44px; height: 44px; border-radius: 999px; font-size: 16px; font-weight: 500; }
-.rt-puce-liste { width: auto; min-width: 64px; padding: 0 12px; appearance: none; -webkit-appearance: none; text-align: center; }
-.rt-allergene { min-height: 44px; padding: 0 16px; border-radius: 999px; font-size: 14px; font-weight: 500; }
-
-.rt-jours {
-  display: flex; gap: 8px; overflow-x: auto; padding: 4px 2px 8px; margin: 0 -2px;
-  scroll-snap-type: x proximity; scrollbar-width: thin; scrollbar-color: var(--t-line) transparent;
-  -webkit-overflow-scrolling: touch;
-}
-.rt-jour {
-  flex-direction: column; gap: 2px; flex-shrink: 0; scroll-snap-align: start;
-  width: 56px; height: 64px; border-radius: 14px;
-}
-.rt-jour-nom { font-size: 12px; font-weight: 400; opacity: 0.8; }
-.rt-jour-num { font-size: 17px; font-weight: 500; }
-
-.rt-creneaux { display: grid; grid-template-columns: repeat(auto-fill, minmax(68px, 1fr)); gap: 8px; }
-.rt-creneau { height: 44px; border-radius: 999px; font-size: 15px; font-weight: 500; }
-
-/* Attente des heures : des pilules muettes qui respirent. */
-@keyframes rt-respire { 0%, 100% { opacity: 0.45; } 50% { opacity: 1; } }
-.rt-squelette { height: 44px; border-radius: 999px; background: var(--t-piste); animation: rt-respire 1.3s ease-in-out infinite; }
-
-/* ── Boutons ── */
-.rt-bouton {
-  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
-  cursor: pointer; font-family: var(--font); font-size: 15px; font-weight: 500;
-  border-radius: 999px; border-width: 1px; border-style: solid;
-  transition: background-color 0.18s ease, color 0.18s ease, border-color 0.18s ease, transform 0.14s ease, opacity 0.18s ease;
-}
-.rt-bouton:active:not(:disabled) { transform: scale(0.97); }
-.rt-bouton:disabled { cursor: default; }
-.rt-principal { background: var(--t-accent); color: var(--t-on-accent); border-color: var(--t-accent); }
-.rt-secondaire { background: var(--t-surface); color: var(--t-ink); border-color: var(--t-btn-bord); }
-.rt-inverse { background: var(--t-on-accent); color: var(--t-accent); border-color: var(--t-on-accent); }
-.rt-lien { background: transparent; color: var(--t-ink); border-color: transparent; text-decoration: underline; text-underline-offset: 3px; }
-@media (hover: hover) {
-  .rt-principal:not(:disabled):hover, .rt-inverse:hover { opacity: 0.9; }
-  .rt-secondaire:hover, .rt-lien:hover { background: var(--t-selection); border-color: var(--t-selection); }
-  .rt-pastille:hover { background: var(--t-selection); }
-}
-
-@keyframes rt-tourne { to { transform: rotate(360deg); } }
-.rt-roue {
-  width: 16px; height: 16px; border-radius: 999px; flex-shrink: 0;
-  border-width: 2px; border-style: solid; border-color: currentColor; border-top-color: transparent;
-  animation: rt-tourne 0.7s linear infinite;
-}
-
-/* ── Champs ── */
-.rt-champ { transition: border-color 0.18s ease, box-shadow 0.18s ease; }
-.rt-champ:hover { border-color: var(--t-ink3); }
-.rt-champ:focus { outline: none; border-color: var(--t-ink); box-shadow: 0 0 0 1px var(--t-ink); }
-.rt-champ::placeholder { color: var(--t-ink3); }
-
-/* ── Avancement ── */
-.rt-barre { height: 4px; border-radius: 999px; background: var(--t-line); overflow: hidden; }
-.rt-barre > span {
-  display: block; height: 100%; border-radius: 999px; background: var(--t-accent);
-  transform-origin: left center; transition: transform 0.5s cubic-bezier(0.2, 0.7, 0.2, 1);
-}
-
-/* ── Confirmation : le rond puis la coche, tracés ── */
-@keyframes rt-rond { from { transform: scale(0.6); opacity: 0; } to { transform: none; opacity: 1; } }
-@keyframes rt-trait { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
-.rt-coche { animation: rt-rond 0.42s cubic-bezier(0.2, 0.8, 0.2, 1.2) both; }
-.rt-coche path { stroke-dasharray: 1; animation: rt-trait 0.42s 0.24s cubic-bezier(0.4, 0, 0.2, 1) both; }
+.rt-service + .rt-service { margin-top: 20px; }
 
 /* ── Plan de salle : choisir sa table (lot L9) ──
-   Le sol de la salle en --t-bg, sur toute la largeur de la carte ; une
-   grande salle glisse sous le doigt au lieu de rétrécir ses tables. */
-.rt-salles { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 16px; }
-.rt-salle { min-height: 44px; padding: 0 16px; border-radius: 999px; gap: 8px; font-size: 15px; font-weight: 500; }
-.rt-salle-compte { font-size: 13px; font-weight: 400; opacity: 0.8; }
+   Une grande salle glisse sous le doigt au lieu de rétrécir ses tables. */
+.rt-plan-attente { min-height: 260px; }
 .rt-plan-cadre {
-  margin: 16px -20px 0; padding: 12px 0; background: var(--t-bg);
-  overflow-x: hidden; overflow-y: hidden; overscroll-behavior-x: contain;
-  -webkit-overflow-scrolling: touch; scrollbar-width: thin; scrollbar-color: var(--t-line) transparent;
+  margin-top: 6px;
+  padding-block: 12px;
+  overflow: hidden;
+  overscroll-behavior-x: contain;
+  background: var(--bg);
+  scrollbar-width: thin;
+  scrollbar-color: var(--champ-bord) transparent;
+  -webkit-overflow-scrolling: touch;
 }
 .rt-plan-cadre[data-defile="1"] { overflow-x: auto; }
 .rt-plan { position: relative; margin: 0 auto; }
-.rt-plan-aide { margin: 8px 0 0; font-size: 13px; line-height: 1.5; color: var(--t-ink3); }
+.rt-plan-aide { margin-top: 8px; }
 
 .rt-decor {
-  position: absolute; box-sizing: border-box; transform-origin: center;
-  display: flex; align-items: center; justify-content: center;
-  font-size: 12px; color: var(--t-ink3); pointer-events: none; border-radius: 6px;
-  background: var(--t-piste);
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px;
+  border-radius: 6px;
+  background: var(--ton-doux);
+  color: var(--text2);
+  font-size: var(--t1);
+  line-height: 1.15;
+  text-align: center;
+  transform-origin: center;
+  pointer-events: none;
 }
-.rt-decor[data-type="mur"] { background: var(--t-ink3); border-radius: 2px; }
-/* Baie vitrée : trait bleuté, distinct du mur gris (repère du visiteur). */
-.rt-decor[data-type="baie"] { background: var(--t-vitre); border-radius: 2px; }
-.rt-decor[data-type="zone"] { background: transparent; border-width: 1px; border-style: dashed; border-color: var(--t-line); }
-.rt-decor[data-type="porte"] { background: transparent; border-width: 1px; border-style: solid; border-color: var(--t-line); border-radius: 0 0 100% 0; }
-.rt-decor[data-type="plante"], .rt-decor[data-type="pilier"] { border-radius: 999px; }
-/* Libellé du bar, de l'accueil, d'une zone : centré, sur deux lignes au besoin. */
-.rt-decor { text-align: center; line-height: 1.15; padding: 2px; }
+.rt-decor[data-type="mur"] { border-radius: 2px; background: var(--text3); }
+.rt-decor[data-type="baie"] { border-radius: 2px; background: var(--vitre); }
+.rt-decor[data-type="zone"] { border-width: 1px; border-style: dashed; border-color: var(--champ-bord); background: transparent; }
+.rt-decor[data-type="porte"] { border-width: 1px; border-style: solid; border-color: var(--champ-bord); border-radius: 0 0 100% 0; background: transparent; }
+.rt-decor:is([data-type="plante"], [data-type="pilier"]) { border-radius: var(--r-rond); }
 
+/* Une table garde sa forme : c'est elle que le visiteur reconnaît en arrivant. */
 .rt-table {
-  position: absolute; box-sizing: border-box; padding: 0; margin: 0;
-  display: flex; align-items: center; justify-content: center;
-  font-family: var(--font); font-weight: 500; font-variant-numeric: tabular-nums; line-height: 1;
-  border-width: 1.5px; border-style: solid;
-  transition: background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease, transform 0.14s ease, box-shadow 0.18s ease;
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  padding: 0;
+  border-width: 1.5px;
+  border-style: solid;
+  color: var(--text);
+  line-height: 1;
+  transition: background-color var(--mvt-1) ease, border-color var(--mvt-1) ease, scale var(--mvt-1) var(--courbe-ressort);
 }
-.rt-table[data-etat="libre"] { background: var(--t-surface); border-color: var(--t-ink2); color: var(--t-ink); cursor: pointer; }
-.rt-table[data-etat="choisie"] { background: var(--t-accent); border-color: var(--t-accent); color: var(--t-on-accent); cursor: pointer; box-shadow: var(--t-sh); }
-.rt-table[data-etat="prise"] { background: var(--t-piste); border-color: var(--t-line); }
-button.rt-table:active { transform: scale(0.95); }
+.rt-table[data-etat="libre"] { border-color: var(--text2); background: var(--surface); cursor: pointer; }
+.rt-table[data-etat="choisie"] { border-color: var(--accent); background: var(--accent); color: var(--on-accent); cursor: pointer; }
+.rt-table[data-etat="prise"] { border-color: transparent; background: var(--ton-doux); }
+button.rt-table:active { scale: 0.95; }
 /* Cible de 44 px au doigt pour une petite table (place de bar) : la zone
    touchée déborde sans rien dessiner. */
-button.rt-table::before { content: ""; position: absolute; inset: min(0px, calc((100% - 44px) / 2)); }
+button.rt-table::before { content: ''; position: absolute; inset: min(0px, calc((100% - 44px) / 2)); }
 /* Pas de numéro (les clients s'en moquent) : la table choisie porte une coche. */
 .rt-table-coche { position: relative; pointer-events: none; }
-/* Texte lu par le lecteur d'écran seulement (nom accessible de la table). */
-.rt-vh { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+.rt-chaise { position: absolute; border-radius: var(--r-rond); background: var(--ton-doux); pointer-events: none; transition: background-color var(--mvt-1) ease; }
+.rt-table[data-etat="libre"] .rt-chaise { background: var(--champ-bord); }
+.rt-table[data-etat="choisie"] .rt-chaise { background: var(--accent); }
+@media (hover: hover) {
+  .rt-table[data-etat="libre"]:hover { background: var(--selection); }
+}
 
 /* Étoile des tables les plus demandées, au coin de la table. */
 .rt-demandee {
-  position: absolute; top: -6px; right: -6px; width: 18px; height: 18px; box-sizing: border-box;
-  display: inline-flex; align-items: center; justify-content: center; border-radius: 999px;
-  background: var(--t-soleil); color: var(--t-soleil-encre); pointer-events: none;
-  border-width: 1.5px; border-style: solid; border-color: var(--t-surface);
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--carte-soleil);
+  color: var(--carte-soleil-texte);
+  pointer-events: none;
 }
-.rt-demandee-legende { position: static; border-color: transparent; }
+.rt-demandee-legende { position: static; }
 
-/* Entrée : pastille posée au milieu de la porte, sous les tables. */
-.rt-repere-entree {
-  position: absolute; width: 28px; height: 28px; margin: -14px 0 0 -14px; box-sizing: border-box;
-  display: inline-flex; align-items: center; justify-content: center; border-radius: 999px;
-  background: var(--t-surface); color: var(--t-ink); pointer-events: none;
-  border-width: 1.5px; border-style: solid; border-color: var(--t-ink2); box-shadow: var(--t-sh);
-}
-.rt-repere-legende { position: static; width: 18px; height: 18px; margin: 0; box-shadow: none; border-width: 1px; }
-.rt-chaise { position: absolute; border-radius: 999px; background: var(--t-line); pointer-events: none; transition: background-color 0.18s ease; }
-.rt-table[data-etat="libre"] .rt-chaise { background: var(--t-champ); }
-.rt-table[data-etat="choisie"] .rt-chaise { background: var(--t-accent); }
-@media (hover: hover) {
-  .rt-table[data-etat="libre"]:hover { background: var(--t-selection); }
-}
+/* La porte par où l'on entre, au milieu de son dessin. */
+.rt-repere-entree { position: absolute; display: inline-flex; color: var(--text); transform: translate(-50%, -50%); pointer-events: none; }
+.rt-repere-legende { position: static; transform: none; }
 
-.rt-legende { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 12px; font-size: 13px; color: var(--t-ink2); }
-.rt-legende span { display: inline-flex; align-items: center; gap: 6px; }
-.rt-legende i { display: inline-block; width: 14px; height: 14px; border-radius: 4px; border-width: 1.5px; border-style: solid; box-sizing: border-box; }
-.rt-legende i[data-etat="libre"] { background: var(--t-surface); border-color: var(--t-ink2); }
-.rt-legende i[data-etat="choisie"] { background: var(--t-accent); border-color: var(--t-accent); }
-.rt-legende i[data-etat="prise"] { background: var(--t-piste); border-color: var(--t-line); }
-.rt-legende i[data-etat="vitre"] { height: 6px; border-radius: 2px; border-width: 0; background: var(--t-vitre); }
+.rt-legende { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 12px; color: var(--text2); font-size: var(--t2); }
+.rt-legende > span { display: inline-flex; align-items: center; gap: 6px; }
+.rt-legende i { display: inline-block; width: 14px; height: 14px; border-width: 1.5px; border-style: solid; border-radius: 4px; }
+.rt-legende i[data-etat="libre"] { border-color: var(--text2); background: var(--surface); }
+.rt-legende i[data-etat="choisie"] { border-color: var(--accent); background: var(--accent); }
+.rt-legende i[data-etat="prise"] { border-color: transparent; background: var(--ton-doux); }
+.rt-legende i[data-etat="vitre"] { height: 6px; border-width: 0; border-radius: 2px; background: var(--vitre); }
 
-/* La table touchée, décrite sous le plan : places et repères en pilules. */
-.rt-plan-choix { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 16px; }
-.rt-plan-choix-titre { font-size: 13px; color: var(--t-ink3); margin-right: 2px; }
-/* En bloc en ligne et non en flex : un flex avalerait l'espace avant « places ». */
-.rt-repere-puce {
-  display: inline-block; line-height: 32px; padding: 0 12px; border-radius: 999px; white-space: nowrap;
-  font-size: 14px; color: var(--t-ink); background: var(--t-piste); font-variant-numeric: tabular-nums;
-}
-.rt-repere-puce[data-ton="demandee"] { background: var(--t-soleil); color: var(--t-soleil-encre); }
-
-/* ── Focus au clavier : hors de la pilule, visible sur l'aplat sombre ── */
-.rt-racine :focus-visible { outline: 2px solid var(--t-focus); outline-offset: 2px; }
-.rt-racine .rt-champ:focus-visible { outline: none; }
-
-@media (prefers-reduced-motion: reduce) {
-  .rt-racine *, .rt-racine *::before, .rt-racine *::after {
-    animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; animation-delay: 0ms !important;
-    transition-duration: 0.01ms !important;
-  }
-}
+/* ── Coordonnées et fin ── */
+.rt-question + .rt-question { margin-top: 22px; }
+.rt-question:focus { outline: none; }
+.rt-actus { margin-top: 16px; }
+.rt-autre-resa { padding-top: 14px; }

@@ -5,7 +5,7 @@ import { equipeParService, etatShift } from './tableauLogique.js';
 import { EtatEquipier, LienModule, Personne, Section, SousSection, Vide } from './tableauBriques.jsx';
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Qui travaille aujourd'hui, rangé par service : « qui est là ce soir » est la
+// Équipe du jour, rangé par service : « qui est là ce soir » est la
 // question de la brigade. Deux groupes Midi et Soir quand le jour a les deux
 // (une personne en service coupé apparaît dans chacun, avec ses heures de ce
 // service) ; un seul groupe : une liste simple. État de chaque horaire en
@@ -13,9 +13,9 @@ import { EtatEquipier, LienModule, Personne, Section, SousSection, Vide } from '
 // absences du jour en fin de section (sauf qui est déjà dans la liste : sa
 // ligne porte le motif).
 //
-// Section à part sur tablette et ordinateur ; sur téléphone, sous-section de
-// l'onglet « Aujourd'hui » de « Ce qui vous attend » (dansOnglet), sans le
-// lien vers le planning, déjà porté par le repère de l'en-tête.
+// Section à part sur les trois postes ; sous-section de l'onglet
+// « Aujourd'hui » du récapitulatif (dansOnglet, sans le lien vers le planning)
+// au téléphone de qui a gardé une disposition sans cette section.
 //
 // Au-delà de huit personnes dans un même service, la suite de ce service
 // attend « Voir N autres personnes » (N = lignes réellement masquées). Les
@@ -120,10 +120,10 @@ export default function QuiTravaille({
   );
 
   if (dansOnglet) {
-    return <SousSection titre="Qui travaille aujourd'hui" bandeau={false}>{corps}</SousSection>;
+    return <SousSection titre="Équipe du jour" bandeau={false}>{corps}</SousSection>;
   }
   return (
-    <Section id="tdb-equipe" titre="Qui travaille aujourd'hui" action={lien} vide={!echec && !groupes.length && !absencesBloc}>
+    <Section id="tdb-equipe" titre="Équipe du jour" action={lien} vide={!echec && !groupes.length && !absencesBloc}>
       {corps}
     </Section>
   );

@@ -1,122 +1,205 @@
 /* ─────────────────────────────────────────────────────────────────────────────
-   Module Inventaire : mise en page de l'accueil et des écrans (direction
-   Galet). Les couleurs passent par les jetons d'app.css, jamais par une
-   fonction de couleur.
-   Le tableau des écarts (#inventaire-print) est aussi le document imprimé :
-   la fenêtre d'impression ne charge pas cette feuille et rend la zone telle
-   qu'avant. Ce qui l'habille à l'écran est écrit ici, sur une classe exclue
-   de .pdf-render-root ; ses styles en ligne ne changent pas.
-   La vue « achats » (Factures & achats) partage le composant d'accueil : elle
-   ne porte aucune de ces classes (sa grille est dans factures-achats/achats.css).
+   Module Inventaire : ordre des bandeaux de l'accueil et habillage des écarts.
+   La pile, les repères, les tuiles et les tons viennent d'app.css.
+   Le tableau des écarts (#inventaire-print) est aussi le document imprimé : la
+   fenêtre d'impression ne charge pas cette feuille. Ce qui l'habille à l'écran
+   est écrit ici, sur une classe exclue de .pdf-render-root ; ses styles en
+   ligne ne changent pas.
+   La vue « achats » (Factures & achats) partage le composant d'accueil : son
+   ordre est dans factures-achats/achats.css.
    ───────────────────────────────────────────────────────────────────────────── */
 
-/* ── Accueil ──────────────────────────────────────────────────────────────────
-   Par la largeur réellement disponible (rail ou menu déplié), pas par celle de
-   la fenêtre : requêtes de conteneur, paliers 560, 760 et 1080 px comme le
-   tableau de bord. Le conteneur (.inv-page) ne porte aucune fenêtre du module
-   (Fenetre passe par un portail) ; la grille vit sur son enfant (.inv-grille).
-   Ordre au téléphone : l'en-tête, les tuiles (la première reste visible sans
-   défiler), la carte de l'inventaire, puis les repères. Dès 760 px : repères
-   sous l'en-tête, la carte et les tuiles côte à côte. */
-.inv-page {
-  container-type: inline-size;
-  container-name: inv;
-  min-width: 0;
-}
-.inv-grille {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  min-width: 0;
-}
-.inv-entete { order: 10; }
-.inv-grille > .accueil-grille { order: 20; grid-auto-rows: 1fr; }
+/* Téléphone : la tête, les tuiles (la première reste visible sans défiler),
+   l'inventaire en cours, puis les repères. Dès 760 px, les repères remontent,
+   puis l'inventaire, puis les tuiles. */
+.inv-page { container-type: inline-size; container-name: inv; min-width: 0; }
+.inv-page .pile-tete { order: 10; }
+.inv-pile > .accueil-grille { order: 20; }
 .inv-carte-nuit { order: 30; }
-.inv-reperes {
-  order: 40;
-  display: grid;
-  gap: 10px;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  align-items: stretch;
-  min-width: 0;
-}
+.inv-reperes { order: 40; }
 
-/* Repères : primitive CarteRepere ; seuls son retrait et son picto suivent la
-   largeur (!important : le cercle pose son display en style inline). */
-.inv-page .ui-repere { padding: 12px; }
-.inv-page .ui-repere-icone { display: none !important; }
-
-/* Carte de l'inventaire : une tuile par zone. */
-.inv-zones {
-  display: grid;
-  gap: 10px;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  min-width: 0;
-}
+/* Une colonne par zone. */
+.inv-zones { display: grid; gap: 18px 32px; grid-template-columns: repeat(2, minmax(0, 1fr)); min-width: 0; }
 .inv-zones.inv-zones--une { grid-template-columns: minmax(0, 1fr); }
-.inv-page [data-carte-avant="nuit"] button:focus-visible {
-  outline: 2px solid var(--carte-nuit-texte);
-  outline-offset: 2px;
-}
 
-@media (min-width: 600px) {
-  .inv-grille { gap: 24px; }
-}
-/* Téléphone : le repère des produits comptés répète la carte (!important : la
-   carte pose son display en style inline). */
+/* Téléphone : le repère des produits comptés répète l'inventaire (!important :
+   la carte pose son display en style inline). */
 @container inv (max-width: 559.98px) {
   .inv-reperes > [data-repere="comptes"] { display: none !important; }
 }
+/* Très petit téléphone : le nom de la zone garde toute la case, l'anneau part
+   (son compte est écrit). */
+@container inv (max-width: 339.98px) {
+  .inv-zones > div > svg { display: none; }
+}
 @container inv (min-width: 560px) {
-  .inv-page .ui-repere { padding: 14px 16px; }
-  .inv-page .ui-repere-icone { display: inline-flex !important; }
-  .inv-reperes { gap: 12px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .inv-zones { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+  .inv-zones:has(> :nth-child(3)) { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+  .inv-zones:has(> :nth-child(4):last-child) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @container inv (min-width: 760px) {
-  .inv-grille {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    align-items: stretch;
-  }
-  .inv-entete { grid-column: 1 / -1; }
-  .inv-reperes { order: 15; grid-column: 1 / -1; }
+  .inv-reperes { order: 15; }
   .inv-carte-nuit { order: 20; }
-  /* Les tuiles gardent leur hauteur (pas étirées à celle de la carte) : la
-     dernière reste visible sans défiler à la tablette. */
-  .inv-grille > .accueil-grille {
-    order: 30;
-    align-self: start;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  /* Sans inventaire, pas de carte : les tuiles prennent toute la largeur. */
-  .inv-grille:not(:has(> .inv-carte-nuit)) > .accueil-grille {
-    grid-column: 1 / -1;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
+  .inv-pile > .accueil-grille { order: 30; }
+  .inv-pile:not(:has(> .inv-carte-nuit)) > .accueil-grille { --ton: var(--ton-doux); }
 }
-@container inv (min-width: 1080px) {
-  .inv-grille { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); }
+/* Sans inventaire en cours, les tuiles et les repères se touchent : le second
+   des deux prend l'autre ton. */
+@container inv (max-width: 759.98px) {
+  .inv-pile:not(:has(> .inv-carte-nuit)) > .inv-reperes { --ton: var(--ton-doux); }
 }
 
-/* ── Écarts et documents : cartes blanches à l'écran, hors impression ────── */
-.inv-kpi:not(.pdf-render-root *),
-.inv-tableau:not(.pdf-render-root *) {
-  background: var(--zone) !important;
-  border-color: transparent !important;
-  border-radius: var(--r-lg) !important;
-  box-shadow: inset 0 0 0 1px var(--rule-soft), var(--sh);
+/* ── Compter ─────────────────────────────────────────────────────────────── */
+/* « Changer la date », dans la ligne d'état : 45 px de cible sans l'agrandir. */
+.cpt-date { margin: -14px 0; padding: 14px 0; border: 0; background: none; color: var(--lien); font: inherit; font-weight: var(--g3); text-decoration: none; cursor: pointer; }
+@media (hover: hover) { .cpt-date:hover { text-decoration: underline; text-underline-offset: 3px; } }
+.cpt-total { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; }
+.cpt-total > p { margin: 0; color: var(--text2); font-size: var(--t2); }
+.cpt-total > .ui-btn { margin-left: auto; margin-right: -8px; }
+.cpt-chiffre { margin-right: 2px; color: var(--text); font-family: var(--font-num); font-size: var(--t6); font-weight: var(--g-chiffre); line-height: 1; }
+/* Une seule barre : le filtre, la recherche, le produit oublié. */
+.cpt-barre { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; min-width: 0; padding-bottom: 14px; }
+.cpt-ajout { display: flex; flex: 1 1 300px; flex-wrap: wrap; align-items: center; gap: 0 6px; min-width: 0; max-width: 520px; margin-left: auto; }
+.cpt-ajout-champ { flex: 1 1 160px; min-width: 0; min-height: 44px; padding: 0 12px; box-sizing: border-box; border: 1px solid var(--champ-bord); border-radius: var(--r); background: var(--surface); color: var(--text); font-family: var(--font); font-size: var(--t2); }
+.cpt-ajout > .ui-btn { margin-right: -8px; }
+.cpt-ajout-aide { flex: 1 1 100%; padding-top: 3px; color: var(--text2); font-size: var(--t2); }
+.cpt-titre { display: flex; align-items: baseline; gap: 10px; padding-bottom: 6px; }
+.cpt-titre > .rangee-detail { font-size: var(--t2); font-weight: var(--g1); }
+/* Des colonnes assez étroites pour que la quantité reste près du nom. */
+.cpt-grille { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr)); gap: 0 40px; min-width: 0; }
+.cpt-ligne { display: flex; align-items: center; gap: 12px; min-width: 0; min-height: 58px; }
+.cpt-gauche { display: flex; flex: 1 1 124px; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; font-size: var(--t2); line-height: 1.35; }
+.cpt-nom { min-width: 0; color: var(--text); font-size: calc(var(--t2) + 1px); font-weight: var(--g3); overflow-wrap: anywhere; }
+/* Le dernier comptage se reprend au doigt : 44 px de cible sans agrandir la ligne. */
+.cpt-rappel { margin: -12px 0; padding: 12px 0; border: 0; background: none; color: var(--text2); font: inherit; text-align: left; cursor: pointer; }
+.cpt-rappel:not([data-compte]) .cpt-rappel-valeur { color: var(--lien); font-weight: var(--g2); text-decoration: underline; text-underline-offset: 3px; }
+.cpt-saisie { display: flex; flex: none; align-items: center; gap: 4px; margin-left: auto; }
+.cpt-champ { width: 96px; height: 46px; padding: 0 8px; box-sizing: border-box; border: 1px solid var(--champ-bord); border-radius: var(--r); background: var(--surface); color: var(--text); font-family: var(--font); font-size: var(--t3); font-weight: var(--g3); font-variant-numeric: tabular-nums; text-align: right; }
+.cpt-champ[data-compte]:not(:focus) { border-color: transparent; background: transparent; }
+.cpt-unite { min-width: 36px; color: var(--text2); font-size: var(--t2); white-space: nowrap; }
+.cpt-valeur { margin-left: auto; color: var(--text); font-size: var(--t3); font-weight: var(--g3); white-space: nowrap; }
+.cpt-fin { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 20px; padding-top: 18px; }
+.cpt-produit { min-width: 0; padding-bottom: 6px; }
+.cpt-zones { margin-top: -6px; }
+
+/* ── Ajouter des produits ────────────────────────────────────────────────── */
+/* Hauteur bornée : la liste défile seule, le pied de la fenêtre reste visible. */
+.ajout-liste { min-height: 120px; max-height: 48vh; overflow-y: auto; }
+.ajout-cat { flex: 1 1 auto; min-width: 0; }
+.ajout-zone { display: flex; flex: 1 1 100%; align-items: center; gap: 12px; }
+.ajout-produit { display: flex; align-items: center; gap: 4px; min-height: 48px; padding-left: 12px; color: var(--text); font-size: var(--t2); line-height: 1.35; cursor: pointer; }
+.ajout-produit[data-present] { opacity: 0.65; cursor: default; }
+
+/* ── Écrans de travail : factures, écarts et documents, lecture ──────────── */
+/* Le conteneur de requêtes d'un écran de tâche ; ses fenêtres passent par un
+   portail. */
+.inv-ecran { container-type: inline-size; container-name: inv; min-width: 0; }
+.inv-barre { padding-block: 14px 0; }
+.inv-avis { display: grid; gap: 6px; max-width: 78ch; margin: 0; padding: 14px 0 0; color: var(--warning-text); font-size: var(--t2); line-height: 1.45; list-style: none; }
+/* Des montants à deux décimales : un cran plus petits qu'un compte. */
+:is(.ach-totaux, .ach-equation) .ui-repere-valeur { font-size: var(--t5) !important; white-space: nowrap; }
+:is(.ach-totaux, .ach-equation) .ui-repere-valeur + span + span { font-size: var(--t2) !important; }
+/* Téléphone : ce qui est dû et ce qui presse ; le déjà réglé a son filtre. */
+@container inv (max-width: 559.98px) { .ach-totaux > :nth-child(3) { display: none !important; } }
+.ach-signe { color: var(--text2); font-family: var(--font); font-size: var(--t3); }
+
+/* Une période : son nom et son état, à toucher pour la plier. */
+.ach-periode { display: flex; align-items: center; gap: 4px; min-width: 0; padding-bottom: 6px; }
+.ach-periode-tete { display: flex; flex: 1 1 auto; flex-wrap: wrap; align-items: center; gap: 2px 16px; min-width: 0; min-height: 44px; padding: 0; border: 0; background: transparent; color: var(--text); font: inherit; font-size: var(--t2); line-height: 1.4; text-align: left; cursor: pointer; }
+.ach-periode-tete:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+.ach-periode-nom { display: flex; flex: 1 1 260px; flex-direction: column; gap: 2px; min-width: 0; }
+.ach-periode-totaux { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 14px; min-width: 0; color: var(--text2); font-variant-numeric: tabular-nums; }
+.ach-chevron { flex: none; color: var(--text2); transition: rotate var(--mvt-2) var(--courbe); }
+[aria-expanded="true"] > .ach-chevron { rotate: 180deg; }
+.ach-case { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 44px; height: 44px; margin-left: -12px; cursor: pointer; }
+.ach-case > input { width: 20px; height: 20px; margin: 0; accent-color: var(--accent); cursor: inherit; }
+
+/* Ce qu'une ligne ouvre : ses champs, puis ce qui a été lu, puis ses gestes. */
+.ach-detail { display: grid; gap: 12px; min-width: 0; padding-block: 4px 18px; color: var(--text); font-size: var(--t2); line-height: 1.5; }
+.ach-detail p { max-width: 78ch; margin: 0; color: var(--text2); }
+.ach-detail .module-actions { justify-content: flex-start; }
+.ach-champs { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr)); gap: 14px 16px; min-width: 0; }
+.ach-champs .etat { font-size: inherit; line-height: 1; }
+.ach-champs > * { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+
+.ach-defaire { min-height: 40px; margin-left: 12px; padding: 0; border: 0; background: transparent; color: var(--lien); font: inherit; font-weight: var(--g2); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+
+/* Une ligne lue à rattacher : ce que dit le document, puis le choix. */
+.ach-rattacher { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px; min-width: 0; padding-block: 12px; color: var(--text); font-size: var(--t2); line-height: 1.4; }
+.ach-rattacher > .rangee-corps { flex: 1 1 260px; }
+.ach-rattacher-choix { display: flex; flex: 2 1 420px; flex-wrap: wrap; align-items: center; gap: 4px 14px; min-width: 0; }
+.ach-rattacher-choix > input { flex: 1 1 200px !important; width: auto !important; max-width: 280px; }
+@container inv (min-width: 760px) { .ach-rattacher-choix { justify-content: flex-end; } .ach-rattacher-choix > button:last-child { margin-right: -8px; } }
+
+/* Vérifier une lecture : ce que l'app a lu, en champs. */
+.ach-verifier { display: grid; gap: 14px; padding-block: 18px; }
+.ach-verifier p { margin: 0; }
+.ach-lu { display: flex; align-items: center; min-height: 44px; color: var(--text); font-size: var(--t2); }
+.ach-valider { display: flex; align-items: center; min-height: 44px; color: var(--text); font-size: var(--t2); line-height: 1.4; cursor: pointer; }
+
+/* Les lignes lues sur un document : le libellé, la quantité, le montant, le
+   produit reconnu. */
+.ach-lignes { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.ach-lignes > li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 14px; min-width: 0; }
+.ach-lignes > li > :nth-child(3) { grid-column: 1 / -1; }
+.ach-lignes .num { font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+@container inv (min-width: 700px) {
+  .ach-lignes > li { grid-template-columns: minmax(0, 5fr) minmax(120px, 2fr) minmax(0, 5fr); }
+  .ach-lignes > li > :nth-child(3) { grid-column: auto; }
 }
-/* Entre la ligne d'identité, les chiffres, les filtres et le tableau :
-   l'écart des cartes, à l'écran seulement (la zone imprimée ne lit pas
-   cette feuille). */
-#inventaire-print:not(.pdf-render-root *) {
+
+/* ── Tableau des écarts : à l'écran seulement, hors impression ───────────── */
+.inv-kpis:not(.pdf-render-root *) {
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: 20px 24px !important;
+  margin-inline: calc(-1 * var(--debord, 0px));
+  padding: 18px max(14px, var(--debord, 14px));
+  background: var(--zone);
+}
+/* Le chiffre d'abord, puis son nom, puis ce qu'il compte. */
+.inv-kpi:not(.pdf-render-root *) {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 3px;
   min-width: 0;
+  padding: 0 !important;
+  border-color: transparent !important;
+  border-width: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none;
+  & > * { margin: 0 !important; }
+  & > :nth-child(1):not(:only-child) { order: 2; color: var(--text) !important; font-size: var(--t2) !important; }
+  & > :nth-child(2) { order: 1; font-size: var(--t5) !important; line-height: 1.15 !important; }
+  & > :nth-child(3), & > :only-child { order: 3; font-size: var(--t2) !important; }
 }
-/* La variation en pour cent est éteinte en style inline (0,85) : sur le
-   blanc d'une carte du thème sombre, elle passait sous le seuil de lecture.
-   À l'écran, elle reprend l'encre pleine de son chiffre. */
+@container inv (max-width: 559.98px) {
+  .inv-kpis:not(.pdf-render-root *) > .inv-kpi > :nth-child(2) { font-size: var(--t4) !important; }
+}
+@container inv (min-width: 760px) {
+  .inv-kpis:not(.pdf-render-root *) { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; }
+  .inv-kpis:has(> :nth-child(5)):not(.pdf-render-root *) { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
+}
+.inv-filtres { display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 0 16px; min-width: 0; margin-left: auto; }
+.inv-geste { display: flex; align-items: center; justify-content: flex-end; }
+.inv-geste > .picto { color: var(--text3); }
+.inv-geste > .picto:is(:hover, :focus-visible) { color: var(--danger-text); }
+/* En fiches (app.css), ce que disait l'entête s'écrit devant le chiffre ; au
+   téléphone, il ne reste que le comptage et la valeur. */
+.inv-mot { display: none; }
+@media screen and (max-width: 899.98px) {
+  .inv-tableau:not(.pdf-render-root *) > .grid-table-row {
+    & > [data-inv="vide"] { display: none !important; }
+    & > :is([data-inv="dernier"], [data-inv="valeur"]) { order: 4; color: var(--text2) !important; font-weight: var(--g1) !important; text-align: left !important; }
+    & .inv-mot { display: inline; }
+    & > [data-col="chiffre"]::before { content: 'CHF '; font-weight: var(--g1); }
+  }
+}
+@media screen and (max-width: 767.98px) {
+  .inv-tableau:not(.pdf-render-root *) > .grid-table-row > :is([data-inv="dernier"], [data-inv="valeur"]) { display: none !important; }
+}
+/* Entre la ligne d'identité, les chiffres, les filtres et le tableau, à
+   l'écran seulement (la zone imprimée ne lit pas cette feuille). */
+#inventaire-print:not(.pdf-render-root *) { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+/* La variation en pour cent est éteinte en style inline (0,85) : à l'écran,
+   elle reprend l'encre pleine de son chiffre. */
 .inv-kpi:not(.pdf-render-root *) span[style*="opacity: 0.85"] { opacity: 1 !important; }

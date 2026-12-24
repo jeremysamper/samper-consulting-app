@@ -60,7 +60,7 @@ export function lireReponse(r) {
       nom,
       heure,
       titre: arrivee ? 'Arrivée enregistrée' : 'Départ enregistré',
-      detail: arrivee ? (r.hors_planning ? 'Elle est ajoutée au planning.' : '') : 'Bonne fin de journée.',
+      detail: arrivee ? (r.hors_planning ? 'Ajoutée au planning.' : '') : 'Bonne fin de journée.',
     };
   }
   if (r.ok && r.raison === 'deja') {
@@ -77,9 +77,9 @@ export function lireReponse(r) {
     case 'attente':
       return { ton: 'erreur', titre: "Trop d'essais", detail: 'Réessayez dans', valeur: `${minutes(r.secondes)} min`, attenteSecondes: Number(r.secondes) || 300 };
     case 'revoquee':
-      return { ton: 'erreur', titre: 'Cette borne a été révoquée', detail: "Demandez à la direction de déclarer à nouveau l'appareil.", oublier: true };
+      return { ton: 'erreur', titre: 'Borne révoquée', detail: "Demandez à la direction de déclarer à nouveau l'appareil.", oublier: true };
     case 'borne_inconnue':
-      return { ton: 'erreur', titre: "Cette borne n'est plus reconnue", detail: "Demandez à la direction de déclarer à nouveau l'appareil.", oublier: true };
+      return { ton: 'erreur', titre: "Borne non reconnue", detail: "Demandez à la direction de déclarer à nouveau l'appareil.", oublier: true };
     case 'hors_fenetre':
       return { ton: 'erreur', titre: 'Pointage trop ancien', detail: 'Il ne peut plus être enregistré. Prévenez la direction.' };
     case 'hors_ligne':

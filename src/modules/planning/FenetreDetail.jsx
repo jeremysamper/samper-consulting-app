@@ -1,19 +1,21 @@
 import React from 'react';
 import { Fenetre } from './planningUi.jsx';
+import { fen } from '../../components/ui/Fenetres.jsx';
 import { closDOffice, LIBELLE_CLOS_D_OFFICE } from './pointageRegles.js';
 import { departLendemain, refusCorrection } from './saisieHoraire.js';
 import { DetailAVerifier, GarderPointage } from './PointageAVerifier.jsx';
 import { pls } from './Planning.styles.js';
 import { BandeauRemplacer } from '../remplacements/index.js';
-import { encadreStyle, encadreTitreStyle } from '../../components/ui/index.jsx';
+import { Btn } from '../../components/ui/index.jsx';
 import { alertLegacy, notifyLegacy } from '../../legacy/legacyApi.js';
+import { formatDateLongue } from '../../utils/dateHelpers.js';
 import { messageErreur } from '../../utils/messageErreur.js';
 import { userDisplay } from '../../utils/userDisplay.js';
 import PhoneLink from '../../components/PhoneLink.jsx';
 
-// Fenêtre « Détail de l'horaire » (lot E : sortie de Planning.jsx) : l'horaire,
-// le pointage et sa correction à la main par qui gère le planning, le
-// remplacement d'un absent. Son état reste au parent, qui la ferme.
+// Fiche d'un horaire (lot E : sortie de Planning.jsx) : la personne et son jour
+// en titre, l'horaire, le pointage et sa correction à la main par qui gère le
+// planning, le remplacement d'un absent. Son état reste au parent, qui la ferme.
 // Pointage à vérifier (lot D) : la raison sous les heures pointées, et
 // « Garder le pointage » à côté de la correction, sous la même condition.
 export default function FenetreDetail({
@@ -74,80 +76,79 @@ export default function FenetreDetail({
       setPointageEditSaving(false);
     }
   };
-  return (
-    <Fenetre id="planning-detail" titre="Détail de l'horaire" onClose={() => { setShowDetailModal(false); setPointageEditMode(false); }} largeur={460}>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-          {(() => {
-            const emp = userDisplay(selectedShift.userId);
-            return (
-              <>
-                <div><strong>Employé :</strong> <span data-no-translate>{emp.name}</span></div>
-                {phones[selectedShift.userId] && (
-                  <div><strong>Téléphone :</strong> <PhoneLink tel={phones[selectedShift.userId]} /></div>
-                )}
-              </>
-            );
-          })()}
-          <div><strong>Date :</strong> {selectedShift.date}</div>
-          <div><strong>Horaire :</strong> {selectedShift.debut} à {selectedShift.fin}</div>
-          <div><strong>Poste :</strong> {selectedShift.poste || '-'}</div>
-          <div><strong>Pause :</strong> {selectedShift.pause} min</div>
-          {!pointageEditMode ? (
-            <>
-              <div><strong>Arrivée :</strong> {selectedShift.pointageDebut || '-'}</div>
-              <div><strong>Départ :</strong> {selectedShift.pointageFin || '-'}</div>
-              {closDOffice(selectedShift) && (
-                <div style={{ color: 'var(--warning-text)' }}>{LIBELLE_CLOS_D_OFFICE}. Corrigez l'heure si besoin, ou confirmez-la par « Corriger manuellement ».</div>
-              )}
-              <DetailAVerifier shift={selectedShift} />
 
-              {canPointShift(selectedShift) && (
-                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 8, paddingTop: 14, borderTop: '1px solid var(--border)' }}>
-                  {!selectedShift.pointageDebut && <button style={pls.pointBtn} onClick={() => pointerArrivee(selectedShift)}>Pointer arrivée</button>}
-                  {selectedShift.pointageDebut && !selectedShift.pointageFin && <button style={pls.pointBtn} onClick={() => pointerDepart(selectedShift)}>Pointer départ</button>}
-                  {(selectedShift.pointageDebut || selectedShift.pointageFin) && canWrite && <button style={pls.ghostBtn} onClick={() => resetPointage(selectedShift)}>Réinit.</button>}
-                  {canWrite && <GarderPointage shift={selectedShift} moi={moi} onGarde={surGarde} boutonStyle={pls.ghostBtn} />}
-                  {canWrite && <button style={pls.ghostBtn} onClick={() => openPointageEdit(selectedShift)} title="Modifier manuellement les heures (oubli de pointage)">Corriger manuellement</button>}
-                </div>
-              )}
-              {peutRemplacerShift(selectedShift) && (
-                <BandeauRemplacer onClick={() => { setShowDetailModal(false); setRemplacerShiftId(selectedShift.id); }} />
-              )}
+  const { debut, fin, poste, pause, pointageDebut: arrivee, pointageFin: depart } = selectedShift;
+  const tel = phones[selectedShift.userId];
+  const pied = pointageEditMode ? (
+    <>
+      <Btn onClick={cancelPointageEdit} disabled={pointageEditSaving}>Annuler</Btn>
+      <Btn variant="primary" onClick={savePointageEdit} disabled={pointageEditSaving}>
+        {pointageEditSaving ? 'Enregistrement…' : 'Enregistrer la correction'}
+      </Btn>
+    </>
+  ) : canPointShift(selectedShift) && (canWrite || !depart) && (
+    <>
+      {canWrite && <Btn onClick={() => openPointageEdit(selectedShift)} title="Modifier manuellement les heures (oubli de pointage)">Corriger manuellement</Btn>}
+      {canWrite && (arrivee || depart) && <Btn onClick={() => resetPointage(selectedShift)}>Effacer le pointage</Btn>}
+      {canWrite && <GarderPointage shift={selectedShift} moi={moi} onGarde={surGarde} />}
+      {!arrivee && <Btn variant="primary" style={{ marginLeft: 'auto' }} onClick={() => pointerArrivee(selectedShift)}>Pointer l'arrivée</Btn>}
+      {arrivee && !depart && <Btn variant="primary" style={{ marginLeft: 'auto' }} onClick={() => pointerDepart(selectedShift)}>Pointer le départ</Btn>}
+    </>
+  );
+
+  return (
+    <Fenetre
+      id="planning-detail" brut titre={userDisplay(selectedShift.userId).name} sousTitre={formatDateLongue(selectedShift.date)} largeur={460}
+      onClose={() => { setShowDetailModal(false); setPointageEditMode(false); }} pied={pied || null}
+    >
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+        <dl className="donnees">
+          <dt>Horaire</dt><dd>{debut} à {fin}</dd>
+          {poste && <><dt>Poste</dt><dd>{poste}</dd></>}
+          <dt>Pauses</dt><dd>{pause || 0} min</dd>
+          {!pointageEditMode && (
+            <>
+              <dt>Arrivée</dt><dd>{arrivee || 'Non pointée'}</dd>
+              <dt>Départ</dt><dd>{depart || (arrivee ? 'En cours' : 'Non pointé')}</dd>
             </>
-          ) : (
-            <div style={{ ...encadreStyle('alerte'), marginTop: 8, display: 'flex', flexDirection: 'column', gap: 10 }}>
-              <div style={{ fontSize: 'var(--t1)', ...encadreTitreStyle('alerte') }}>
-                Correction manuelle du pointage
-              </div>
-              <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-                <div style={{ flex: '1 1 120px' }}>
-                  <label style={pls.fieldLabel}>Arrivée (HH:MM)</label>
-                  <input type="time" style={pls.fieldInput} value={pointageEditForm.debut}
-                    onChange={e => setPointageEditForm(prev => ({ ...prev, debut: e.target.value }))} />
-                </div>
-                <div style={{ flex: '1 1 120px' }}>
-                  <label style={pls.fieldLabel}>Départ (HH:MM)</label>
-                  <input type="time" style={pls.fieldInput} value={pointageEditForm.fin}
-                    onChange={e => setPointageEditForm(prev => ({ ...prev, fin: e.target.value }))} />
-                </div>
-              </div>
-              {departLendemain(pointageEditForm.debut, pointageEditForm.fin) && (
-                <div style={{ fontSize: 'var(--t1)', color: 'var(--text)' }} role="status" data-depart-lendemain="">
-                  Le départ est compté le lendemain, après minuit.
-                </div>
-              )}
-              <div style={{ fontSize: 'var(--t1)', color: 'var(--text2)', fontStyle: 'italic', lineHeight: 1.4 }}>
-                Pour la direction : utilisez ce mode quand un équipier a oublié de pointer. Laissez vide pour effacer une heure. Le pointage normal reste prioritaire.
-              </div>
-              <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
-                <button style={pls.exportBtn} onClick={cancelPointageEdit} disabled={pointageEditSaving}>Annuler</button>
-                <button style={{ ...pls.addBtn, opacity: pointageEditSaving ? 0.5 : 1 }} onClick={savePointageEdit} disabled={pointageEditSaving}>
-                  {pointageEditSaving ? 'Enregistrement…' : 'Enregistrer la correction'}
-                </button>
-              </div>
-            </div>
           )}
-        </div>
+          {tel && <><dt>Téléphone</dt><dd><PhoneLink tel={tel} /></dd></>}
+        </dl>
+        {!pointageEditMode ? (
+          <>
+            {closDOffice(selectedShift) && (
+              <div style={{ color: 'var(--warning-text)' }}>{LIBELLE_CLOS_D_OFFICE}. Corrigez ou confirmez l&apos;heure avec « Corriger manuellement ».</div>
+            )}
+            <DetailAVerifier shift={selectedShift} />
+            {peutRemplacerShift(selectedShift) && (
+              <BandeauRemplacer onClick={() => { setShowDetailModal(false); setRemplacerShiftId(selectedShift.id); }} />
+            )}
+          </>
+        ) : (
+          <section aria-labelledby="planning-correction" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <h3 id="planning-correction" style={fen.rubrique}>Correction manuelle du pointage</h3>
+            <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap' }}>
+              {[['debut', 'Arrivée'], ['fin', 'Départ']].map(([cle, mot]) => (
+                <label key={cle} style={{ flex: '1 1 120px' }}>
+                  <span style={pls.fieldLabel}>{mot}</span>
+                  <input
+                    type="time" style={pls.fieldInput} value={pointageEditForm[cle]}
+                    onChange={(e) => setPointageEditForm((avant) => ({ ...avant, [cle]: e.target.value }))}
+                  />
+                </label>
+              ))}
+            </div>
+            {departLendemain(pointageEditForm.debut, pointageEditForm.fin) && (
+              <div style={{ fontSize: 'var(--t2)', color: 'var(--text)' }} role="status" data-depart-lendemain="">
+                Le départ est compté le lendemain, après minuit.
+              </div>
+            )}
+            <div style={{ fontSize: 'var(--t2)', color: 'var(--text2)', lineHeight: 1.45 }}>
+              En cas d&apos;oubli de pointage. Laissez vide pour effacer une heure.
+            </div>
+          </section>
+        )}
+      </div>
     </Fenetre>
   );
 }

@@ -1,7 +1,7 @@
 import React from 'react';
-import { History, Package, Shirt } from 'lucide-react';
+import { History, Package, Shirt, Trash2 } from 'lucide-react';
 import { BoutonActions, Choix, Fenetre, st } from '../../components/ui/Fenetres.jsx';
-import { Btn } from '../../components/ui/index.jsx';
+import { Btn, Compte, GroupeListe, Rangee } from '../../components/ui/index.jsx';
 import { LigneRegler } from '../../components/ui/BoutonRegler.jsx';
 import SegmentedTabs from '../../components/ui/SegmentedTabs.jsx';
 import { notify } from '../../components/toast/index.js';
@@ -10,7 +10,6 @@ import { useReglagesModule } from '../../hooks/useReglagesModule.js';
 import { lingeDepart, tempsMenage } from '../../utils/reglagesModules.js';
 import { zurichToday } from '../../utils/zurichTime.js';
 import { dureeLisible, etapeSuivante, natureMenage, ordreTournee } from './tournee.js';
-import { Puce } from '../dashboard/tableauUi.jsx';
 import {
   STATUTS_MENAGE, STATUTS_OBJET, TYPES_LINGE, dateCourte, dateHeureZurich, equipeDe, libelleDe, messageErreur, nomPersonne,
   sejourDeLaChambre, tonDe, totauxLinge, trierChambres, useChambres, useJournalChambres, useLinge, useMinibar,
@@ -25,7 +24,7 @@ import { nePasDeranger } from '../hebergement/cockpit.js';
 import { changerStatutOuGarder, getPendingGesteCount, listPendingGestes, subscribePendingGestes } from '../../services/offline/etagesSync.js';
 import { useDemandeEcran } from '../../services/demandeEcran.js';
 import { PHRASE_GARDE, PHRASE_IGNORE, appliquerEnAttente } from './statutsHorsLigne.js';
-import { Champ, Liste, Vide, h } from '../hebergement/hotelUi.jsx';
+import { Bloc, Champ, Liste, Puce, Vide, h } from '../hebergement/hotelUi.jsx';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Étages (branche Hôtel, lots H0 et H1) : les chambres par étage avec leur
@@ -42,26 +41,24 @@ import { Champ, Liste, Vide, h } from '../hebergement/hotelUi.jsx';
 // ─────────────────────────────────────────────────────────────────────────────
 
 const ONGLETS = [
-  { id: 'chambres', label: 'Les chambres' },
+  { id: 'chambres', label: 'Chambres' },
   { id: 'tournee', label: 'Ma tournée' },
   { id: 'objets', label: 'Objets trouvés' },
   { id: 'linge', label: 'Linge du jour' },
 ];
 const ORDRE_MENAGE = { a_faire: 0, en_cours: 1, hors_service: 2, propre: 3, inspectee: 4 };
 
-// Lot 3 de la refonte : jetons de chaque rang de case (section 16.2). Fond et
-// bord de la carte, encre de l'état ; les statuts gardent leurs jetons, seul
-// « À contrôler » a sa famille (--controle-*, app.css). L'état se lit en
-// texte coloré, comme toute étiquette de statut (« Pastilles en texte », app.css).
+// L'état d'une chambre se lit à la couleur de son point et de son mot, sur une
+// case blanche ou du second ton : la couleur ne remplit jamais la case.
 const TONS_CASE = {
-  hors_service: { fond: 'var(--piste)', bord: 'var(--text3)', encre: 'var(--text)', point: 'var(--text2)' },
-  npd: { fond: 'var(--piste)', bord: 'var(--border)', encre: 'var(--text2)', point: 'var(--text3)' },
-  en_cours: { fond: 'var(--info-bg)', bord: 'var(--info-bd)', encre: 'var(--info-text)', point: 'var(--info-strong)' },
-  a_controler: { fond: 'var(--controle-bg)', bord: 'var(--controle-bd)', encre: 'var(--controle-text)', point: 'var(--controle-text)' },
-  a_reprendre: { fond: 'var(--danger-bg)', bord: 'var(--danger-bd)', encre: 'var(--danger-text)', point: 'var(--danger-strong)' },
-  complet: { fond: 'var(--danger-bg)', bord: 'var(--danger-bd)', encre: 'var(--danger-text)', point: 'var(--danger-strong)' },
-  recouche: { fond: 'var(--warning-bg)', bord: 'var(--warning-bd)', encre: 'var(--warning-text)', point: 'var(--warning-strong)' },
-  propre: { fond: 'var(--success-bg)', bord: 'var(--success-bd)', encre: 'var(--success-text)', point: 'var(--success-strong)' },
+  hors_service: { encre: 'var(--text)', point: 'var(--text2)' },
+  npd: { encre: 'var(--text2)', point: 'var(--text3)' },
+  en_cours: { encre: 'var(--info-text)', point: 'var(--info-strong)' },
+  a_controler: { encre: 'var(--controle-text)', point: 'var(--controle-text)' },
+  a_reprendre: { encre: 'var(--danger-text)', point: 'var(--danger-strong)' },
+  complet: { encre: 'var(--danger-text)', point: 'var(--danger-strong)' },
+  recouche: { encre: 'var(--warning-text)', point: 'var(--warning-strong)' },
+  propre: { encre: 'var(--success-text)', point: 'var(--success-strong)' },
 };
 // Geste qui a son statut de ménage : il passe sans réseau par la file d'avant.
 const STATUT_HORS_LIGNE = { commencer: 'en_cours', terminer: 'propre', valider: 'inspectee' };
@@ -337,14 +334,22 @@ export default function Etages({ user, etablissement }) {
         <>
           <div className="module-actions">
             <SegmentedTabs tabs={ONGLETS} active={onglet} onChange={setOnglet} />
-            <LigneRegler section="etages" user={user} etablissement={etablissement} className="" style={{ marginLeft: 'auto' }} />
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginLeft: 'auto' }}>
+              <LigneRegler section="etages" user={user} etablissement={etablissement} className="" />
+              {onglet === 'linge' && peutGerer && (
+                <Btn variant="primary" onClick={() => setLingePour({ sansChambre: true })}>
+                  <Shirt size={18} strokeWidth={1.75} aria-hidden="true" />
+                  <span>Noter du linge</span>
+                </Btn>
+              )}
+            </div>
           </div>
           {etatLecture && <Vide>{etatLecture}</Vide>}
         </>
       )}
 
       {etabId && onglet === 'chambres' && compteurs.length > 0 && (
-        <div className="hotel-compteurs" data-cadre="" role="group" aria-label="Chambres par état" data-etages-compteurs="">
+        <div className="bandeau"><div className="hotel-compteurs" role="group" aria-label="Chambres par état" data-etages-compteurs="">
           <button type="button" className="hotel-compteur" aria-pressed={filtreActif === 'toutes'} onClick={() => setFiltre('toutes')} data-compteur="toutes">
             <span className="hotel-compteur-chiffre"><span data-no-translate>{actives.length}</span></span>
             <span className="hotel-compteur-libelle"><span>Toutes</span></span>
@@ -358,7 +363,7 @@ export default function Etages({ user, etablissement }) {
               </span>
             </button>
           ))}
-        </div>
+        </div></div>
       )}
 
       {etabId && onglet === 'chambres' && (
@@ -386,23 +391,23 @@ export default function Etages({ user, etablissement }) {
         </Groupe>
       )}
       {etabId && onglet === 'tournee' && !maTournee.length && peutGerer && tourneeDuJour.length > 0 && (
-        <>
-          <div style={e.tournee} data-cadre="">
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0, flex: '1 1 240px' }}>
-              <span style={e.tourneeTitre}>La tournée du jour</span>
-              <span style={h.detail}>
-                <span>{tourneeDuJour.length}</span> <span>{tourneeDuJour.length > 1 ? 'chambres à faire' : 'chambre à faire'}</span>, <span>environ</span> <span data-no-translate>{dureeLisible(totalMinutes(tourneeDuJour))}</span>.
-                {' '}<span>Les arrivées d'abord, puis les départs, puis les recouches.</span>
-              </span>
-            </div>
+        <div className="pile">
+          <Bloc
+            ton="soleil" titre="Tournée du jour"
+            sousTitre={<>
+              <span>{tourneeDuJour.length}</span> <span>{tourneeDuJour.length > 1 ? 'chambres à faire' : 'chambre à faire'}</span>, <span>environ</span> <span data-no-translate>{dureeLisible(totalMinutes(tourneeDuJour))}</span>.
+              {' '}<span>Les arrivées d'abord, puis les départs, puis les recouches.</span>
+            </>}
+            outils={(
             <Btn variant="primary" onClick={prendreTournee} disabled={!!enCours} style={{ minHeight: 48, padding: '10px 16px', fontSize: 14 }}>
               {tourneeDuJour.length > 1
-                ? <><span>Prendre ces</span><span data-no-translate>{tourneeDuJour.length}</span><span>chambres</span></>
+                ? <span><span>Prendre ces</span> <span data-no-translate>{tourneeDuJour.length}</span> <span>chambres</span></span>
                 : <span>Prendre cette chambre</span>}
             </Btn>
-          </div>
-          <div style={e.grille}>{tourneeDuJour.map((c) => <CarteChambre key={c.id} {...props(c)} />)}</div>
-        </>
+            )}
+          />
+          <div className="grille grille--serre">{tourneeDuJour.map((c) => <CarteChambre key={c.id} {...props(c)} />)}</div>
+        </div>
       )}
       {etabId && onglet === 'tournee' && !maTournee.length && (!peutGerer || !tourneeDuJour.length) && (
         <Vide>{peutGerer ? 'Toutes les chambres sont faites ou déjà prises.' : 'Aucune chambre ne vous est attribuée aujourd\'hui.'}</Vide>
@@ -416,7 +421,7 @@ export default function Etages({ user, etablissement }) {
       )}
 
       {etabId && onglet === 'linge' && (
-        <LingeDuJour linge={linge} chambres={actives} aujourdhui={aujourdhui} peutGerer={peutGerer} onAjouter={() => setLingePour({ sansChambre: true })} />
+        <LingeDuJour linge={linge} chambres={actives} aujourdhui={aujourdhui} peutGerer={peutGerer} />
       )}
 
       {motifPour && (
@@ -487,10 +492,10 @@ export default function Etages({ user, etablissement }) {
 
 function Groupe({ titre, children }) {
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-      <div style={h.sousTitre}>{titre}</div>
-      <div style={e.grille}>{children}</div>
-    </div>
+    <section className="groupe">
+      <h2 className="groupe-titre" style={{ paddingBottom: 10 }}>{titre}</h2>
+      <div className="grille grille--serre">{children}</div>
+    </section>
   );
 }
 
@@ -536,17 +541,13 @@ function CarteChambre({ chambre: c, sejour: s, aujourdhui, peutGerer, peutInspec
   const ton = couleur ? TONS_CASE[couleur.ton] : null;
 
   return (
-    <div style={{ ...h.carte, ...(ton ? { background: ton.fond, borderColor: ton.bord } : null), ...(arrivee ? e.carteArrivee : null) }} data-cadre="" data-chambre={c.numero} data-statut={c.statutMenage} data-case={couleur?.ton}>
-      <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
-        <span style={e.numero} data-no-translate>{c.numero}</span>
-        <span style={{ display: 'inline-flex', gap: 6, alignItems: 'center' }}>
-          {turndownFait && <Puce ton="info">Couverture faite</Puce>}
-          {(couleur?.puces || []).map((p) => <Puce key={p} ton="info">{TYPES_INTERVENTION[p]}</Puce>)}
-          {ton
-            ? <span style={{ ...e.etat, color: ton.encre }}>{couleur.libelle}</span>
-            : <Puce ton={tonDe(STATUTS_MENAGE, c.statutMenage)}>{libelleDe(STATUTS_MENAGE, c.statutMenage)}</Puce>}
-        </span>
-      </div>
+    <div className="hotel-case" data-chambre={c.numero} data-statut={c.statutMenage} data-case={couleur?.ton} data-arrivee={arrivee ? '' : undefined}>
+      <span className="hotel-case-numero" data-no-translate>{c.numero}</span>
+      {ton
+        ? <span className="hotel-case-etat" style={{ color: ton.encre }}><span className="hotel-point" style={{ background: ton.point }} aria-hidden="true" /><span>{couleur.libelle}</span></span>
+        : <Puce ton={tonDe(STATUTS_MENAGE, c.statutMenage)}>{libelleDe(STATUTS_MENAGE, c.statutMenage)}</Puce>}
+      {turndownFait && <Puce ton="info">Couverture faite</Puce>}
+      {(couleur?.puces || []).map((p) => <Puce key={p} ton="info">{TYPES_INTERVENTION[p]}</Puce>)}
       {(c.categorie || aFaire) && (
         <span style={h.detail}>
           {c.categorie && <span data-no-translate>{c.categorie}</span>}
@@ -566,21 +567,15 @@ function CarteChambre({ chambre: c, sejour: s, aujourdhui, peutGerer, peutInspec
       <span style={h.detail}>
         {c.attribueeA ? <><span>Attribuée à</span> <span data-no-translate>{nomPersonne(c.attribueeA)}</span></> : <span>Pas attribuée</span>}
       </span>
-      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 'auto' }}>
+      <div className="hotel-case-gestes">
         {etape && (
-          <button type="button" className="ui-btn" style={e.etape} disabled={enCours} onClick={() => onStatut(c, etape.statut)}>
-            {etape.label}
-          </button>
+          <Btn variant="success" disabled={enCours} onClick={() => onStatut(c, etape.statut)} style={e.etape}>{etape.label}</Btn>
         )}
         {premierGeste && (
-          <button type="button" className="ui-btn" style={e.etape} disabled={enCours} onClick={() => onGeste(c, iv, premierGeste)} data-geste={premierGeste}>
-            {LIBELLES_GESTES[premierGeste]}
-          </button>
+          <Btn variant="success" disabled={enCours} onClick={() => onGeste(c, iv, premierGeste)} style={e.etape}>{LIBELLES_GESTES[premierGeste]}</Btn>
         )}
         {agirControle && (
-          <button type="button" className="ui-btn" style={e.etape} disabled={enCours} onClick={() => onControle(controle)} data-geste="controler">
-            Contrôler
-          </button>
+          <Btn variant="success" disabled={enCours} onClick={() => onControle(controle)} style={e.etape}>Contrôler</Btn>
         )}
         {peutGerer ? (
           <BoutonActions
@@ -592,7 +587,7 @@ function CarteChambre({ chambre: c, sejour: s, aujourdhui, peutGerer, peutInspec
             sections={[
               { titre: 'Statut', items: sectionStatut },
               { titre: 'Contrôle', items: sectionControle },
-              { titre: 'La chambre', items: [
+              { titre: 'Chambre', items: [
                 { titre: c.attribueeA ? 'Changer la personne' : 'Attribuer la chambre', onClick: () => onAttribuer(c) },
                 { titre: 'Linge', onClick: () => onLinge(c) },
                 { titre: 'Minibar', onClick: () => onMinibar(c) },
@@ -706,7 +701,7 @@ function MinibarChambre({ chambre, sejour, minibar, peutGerer, user, onClose }) 
   const lignes = minibar.rows.filter((m) => m.chambreId === chambre.id && (!sejour || m.sejourId === sejour.id || !m.sejourId)).slice(0, 50);
   const ajouter = async () => {
     setErreur('');
-    if (!article.trim()) { setErreur('Indique l\'article.'); return; }
+    if (!article.trim()) { setErreur('Indiquez l\'article.'); return; }
     const res = await minibar.inserer({ chambre_id: chambre.id, sejour_id: sejour?.id || null, article: article.trim(), quantite: Math.max(1, quantite), par: user?.id || null });
     if (res.error) { setErreur(res.error); return; }
     setArticle('');
@@ -733,7 +728,7 @@ function MinibarChambre({ chambre, sejour, minibar, peutGerer, user, onClose }) 
         </div>
       )}
       {erreur && <div style={h.erreur} role="alert">{erreur}</div>}
-      {!lignes.length && <Vide>Rien de consommé pour l'instant.</Vide>}
+      {!lignes.length && <Vide>Aucune consommation.</Vide>}
       {lignes.length > 0 && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
           {lignes.map((m) => (
@@ -781,7 +776,7 @@ function LingeForm({ chambre, chambres, linge, user, aujourdhui, jeu = {}, onClo
     <Fenetre
       id="linge-form"
       titre={chambre ? <><span>Linge de la chambre</span> <span data-no-translate>{chambre.numero}</span></> : 'Linge'}
-      sousTitre={prerempli ? "Le linge d'un départ pour cette catégorie de chambre. Corrigez si besoin." : undefined}
+      sousTitre={prerempli ? "Quantités habituelles pour ce type de chambre. Corrigez si besoin." : undefined}
       onClose={onClose}
       pied={(
         <>
@@ -817,52 +812,43 @@ function LingeForm({ chambre, chambres, linge, user, aujourdhui, jeu = {}, onClo
   );
 }
 
-function LingeDuJour({ linge, chambres, aujourdhui, peutGerer, onAjouter }) {
+function LingeDuJour({ linge, chambres, aujourdhui, peutGerer }) {
   const totaux = totauxLinge(linge.rows, aujourdhui);
   const duJour = linge.rows.filter((m) => m.jour === aujourdhui);
   const numero = (id) => chambres.find((c) => c.id === id)?.numero || '';
   return (
-    <section style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-      {peutGerer && (
-        <div className="module-actions">
-          <Btn variant="primary" onClick={onAjouter} style={{ minHeight: 48, padding: '10px 16px', fontSize: 14 }}>
-            <Shirt size={18} strokeWidth={1.75} aria-hidden="true" />
-            <span>Noter du linge</span>
-          </Btn>
-        </div>
-      )}
-      <div style={e.grille}>
+    <section className="pile">
+      <div className="grille grille--serre etages-linge">
         {TYPES_LINGE.map((t) => (
-          <div key={t.id} style={h.carte} data-cadre="" data-linge={t.id}>
-            <span style={{ fontSize: 14, fontWeight: 500, color: 'var(--text2)' }}>{t.label}</span>
-            <span style={h.detail}><span>Sale sorti</span> <span style={e.nombre}>{totaux[t.id]?.sale || 0}</span></span>
-            <span style={h.detail}><span>Propre entré</span> <span style={e.nombre}>{totaux[t.id]?.propre || 0}</span></span>
+          <div key={t.id} data-linge={t.id}>
+            <h2 className="groupe-titre">{t.label}</h2>
+            <div style={e.linge}>
+              <span><span style={e.nombre}>{totaux[t.id]?.sale || 0}</span> <span style={h.detail}>Sale sorti</span></span>
+              <span><span style={e.nombre}>{totaux[t.id]?.propre || 0}</span> <span style={h.detail}>Propre entré</span></span>
+            </div>
           </div>
         ))}
       </div>
       {!duJour.length && <Vide>Aucun mouvement de linge aujourd'hui.</Vide>}
       {duJour.length > 0 && (
-        <Liste>
+        <GroupeListe titre={<Compte titre="Mouvements du jour" n={duJour.length} />}>
           {duJour.map((m) => (
-            <div key={m.id} style={{ ...h.ligne, cursor: 'default' }}>
-              <span style={h.ligneGauche}>
-                <span style={h.nomHote}>
-                  <span>{m.quantite}</span><span aria-hidden="true"> </span><span>{libelleDe(TYPES_LINGE, m.type)}</span><span aria-hidden="true"> </span>
-                  <span>{m.sens === 'sale' ? 'sale sorti' : 'propre entré'}</span>
-                </span>
-                <span style={h.detail}>{m.chambreId ? <><span>Chambre</span> <span data-no-translate>{numero(m.chambreId)}</span></> : <span>Parties communes</span>}</span>
-              </span>
-              <span style={h.ligneDroite}>
-                <span style={h.detail} data-no-translate>{nomPersonne(m.par)}</span>
-                {peutGerer && (
-                  <Btn small onClick={async () => { const r = await linge.supprimer(m.id); if (r.error) notify(r.error, 'error'); }}>
-                    Retirer
-                  </Btn>
-                )}
-              </span>
-            </div>
+            <Rangee
+              key={m.id} data-mouvement-linge={m.id} titre={libelleDe(TYPES_LINGE, m.type)}
+              detail={(
+                <>
+                  <span>{m.sens === 'sale' ? 'Sale sorti' : 'Propre entré'}</span>, {m.chambreId ? <><span>chambre</span> <span data-no-translate>{numero(m.chambreId)}</span></> : <span>parties communes</span>}, <span data-no-translate>{nomPersonne(m.par)}</span>
+                </>
+              )}
+              droite={<span style={e.nombre} data-no-translate>{m.quantite}</span>}
+              geste={peutGerer ? (
+                <button type="button" className="picto picto--danger" aria-label="Retirer ce mouvement" title="Retirer ce mouvement" onClick={async () => { const r = await linge.supprimer(m.id); if (r.error) notify(r.error, 'error'); else notify('Mouvement retiré.', 'success'); }}>
+                  <Trash2 size={18} strokeWidth={1.75} aria-hidden="true" />
+                </button>
+              ) : null}
+            />
           ))}
-        </Liste>
+        </GroupeListe>
       )}
     </section>
   );
@@ -876,26 +862,26 @@ function ObjetsTrouves({ objets, chambres, sejours, peutGerer, onDeclarer, onOuv
   return (
     <section style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
       <div className="module-actions">
+        <SegmentedTabs size="sm" tabs={[{ id: 'trouve', label: 'À rendre' }, { id: 'rendu', label: 'Rendus' }, { id: 'tous', label: 'Tous' }]} active={filtre} onChange={setFiltre} />
         {peutGerer && (
-          <Btn variant="primary" onClick={onDeclarer} style={{ minHeight: 48, padding: '10px 16px', fontSize: 14 }}>
+          <Btn variant="primary" onClick={onDeclarer} style={{ marginLeft: 'auto' }}>
             <Package size={18} strokeWidth={1.75} aria-hidden="true" />
             <span>Déclarer un objet</span>
           </Btn>
         )}
-        <SegmentedTabs size="sm" tabs={[{ id: 'trouve', label: 'À rendre' }, { id: 'rendu', label: 'Rendus' }, { id: 'tous', label: 'Tous' }]} active={filtre} onChange={setFiltre} />
       </div>
       {objets.status === 'ready' && !liste.length && <Vide>Aucun objet dans cette liste.</Vide>}
       {liste.length > 0 && (
         <Liste>
           {liste.map((o) => (
-            <button key={o.id} type="button" className="tdb-lien" style={h.ligne} onClick={() => onOuvrir(o)} data-objet={o.id}>
+            <button key={o.id} type="button" className="hotel-ligne" style={h.ligne} onClick={() => onOuvrir(o)} data-objet={o.id}>
               <span style={h.ligneGauche}>
                 <span style={h.nomHote} data-no-translate>{o.description}</span>
                 <span style={h.detail}>
                   <span>{dateCourte(o.trouveLe)}</span>
-                  {o.chambreId && <><span aria-hidden="true"> </span><span>Chambre</span> <span data-no-translate>{numero(o.chambreId)}</span></>}
-                  {o.lieu && <><span aria-hidden="true"> </span><span data-no-translate>{o.lieu}</span></>}
-                  {o.sejourId && hote(o.sejourId) && <><span aria-hidden="true"> </span><span data-no-translate>{hote(o.sejourId)}</span></>}
+                  {o.chambreId && <>, <span>Chambre</span> <span data-no-translate>{numero(o.chambreId)}</span></>}
+                  {o.lieu && <>, <span data-no-translate>{o.lieu}</span></>}
+                  {o.sejourId && hote(o.sejourId) && <>, <span data-no-translate>{hote(o.sejourId)}</span></>}
                 </span>
               </span>
               <span style={h.ligneDroite}>
@@ -918,7 +904,7 @@ function ObjetForm({ objet, chambres, sejours, objets, peutGerer, user, aujourdh
   const sejoursDeLaChambre = f.chambreId ? sejours.filter((s) => s.chambreId === f.chambreId && s.statut !== 'annule' && s.statut !== 'no_show').slice(0, 20) : [];
   const enregistrer = async (statut = f.statut) => {
     setErreur('');
-    if (!f.description.trim()) { setErreur('Décris l\'objet.'); return; }
+    if (!f.description.trim()) { setErreur('Décrivez l\'objet.'); return; }
     const valeurs = {
       description: f.description.trim(), lieu: f.lieu.trim() || null, chambre_id: f.chambreId || null, sejour_id: f.sejourId || null,
       trouve_le: f.trouveLe || aujourdhui, statut, rendu_a: statut === 'rendu' ? (f.renduA.trim() || null) : null,
@@ -937,9 +923,16 @@ function ObjetForm({ objet, chambres, sejours, objets, peutGerer, user, aujourdh
       largeur={560}
       pied={peutGerer ? (
         <>
+          {objet && objet.statut === 'trouve' && (
+            <BoutonActions
+              id={`objet-gerer-${objet.id}`} label="Gérer" titre="Objet trouvé" style={{ ...st.secondaire, marginRight: 'auto' }}
+              sections={[{ items: [
+                { titre: 'Noter rendu', detail: 'À la personne et à la date écrites dans la fiche.', onClick: () => enregistrer('rendu') },
+                { titre: 'Noter jeté', detail: 'L\'objet quitte la liste à rendre.', onClick: () => enregistrer('jete') },
+              ] }]}
+            />
+          )}
           <button type="button" style={st.secondaire} onClick={onClose}>Annuler</button>
-          {objet && objet.statut === 'trouve' && <button type="button" style={st.secondaire} onClick={() => enregistrer('jete')}>Jeté</button>}
-          {objet && objet.statut === 'trouve' && <button type="button" style={st.secondaire} onClick={() => enregistrer('rendu')}>Rendu</button>}
           <button type="button" style={st.primaire} onClick={() => enregistrer()}>Enregistrer</button>
         </>
       ) : null}
@@ -957,7 +950,7 @@ function ObjetForm({ objet, chambres, sejours, objets, peutGerer, user, aujourdh
         <Champ label="Séjour">
           <select style={h.saisie} value={f.sejourId} onChange={champ('sejourId')} disabled={!f.chambreId}>
             <option value="">Aucun séjour</option>
-            {sejoursDeLaChambre.map((s) => <option key={s.id} value={s.id}>{s.nomHote} ({dateCourte(s.arrivee)})</option>)}
+            {sejoursDeLaChambre.map((s) => <option data-no-translate="" key={s.id} value={s.id}>{s.nomHote} ({dateCourte(s.arrivee)})</option>)}
           </select>
         </Champ>
         <Champ label="Lieu">
@@ -987,23 +980,11 @@ function ObjetForm({ objet, chambres, sejours, objets, peutGerer, user, aujourdh
 }
 
 const e = {
-  grille: { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 280px), 1fr))', gap: 12 },
-  // La carte de la chambre est h.carte (hotelUi.jsx) ; une arrivée du jour
-  // garde son bord d'accent.
-  carteArrivee: { borderColor: 'var(--accent)' },
-  // Lot 3 : état de la case, à l'encre de son rang (TONS_CASE).
-  etat: { fontSize: 'var(--t1)', fontWeight: 'var(--g3)', whiteSpace: 'nowrap' },
-  numero: { fontFamily: 'var(--font-num)', fontSize: 'var(--t5)', fontWeight: 'var(--g-chiffre)', lineHeight: 1.05, color: 'var(--text)', fontVariantNumeric: 'tabular-nums' },
   nombre: { fontFamily: 'var(--font-num)', fontSize: 'var(--t4)', fontWeight: 'var(--g-chiffre)', color: 'var(--text)', fontVariantNumeric: 'tabular-nums' },
-  // Lot 6b : l'étape suivante et « Gérer », deux pilules secondaires (une
-  // seule pilule sombre par écran : « Prendre ces chambres »).
-  etape: {
-    display: 'inline-flex', alignItems: 'center', justifyContent: 'center', minHeight: 44, padding: '8px 18px', fontSize: 'var(--t2)', fontFamily: 'var(--font)', fontWeight: 'var(--g3)',
-    background: 'var(--btn-fond)', color: 'var(--btn-texte)', borderRadius: 'var(--r-full)', cursor: 'pointer',
-    borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--btn-bord)', flex: '1 1 auto', whiteSpace: 'nowrap',
-  },
-  gerer: { ...st.secondaire, minHeight: 44, flex: '0 0 auto' },
-  tournee: { ...h.carte, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 16 },
-  tourneeTitre: { fontSize: 'var(--t3)', fontWeight: 'var(--g3)', color: 'var(--text)', fontFamily: 'var(--font)' },
-  ligneJournal: { display: 'flex', gap: 10, alignItems: 'baseline', flexWrap: 'wrap', padding: '6px 0', borderBottomWidth: 1, borderBottomStyle: 'solid', borderBottomColor: 'var(--rule-soft)' },
+  linge: { display: 'flex', flexWrap: 'wrap', gap: '4px 28px', marginTop: 6 },
+  // Une seule étape visible par chambre, le reste dans « Gérer ». Le seul
+  // bouton plein de l'écran prend la tournée.
+  etape: { minHeight: 44 },
+  gerer: { ...st.secondaire, minHeight: 44 },
+  ligneJournal: { display: 'flex', gap: 10, alignItems: 'baseline', flexWrap: 'wrap', padding: '6px 0' },
 };

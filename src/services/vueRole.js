@@ -14,6 +14,9 @@
 import { roles } from '../modules/moduleConfig.js';
 
 export const CLE_VUE_ROLE = 'sc_vue_role';
+// La coque demande l'ouverture du choix ; VueRole l'écoute.
+export const EVENEMENT_VUE_ROLE = 'sc:vue-role';
+export const ouvrirVueRole = () => { if (typeof window !== 'undefined') window.dispatchEvent(new Event(EVENEMENT_VUE_ROLE)); };
 export const ROLE_CONSULTANT = 'consultant';
 
 // Tous les rôles de l'app, le consultant (sa propre vue) en tête.

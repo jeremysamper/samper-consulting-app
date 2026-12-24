@@ -20,11 +20,11 @@ export default function FenetreUnite({ nom, onChoisir, onAnnuler }) {
       largeur={440}
       pied={<Btn onClick={() => onAnnuler()}>Annuler</Btn>}
     >
-      <p style={st.phrase}>
+      <p className="phrase" style={{ paddingTop: 0, color: 'var(--text)' }}>
         <span>Le produit</span> « <N>{nom}</N> » <span>n'est pas dans le catalogue.</span>
         {' '}<span>Choisissez l'unité dans laquelle il sera compté.</span>
       </p>
-      <div role="group" aria-label="Unités" style={st.unites}>
+      <div role="group" aria-label="Unités" className="touches" style={{ '--n': 4 }}>
         {UNITES_INVENTAIRE.map(u => (
           <Btn key={u} onClick={() => onChoisir(u)}>{u}</Btn>
         ))}
@@ -32,8 +32,3 @@ export default function FenetreUnite({ nom, onChoisir, onAnnuler }) {
     </Fenetre>
   );
 }
-
-const st = {
-  phrase: { margin: 0, color: 'var(--text)', fontSize: 'var(--t2)', lineHeight: 1.5 },
-  unites: { display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 8, marginTop: 16 },
-};

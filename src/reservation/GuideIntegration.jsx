@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Check, Code2, Copy, ExternalLink, Link2, MousePointerClick, PanelsTopLeft } from 'lucide-react';
-import { st } from '../modules/spa/spaUi.jsx';
 import {
   COULEUR_DEFAUT, codeBouton, codeIntegre, codeLiens, lienReservation,
 } from '../modules/spa/integration.js';
-import '../modules/spa/spa.css';
+import { appeler } from '../publique/page.js';
+import { EnTete, montrerMot } from '../publique/pieces.jsx';
+import './soin.css';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Guide public d'installation (/reserver/<adresse>/integrer).
@@ -12,15 +12,13 @@ import '../modules/spa/spa.css';
 // Pour la personne qui gère le site du spa : le spa lui envoie ce lien depuis
 // l'app. Du plus simple au plus complet : le lien sur le bouton existant, le
 // bouton prêt à coller, la réservation dans une page, puis « garder ses
-// propres boutons ». Instructions par plateforme en dessous.
+// propres boutons ». Instructions par type de site en dessous.
 //
 // Rien de privé ici : l'adresse de réservation et des codes publics. Le nom du
 // spa vient de public_infos quand la réservation est ouverte.
 // ─────────────────────────────────────────────────────────────────────────────
 
-const URL_FONCTION = `${import.meta.env.VITE_SUPABASE_URL || 'https://ppmtoiqgajwcdkbnrcll.supabase.co'}/functions/v1/spa-mailer`;
-
-const PLATEFORMES = [
+const SITES = [
   {
     id: 'wordpress', nom: 'WordPress',
     lien: 'Sélectionnez le bloc Bouton, cliquez sur l\'icône de lien et collez l\'adresse.',
@@ -68,34 +66,33 @@ function lireParametres() {
   };
 }
 
+// « Réserver » ne se coupe jamais en bout de ligne : espaces insécables dans les
+// guillemets et devant les deux-points.
+const lier = (t) => t.replace(/« /g, '«\u00a0').replace(/ ([»:])/g, '\u00a0$1');
+const Titre = ({ children }) => <h2 className="pub-titre">{lier(children)}</h2>;
+const Phrase = ({ children }) => <p className="pub-phrase">{lier(children)}</p>;
+
 export default function GuideIntegration() {
   const { slug, couleur } = useMemo(lireParametres, []);
-  const [nom, setNom] = useState(null);
-  const [ouverte, setOuverte] = useState(null); // null = inconnu
-  const [plateforme, setPlateforme] = useState('wordpress');
+  const [spa, setSpa] = useState(null); // { nom, ouverte } ; ouverte null = inconnu
+  const [choisi, setChoisi] = useState('wordpress');
   const apercu = useRef(null);
+  const sites = useRef(null);
 
   useEffect(() => {
     document.documentElement.dataset.theme = 'light';
     document.title = 'Installer la réservation en ligne';
     if (!slug) return;
-    fetch(URL_FONCTION, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'public_infos', slug }),
-    })
-      .then(async (r) => {
-        const corps = await r.json().catch(() => ({}));
-        setOuverte(r.ok);
-        if (r.ok && corps.etablissement?.nom) {
-          setNom(corps.etablissement.nom);
-          document.title = `Installer la réservation, ${corps.etablissement.nom}`;
-        }
+    appeler('public_infos', { slug })
+      .then(({ ok, statut, corps }) => {
+        const nom = (ok && corps.etablissement?.nom) || null;
+        setSpa({ nom, ouverte: ok ? true : statut === 404 ? false : null });
+        if (nom) document.title = `Installer la réservation, ${nom}`;
       })
-      .catch(() => setOuverte(null));
+      .catch(() => setSpa({ nom: null, ouverte: null }));
   }, [slug]);
 
-  // Aperçu : le vrai widget, chargé comme sur le site du spa.
+  // Aperçu : le vrai bouton, chargé comme sur le site du spa.
   useEffect(() => {
     const zone = apercu.current;
     if (!slug || !zone || zone.dataset.pret) return;
@@ -109,143 +106,105 @@ export default function GuideIntegration() {
     document.body.appendChild(script);
   }, [slug, couleur]);
 
+  useEffect(() => { montrerMot(sites.current); }, [choisi]);
+
   if (!slug) {
     return (
-      <div className="spa" style={s.racine}>
-        <main style={s.colonne}>
-          <h1 style={s.titre}>Lien incomplet</h1>
-          <p style={s.texte}>Ouvrez le lien d'installation envoyé par le spa, tel quel.</p>
+      <div className="pub soin guide" data-theme="light">
+        <main>
+          <EnTete titre="Lien incomplet" />
+          <p className="pub-bande pub-phrase">Ouvrez le lien d'installation envoyé par le spa, tel quel.</p>
         </main>
       </div>
     );
   }
 
   const lien = lienReservation(slug);
-  const p = PLATEFORMES.find((x) => x.id === plateforme) || PLATEFORMES[0];
+  const p = SITES.find((x) => x.id === choisi) || SITES[0];
 
   return (
-    <div className="spa" style={s.racine}>
-      <main style={s.colonne}>
-        <header style={{ marginBottom: 22 }}>
-          <div style={st.surTitre}>Guide d'installation</div>
-          <h1 style={s.titre}>
-            Réservation en ligne{nom ? <> de <span data-no-translate>{nom}</span></> : null}
-          </h1>
-          <p style={{ ...s.texte, marginTop: 8 }}>
-            Pour la personne qui gère le site internet du spa. Trois façons de faire, de la plus simple à la plus complète.
-            La première se fait en deux minutes, sans rien installer.
-          </p>
-          {ouverte === false && (
-            <div style={{ ...st.encartInfo, marginTop: 14, fontSize: 14 }}>
-              Le spa n'a pas encore ouvert sa réservation en ligne. Vous pouvez tout installer dès maintenant : la page indiquera « fermé » jusqu'à l'ouverture.
-            </div>
-          )}
-        </header>
+    <div className="pub soin guide" data-theme="light">
+      <main>
+        <EnTete
+          nom={spa?.nom}
+          titre={spa ? 'Installer la réservation en ligne' : null}
+          sous={spa?.nom ? 'Installer la réservation en ligne' : null}
+          message="Pour la personne qui gère le site internet du spa. Trois façons de faire, de la plus simple à la plus complète. La première se fait en deux minutes, sans rien installer."
+        />
+        {spa?.ouverte === false && (
+          <p className="pub-bande pub-bande--ciel pub-entre">{lier("Le spa n'a pas encore ouvert sa réservation en ligne. Vous pouvez tout installer dès maintenant : la page indiquera qu'elle est fermée jusqu'à l'ouverture.")}</p>
+        )}
 
-        {/* ── 1. Le lien ── */}
-        <Etape numero={1} icone={Link2} titre="Le lien, sur le bouton « Réserver » du site" badge="Le plus simple">
-          <p style={s.texte}>
+        <section className="pub-bande">
+          <Titre>1. Le lien, sur le bouton « Réserver » du site</Titre>
+          <Phrase>
             Copiez ce lien et mettez-le sur le bouton « Réserver » du site, et dans le menu. La réservation s'ouvre dans un nouvel onglet.
-          </p>
-          <div style={s.lien}>
-            <span style={s.lienTexte} data-no-translate>{lien}</span>
-            <BoutonCopier texte={lien} libelle="Copier le lien" />
+          </Phrase>
+          <p className="guide-code guide-lien" data-no-translate>{lien}</p>
+          <div className="pub-gestes">
+            <Copier texte={lien} libelle="Copier le lien" plein />
+            {/* Un bouton, pas un lien : le bouton d'aperçu, plus bas, ouvre
+                lui-même tout lien de la page vers cette réservation. */}
+            <button type="button" className="pub-texte" onClick={() => window.open(lien, '_blank', 'noopener')}>Voir la page de réservation</button>
           </div>
-          <button type="button" onClick={() => window.open(lien, '_blank', 'noopener')} style={{ ...st.lien, minHeight: 40 }}>
-            <ExternalLink size={14} strokeWidth={1.8} aria-hidden="true" /> Voir la page de réservation
-          </button>
-          <p style={{ ...s.texte, fontSize: 13, marginTop: 8 }}>
-            Le même lien sert partout : bio Instagram, fiche Google de l'établissement, signature d'e-mail.
-          </p>
-        </Etape>
+          <p className="pub-note">{lier('Le même lien sert partout : bio Instagram, fiche Google de l\'établissement, signature d\'e-mail.')}</p>
+        </section>
 
-        {/* ── 2. Le bouton prêt ── */}
-        <Etape numero={2} icone={MousePointerClick} titre="Un bouton prêt à coller">
-          <p style={s.texte}>
+        <section className="pub-bande pub-bande--doux">
+          <Titre>2. Un bouton prêt à coller</Titre>
+          <Phrase>
             Collez ce code là où le bouton doit apparaître. Il affiche « Réserver un soin » et ouvre la réservation par-dessus le site.
-          </p>
-          <div style={s.apercu}>
-            <span style={{ fontSize: 12, color: 'var(--spa-ink2)' }}>Aperçu, cliquable :</span>
+          </Phrase>
+          <div className="guide-apercu">
+            <span className="pub-note">Aperçu, à essayer :</span>
             <div id="apercu-bouton" ref={apercu} />
           </div>
-          <BlocCode code={codeBouton(slug, couleur)} />
-        </Etape>
+          <Code code={codeBouton(slug, couleur)} />
+        </section>
 
-        {/* ── 3. Dans une page ── */}
-        <Etape numero={3} icone={PanelsTopLeft} titre="La réservation dans une page">
-          <p style={s.texte}>
+        <section className="pub-bande">
+          <Titre>3. La réservation dans une page</Titre>
+          <Phrase>
             Collez ce code dans une page « Réserver » : la réservation s'affiche directement dans la page.
-          </p>
-          <BlocCode code={codeIntegre(slug, couleur)} />
-        </Etape>
+          </Phrase>
+          <Code code={codeIntegre(slug, couleur)} />
+        </section>
 
-        {/* ── Garder ses boutons ── */}
-        <Etape icone={Code2} titre="Garder les boutons du site, avec l'ouverture par-dessus">
-          <p style={s.texte}>
-            Vous avez déjà mis le lien sur vos boutons (étape 1) ? Collez aussi ce code une seule fois, en bas du site
+        <section className="pub-bande pub-bande--doux">
+          <Titre>Garder les boutons du site, avec l'ouverture par-dessus</Titre>
+          <Phrase>
+            Une fois le lien posé sur vos boutons (étape 1), collez aussi ce code une seule fois, en bas du site
             (« pied de page » ou « footer »). Rien ne change à l'écran, mais vos boutons ouvriront la réservation par-dessus le site.
-          </p>
-          <BlocCode code={codeLiens(slug, couleur)} />
-        </Etape>
+          </Phrase>
+          <Code code={codeLiens(slug, couleur)} />
+        </section>
 
-        {/* ── Par plateforme ── */}
-        <section style={{ ...s.carte, marginTop: 8 }}>
-          <h2 style={s.sousTitre}>Où coller, selon le site</h2>
-          <div className="spa-defile" style={{ display: 'flex', gap: 8, paddingBottom: 4, marginBottom: 14 }} role="tablist">
-            {PLATEFORMES.map((x) => (
-              <button
-                key={x.id}
-                type="button"
-                role="tab"
-                aria-selected={plateforme === x.id}
-                onClick={() => setPlateforme(x.id)}
-                style={{ ...st.choix, flexShrink: 0, ...(plateforme === x.id ? st.choixActif : null) }}
-                data-no-translate
-              >
-                {x.nom}
-              </button>
+        <section className="pub-bande">
+          <Titre>Où coller, selon le site</Titre>
+          <div ref={sites} className="pub-mots pub-mots--glisse guide-sites" role="group" aria-label="Type de site" data-no-translate>
+            {SITES.map((x) => (
+              <button key={x.id} type="button" className="pub-mot" aria-pressed={choisi === x.id} onClick={() => setChoisi(x.id)}>{x.nom}</button>
             ))}
           </div>
-          <dl style={{ margin: 0, display: 'flex', flexDirection: 'column', gap: 14 }} role="tabpanel">
-            <Consigne titre="Le lien (étape 1)" texte={p.lien} />
-            <Consigne titre="Le bouton ou la réservation dans une page (étapes 2 et 3)" texte={p.page} />
-            <Consigne titre="Pour tout le site (dernier code)" texte={p.site} />
+          <dl className="guide-consignes" aria-live="polite">
+            <dt>Le lien (étape 1)</dt>
+            <dd>{lier(p.lien)}</dd>
+            <dt>Le bouton ou la réservation dans une page (étapes 2 et 3)</dt>
+            <dd>{lier(p.page)}</dd>
+            <dt>Pour tout le site (dernier code)</dt>
+            <dd>{lier(p.site)}</dd>
           </dl>
         </section>
 
-        <p style={{ ...s.texte, fontSize: 13, marginTop: 20, textAlign: 'center' }}>
-          Une question ? Répondez simplement à l'e-mail du spa qui vous a transmis ce guide.
+        <p className="pub-rang pub-note guide-fin">
+          Pour toute question, répondez à l'e-mail du spa qui vous a transmis ce guide.
         </p>
       </main>
     </div>
   );
 }
 
-function Etape({ numero, icone: Icone, titre, badge, children }) {
-  return (
-    <section style={{ ...s.carte, marginBottom: 16 }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 10, flexWrap: 'wrap' }}>
-        <span aria-hidden="true" style={s.pastille}>
-          {numero ? <span style={{ fontWeight: 700, fontSize: 14 }}>{numero}</span> : <Icone size={16} strokeWidth={1.8} />}
-        </span>
-        <h2 style={{ ...s.sousTitre, margin: 0, flex: '1 1 220px', minWidth: 0 }}>{titre}</h2>
-        {badge && <span style={s.badge}>{badge}</span>}
-      </div>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 10, alignItems: 'flex-start' }}>{children}</div>
-    </section>
-  );
-}
-
-function Consigne({ titre, texte }) {
-  return (
-    <div>
-      <dt style={{ fontWeight: 600, fontSize: 14, marginBottom: 2 }}>{titre}</dt>
-      <dd style={{ margin: 0, fontSize: 14, lineHeight: 1.6, color: 'var(--spa-ink2)' }}>{texte}</dd>
-    </div>
-  );
-}
-
-function BoutonCopier({ texte, libelle = 'Copier' }) {
+function Copier({ texte, libelle, plein = false }) {
   const [fait, setFait] = useState(false);
   async function copier() {
     try {
@@ -256,54 +215,14 @@ function BoutonCopier({ texte, libelle = 'Copier' }) {
       window.prompt('Copiez ce texte :', texte);
     }
   }
-  const Icone = fait ? Check : Copy;
-  return (
-    <button type="button" onClick={copier} style={{ ...st.secondaire, minHeight: 40, flexShrink: 0 }} aria-live="polite">
-      <Icone size={15} strokeWidth={1.8} aria-hidden="true" /> {fait ? 'Copié' : libelle}
-    </button>
-  );
+  return <button type="button" onClick={copier} className={plein ? 'pub-plein' : 'pub-texte'} aria-live="polite">{fait ? 'Copié' : libelle}</button>;
 }
 
-function BlocCode({ code }) {
+function Code({ code }) {
   return (
-    <div style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: 8, alignItems: 'flex-start' }}>
-      <pre style={s.code} data-no-translate>{code}</pre>
-      <BoutonCopier texte={code} libelle="Copier le code" />
-    </div>
+    <>
+      <pre className="guide-code" data-no-translate>{code}</pre>
+      <div className="pub-gestes"><Copier texte={code} libelle="Copier le code" /></div>
+    </>
   );
 }
-
-const s = {
-  racine: { minHeight: '100vh', background: 'var(--spa-bg)', color: 'var(--spa-ink)', padding: '32px 16px 48px' },
-  colonne: { maxWidth: 680, margin: '0 auto' },
-  titre: { margin: '6px 0 0', fontFamily: 'var(--font-serif)', fontWeight: 400, fontSize: 32, lineHeight: 1.15 },
-  sousTitre: { margin: '0 0 12px', fontFamily: 'var(--font-serif)', fontWeight: 400, fontSize: 20, lineHeight: 1.25 },
-  texte: { margin: 0, fontSize: 15, lineHeight: 1.6, color: 'var(--spa-ink2)' },
-  carte: {
-    padding: '20px 20px', borderRadius: 'var(--spa-r-lg)', background: 'var(--spa-surface)',
-    border: '1px solid var(--spa-line)', boxShadow: 'var(--spa-shadow)',
-  },
-  pastille: {
-    width: 32, height: 32, borderRadius: 16, flexShrink: 0, display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-    background: 'var(--spa-mizu-soft)', color: 'var(--spa-mizu)',
-  },
-  badge: {
-    fontSize: 12, fontWeight: 600, padding: '4px 10px', borderRadius: 999,
-    background: 'var(--spa-matcha-soft)', color: 'var(--spa-matcha)',
-  },
-  lien: {
-    display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', width: '100%', boxSizing: 'border-box',
-    padding: '10px 10px 10px 14px', borderRadius: 'var(--spa-r-sm)', background: 'var(--spa-sunken)', border: '1px solid var(--spa-line)',
-  },
-  lienTexte: { flex: '1 1 220px', minWidth: 0, overflowWrap: 'anywhere', fontSize: 15, fontWeight: 600, color: 'var(--spa-ink)' },
-  apercu: {
-    display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap', width: '100%', boxSizing: 'border-box',
-    padding: '14px 16px', borderRadius: 'var(--spa-r-sm)', border: '1px dashed var(--spa-line2)', minHeight: 76,
-  },
-  code: {
-    margin: 0, width: '100%', boxSizing: 'border-box', padding: '12px 14px', borderRadius: 'var(--spa-r-sm)', overflowX: 'auto',
-    background: 'var(--spa-sunken)', border: '1px solid var(--spa-line)', color: 'var(--spa-ink)',
-    fontFamily: 'ui-monospace, "SF Mono", Menlo, Consolas, monospace', fontSize: 12.5, lineHeight: 1.6,
-    whiteSpace: 'pre-wrap', wordBreak: 'break-all',
-  },
-};

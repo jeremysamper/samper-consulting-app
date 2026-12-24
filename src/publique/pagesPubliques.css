@@ -1,0 +1,436 @@
+/* ════════════════════════════════════════════════════════════════════════════
+   Pages vues par les clients : réservation d'une table ou d'un soin, commande
+   et demande par QR, carte interactive.
+   ────────────────────────────────────────────────────────────────────────────
+   Pages autonomes, sans app.css. Elles suivent la direction de l'app
+   (.claude/rules/direction-galet.md) : des bandeaux de toute la largeur, ni
+   cadre, ni ombre, ni pilule ; un contour veut dire « ici, on écrit ».
+   Les jetons portent les noms et les valeurs d'app.css, en clair et en sombre :
+   une pièce de l'app (le damier des allergènes) s'y lit telle quelle. Une page
+   change de couleurs en redéfinissant ses jetons, jamais ses règles.
+   Ici, un choix est toujours une touche : le client vient une fois, il doit
+   voir tout de suite ce qui se touche.
+   ════════════════════════════════════════════════════════════════════════════ */
+
+:root {
+  --font: "IBM Plex Sans", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+  --font-num: "IBM Plex Sans", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+
+  --bg: #e8ebee;
+  --surface: #ffffff;
+  --zone: #ffffff;
+  --zone-demi: #f1f3f5;
+  --ton-doux: #dae1e6;
+  --selection: #dae1e6;
+  --damier: #e0e4e7;
+  --piste: #eef1f4;
+  --text: #0f1518;
+  --text2: #47535a;
+  --text3: #57636a;
+  --accent: #003042;
+  --accent-encre: #003042;
+  --on-accent: #ffffff;
+  --champ-bord: #b4bdc4;
+  --focus-ring: #12587a;
+  --success-text: #116530;
+  --success-strong: #1f8a45;
+  --danger-text: #a11616;
+  --danger-strong: #c62828;
+  --danger-bg: #fee2e2;
+  --info-strong: #3b82f6;
+  --carte-soleil: #f5e4a8;
+  --carte-soleil-texte: #2b2408;
+  --carte-ciel: #d2deee;
+  --carte-ciel-texte: #10233a;
+  --voile: rgba(0, 22, 32, 0.45);
+  --sh-lg: 0 24px 64px rgba(9, 30, 40, 0.18);
+
+  --t1: 12px;
+  --t2: 14px;
+  --t3: 17px;
+  --t4: 20px;
+  --t5: 24px;
+  --t6: 29px;
+  --g1: 400;
+  --g2: 500;
+  --g3: 600;
+  --r-sm: 6px;
+  --r: 8px;
+  --r-xl: 12px;
+  --r-rond: 999px;
+
+  --mvt-1: 140ms;
+  --mvt-2: 260ms;
+  --mvt-3: 420ms;
+  --courbe: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --courbe-ressort: cubic-bezier(0.34, 1.56, 0.64, 1);
+
+  /* Marge de la page et largeur de lecture : --bord les lit. */
+  --marge: 20px;
+  --colonne: 620px;
+}
+
+[data-theme="dark"] {
+  --bg: #16181b;
+  --surface: #212529;
+  --zone: #212529;
+  --zone-demi: #1c1f23;
+  --ton-doux: #30363b;
+  --selection: #30363b;
+  --damier: #2a2f34;
+  --piste: #2c3136;
+  --text: #dfe2e4;
+  --text2: #aeb5ba;
+  --text3: #9aa2a7;
+  --accent: #447681;
+  --accent-encre: #98bac2;
+  --on-accent: #fafcfc;
+  --champ-bord: #717a80;
+  --focus-ring: #98bac2;
+  --success-text: #a5ccb2;
+  --success-strong: #76b28c;
+  --danger-text: #ecaea7;
+  --danger-strong: #d68a82;
+  --danger-bg: #3c2826;
+  --info-strong: #8aaad0;
+  --carte-soleil: #282c30;
+  --carte-soleil-texte: #dfe2e4;
+  --carte-ciel: #1d2227;
+  --carte-ciel-texte: #dfe2e4;
+  --voile: rgba(9, 11, 13, 0.58);
+  --sh-lg: 0 16px 40px rgba(0, 0, 0, 0.45);
+}
+
+@media (min-width: 700px) {
+  :root { --marge: 32px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root { --mvt-1: 0ms; --mvt-2: 0ms; --mvt-3: 0ms; }
+}
+
+/* ── Page ──
+   Le débord se coupe sur html seul : un second « hidden » sur body en ferait
+   une zone de défilement, et plus rien ne resterait collé en haut ou en bas. */
+*, *::before, *::after { box-sizing: border-box; }
+html { overflow-x: hidden; -webkit-text-size-adjust: 100%; }
+body { margin: 0; overflow-x: clip; background: var(--bg); }
+
+.pub {
+  /* Le fond va d'un bord à l'autre, le texte tient dans la colonne. */
+  --bord: max(var(--marge), calc((100% - var(--colonne)) / 2));
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  min-height: 100dvh;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font);
+  font-size: 16px;
+  line-height: 1.45;
+  -webkit-tap-highlight-color: transparent;
+}
+.pub[data-theme="dark"], [data-theme="dark"] .pub { color-scheme: dark; }
+/* La page tient au moins l'écran : la barre du bas y reste en bas. */
+.pub > main { display: flex; flex: 1 0 auto; flex-direction: column; min-width: 0; }
+.pub > main > * { flex: none; min-width: 0; }
+.pub > main > .pub-etape { display: flex; flex: 1 0 auto; flex-direction: column; }
+/* Posée dans la page du client : sa hauteur est celle de son contenu. */
+.pub[data-mode="integre"] { --marge: 16px; min-height: 0; }
+.pub ::selection { background: var(--selection); }
+/* Remise à zéro sans poids : la moindre classe passe devant. */
+:where(.pub) :where(button, input, select, textarea) { margin: 0; font: inherit; }
+:where(.pub) :where(h1, h2, h3, p, dl, dd, ul, ol, fieldset, legend) { margin: 0; }
+:where(.pub) :where(ul, ol, legend, fieldset) { padding: 0; }
+:where(.pub) :where(ul, ol) { list-style: none; }
+:where(.pub) :where(fieldset) { min-width: 0; border: 0; }
+
+/* Une rangée posée sur la page, un bandeau, une ligne de liste. */
+.pub-rang, .pub-bande, .pub-liste > * { min-width: 0; padding-inline: var(--bord); }
+.pub-bande { --case-fond: var(--ton-doux); padding-block: 24px; background: var(--zone); }
+.pub-bande--doux { --case-fond: var(--zone); background: var(--ton-doux); }
+.pub-bande--ciel { padding-block: 14px; background: var(--carte-ciel); color: var(--carte-ciel-texte); }
+.pub-bande--danger { padding-block: 14px; background: var(--danger-bg); color: var(--danger-text); }
+/* Le damier garde ses deux tons sur le bandeau doux. */
+.pub-bande--doux .choix-al { --zone-demi: var(--zone); --damier: var(--piste); }
+/* Ce qui file d'un bord à l'autre au téléphone (bande des jours, plan). */
+@media (max-width: 699.98px) {
+  .pub-pleine { margin-inline: calc(-1 * var(--marge)); }
+}
+
+/* ── En-tête : le nom, ce que l'on fait ici, où nous trouver ── */
+.pub-tete { padding-block: 26px 14px; }
+.pub-tete-rang { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.pub-tete h1 { min-width: 0; font-size: var(--t6); font-weight: var(--g2); line-height: 1.15; letter-spacing: -0.01em; overflow-wrap: anywhere; }
+.pub-tete .pub-picto { margin: -6px -10px -6px 0; }
+.pub-tete .pub-attente { width: min(260px, 70%); min-height: 34px; }
+.pub-sous { margin-top: 4px; color: var(--text2); font-size: var(--t3); }
+.pub-tete .pub-phrase { margin-top: 10px; }
+.pub-ou { display: flex; flex-wrap: wrap; gap: 0 20px; margin-top: 8px; color: var(--text2); font-size: var(--t2); }
+.pub-ou > * { position: relative; display: inline-flex; align-items: center; gap: 7px; min-height: 32px; color: inherit; text-decoration: none; }
+.pub-ou > a { color: var(--text); font-weight: var(--g3); }
+.pub-ou > a::after { content: ''; position: absolute; inset: -6px -8px; }
+.pub-ou svg { flex: none; }
+
+/* ── Étapes et onglets : des mots, celui où l'on est souligné ── */
+.pub-mots { display: flex; flex-wrap: wrap; align-items: center; gap: 0 22px; min-width: 0; }
+.pub-mots > li { display: flex; }
+.pub-mot { position: relative; display: inline-flex; align-items: center; gap: 7px; min-height: 44px; padding: 0; border: 0; border-radius: 0; background: transparent; color: var(--text2); font-size: var(--t2); font-weight: var(--g2); white-space: nowrap; }
+button.pub-mot { cursor: pointer; }
+button.pub-mot::after { content: ''; position: absolute; inset: 0 -10px; }
+[aria-current="step"] > .pub-mot, .pub-mot:is([aria-pressed="true"], [aria-selected="true"], [aria-current="true"]) { color: var(--text); font-weight: var(--g3); box-shadow: inset 0 -3px 0 var(--accent-encre); }
+.pub-mot small { color: var(--text2); font-size: inherit; font-weight: var(--g1); }
+/* Une seule ligne qui glisse sous le doigt (catégories, cartes). */
+.pub-mots--glisse { position: relative; flex-wrap: nowrap; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+.pub-mots--glisse::-webkit-scrollbar { display: none; }
+.pub-mots--glisse > * { flex: none; }
+
+/* ── Textes ── */
+.pub-titre { margin-bottom: 14px; font-size: var(--t3); font-weight: var(--g3); line-height: 1.3; overflow-wrap: anywhere; }
+.pub-titre--serre { margin-bottom: 4px; }
+.pub-sous-titre { margin-bottom: 8px; color: var(--text2); font-size: var(--t2); font-weight: var(--g3); }
+.pub-phrase { color: var(--text2); line-height: 1.5; overflow-wrap: anywhere; text-wrap: pretty; }
+.pub-note { color: var(--text2); font-size: var(--t2); line-height: 1.5; overflow-wrap: anywhere; }
+.pub-titre--serre + .pub-note { margin-bottom: 14px; }
+:is(.pub-phrase, .pub-note) a { color: var(--text); font-weight: var(--g3); text-underline-offset: 3px; }
+/* « (facultatif) » se lit après le nom de la chose, plus légèrement. */
+.pub-facultatif { color: var(--text2); font-size: var(--t2); font-weight: var(--g1); }
+@media (min-width: 700px) {
+  .pub-titre { font-size: var(--t4); }
+}
+
+/* ── Touches : tout ce que l'on choisit d'un doigt ── */
+.pub-touches { display: grid; grid-template-columns: repeat(var(--n, 4), minmax(0, 1fr)); gap: 2px; min-width: 0; }
+@media (min-width: 560px) {
+  .pub-touches { grid-template-columns: repeat(var(--n-large, var(--n, 4)), minmax(0, 1fr)); }
+}
+.pub-touches.pub-touches--libres { grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--case, 76px)), 1fr)); }
+/* Quelques choix seulement : ils se partagent toute la largeur. */
+.pub-touches.pub-touches--pleines { grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--case, 108px)), 1fr)); }
+.pub-touche {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  min-height: 54px;
+  padding: 8px 6px;
+  border: 0;
+  border-radius: 0;
+  background: var(--case-fond, var(--ton-doux));
+  color: var(--text);
+  font-size: var(--t3);
+  font-weight: var(--g2);
+  line-height: 1.25;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+  transition: background-color var(--mvt-1) ease, scale var(--mvt-1) var(--courbe-ressort);
+}
+.pub-touche:is([aria-checked="true"], [aria-selected="true"], [aria-pressed="true"], [data-actif="1"]) { box-shadow: inset 0 -4px 0 var(--accent-encre); font-weight: var(--g3); }
+.pub-touche:active:not(:disabled) { scale: 0.96; }
+.pub-touche:disabled { background: transparent; color: var(--text3); font-weight: var(--g1); cursor: default; }
+select.pub-touche { width: 100%; appearance: none; -webkit-appearance: none; text-align: center; text-align-last: center; }
+@media (hover: hover) {
+  .pub-touche:not(:disabled):hover { background: var(--piste); }
+}
+
+/* ── Jours d'une réservation : ils glissent sous le doigt, d'un bord à l'autre
+   de l'écran. La bande est positionnée : la page y lit la place du jour choisi. */
+.pub-jours {
+  position: relative;
+  display: flex;
+  gap: 2px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x proximity;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+.pub-jours::-webkit-scrollbar { display: none; }
+@media (max-width: 699.98px) {
+  .pub-jours { padding-inline: var(--marge); scroll-padding-inline: var(--marge); }
+}
+/* À la souris, la barre dit qu'il y a d'autres jours. */
+@media (hover: hover) {
+  .pub-jours { padding-bottom: 8px; scrollbar-width: thin; scrollbar-color: var(--champ-bord) transparent; }
+  .pub-jours::-webkit-scrollbar { display: block; }
+}
+.pub-jour { flex: none; flex-direction: column; gap: 1px; width: 58px; min-height: 64px; scroll-snap-align: start; }
+.pub-jour > span { font-size: var(--t1); font-weight: var(--g1); }
+.pub-jour > b { font-weight: inherit; }
+.pub-autre-jour { display: flex; align-items: center; gap: 12px; width: fit-content; margin-top: 12px; color: var(--text2); font-size: var(--t2); }
+.pub-autre-jour > .pub-champ { width: auto; }
+
+/* ── Boutons : un seul plein par écran, le reste est un texte en gras ── */
+.pub-plein, .pub-texte, .pub-picto {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 0;
+  border: 0;
+  border-radius: var(--r);
+  font-size: 16px;
+  font-weight: var(--g3);
+  line-height: 1.25;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color var(--mvt-1) ease, opacity var(--mvt-1) ease, scale var(--mvt-1) var(--courbe-ressort);
+}
+.pub-plein { min-height: 52px; padding: 10px 24px; background: var(--accent); color: var(--on-accent); }
+.pub-texte { min-height: 44px; margin-inline: -8px; padding: 8px; background: transparent; color: inherit; }
+.pub-picto { flex: none; width: 44px; height: 44px; padding: 0; background: transparent; color: var(--text2); }
+:is(.pub-plein, .pub-texte, .pub-picto):active:not(:disabled) { scale: 0.97; }
+:is(.pub-plein, .pub-texte, .pub-picto):disabled { opacity: 0.65; cursor: default; }
+:is(.pub-plein, .pub-texte, .pub-picto) svg { flex: none; }
+@media (hover: hover) {
+  .pub-plein:not(:disabled):hover { opacity: 0.9; }
+  :is(.pub-texte, .pub-picto):not(:disabled):hover { background: var(--selection); }
+  :is(.pub-bande--doux, .pub-bande--ciel) :is(.pub-texte, .pub-picto):not(:disabled):hover { background: var(--zone); }
+}
+
+/* Les gestes d'une étape : au téléphone, le bouton plein prend la largeur ;
+   au-delà il est à droite, le reste à gauche. */
+.pub-gestes { display: flex; flex-direction: column; align-items: stretch; gap: 10px; margin-top: 20px; }
+.pub-gestes > .pub-texte { align-self: center; margin-inline: 0; }
+.pub-gestes > .pub-texte:only-child { align-self: flex-start; margin-inline: -8px auto; }
+@media (min-width: 560px) {
+  .pub-gestes { flex-direction: row-reverse; align-items: center; justify-content: space-between; gap: 24px; }
+  .pub-gestes > .pub-plein { flex: none; }
+  .pub-gestes > .pub-texte { align-self: center; margin-inline: -8px auto; }
+}
+
+/* ── Champs ── */
+.pub-champs { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); gap: 16px; }
+.pub-label { display: block; margin-bottom: 6px; color: var(--text); font-size: var(--t2); font-weight: var(--g3); }
+.pub-champ {
+  display: block;
+  width: 100%;
+  min-height: 48px;
+  padding: 10px 14px;
+  border-width: 1px;
+  border-style: solid;
+  border-color: var(--champ-bord);
+  border-radius: var(--r);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 16px;
+  line-height: 1.4;
+  transition: border-color var(--mvt-1) ease, box-shadow var(--mvt-1) ease;
+}
+textarea.pub-champ { min-height: 92px; resize: vertical; }
+.pub-champ::placeholder { color: var(--text3); opacity: 1; }
+.pub-champ:focus { outline: none; border-color: var(--focus-ring); box-shadow: 0 0 0 1px var(--focus-ring); }
+.pub-champ[aria-invalid="true"] { border-color: var(--danger-strong); }
+.pub-champ[aria-invalid="true"]:focus { box-shadow: 0 0 0 1px var(--danger-strong); }
+/* L'aide d'un champ, ou ce qui lui manque : juste sous lui. */
+.pub-sous-champ { margin-top: 6px; color: var(--text2); font-size: var(--t2); line-height: 1.4; }
+.pub-refus { margin-top: 6px; color: var(--danger-text); font-size: var(--t2); font-weight: var(--g3); line-height: 1.4; }
+/* Une case à cocher et sa phrase. */
+.pub-accord { display: flex; align-items: flex-start; gap: 12px; min-height: 44px; font-size: var(--t2); line-height: 1.5; cursor: pointer; }
+.pub-accord > input { flex: none; width: 22px; height: 22px; accent-color: var(--accent); }
+/* Champ piège : invisible pour un humain, rempli par les robots. */
+.pub-piege { position: absolute; left: -10000px; top: auto; width: 1px; height: 1px; overflow: hidden; }
+
+/* ── Listes : une ligne sur deux ── */
+.pub-liste > * { --case-fond: var(--ton-doux); background: var(--zone); }
+.pub-liste > :nth-child(even) { --case-fond: var(--zone); background: var(--ton-doux); }
+/* La liste qui suit un bandeau blanc commence par l'autre ton. */
+.pub-liste--suite > :nth-child(odd) { --case-fond: var(--zone); background: var(--ton-doux); }
+.pub-liste--suite > :nth-child(even) { --case-fond: var(--ton-doux); background: var(--zone); }
+.pub-ligne { display: flex; align-items: center; justify-content: space-between; gap: 4px 16px; min-height: 58px; padding-block: 9px; }
+.pub-ligne-corps { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.pub-ligne-titre { display: block; font-weight: var(--g3); line-height: 1.35; }
+.pub-ligne-detail { display: block; color: var(--text2); font-size: var(--t2); font-variant-numeric: tabular-nums; }
+/* Une ligne qui s'ouvre en la touchant, d'un bord à l'autre. */
+.pub-liste > .pub-ouvre { padding: 0; }
+button.pub-ligne { width: 100%; padding-inline: var(--bord); border: 0; border-radius: 0; background: transparent; color: inherit; text-align: left; cursor: pointer; transition: background-color var(--mvt-1) ease; }
+button.pub-ligne > svg { flex: none; color: var(--text2); }
+@media (hover: hover) {
+  button.pub-ligne:hover { background: var(--piste); }
+}
+/* Libellé et valeur (le bon d'une réservation). */
+.pub-liste dt { color: var(--text2); font-size: var(--t2); }
+.pub-liste dd { min-width: 0; font-weight: var(--g3); text-align: right; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+
+/* ── Moins, nombre, plus ── */
+.pub-pas { display: flex; flex: none; align-items: center; }
+.pub-pas > button { display: inline-flex; align-items: center; justify-content: center; width: 48px; height: 48px; padding: 0; border: 0; border-radius: 0; background: var(--case-fond, var(--ton-doux)); color: var(--text); cursor: pointer; transition: background-color var(--mvt-1) ease, scale var(--mvt-1) var(--courbe-ressort); }
+.pub-pas > button:active:not(:disabled) { scale: 0.92; }
+.pub-pas > button:disabled { color: var(--text3); opacity: 0.65; cursor: default; }
+.pub-pas > span { min-width: 40px; font-size: var(--t3); font-weight: var(--g3); text-align: center; font-variant-numeric: tabular-nums; }
+@media (hover: hover) {
+  .pub-pas > button:not(:disabled):hover { background: var(--piste); }
+}
+
+/* ── État : un point de couleur et son mot ── */
+.pub-etat { display: inline-flex; flex: none; align-items: center; gap: 7px; font-size: var(--t2); font-weight: var(--g3); }
+.pub-etat::before { content: ''; flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--point, var(--text3)); }
+.pub-etat[data-ton="success"] { --point: var(--success-strong); }
+.pub-etat[data-ton="info"] { --point: var(--info-strong); }
+.pub-etat[data-ton="danger"] { --point: var(--danger-strong); }
+
+/* ── Ce que l'on a choisi, rappelé en haut de l'étape suivante ── */
+.pub-recap { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.pub-recap > div { min-width: 0; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.pub-recap strong { display: block; font-size: var(--t3); font-weight: var(--g3); }
+.pub-recap > .pub-texte { flex: none; }
+
+/* ── Barre du bas : ce que l'on a pris et le geste suivant ── */
+.pub-barre {
+  position: sticky;
+  bottom: 0;
+  z-index: 4;
+  margin-top: auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 10px var(--bord) calc(10px + env(safe-area-inset-bottom, 0px));
+  background: var(--surface);
+  box-shadow: var(--sh-lg);
+  clip-path: inset(-80px 0 0 0);
+}
+.pub-barre .pub-plein { flex: none; }
+.pub-barre-texte { min-width: 0; color: var(--text2); font-size: var(--t2); line-height: 1.35; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.pub-barre-texte strong { display: block; color: var(--text); font-size: 16px; font-weight: var(--g3); }
+
+/* ── C'est envoyé : la coche se trace à côté du titre ── */
+.pub-envoye { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
+.pub-envoye h2 { font-size: var(--t5); font-weight: var(--g2); line-height: 1.2; }
+.pub-coche { flex: none; color: var(--success-strong); }
+.pub-coche path { stroke-dasharray: 1; animation: pub-trace var(--mvt-3) var(--courbe) 120ms backwards; }
+
+/* ── Attente : des cases vides qui respirent ── */
+.pub-attente { min-height: 54px; background: var(--case-fond, var(--ton-doux)); animation: pub-respire 1.3s ease-in-out infinite; }
+.pub-roue { flex: none; width: 16px; height: 16px; border-width: 2px; border-style: solid; border-color: currentColor; border-top-color: transparent; border-radius: 50%; animation: pub-tourne 0.7s linear infinite; }
+
+/* ── Pied de page ── */
+.pub-pied { padding-block: 24px 28px; font-size: var(--t2); }
+.pub-pied a { display: inline-flex; align-items: center; min-height: 44px; color: var(--text2); text-underline-offset: 3px; }
+
+/* ── Mouvements ── */
+@keyframes pub-entre { from { opacity: 0; translate: 0 10px; } }
+@keyframes pub-monte { from { translate: 0 100%; } }
+@keyframes pub-trace { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes pub-respire { 0%, 100% { opacity: 0.45; } 50% { opacity: 1; } }
+@keyframes pub-tourne { to { transform: rotate(360deg); } }
+.pub-entre { animation: pub-entre var(--mvt-3) var(--courbe) var(--delai, 0ms) backwards; }
+.pub-barre--monte { animation: pub-monte var(--mvt-2) var(--courbe) backwards; }
+
+/* ── Clavier ── */
+.pub :is(button, a, input[type="checkbox"], select):focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+.pub :is(.pub-touche, .pub-ligne, .pub-pas > button):focus-visible { outline-offset: -3px; }
+/* Contraste imposé par le système : l'ombre du choix n'y est pas dessinée. */
+@media (forced-colors: active) {
+  :is(.pub-touche, .pub-mot):is([aria-checked="true"], [aria-selected="true"], [aria-pressed="true"], [aria-current="true"], [data-actif="1"]), [aria-current="step"] > .pub-mot { outline: 2px solid Highlight; outline-offset: -2px; }
+}
+
+/* Lu par le lecteur d'écran seulement. */
+.pub-vh { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+
+@media (prefers-reduced-motion: reduce) {
+  .pub *, .pub *::before, .pub *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+}

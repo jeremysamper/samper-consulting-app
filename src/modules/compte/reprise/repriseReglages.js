@@ -52,7 +52,7 @@ export const REPRENABLES = [
     section: 'pertes', table: 'reglages_modules', module: 'pertes',
     champs: [
       { cle: 'motifs', libelle: 'Motifs de perte', format: 'textes' },
-      { cle: 'valideurs', libelle: 'Qui valide une perte', format: 'roles' },
+      { cle: 'valideurs', libelle: 'Validation des pertes', format: 'roles' },
     ],
   },
   {
@@ -66,9 +66,9 @@ export const REPRENABLES = [
   {
     section: 'fiches_salle', table: 'reglages_modules', module: 'fiches_salle',
     champs: [
-      { cle: 'valideurs', libelle: 'Qui valide une fiche', format: 'roles' },
+      { cle: 'valideurs', libelle: 'Validation des fiches', format: 'roles' },
       { cle: 'brouillons_visibles_salle', libelle: 'Montrer les brouillons à la salle', format: 'ouiNon' },
-      { cle: 'champs', libelle: 'Ce que la salle voit', format: 'champsFiche' },
+      { cle: 'champs', libelle: 'Champs visibles en salle', format: 'champsFiche' },
     ],
   },
   {

@@ -1,12 +1,20 @@
-import { useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
+import { Eye, EyeOff } from 'lucide-react';
 import { notify } from '../../components/toast/index.js';
+import { Btn } from '../../components/ui/index.jsx';
+import { Fenetre, st } from '../../components/ui/Fenetres.jsx';
+import { fen } from '../../components/ui/fenetreStyles.js';
 import { authService } from '../../services/supabase.js';
+import { jouer } from '../../utils/mouvement.js';
 import { authErrorMessage, MIN_PASSWORD_LENGTH, validateNewPassword } from './authMessages.js';
 
 /**
  * Changement volontaire du mot de passe, pour un utilisateur déjà connecté.
  * Le mot de passe actuel est revérifié avant d'en poser un nouveau : un poste
  * laissé ouvert en cuisine ne doit pas suffire à s'approprier le compte.
+ *
+ * La fenêtre se ferme toujours, même pendant l'écriture. Si la réponse arrive
+ * après, un message dit ce qui s'est passé.
  */
 export default function ChangePasswordModal({ email, onClose }) {
   const [current, setCurrent] = useState('');
@@ -15,24 +23,32 @@ export default function ChangePasswordModal({ email, onClose }) {
   const [reveal, setReveal] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const idForm = useId();
+  const champActuel = useRef(null);
+  const champNeuf = useRef(null);
+  const champConfirmation = useRef(null);
+  const ouvert = useRef(true);
+  useEffect(() => {
+    ouvert.current = true;
+    return () => { ouvert.current = false; };
+  }, []);
+
+  const refuser = (message, champ) => {
+    if (!ouvert.current) { notify(message, 'error'); return; }
+    setError(message);
+    jouer(champ.current, 'secousse');
+    champ.current?.focus();
+  };
 
   async function handleSubmit(event) {
     event.preventDefault();
+    if (loading) return;
     setError('');
 
-    if (!current) {
-      setError('Saisissez votre mot de passe actuel.');
-      return;
-    }
+    if (!current) { refuser('Saisissez votre mot de passe actuel.', champActuel); return; }
     const invalid = validateNewPassword(password, confirmation);
-    if (invalid) {
-      setError(invalid);
-      return;
-    }
-    if (current === password) {
-      setError('Le nouveau mot de passe doit être différent de l’ancien.');
-      return;
-    }
+    if (invalid) { refuser(invalid, password.length < MIN_PASSWORD_LENGTH ? champNeuf : champConfirmation); return; }
+    if (current === password) { refuser('Le nouveau mot de passe doit être différent de l’ancien.', champNeuf); return; }
 
     setLoading(true);
     try {
@@ -41,123 +57,82 @@ export default function ChangePasswordModal({ email, onClose }) {
       } catch (_) {
         // On ne relaie pas le message Supabase ici : la seule cause utile est
         // « ce n'est pas le bon mot de passe actuel ».
-        setError('Mot de passe actuel incorrect.');
+        refuser('Mot de passe actuel incorrect.', champActuel);
         return;
       }
 
       await authService.updatePassword(password);
       notify('Mot de passe mis à jour', 'success');
-      onClose();
+      if (ouvert.current) onClose();
     } catch (err) {
-      setError(authErrorMessage(err, 'Impossible de mettre à jour le mot de passe.'));
+      refuser(authErrorMessage(err, 'Impossible de mettre à jour le mot de passe.'), champNeuf);
     } finally {
-      setLoading(false);
+      if (ouvert.current) setLoading(false);
     }
   }
 
+  const Oeil = reveal ? EyeOff : Eye;
   return (
-    // Styles inline = desktop/tablette ; les classes modal-* ne stylent qu'en
-    // mobile (≤767px), où la modale devient une feuille posée en bas d'écran.
-    <div
-      className="modal-sheet-overlay"
-      style={{
-        position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.45)',
-        display: 'flex', alignItems: 'center', justifyContent: 'center',
-        zIndex: 1200, padding: 16,
-      }}
-      onClick={loading ? undefined : onClose}
+    <Fenetre
+      id="mot-de-passe"
+      titre="Changer mon mot de passe"
+      sousTitre={<span data-no-translate="" style={{ overflowWrap: 'anywhere' }}>{email}</span>}
+      onClose={onClose}
+      largeur={420}
+      pied={(
+        <>
+          <Btn onClick={onClose}>{loading ? 'Fermer' : 'Annuler'}</Btn>
+          <Btn variant="primary" type="submit" form={idForm} disabled={loading}>{loading ? 'Enregistrement…' : 'Enregistrer'}</Btn>
+        </>
+      )}
     >
-      <div
-        className="modal-sheet"
-        style={{
-          background: 'var(--surface)', border: '1px solid var(--border)',
-          borderRadius: 'var(--r-lg)', padding: '22px 24px', width: 420, maxWidth: '100%',
-          boxShadow: 'var(--sh-lg)', boxSizing: 'border-box',
-        }}
-        onClick={(event) => event.stopPropagation()}
-      >
-        <div style={s.title}>Changer mon mot de passe</div>
-        <div style={s.sub}>{email}</div>
-
-        {error && <div style={s.errorBox}>{error}</div>}
-
-        <form onSubmit={handleSubmit}>
-          <div style={s.field}>
-            <label style={s.label}>Mot de passe actuel</label>
+      <form id={idForm} onSubmit={handleSubmit} style={fen.colonne}>
+        <label>
+          <span style={st.label}>Mot de passe actuel</span>
+          <input
+            ref={champActuel}
+            type="password"
+            autoComplete="current-password"
+            style={st.champ}
+            value={current}
+            onChange={(event) => setCurrent(event.target.value)}
+            required
+            autoFocus
+          />
+        </label>
+        <label>
+          <span style={st.label}>Nouveau mot de passe</span>
+          <input
+            ref={champNeuf}
+            type={reveal ? 'text' : 'password'}
+            autoComplete="new-password"
+            style={st.champ}
+            value={password}
+            onChange={(event) => setPassword(event.target.value)}
+            placeholder={`${MIN_PASSWORD_LENGTH} caractères minimum`}
+            required
+          />
+        </label>
+        <div>
+          <label>
+            <span style={st.label}>Confirmer le nouveau mot de passe</span>
             <input
-              type="password"
-              autoComplete="current-password"
-              style={s.input}
-              value={current}
-              onChange={(event) => setCurrent(event.target.value)}
-              required
-              disabled={loading}
-              autoFocus
-            />
-          </div>
-
-          <div style={s.field}>
-            <label style={s.label}>Nouveau mot de passe</label>
-            <input
+              ref={champConfirmation}
               type={reveal ? 'text' : 'password'}
               autoComplete="new-password"
-              style={s.input}
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-              placeholder={`${MIN_PASSWORD_LENGTH} caractères minimum`}
-              required
-              disabled={loading}
-            />
-          </div>
-
-          <div style={s.field}>
-            <label style={s.label}>Confirmer le nouveau mot de passe</label>
-            <input
-              type={reveal ? 'text' : 'password'}
-              autoComplete="new-password"
-              style={s.input}
+              style={st.champ}
               value={confirmation}
               onChange={(event) => setConfirmation(event.target.value)}
               required
-              disabled={loading}
             />
-            <button type="button" style={s.toggleReveal} onClick={() => setReveal(v => !v)}>
-              {reveal ? 'Masquer les mots de passe' : 'Afficher les mots de passe'}
-            </button>
-          </div>
-
-          {/* flexShrink: 0 : sans lui la règle tactile globale (min-height 44px)
-              écrase la hauteur des boutons en colonne sur mobile. */}
-          <div style={s.actions}>
-            <button type="button" style={{ ...s.btn, ...s.btnGhost }} onClick={onClose} disabled={loading}>
-              Annuler
-            </button>
-            <button
-              type="submit"
-              style={{ ...s.btn, ...s.btnPrimary, opacity: loading ? 0.6 : 1, cursor: loading ? 'wait' : 'pointer' }}
-              disabled={loading}
-            >
-              {loading ? 'Enregistrement…' : 'Enregistrer'}
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
+          </label>
+          <Btn onClick={() => setReveal((v) => !v)} style={{ marginLeft: -8, marginTop: 4 }}>
+            <Oeil size={18} strokeWidth={2} aria-hidden="true" />
+            {reveal ? 'Masquer les mots de passe' : 'Afficher les mots de passe'}
+          </Btn>
+        </div>
+        {error && <p className="phrase" data-ton="danger" role="alert" style={{ paddingBlock: 0 }}>{error}</p>}
+      </form>
+    </Fenetre>
   );
 }
-
-const s = {
-  title: { fontSize: 17, fontWeight: 700, color: 'var(--text)', fontFamily: 'var(--font-serif)' },
-  sub: { fontSize: 12, color: 'var(--text2)', marginTop: 3, marginBottom: 16, wordBreak: 'break-all' },
-  field: { marginBottom: 13 },
-  label: { display: 'block', fontSize: 11, fontWeight: 500, color: 'var(--text2)', marginBottom: 6, textTransform: 'uppercase', letterSpacing: 0.4 },
-  input: { width: '100%', padding: '10px 13px', border: '1px solid var(--border)', borderRadius: 8, fontSize: 14, color: 'var(--text)', background: 'var(--bg)', fontFamily: 'var(--font)', boxSizing: 'border-box', outline: 'none' },
-  toggleReveal: { background: 'none', border: 'none', color: 'var(--accent)', cursor: 'pointer', fontSize: 11, fontWeight: 500, fontFamily: 'var(--font)', padding: 0, marginTop: 6 },
-  errorBox: {  borderLeft: '2px solid var(--danger-bd)', color: 'var(--danger-text)', padding: '10px 0 10px 12px',  fontSize: 12, marginBottom: 14 },
-  actions: { display: 'flex', gap: 10, marginTop: 18 },
-  // minHeight 44 et non 42 : posé en inline, il prendrait le pas sur la règle
-  // tactile globale (button:not(.mini) { min-height: 44px }) sur mobile.
-  btn: { flex: 1, flexShrink: 0, minHeight: 44, borderRadius: 8, fontSize: 13, fontWeight: 700, fontFamily: 'var(--font)', cursor: 'pointer' },
-  btnGhost: { background: 'var(--bg)', color: 'var(--text2)', border: '1px solid var(--border)' },
-  btnPrimary: { background: 'var(--accent)', color: 'var(--on-accent)', border: '1px solid var(--accent)' },
-};

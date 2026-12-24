@@ -1,10 +1,12 @@
 import React from 'react';
-import { GripVertical } from 'lucide-react';
-import { Btn, Panneau, Encadre, ligneStyle } from '../../../components/ui/index.jsx';
+import { GripVertical, MoreHorizontal } from 'lucide-react';
+import { Btn, Compte, Encadre, Etat } from '../../../components/ui/index.jsx';
 import { BoutonActions, Fenetre, st as fst } from '../../../components/ui/Fenetres.jsx';
 import EcranTache from '../../../components/parcours/EcranTache.jsx';
 import { notify } from '../../../components/toast/index.js';
 import { useBackLayer } from '../../../hooks/useBackLayer.js';
+import { usePageActive } from '../../../components/parcours/pageActive.js';
+import { fenetreOuverte } from '../../../components/ui/fenetreOuverte.js';
 import { labelAllergene } from '../../../utils/allergenes.js';
 import { zurichDateHeure } from '../../../utils/zurichTime.js';
 import { validerContenu, nouveauVolet, nouvelleRubrique, nouvelArticle, LIMITES, LIBELLES_REGIMES } from '../../../carteDigitale/contenu.js';
@@ -19,6 +21,7 @@ import { FenetreAjoutPlats, FenetreDate, FenetreEcarts, FenetreTexte, FenetreVol
 import ApercuCarte from './ApercuCarte.jsx';
 import PanneauLangues from './PanneauLangues.jsx';
 import { PastilleStatut, quandVersion } from './PastilleStatut.jsx';
+import './carteDigitale.css';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Éditeur d'une version de la carte digitale (C-17) : volets, rubriques et
@@ -38,6 +41,7 @@ function ancetreDefilant(el) {
 }
 
 const milieu = (el) => { const r = el.getBoundingClientRect(); return r.top + r.height / 2; };
+const PLUS = <MoreHorizontal size={20} strokeWidth={1.75} aria-hidden="true" />;
 const prixLigne = (prix) => (prix || []).map((p) => `${p.libelle ? `${p.libelle} ` : ''}${prixTexte(p.chf)}`).join(', ');
 
 export default function EditeurVersion({ versionId, etabId, platsMaison, recettesActives, allergenesParPlat, etats, disponibilites, suggestions, peutGerer, onRetour, onChange, onOuvrir }) {
@@ -90,17 +94,19 @@ export default function EditeurVersion({ versionId, etabId, platsMaison, recette
   // modifications. Une fenêtre ouverte ou un champ en saisie le gardent.
   const quitterRef = React.useRef(quitter);
   quitterRef.current = quitter;
+  const pageActive = usePageActive();
   React.useEffect(() => {
+    if (!pageActive) return undefined;
     const echap = (e) => {
       if (e.key !== 'Escape' || e.defaultPrevented) return;
-      if (document.querySelector('[data-fenetre], [role="dialog"]')) return;
+      if (fenetreOuverte()) return;
       if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target?.tagName || '')) return;
       e.preventDefault();
       quitterRef.current();
     };
     window.addEventListener('keydown', echap, true);
     return () => window.removeEventListener('keydown', echap, true);
-  }, []);
+  }, [pageActive]);
 
   const enregistrer = async () => {
     const v = validerContenu(contenu);
@@ -203,13 +209,16 @@ export default function EditeurVersion({ versionId, etabId, platsMaison, recette
 
   // ── Rendu ────────────────────────────────────────────────────────────────
   if (etat.statut === 'chargement') {
-    return (<><EcranTache titre="Carte digitale" onRetour={onRetour} /><div style={se.attente}>Chargement de la version…</div></>);
+    return (<><EcranTache titre="Carte digitale" onRetour={onRetour} /><p className="phrase">Chargement de la version…</p></>);
   }
   if (etat.statut === 'erreur') {
     return (
       <>
         <EcranTache titre="Carte digitale" onRetour={onRetour} />
-        <Panneau><div style={se.attente}>{service.messageErreur(etat.erreur, 'La version ne s\'est pas chargée.')} <Btn onClick={charger}>Réessayer</Btn></div></Panneau>
+        <div className="pile-tete">
+          <p className="phrase" data-ton="danger" role="alert" style={{ flex: '1 1 260px' }}>{service.messageErreur(etat.erreur, 'La version ne s\'est pas chargée.')}</p>
+          <Btn onClick={charger}>Réessayer</Btn>
+        </div>
       </>
     );
   }
@@ -218,7 +227,6 @@ export default function EditeurVersion({ versionId, etabId, platsMaison, recette
   const sectionsGerer = modifiable ? [
     { items: [
       { titre: 'Renommer la version', onClick: () => setFenetre({ type: 'titre' }) },
-      { titre: 'Ajouter un volet', detail: 'Les vins, le brunch, un menu d\'événement', onClick: () => setFenetre({ type: 'volet', volet: nouveauVolet('Nouveau volet'), nouveau: true }) },
       { titre: 'Actualiser depuis les fiches', detail: ecarts.length ? `${ecarts.length} écart${ecarts.length > 1 ? 's' : ''} avec les fiches` : 'Aucun écart avec les fiches', onClick: () => setFenetre({ type: 'ecarts' }) },
     ] },
     { titre: 'Mise en ligne', items: [
@@ -236,131 +244,134 @@ export default function EditeurVersion({ versionId, etabId, platsMaison, recette
 
   const actions = (
     <>
-      {modifiable && gestes.publier && <Btn variant="primary" onClick={() => setFenetre({ type: 'publier', mode: 'maintenant' })}>Publier</Btn>}
-      {peutGerer && !modifiable && <Btn variant="primary" onClick={() => setFenetre({ type: 'dupliquer' })}>Dupliquer</Btn>}
-      {modifiable && sale && <Btn onClick={enregistrerSeul} disabled={enCours}>{enCours ? 'Un instant…' : 'Enregistrer'}</Btn>}
+      <BoutonActions id="carte-digitale-gerer" label="Gérer" style={fst.secondaire} titre="Gérer la version" sections={sectionsGerer} />
       <Btn onClick={() => setFenetre({ type: 'apercu' })}>Aperçu</Btn>
-      <BoutonActions id="carte-digitale-gerer" label="Gérer" style={se.gerer} titre="Gérer la version" sections={sectionsGerer} />
+      {modifiable && sale && <Btn onClick={enregistrerSeul} disabled={enCours}>{enCours ? 'Un instant…' : 'Enregistrer'}</Btn>}
+      {peutGerer && !modifiable && <Btn variant="primary" onClick={() => setFenetre({ type: 'dupliquer' })}>Dupliquer</Btn>}
+      {modifiable && gestes.publier && <Btn variant="primary" onClick={() => setFenetre({ type: 'publier', mode: 'maintenant' })}>Publier</Btn>}
     </>
   );
 
+  // Où ce que l'on tient va se poser : un trait avant la ligne qui suivra, ou
+  // après la dernière. Une rubrique vide le porte elle-même.
+  const depotArticle = (rubrique, id) => {
+    if (glisse?.type !== 'article' || slot?.rubriqueId !== rubrique.id) return undefined;
+    const autres = rubrique.articles.filter((x) => x.id !== glisse.id);
+    if (autres[slot.index]?.id === id) return 'avant';
+    return slot.index >= autres.length && autres.at(-1)?.id === id ? 'apres' : undefined;
+  };
+  const depotRubrique = (volet, id) => {
+    if (glisse?.type !== 'rubrique' || slot?.voletId !== volet.id) return undefined;
+    const autres = volet.rubriques.filter((x) => x.id !== glisse.id);
+    if (autres[slot.index]?.id === id) return 'avant';
+    return slot.index >= autres.length && autres.at(-1)?.id === id ? 'apres' : undefined;
+  };
+  const poignee = (quoi, libelle) => modifiable && (
+    <button type="button" className="cd-poignee" data-cd-poignee={quoi.id} onPointerDown={(e) => commencer(e, quoi)} onKeyDown={(e) => clavier(e, quoi)} aria-label={libelle} title="Glisser, ou flèches du clavier">
+      <GripVertical size={18} aria-hidden="true" />
+    </button>
+  );
+
   return (
-    <div ref={racine} style={se.page} className="cd-editeur" data-brouillon={sale && modifiable ? '' : undefined}>
+    <div ref={racine} className="cd cd-editeur" data-brouillon={sale && modifiable ? '' : undefined}>
       <EcranTache
         titre={<span data-no-translate="">{titre}</span>}
-        etat={<><PastilleStatut statut={version.statut} /> <span>{quandVersion(version)}</span>{sale && modifiable ? <span>, modifications non enregistrées</span> : null}</>}
+        etat={<span style={se.etat}><PastilleStatut statut={version.statut} /> <span>{quandVersion(version)}</span>{sale && modifiable && <Etat ton="warning">Pas encore enregistré</Etat>}</span>}
         onRetour={quitter}
         actions={actions}
       />
 
-      {!modifiable && (
-        <Encadre ton="info">
-          {!peutGerer ? 'Vous lisez cette version. La préparer et la publier est réservé à ceux qui gèrent les cartes.'
-            : version.statut === 'publiee' ? 'Cette version est en ligne : elle ne se modifie plus. Dupliquez-la pour préparer la suivante.'
-              : 'Cette version est archivée. Restaurez-la pour la remettre en ligne, ou dupliquez-la.'}
-        </Encadre>
-      )}
-      {prixDifferents.size > 0 && (
-        <Encadre ton="alerte">
-          {prixDifferents.size > 1 ? `${prixDifferents.size} articles ont` : 'Un article a'} un prix différent de la fiche. Le prix affiché doit être le prix encaissé.
-          {modifiable && <> <button type="button" style={se.lien} onClick={() => setFenetre({ type: 'ecarts' })}>Voir les écarts</button></>}
-        </Encadre>
-      )}
-      {contradictions.length > 0 && (
-        <Encadre ton="erreur" titre="Régime contredit par les allergènes">
-          {contradictions.map((c) => <div key={`${c.articleId}${c.regime}`}>{phraseContradiction(c, labelAllergene)}</div>)}
-        </Encadre>
-      )}
+      <div style={se.alertes}>
+        {!modifiable && (
+          <Encadre ton="info">
+            {!peutGerer ? 'Lecture seule. Modification réservée aux responsables des cartes.'
+              : version.statut === 'publiee' ? 'Version en ligne, non modifiable. Dupliquez-la pour préparer la suivante.'
+                : 'Version archivée. Restaurez-la ou dupliquez-la.'}
+          </Encadre>
+        )}
+        {prixDifferents.size > 0 && (
+          <Encadre ton="alerte" style={se.encadreGeste}>
+            <span style={{ flex: '1 1 260px' }}>{prixDifferents.size > 1 ? `${prixDifferents.size} articles ont` : 'Un article a'} un prix différent de la fiche. Le prix affiché doit être le prix encaissé.</span>
+            {modifiable && <Btn onClick={() => setFenetre({ type: 'ecarts' })}>Voir les écarts</Btn>}
+          </Encadre>
+        )}
+        {contradictions.length > 0 && (
+          <Encadre ton="erreur" titre="Régime contredit par les allergènes">
+            {contradictions.map((c) => <div key={`${c.articleId}${c.regime}`}>{phraseContradiction(c, labelAllergene)}</div>)}
+          </Encadre>
+        )}
+      </div>
 
-      {contenu.volets.length === 0 && (
-        <Panneau><div style={se.attente}>Cette version n'a aucun volet.{modifiable ? ' Ajoutez-en un depuis « Gérer ».' : ''}</div></Panneau>
-      )}
+      {contenu.volets.length === 0 && <p className="phrase">Cette version n'a pas encore de volet.</p>}
 
       {contenu.volets.map((volet, iv) => (
-        <Panneau key={volet.id}>
-          <section data-cd-volet={volet.id} style={se.volet}>
-            <div style={se.teteVolet}>
-              <div style={{ minWidth: 0, flex: 1 }}>
-                <div style={se.titreVolet} data-no-translate="">{volet.titre}</div>
-                {volet.du && <div style={se.note}>Du <span data-no-translate="">{zurichDateHeure(`${volet.du}T12:00:00Z`).date}</span> au <span data-no-translate="">{zurichDateHeure(`${volet.au}T12:00:00Z`).date}</span> seulement</div>}
-              </div>
-              {modifiable && (
-                <BoutonActions id={`cd-volet-${volet.id}`} label="Gérer" style={se.gerer} titre="Gérer le volet" sections={[{ items: [
-                  { titre: 'Modifier le volet', detail: 'Titre, dates, retirer', onClick: () => setFenetre({ type: 'volet', volet }) },
-                  volet.rubriques.length < LIMITES.rubriques && { titre: 'Ajouter une rubrique', onClick: () => setFenetre({ type: 'rubrique', voletId: volet.id, nouveau: true }) },
-                  iv > 0 && { titre: 'Monter le volet', onClick: () => setContenu((x) => deplacerVolet(x, volet.id, iv - 1)) },
-                  iv < contenu.volets.length - 1 && { titre: 'Descendre le volet', onClick: () => setContenu((x) => deplacerVolet(x, volet.id, iv + 1)) },
-                ] }]} />
-              )}
-            </div>
+        <section key={volet.id} data-cd-volet={volet.id}>
+          <div className="cd-tete">
+            <h2 className="cd-volet" data-no-translate="">{volet.titre}</h2>
+            {modifiable && (
+              <BoutonActions id={`cd-volet-${volet.id}`} label={PLUS} ariaLabel="Gérer le volet" className="picto" titre={<span data-no-translate="">{volet.titre}</span>} sections={[{ items: [
+                { titre: 'Modifier le volet', detail: 'Titre, dates, retirer', onClick: () => setFenetre({ type: 'volet', volet }) },
+                iv > 0 && { titre: 'Monter le volet', onClick: () => setContenu((x) => deplacerVolet(x, volet.id, iv - 1)) },
+                iv < contenu.volets.length - 1 && { titre: 'Descendre le volet', onClick: () => setContenu((x) => deplacerVolet(x, volet.id, iv + 1)) },
+              ] }]} />
+            )}
+          </div>
+          {volet.du && <p className="cd-dates">Du <span data-no-translate="">{zurichDateHeure(`${volet.du}T12:00:00Z`).date}</span> au <span data-no-translate="">{zurichDateHeure(`${volet.au}T12:00:00Z`).date}</span> seulement</p>}
 
-            {volet.rubriques.length === 0 && <div style={se.note}>Aucune rubrique.{modifiable ? ' Ajoutez-en une depuis « Gérer ».' : ''}</div>}
-            {volet.rubriques.map((rubrique, ir) => (
-              <React.Fragment key={rubrique.id}>
-                {glisse?.type === 'rubrique' && slot?.voletId === volet.id && slot.index === ir - (volet.rubriques.findIndex((r) => r.id === glisse.id) < ir ? 1 : 0) && glisse.id !== rubrique.id && <div className="cd-depot" />}
-                <div data-cd-rubrique={rubrique.id} style={{ ...se.rubrique, ...(glisse?.id === rubrique.id ? se.tenu : null) }}>
-                  <div style={se.teteRubrique}>
-                    {modifiable && (
-                      <button type="button" className="cd-poignee" data-cd-poignee={rubrique.id} style={se.poignee}
-                        onPointerDown={(e) => commencer(e, { type: 'rubrique', id: rubrique.id, voletId: volet.id })}
-                        onKeyDown={(e) => clavier(e, { type: 'rubrique', id: rubrique.id, voletId: volet.id })}
-                        aria-label="Déplacer la rubrique" title="Glisser, ou flèches du clavier">
-                        <GripVertical size={18} aria-hidden="true" />
+          {volet.rubriques.map((rubrique) => (
+            <section key={rubrique.id} className="cd-rub" data-cd-rubrique={rubrique.id} data-tenu={glisse?.id === rubrique.id ? '' : undefined} data-depot={depotRubrique(volet, rubrique.id)}>
+              <div className="cd-rub-tete">
+                {poignee({ type: 'rubrique', id: rubrique.id, voletId: volet.id }, 'Déplacer la rubrique')}
+                <h3 className="groupe-titre"><Compte titre={<span data-no-translate="">{rubrique.titre}</span>} n={rubrique.articles.length} /></h3>
+                {modifiable && (
+                  <>
+                    <Btn onClick={() => setFenetre({ type: 'plats', rubriqueId: rubrique.id })} ariaLabel="Ajouter des plats">Ajouter</Btn>
+                    <BoutonActions id={`cd-rubrique-${rubrique.id}`} label={PLUS} ariaLabel="Gérer la rubrique" className="picto" titre={<span data-no-translate="">{rubrique.titre}</span>} sections={[{ items: [
+                      { titre: 'Ajouter un article libre', detail: 'Sans fiche : un vin au verre, un menu', onClick: () => setFenetre({ type: 'article', article: nouvelArticle({ nom: '' }), rubriqueId: rubrique.id, nouveau: true }) },
+                      { titre: 'Renommer la rubrique', onClick: () => setFenetre({ type: 'rubrique', rubrique, voletId: volet.id }) },
+                      { titre: 'Retirer la rubrique', danger: true, onClick: () => setFenetre({ type: 'retirer-rubrique', rubrique }) },
+                    ] }]} />
+                  </>
+                )}
+              </div>
+              <div className="bandes">
+                {rubrique.articles.length === 0 && (
+                  <p className="cd-vide" data-depot={glisse?.type === 'article' && slot?.rubriqueId === rubrique.id ? 'avant' : undefined}>
+                    {modifiable ? 'Aucun article. Ajoutez des plats, ou glissez-en un ici.' : 'Aucun article.'}
+                  </p>
+                )}
+                {rubrique.articles.map((a) => {
+                  const marques = [!a.plat_id && 'Article libre', a.en_avant && 'En avant', ...a.regimes.map((r) => LIBELLES_REGIMES[r])].filter(Boolean);
+                  return (
+                    <div key={a.id} className="rangee cd-ligne" data-cd-article={a.id} data-tenu={glisse?.id === a.id ? '' : undefined} data-depot={depotArticle(rubrique, a.id)}>
+                      {poignee({ type: 'article', id: a.id, voletId: volet.id, rubriqueId: rubrique.id }, 'Déplacer l\'article')}
+                      <button type="button" className="rangee-bouton" onClick={() => ouvrirArticle(a, rubrique.id)}>
+                        <span className="rangee-corps">
+                          <span className="rangee-titre" data-no-translate="">{a.nom}</span>
+                          {(marques.length > 0 || prixDifferents.has(a.id) || contredits.has(a.id)) && (
+                            <span className="cd-marques">
+                              {marques.length > 0 && <span>{marques.join(', ')}</span>}
+                              {prixDifferents.has(a.id) && <Etat ton="warning">Prix différent de la fiche</Etat>}
+                              {contredits.has(a.id) && <Etat ton="danger">Régime contredit</Etat>}
+                            </span>
+                          )}
+                        </span>
+                        <span className="rangee-droite" data-no-translate="">{prixLigne(a.prix)}</span>
                       </button>
-                    )}
-                    <div style={se.titreRubrique} data-no-translate="">{rubrique.titre}</div>
-                    {modifiable && (
-                      <BoutonActions id={`cd-rubrique-${rubrique.id}`} label="Gérer" style={se.gerer} titre="Gérer la rubrique" sections={[{ items: [
-                        { titre: 'Ajouter des plats', detail: 'Depuis les fiches de la maison', onClick: () => setFenetre({ type: 'plats', rubriqueId: rubrique.id }) },
-                        { titre: 'Ajouter un article libre', detail: 'Sans fiche : un vin au verre, un menu', onClick: () => setFenetre({ type: 'article', article: nouvelArticle({ nom: '' }), rubriqueId: rubrique.id, nouveau: true }) },
-                        { titre: 'Renommer la rubrique', onClick: () => setFenetre({ type: 'rubrique', rubrique, voletId: volet.id }) },
-                        { titre: 'Retirer la rubrique', danger: true, onClick: () => setFenetre({ type: 'retirer-rubrique', rubrique }) },
-                      ] }]} />
-                    )}
-                  </div>
-                  <div style={se.liste}>
-                    {rubrique.articles.length === 0 && <div style={se.note}>Aucun article.{modifiable ? ' Ajoutez des plats depuis « Gérer », ou glissez-en un ici.' : ''}</div>}
-                    {rubrique.articles.map((a, ia) => {
-                      const avantMoi = glisse?.type === 'article' && slot?.rubriqueId === rubrique.id && glisse.id !== a.id
-                        && slot.index === rubrique.articles.filter((x) => x.id !== glisse.id).findIndex((x) => x.id === a.id);
-                      return (
-                        <React.Fragment key={a.id}>
-                          {avantMoi && <div className="cd-depot" />}
-                          <div data-cd-article={a.id} style={{ ...ligneStyle({ derniere: ia === rubrique.articles.length - 1 }), ...(glisse?.id === a.id ? se.tenu : null) }}>
-                            {modifiable && (
-                              <button type="button" className="cd-poignee" data-cd-poignee={a.id} style={se.poignee}
-                                onPointerDown={(e) => commencer(e, { type: 'article', id: a.id, voletId: volet.id })}
-                                onKeyDown={(e) => clavier(e, { type: 'article', id: a.id, rubriqueId: rubrique.id })}
-                                aria-label="Déplacer l'article" title="Glisser, ou flèches du clavier">
-                                <GripVertical size={18} aria-hidden="true" />
-                              </button>
-                            )}
-                            <button type="button" style={se.ligneBouton} onClick={() => ouvrirArticle(a, rubrique.id)}>
-                              <span style={se.nomArticle}>
-                                <span data-no-translate="">{a.nom}</span>
-                                <span style={se.prix} data-no-translate="">{prixLigne(a.prix)}</span>
-                              </span>
-                              <span style={se.marques}>
-                                {!a.plat_id && <span style={se.marque}>Article libre</span>}
-                                {a.en_avant && <span style={se.marque}>En avant</span>}
-                                {a.regimes.map((r) => <span key={r} style={se.marque}>{LIBELLES_REGIMES[r]}</span>)}
-                                {prixDifferents.has(a.id) && <span style={se.marqueAlerte}>Prix différent de la fiche</span>}
-                                {contredits.has(a.id) && <span style={se.marqueDanger}>Régime contredit</span>}
-                              </span>
-                            </button>
-                          </div>
-                        </React.Fragment>
-                      );
-                    })}
-                    {glisse?.type === 'article' && slot?.rubriqueId === rubrique.id && slot.index === rubrique.articles.filter((x) => x.id !== glisse.id).length && <div className="cd-depot" />}
-                  </div>
-                </div>
-              </React.Fragment>
-            ))}
-            {glisse?.type === 'rubrique' && slot?.voletId === volet.id && slot.index === volet.rubriques.length - 1 && volet.rubriques[volet.rubriques.length - 1]?.id !== glisse.id && <div className="cd-depot" />}
-          </section>
-        </Panneau>
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+          ))}
+          {modifiable && volet.rubriques.length < LIMITES.rubriques && (
+            <div className="cd-ajouter"><Btn onClick={() => setFenetre({ type: 'rubrique', voletId: volet.id, nouveau: true })}>Ajouter une rubrique</Btn></div>
+          )}
+        </section>
       ))}
+      {modifiable && (
+        <div className="cd-ajouter" style={{ paddingTop: contenu.volets.length ? 26 : 0 }}><Btn onClick={() => setFenetre({ type: 'volet', volet: nouveauVolet('Nouveau volet'), nouveau: true })}>Ajouter un volet</Btn></div>
+      )}
 
       {peutGerer && <PanneauLangues etabId={etabId} version={{ titre, contenu }} suggestions={suggestions} />}
 
@@ -393,8 +404,8 @@ export default function EditeurVersion({ versionId, etabId, platsMaison, recette
       )}
       {fenetre?.type === 'retirer-rubrique' && (
         <Fenetre id="carte-digitale-retirer-rubrique" titre="Retirer la rubrique ?" onClose={fermer}
-          pied={<><button type="button" style={fst.secondaire} onClick={fermer}>Annuler</button><button type="button" style={fst.primaire} onClick={() => { setContenu((x) => retirer(x, fenetre.rubrique.id)); fermer(); }}>Retirer</button></>}>
-          <span style={fst.remarque}>La rubrique <span data-no-translate="">{fenetre.rubrique.titre}</span> et ses {fenetre.rubrique.articles.length} articles quittent cette version. Rien n'est enregistré avant « Enregistrer ».</span>
+          pied={<><Btn onClick={fermer}>Annuler</Btn><Btn variant="danger" onClick={() => { setContenu((x) => retirer(x, fenetre.rubrique.id)); fermer(); }}>Retirer la rubrique</Btn></>}>
+          <p className="phrase" style={{ paddingBlock: 0 }}>La rubrique <span data-no-translate="">{fenetre.rubrique.titre}</span> et ses {fenetre.rubrique.articles.length} articles seront retirés de cette version.</p>
         </Fenetre>
       )}
       {fenetre?.type === 'titre' && (
@@ -430,21 +441,21 @@ export default function EditeurVersion({ versionId, etabId, platsMaison, recette
           onFait={(r) => { onChange(); if (r.data) onOuvrir(r.data); }} onClose={fermer} />
       )}
       {fenetre?.type === 'deprogrammer' && (
-        <GesteConfirme titre="Déprogrammer ?" texte="La version redevient un brouillon. La version en ligne reste en place." libelle="Déprogrammer"
+        <GesteConfirme titre="Déprogrammer ?" texte="La version redevient un brouillon. La version en ligne ne change pas." libelle="Déprogrammer"
           geste={() => service.deprogrammer(versionId)} fait="La version est redevenue un brouillon." onFait={apresGeste} onClose={fermer} />
       )}
       {fenetre?.type === 'dupliquer' && (
-        <GesteConfirme titre="Dupliquer la version ?" texte="Un brouillon neuf reprend les volets et les articles, avec leurs épuisés et leurs masques." libelle="Dupliquer"
+        <GesteConfirme titre="Dupliquer la version ?" texte="Crée un brouillon avec les mêmes volets et les mêmes articles." libelle="Dupliquer"
           geste={() => service.dupliquer(versionId, `${titre} (copie)`.slice(0, 120))} fait="Brouillon créé." onFait={(r) => { onChange(); if (r.data) onOuvrir(r.data); }} onClose={fermer} />
       )}
       {fenetre?.type === 'supprimer' && (
-        <GesteConfirme titre="Supprimer le brouillon ?" texte="Le brouillon disparaît. Les versions en ligne et archivées ne bougent pas." libelle="Supprimer" danger
+        <GesteConfirme titre="Supprimer le brouillon ?" texte="Les versions en ligne et archivées ne changent pas." libelle="Supprimer" danger
           geste={() => service.supprimerVersion(versionId)} fait="Brouillon supprimé." onFait={() => { onChange(); onRetour(); }} onClose={fermer} />
       )}
       {fenetre?.type === 'quitter' && (
         <Fenetre id="carte-digitale-quitter" titre="Quitter sans enregistrer ?" onClose={fermer}
-          pied={<><button type="button" style={fst.secondaire} onClick={fermer}>Rester</button><button type="button" style={fst.primaire} onClick={() => { fermer(); onRetour(); }}>Quitter</button></>}>
-          <span style={fst.remarque}>Les modifications de cette version seront perdues.</span>
+          pied={<><Btn onClick={fermer}>Rester</Btn><Btn variant="danger" onClick={() => { fermer(); onRetour(); }}>Quitter sans enregistrer</Btn></>}>
+          <p className="phrase" style={{ paddingBlock: 0 }}>Les modifications de cette version seront perdues.</p>
         </Fenetre>
       )}
     </div>
@@ -472,34 +483,16 @@ export function GesteConfirme({ titre, texte, libelle, danger = false, geste, fa
   return (
     <Fenetre id="carte-digitale-geste" titre={titre} onClose={onClose}
       pied={<>
-        <button type="button" style={fst.secondaire} onClick={onClose}>{enCours ? 'Fermer' : 'Annuler'}</button>
-        <button type="button" style={{ ...fst.primaire, ...(danger ? { background: 'var(--danger-strong)', color: 'var(--on-danger, #fff)' } : null), ...(enCours ? { opacity: 0.65 } : null) }} disabled={enCours} onClick={lancer}>{enCours ? 'Un instant…' : libelle}</button>
+        <Btn onClick={onClose}>{enCours ? 'Fermer' : 'Annuler'}</Btn>
+        <Btn variant={danger ? 'danger' : 'primary'} disabled={enCours} onClick={lancer}>{enCours ? 'Un instant…' : libelle}</Btn>
       </>}>
-      <span style={fst.remarque}>{texte}</span>
+      <p className="phrase" style={{ paddingBlock: 0 }}>{texte}</p>
     </Fenetre>
   );
 }
 
 const se = {
-  page: { display: 'flex', flexDirection: 'column', gap: 16, minWidth: 0 },
-  attente: { padding: 16, color: 'var(--text2)', fontSize: 'var(--t2)', display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' },
-  gerer: { ...fst.secondaire, padding: '8px 14px' },
-  volet: { display: 'flex', flexDirection: 'column', gap: 16, minWidth: 0 },
-  teteVolet: { display: 'flex', alignItems: 'center', gap: 12, minWidth: 0 },
-  titreVolet: { fontSize: 'var(--t3)', fontWeight: 'var(--g3)', color: 'var(--text)', overflowWrap: 'anywhere' },
-  rubrique: { display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0, borderRadius: 'var(--r)' },
-  teteRubrique: { display: 'flex', alignItems: 'center', gap: 8, minWidth: 0, minHeight: 44 },
-  titreRubrique: { flex: 1, minWidth: 0, fontSize: 'var(--t2)', fontWeight: 'var(--g3)', color: 'var(--text2)', overflowWrap: 'anywhere' },
-  liste: { display: 'flex', flexDirection: 'column', minWidth: 0, minHeight: 44 },
-  poignee: { width: 44, height: 44, flexShrink: 0, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', background: 'transparent', border: 'none', color: 'var(--text3)', cursor: 'grab', touchAction: 'none', borderRadius: 'var(--r)' },
-  ligneBouton: { flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', alignItems: 'stretch', gap: 4, padding: '8px 0', background: 'transparent', border: 'none', textAlign: 'left', cursor: 'pointer', fontFamily: 'var(--font)', color: 'var(--text)', minHeight: 48 },
-  nomArticle: { display: 'flex', justifyContent: 'space-between', gap: 12, fontSize: 'var(--t2)', minWidth: 0, overflowWrap: 'anywhere' },
-  prix: { fontFamily: 'var(--font-num)', color: 'var(--text2)', flexShrink: 0, textAlign: 'right' },
-  marques: { display: 'flex', flexWrap: 'wrap', gap: 6 },
-  marque: { fontSize: 'var(--t1)', color: 'var(--text2)', background: 'var(--piste)', borderRadius: 'var(--r-full)', padding: '1px 8px' },
-  marqueAlerte: { fontSize: 'var(--t1)', color: 'var(--warning-text)', background: 'var(--warning-bg-soft)', borderRadius: 'var(--r-full)', padding: '1px 8px' },
-  marqueDanger: { fontSize: 'var(--t1)', color: 'var(--danger-text)', background: 'var(--danger-bg-soft)', borderRadius: 'var(--r-full)', padding: '1px 8px' },
-  note: { fontSize: 'var(--t1)', color: 'var(--text2)', padding: '4px 0' },
-  tenu: { opacity: 0.65 },
-  lien: { background: 'transparent', border: 'none', padding: 0, color: 'var(--lien)', textDecoration: 'underline', cursor: 'pointer', fontFamily: 'var(--font)', fontSize: 'inherit', minHeight: 0 },
+  etat: { display: 'inline-flex', flexWrap: 'wrap', alignItems: 'baseline', gap: '2px 14px' },
+  alertes: { display: 'flex', flexDirection: 'column', gap: 8, paddingTop: 14 },
+  encadreGeste: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '4px 16px' },
 };

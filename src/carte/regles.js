@@ -59,10 +59,13 @@ export function ficheClient(plat, recettes, accordsParFiche, ficheId, langue = '
     { recettes: (plat.recettes || []).map((id) => ({ recetteId: id })) },
     (recettes || []).map((r) => ({ id: r.id, allergenesIds: r.allergenes || [] })),
   );
-  const libelles = [...a.ids.map((id) => libelleAllergene(id, langue)), ...a.libres.map((v) => String(v))];
+  const cases = [
+    ...a.ids.map((id) => ({ id, libelle: libelleAllergene(id, langue) })),
+    ...a.libres.map((v) => ({ id: '', libelle: String(v) })),
+  ];
   let allergenes = t.aucunAllergene;
   if (a.sansFiche) allergenes = t.sansFiche;
-  else if (libelles.length) allergenes = libelles.join(', ');
+  else if (cases.length) allergenes = cases.map((c) => c.libelle).join(', ');
   const accords = ((ficheId && accordsParFiche?.[ficheId]) || [])
     .filter((x) => x && String(x.nom || '').trim())
     .map((x) => ({
@@ -77,6 +80,9 @@ export function ficheClient(plat, recettes, accordsParFiche, ficheId, langue = '
     prix: prixCarte(plat.prix),
     rupture: plat.rupture === true,
     allergenes,
+    // Les mêmes, un par case du damier ; vide quand il n'y en a pas à montrer
+    // (aucun déclaré, plat sans fiche) : la phrase le dit alors.
+    cases: a.sansFiche ? [] : cases,
     sansFiche: a.sansFiche,
     accords,
   };
@@ -208,7 +214,7 @@ export function versionVoulue({ donnees, langueAdresse, langueTelephone }) {
   return voulue && (voulue.langue || 'fr') !== actuelle ? voulue.adresse : '';
 }
 
-// Les cartes des pilules « Nos cartes » : une par groupe, dans la langue de la
+// Les cartes à choisir, en haut de la page : une par groupe, dans la langue de la
 // carte ouverte quand elle existe, sinon en français, sinon la première.
 export function cartesAffichees(cartes, langue = 'fr') {
   const liste = Array.isArray(cartes) ? cartes : [];

@@ -7,7 +7,7 @@ import { pls } from './Planning.styles.js';
 import { userDisplay } from '../../utils/userDisplay.js';
 import { dbService } from '../../services/dbService.js';
 import { useTeamPhones } from '../../hooks/useTeamPhones.js';
-import SegmentedTabs from '../../components/ui/SegmentedTabs.jsx';
+import { Btn, SegmentedTabs } from '../../components/ui/index.jsx';
 import { ouvrirCompte, ouvrirDossier } from '../../services/navigationService.js';
 import { DOSSIERS_MODULES, peutOuvrirDocuments, peutReglerVisibilite } from '../documents/gardesDocuments.js';
 import { peutOuvrirSection } from '../../components/ui/BoutonRegler.jsx';
@@ -43,7 +43,7 @@ import { isModuleActiveForEtab } from '../moduleConfig.js';
 import { CLE_REMPLACEMENTS, peutRemplacer, useRemplacements } from '../remplacements/index.js';
 import { DATE_ISO } from './planningAides.jsx';
 import PlanningAccueil from './PlanningAccueil.jsx';
-import ActionsEcran from './ActionsEcran.jsx';
+import ActionsEcran, { BoutonATraiter } from './ActionsEcran.jsx';
 import { useConfirmationCcnt } from './useConfirmationCcnt.js';
 import { filtreDesGroupes } from './filtreGroupes.js';
 import { actionsPointage } from './actionsPointage.js';
@@ -86,7 +86,7 @@ const Planning = ({ user, etablissement, initialTab }) => {
   // partagé ne repart pas en second appel (qui reviendrait en « déjà pointé »).
   const punchEnCoursRef = React.useRef(new Set());
   // Même garde pour l'arrivée hors planning, et un temps mort après chaque
-  // toucher de la tuile « J'arrive » : un double tap ne pointe pas le départ.
+  // toucher de la tuile « Pointer l'arrivée » : un double tap ne pointe pas le départ.
   const horsPlanningEnCoursRef = React.useRef(false);
   const dernierGesteRef = React.useRef(-Infinity);
   // Confirmation d'un départ ou d'une arrivée hors planning (lot D) : la
@@ -546,7 +546,7 @@ const Planning = ({ user, etablissement, initialTab }) => {
   // Modèles d'horaires, groupes, contrats et pointage : Réglages > Planning
   // (plan 15, lot 2). « Gérer » y renvoie, pour qui ouvre ces sections.
   const choixReglages = peutOuvrirSection('planning_modeles', { user, etablissement, shellMode: 'ordinateur' })
-    && { titre: 'Régler le planning', detail: "Modèles d'horaires, catégories, contrats et pointage, dans Réglages.", onClick: () => ouvrirCompte('planning_modeles') };
+    && { titre: 'Régler le planning', detail: "Modèles d'horaires, catégories, contrats et pointage", onClick: () => ouvrirCompte('planning_modeles') };
 
   // Plan 15, lot 5 : les contrats de l'équipe, dans Documents (dossier
   // Contrats, réservé à la direction) : consultant et patron qui ouvrent
@@ -573,7 +573,7 @@ const Planning = ({ user, etablissement, initialTab }) => {
   // au téléphone et couperait un menu posé dedans).
   const actionsEcran = (activeTab === 'planning' || activeTab === 'pointage') ? (
     <ActionsEcran
-      activeTab={activeTab} canExport={canExport} canWrite={canWrite} choixAbsences={choixAbsences}
+      activeTab={activeTab} aTraiterAilleurs={Boolean(ongletsGroupes)} canExport={canExport} canWrite={canWrite} choixAbsences={choixAbsences}
       choixContrats={choixContrats} choixReglages={choixReglages} isMobile={isMobile}
       masquesEtab={masquesEtab} mobileDate={mobileDate} modeles={modeles} nbATraiter={nbATraiter}
       openBatchModal={openBatchModal} openNouvelHoraire={openNouvelHoraire}
@@ -610,40 +610,29 @@ const Planning = ({ user, etablissement, initialTab }) => {
         <EcranTache titre={titreEcran} onRetour={retourAccueil} actions={actionsEcran} />
       )}
 
-      {/* ─── Jour affiché du pointage ─── (la semaine de la grille est dans
-          l'en-tête de sa carte, collée au contenu) */}
-      {activeTab === 'pointage' && (
-      <div style={pls.tabs} className="no-print">
-        <div style={{ flex: 1 }} />
-        <input type="date" data-saisie-libre="" aria-label="Jour affiché" value={jourPointageDemande} onChange={e => setPointageDate(e.target.value)} style={pls.datePicker} />
-      </div>
-      )}
-
       {/* Mode remplissage : chaque case touchée reçoit le modèle choisi */}
       {remplissage && activeTab === 'planning' && !isMobile && (
-        <div className="no-print" style={pls.remplissage} role="status">
+        <div className="pl-remplissage no-print" role="status">
           <div style={{ flex: '1 1 260px', minWidth: 0 }}>
-            <div style={{ fontWeight: 'var(--g3)' }}>Remplissage avec « {remplissage.nom} »</div>
-            <div style={{ fontSize: 'var(--t1)', color: 'var(--text2)' }}>{libelleModele(remplissage)}. Touchez les cases à remplir ; un créneau déjà pris est laissé tel quel.</div>
+            <strong>Remplissage avec « {remplissage.nom} »</strong>
+            <div>{libelleModele(remplissage)}. Touchez les cases à remplir. Un créneau déjà pris ne change pas.</div>
           </div>
-          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+          <div className="mots">
             {modeles.map(m => (
-              <button key={m.id || m.nom} type="button" onClick={() => setRemplissage(m)} aria-pressed={remplissage === m}
-                style={{ ...pls.smallBtn, ...(remplissage === m || remplissage.nom === m.nom ? pls.smallBtnActive : null) }}>
-                {m.nom}
-              </button>
+              <button key={m.id || m.nom} type="button" onClick={() => setRemplissage(m)} aria-pressed={remplissage === m || remplissage.nom === m.nom}>{m.nom}</button>
             ))}
-            {/* Secondaire : l'aplat sombre reste à « Ajouter », action principale de l'écran. */}
-            <button type="button" style={pls.exportBtn} onClick={() => setRemplissage(null)}>Terminer</button>
           </div>
+          {/* Secondaire : l'aplat sombre reste à « Ajouter », action principale de l'écran. */}
+          <Btn onClick={() => setRemplissage(null)}>Terminer</Btn>
         </div>
       )}
 
-      {/* Filtre par groupe (Salle, Cuisine, groupes ajoutés). La grille de
-          l'ordinateur le porte dans l'en-tête de sa carte. */}
-      {ongletsGroupes && (activeTab === 'pointage' || (activeTab === 'planning' && isMobile)) && (
-        <div style={pls.groupeFiltre}>
+      {/* Filtre par groupe (Salle, Cuisine, groupes ajoutés). La grille et les
+          pointages le portent dans la barre de leur période. */}
+      {ongletsGroupes && activeTab === 'planning' && isMobile && (
+        <div className="ligne-choix no-print">
           <SegmentedTabs size="sm" active={filtreEffectif} onChange={setGroupeFiltre} tabs={ongletsGroupes} />
+          <BoutonATraiter nombre={nbATraiter} onOuvrir={() => setATraiterOuvert(true)} />
         </div>
       )}
 
@@ -662,7 +651,7 @@ const Planning = ({ user, etablissement, initialTab }) => {
         getMondayOfCurrentWeek={getMondayOfCurrentWeek} getShiftsDay={getShiftsDay} glisse={glisse}
         glisser={glisser} glisserActif={glisserActif} groupesActifs={groupesActifs}
         horairesCouvrent={horairesCouvrent} horizon={horizon} idPl={idPl} isMobile={isMobile}
-        jourMobileDemande={jourMobileDemande} joursGrille={joursGrille}
+        jourMobileDemande={jourMobileDemande} jourPointageDemande={jourPointageDemande} joursGrille={joursGrille}
         libelleFermeture={libelleFermeture} libelles={libelles} lignesGrille={lignesGrille}
         marquesPub={marquesPub} mobileDate={mobileDate} monSolde={monSolde}
         monthlyHoursByUser={monthlyHoursByUser} nomDe={nomDe} ongletsGroupes={ongletsGroupes}
@@ -672,10 +661,10 @@ const Planning = ({ user, etablissement, initialTab }) => {
         pointerDepart={pointerDepart} pointsCcntPub={pointsCcntPub} porteeCout={porteeCout}
         prenomDe={prenomDe} publicationEmploye={publicationEmploye}
         publicationsEtab={publicationsEtab} remplirCase={remplirCase} remplissage={remplissage}
-        resetPointage={resetPointage} selectedDate={selectedDate} selectedIds={selectedIds}
+        selectedDate={selectedDate} selectedIds={selectedIds}
         selectionMode={selectionMode} semaineDemandee={semaineDemandee} setCoutJours={setCoutJours}
         setExportOuvert={setExportOuvert} setGroupeFiltre={setGroupeFiltre} setHorizon={setHorizon}
-        setMobileDate={setMobileDate} setSelectedDate={setSelectedDate}
+        setMobileDate={setMobileDate} setPointageDate={setPointageDate} setSelectedDate={setSelectedDate}
         setSelectedShift={setSelectedShift} setShowDetailModal={setShowDetailModal}
         shiftsGrille={shiftsGrille} todayStr={todayStr} toggleShiftSelected={toggleShiftSelected}
         user={user} voitCoutPersonnel={voitCoutPersonnel} weeklyHoursByUser={weeklyHoursByUser}

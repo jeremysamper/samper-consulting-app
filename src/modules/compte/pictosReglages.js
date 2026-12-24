@@ -33,6 +33,8 @@ export const PICTOS_SUJETS = {
 
 const PICTOS = {
   // QR codes et liens : ce que le client obtient en scannant.
+  qr_imprimes: QrCode,
+  qr_permanents: QrCode,
   qr_carte: BookOpen,
   qr_chevalet: Table2,
   qr_commande: ShoppingBag,

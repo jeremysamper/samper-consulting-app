@@ -33,6 +33,18 @@ test('fiche : allergènes de toutes les recettes, une seule fois, libellés du r
   assert.match(f.allergenes, /Gluten/);
   assert.match(f.allergenes, /Sulfites/i);
   assert.equal(f.sansFiche, false);
+  // Le damier : un par case, dans le même ordre que la phrase.
+  assert.equal(f.cases.map((c) => c.libelle).join(', '), f.allergenes);
+  assert.ok(f.cases.every((c) => c.id));
+});
+
+test('damier : vide sans allergène à montrer, un allergène écrit à la main y a sa case', () => {
+  const cases = (ids, liste) => ficheClient({ id: 'p', nom: 'X', recettes: ids }, liste, {}, null).cases;
+  assert.deepEqual(cases(['r3'], recettes), []);
+  assert.deepEqual(cases([], recettes), []); // plat sans fiche : la phrase le dit
+  const avec = cases(['r9'], [{ id: 'r9', allergenes: ['gluten', 'Pollen'] }]);
+  assert.deepEqual(avec.map((c) => c.id), ['gluten', '']);
+  assert.equal(avec[1].libelle, 'Pollen');
 });
 
 test('fiche : plat sans recette = demander à l\'équipe, jamais « aucun »', () => {
@@ -293,7 +305,7 @@ test('lot 4 : la version voulue au premier chargement', () => {
   assert.equal(versionVoulue({ donnees: null, langueAdresse: 'en' }), '');
 });
 
-test('lot 4 : une pilule de carte par groupe, dans la langue ouverte', () => {
+test('lot 4 : une carte à choisir par groupe, dans la langue ouverte', () => {
   assert.deepEqual(cartesAffichees(VERSIONS, 'en').map((c) => c.adresse), ['soir-en', 'boissons']);
   assert.deepEqual(cartesAffichees(VERSIONS, 'it').map((c) => c.adresse), ['soir', 'boissons']);
   assert.deepEqual(cartesAffichees(null), []);

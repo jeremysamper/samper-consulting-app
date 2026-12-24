@@ -1,5 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { Plus } from 'lucide-react';
 import { notify } from '../../components/toast/index.js';
+import { Btn, encadreStyle } from '../../components/ui/index.jsx';
+import { fen, st as stF } from '../../components/ui/Fenetres.jsx';
 import EmpruntPlat from './EmpruntPlat.jsx';
 import {
   convives, estVege, etatRubrique, exigeVersionVege, formatChf, formuleChoisie, labelRegime, libelleFenetre,
@@ -232,7 +235,7 @@ export default function ChoixGroupe({
   if (!menu) {
     return (
       <div style={st.vide}>
-        Choisissez d'abord un menu pour ce groupe (bouton Modifier), puis revenez cocher les choix du client.
+        Aucun menu. Choisissez-le avec « Modifier », puis cochez les choix du client.
       </div>
     );
   }
@@ -240,17 +243,17 @@ export default function ChoixGroupe({
   const rubEmprunt = emprunt ? rubriques.find((r) => r.id === emprunt) : null;
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }} data-brouillon={modifie ? '' : undefined}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }} data-brouillon={modifie ? '' : undefined}>
       {/* ── Saison et convives ── */}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
         {saison && (
-          <div style={st.saison} data-cadre>
-            {metaSaison(saison).label}, {metaSaison(saison).detail} : carte de saison d'après la date du groupe.
+          <div style={{ ...st.aide, margin: 0 }}>
+            <span>Carte de saison</span>&nbsp;: <span>{metaSaison(saison).label}</span>, <span>{metaSaison(saison).detail}</span>
           </div>
         )}
         <div style={st.convives}>
           <span style={{ fontSize: 14, color: 'var(--text)' }}>
-            <strong style={{ fontWeight: 700, fontFamily: 'var(--font-num)' }}>{groupe.nbPax}</strong> convives, dont
+            <strong style={{ fontWeight: 'var(--g3)', fontFamily: 'var(--font-num)' }}>{groupe.nbPax}</strong> convives, dont
           </span>
           <label style={st.champConvives}>
             <input
@@ -273,7 +276,7 @@ export default function ChoixGroupe({
         </div>
         {ctx.enfants > 0 && (
           <div style={st.aide}>
-            Les {ctx.enfants} enfants ont leur menu à part : les quantités ci-dessous portent sur {ctx.adultes} adultes.
+            <span>Quantités pour les adultes :</span> <span data-no-translate="">{ctx.adultes}</span>. <span>Enfants, avec leur propre menu :</span> <span data-no-translate="">{ctx.enfants}</span>.
           </div>
         )}
       </div>
@@ -307,7 +310,7 @@ export default function ChoixGroupe({
         <section>
           <div style={st.rubriqueTitre}>Demandes spéciales</div>
           <div style={st.regle}>
-            Ce que le client demande en dehors du menu, avec son prix tapé à la main.
+            Demandes hors menu, avec leur prix.
           </div>
           <div style={{ marginTop: 8, display: 'flex', flexDirection: 'column', gap: 6 }}>
             {(choix.lignesLibres || []).map((l) => (
@@ -341,20 +344,13 @@ export default function ChoixGroupe({
                   </span>
                 )}
                 {canEdit && (
-                  <button
-                    type="button" onClick={() => retirerLigneLibre(l.id)} style={st.retirer}
-                    aria-label={l.libelle ? `Retirer ${l.libelle}` : 'Retirer la ligne'}
-                  >
-                    Retirer
-                  </button>
+                  <Btn variant="danger" onClick={() => retirerLigneLibre(l.id)} aria-label={l.libelle ? `Retirer ${l.libelle}` : 'Retirer la ligne'}>Retirer</Btn>
                 )}
               </div>
             ))}
           </div>
           {canEdit && (
-            <button type="button" onClick={ajouterLigneLibre} style={st.lien}>
-              Ajouter une ligne
-            </button>
+            <Btn onClick={ajouterLigneLibre} style={st.lien}><Plus size={18} strokeWidth={1.75} aria-hidden="true" /><span>Ajouter une ligne</span></Btn>
           )}
         </section>
       )}
@@ -378,7 +374,7 @@ export default function ChoixGroupe({
                 <span style={st.montant}>{formatChf(l.prix)}</span>
               </div>
             ))}
-            <div style={{ ...st.ligneTarif, fontWeight: 700, borderTop: '1px solid var(--border)', paddingTop: 6 }}>
+            <div style={{ ...st.ligneTarif, fontWeight: 'var(--g3)', paddingTop: 6 }}>
               <span>Total par personne</span>
               <span style={st.montant}>{formatChf(prix.parPersonne)}</span>
             </div>
@@ -411,17 +407,10 @@ export default function ChoixGroupe({
 
       {canEdit && (
         <div style={st.barreEnregistrer}>
-          {modifie && (
-            <button type="button" onClick={annulerModifications} disabled={enCours} style={st.bouton}>
-              Annuler les modifications
-            </button>
-          )}
-          <button
-            type="button" onClick={enregistrer} disabled={enCours || !modifie}
-            style={{ ...st.bouton, ...st.boutonPrincipal, opacity: enCours || !modifie ? 0.55 : 1 }}
-          >
+          {modifie && <Btn onClick={annulerModifications} disabled={enCours}>Annuler les modifications</Btn>}
+          <Btn variant="primary" onClick={enregistrer} disabled={enCours || !modifie}>
             {enCours ? 'Enregistrement…' : 'Enregistrer les choix'}
-          </button>
+          </Btn>
         </div>
       )}
 
@@ -475,26 +464,17 @@ function Rubrique({
       <div style={st.regle}>{phraseRegle(r)}</div>
 
       {formules.length > 0 && (
-        <div style={st.rangee}>
-          {formules.map((f) => {
-            const actif = formule?.id === f.id;
-            return (
-              <button
-                key={f.id} type="button" aria-pressed={actif} disabled={!canEdit}
-                onClick={() => onFormule(f)}
-                style={{ ...st.choixFormule, ...(actif ? st.choixFormuleActif : null) }}
-              >
-                {f.label}{voirPrix && Number(f.prix) > 0 ? `, ${formatChf(f.prix)} par personne` : ''}
-              </button>
-            );
-          })}
+        <div className="mots" style={{ marginTop: 6 }}>
+          {formules.map((f) => (
+            <button key={f.id} type="button" aria-pressed={formule?.id === f.id} disabled={!canEdit} onClick={() => onFormule(f)}>
+              {f.label}{voirPrix && Number(f.prix) > 0 ? `, ${formatChf(f.prix)} par personne` : ''}
+            </button>
+          ))}
         </div>
       )}
 
       {conseille && canEdit && !sansChoix && (
-        <button type="button" onClick={onConseille} style={{ ...st.bouton, marginTop: 8 }}>
-          Reprendre l'apéritif conseillé
-        </button>
+        <Btn onClick={onConseille} style={st.lien}>Reprendre l'apéritif conseillé</Btn>
       )}
 
       {!sansChoix && (
@@ -527,7 +507,7 @@ function Rubrique({
           )}
 
           {rub.horsFenetre.map((l) => (
-            <div key={l.id} style={{ ...st.option, opacity: 0.5 }}>
+            <div key={l.id} style={{ ...st.option, opacity: 0.65 }}>
               <span style={st.caseVide} aria-hidden="true" />
               <span style={{ minWidth: 0 }}>
                 <span style={st.libelle}>{l.libelle}</span>
@@ -567,9 +547,7 @@ function Rubrique({
                 </label>
               )}
               {canEdit && (
-                <button type="button" onClick={() => onRetirerEmprunt(s.cle)} style={st.retirer} aria-label={`Retirer ${s.ligne.libelle}`}>
-                  Retirer
-                </button>
+                <Btn variant="danger" onClick={() => onRetirerEmprunt(s.cle)} aria-label={`Retirer ${s.ligne.libelle}`}>Retirer</Btn>
               )}
             </div>
           ))}
@@ -583,7 +561,7 @@ function Rubrique({
                 </span>
               </span>
               {canEdit && (
-                <button type="button" onClick={() => onBasculer(s.ligne)} style={st.retirer}>Retirer</button>
+                <Btn variant="danger" onClick={() => onBasculer(s.ligne)}>Retirer</Btn>
               )}
             </div>
           ))}
@@ -603,15 +581,13 @@ function Rubrique({
               {optionsVege.map((l) => <option key={l.id} value={l.id}>{l.libelle}</option>)}
             </select>
           ) : (
-            <span style={st.detail}>Aucune option végétarienne dans cette rubrique : à préciser dans les modifications.</span>
+            <span style={st.detail}>Aucune option végétarienne. À préciser dans les modifications.</span>
           )}
         </label>
       )}
 
       {canEdit && !sansChoix && (r.mode === 'table' || r.mode === 'carte') && (
-        <button type="button" onClick={onEmprunter} style={st.lien}>
-          Prendre dans un autre menu
-        </button>
+        <Btn onClick={onEmprunter} style={st.lien}>Prendre dans un autre menu</Btn>
       )}
 
       {etat.messages.length > 0 && (
@@ -619,7 +595,7 @@ function Rubrique({
       )}
       {etat.quantitesASaisir && (
         <div style={st.aide}>
-          Quantités par plat à saisir avec le plan de table. En attendant, la liste de courses répartit les convives à parts égales.
+          Quantités par plat non saisies. Convives répartis à parts égales.
         </div>
       )}
     </section>
@@ -692,82 +668,39 @@ function LigneOption({ ligne, mode, actif, canEdit, quantite, premiumBloque, onB
     </div>
   );
 }
-
 const st = {
-  vide: { fontSize: 13, color: 'var(--text2)', fontStyle: 'italic' },
-  saison: {
-    padding: '8px 0 8px 12px',  fontSize: 13, lineHeight: 1.45,  color: 'var(--success-text)', borderLeft: '2px solid var(--success-bd)',
-  },
+  vide: { fontSize: 'var(--t2)', color: 'var(--text2)' },
   convives: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px 14px' },
-  champConvives: { display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 14, color: 'var(--text)' },
-  aide: { fontSize: 12, color: 'var(--text2)', lineHeight: 1.45, marginTop: 6 },
+  champConvives: { display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 'var(--t2)', color: 'var(--text)' },
+  aide: { fontSize: 'var(--t2)', color: 'var(--text2)', lineHeight: 1.45, marginTop: 6 },
   rubriqueEntete: { display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' },
-  rubriqueTitre: { fontSize: 15, fontWeight: 700, fontFamily: 'var(--font-serif)', color: 'var(--text)' },
-  etat: { fontSize: 12, fontWeight: 500 },
-  regle: { fontSize: 12, color: 'var(--text2)', marginTop: 2, lineHeight: 1.4 },
-  sousTitre: { fontSize: 12, fontWeight: 700, color: 'var(--text2)', margin: '8px 0 2px' },
-  rangee: { display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 8 },
-  // Base en borderWidth / borderStyle / borderColor : l'état actif surcharge
-  // borderColor, React avertirait à chaque bascule sur un raccourci `border`.
-  choixFormule: {
-    flex: '1 1 auto', minHeight: 44, padding: '8px 12px', borderRadius: 8, cursor: 'pointer',
-    fontSize: 13, fontWeight: 500, fontFamily: 'var(--font)',
-    borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--border)',
-    background: 'var(--bg)', color: 'var(--text)',
-  },
-  choixFormuleActif: { borderColor: 'var(--accent)', background: 'var(--accent)', color: 'var(--on-accent)' },
-  option: {
-    display: 'flex', alignItems: 'center', gap: 8, minHeight: 44, padding: '4px 0',
-    borderBottom: '1px solid var(--border)',
-  },
-  optionEmprunt: {
-    flexWrap: 'wrap', padding: '8px 10px', borderRadius: 8, marginTop: 6,
-    background: 'var(--surface2)', border: '1px solid var(--accent-bd)',
-  },
-  optionAncienne: {
-    flexWrap: 'wrap', padding: '8px 0 8px 12px',  marginTop: 6,  borderLeft: '2px solid var(--warning-bd)',
-  },
+  rubriqueTitre: { ...fen.rubrique, margin: 0 },
+  etat: { fontSize: 'var(--t2)', fontWeight: 'var(--g3)' },
+  regle: { fontSize: 'var(--t2)', color: 'var(--text2)', marginTop: 2, lineHeight: 1.4 },
+  sousTitre: { fontSize: 'var(--t2)', fontWeight: 'var(--g2)', color: 'var(--text2)', margin: '10px 0 2px' },
+  option: { display: 'flex', alignItems: 'center', gap: 8, minHeight: 44, padding: '4px 0' },
+  optionEmprunt: { flexWrap: 'wrap', padding: '8px 12px', borderRadius: 'var(--r)', marginTop: 6, background: 'var(--zone-demi)' },
+  optionAncienne: { ...encadreStyle('alerte'), flexWrap: 'wrap', marginTop: 6 },
   cible: {
-    width: 44, height: 44, flexShrink: 0, margin: '-4px 0',
-    display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer',
+    width: 32, height: 44, flexShrink: 0, margin: '-4px 0',
+    display: 'flex', alignItems: 'center', justifyContent: 'flex-start', cursor: 'pointer',
   },
   case: { width: 20, height: 20, margin: 0, accentColor: 'var(--accent)', cursor: 'pointer' },
-  caseVide: { width: 44, flexShrink: 0 },
-  libelle: { display: 'block', fontSize: 14, fontFamily: 'var(--font-serif)', color: 'var(--text)', lineHeight: 1.35, overflowWrap: 'anywhere' },
-  detail: { display: 'block', fontSize: 12, color: 'var(--text2)', marginTop: 1 },
-  note: { display: 'block', fontSize: 11, color: 'var(--text3)', fontStyle: 'italic', marginTop: 1 },
-  label: { display: 'block', fontSize: 12, fontWeight: 700, color: 'var(--text2)', marginBottom: 6 },
-  champ: {
-    width: '100%', padding: '9px 12px', boxSizing: 'border-box',
-    border: '1px solid var(--border)', borderRadius: 8,
-    background: 'var(--bg)', color: 'var(--text)', fontFamily: 'var(--font)', fontSize: 14,
-  },
-  supplement: { display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12, color: 'var(--text2)' },
-  ligneLibre: {
-    display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8,
-    paddingBottom: 6, borderBottom: '1px solid var(--border)',
-  },
-  prixLibre: { display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 13, color: 'var(--text2)', flexShrink: 0 },
-  retirer: {
-    minHeight: 44, padding: '0 12px', borderRadius: 8, cursor: 'pointer', flexShrink: 0,
-    fontSize: 13, fontWeight: 500, fontFamily: 'var(--font)',
-    background: 'var(--surface)', color: 'var(--danger-text)', border: '1px solid var(--border)',
-  },
-  lien: {
-    background: 'none', border: 'none', padding: '10px 0 0', cursor: 'pointer', minHeight: 44,
-    color: 'var(--accent)', fontSize: 13, fontWeight: 500, fontFamily: 'var(--font)', textAlign: 'left',
-  },
-  messages: { fontSize: 12, color: 'var(--warning-text)', marginTop: 6, lineHeight: 1.45 },
-  ligneTarif: { display: 'flex', justifyContent: 'space-between', gap: 12, fontSize: 13, color: 'var(--text)' },
+  caseVide: { width: 32, flexShrink: 0 },
+  libelle: { display: 'block', fontSize: 'var(--t2)', fontWeight: 'var(--g2)', color: 'var(--text)', lineHeight: 1.35, overflowWrap: 'anywhere' },
+  detail: { display: 'block', fontSize: 'var(--t1)', color: 'var(--text2)', marginTop: 1 },
+  note: { display: 'block', fontSize: 'var(--t1)', color: 'var(--text2)', marginTop: 1 },
+  label: { ...stF.label, display: 'block', marginBottom: 6 },
+  champ: stF.champ,
+  supplement: { display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 'var(--t2)', color: 'var(--text2)' },
+  ligneLibre: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, paddingBottom: 6 },
+  prixLibre: { display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 'var(--t2)', color: 'var(--text2)', flexShrink: 0 },
+  lien: { marginTop: 4, marginLeft: -8 },
+  messages: { fontSize: 'var(--t2)', color: 'var(--warning-text)', marginTop: 6, lineHeight: 1.45 },
+  ligneTarif: { display: 'flex', justifyContent: 'space-between', gap: 12, fontSize: 'var(--t2)', color: 'var(--text)' },
   montant: { flexShrink: 0, fontFamily: 'var(--font-num)', whiteSpace: 'nowrap' },
   barreEnregistrer: {
-    position: 'sticky', bottom: -16, zIndex: 1, display: 'flex', flexWrap: 'wrap', justifyContent: 'flex-end', gap: 8,
-    padding: '10px 0 14px', background: 'var(--surface)', borderTop: '1px solid var(--border)',
+    position: 'sticky', bottom: -20, zIndex: 1, display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'flex-end', gap: '6px 18px',
+    padding: '10px 0 14px', background: 'var(--surface)',
   },
-  bouton: {
-    minHeight: 44, padding: '9px 14px', borderRadius: 8, cursor: 'pointer',
-    fontSize: 13, fontWeight: 500, fontFamily: 'var(--font)',
-    background: 'var(--surface)', color: 'var(--text)', border: '1px solid var(--border)',
-  },
-  boutonPrincipal: { background: 'var(--accent)', color: 'var(--on-accent)', border: '1px solid var(--accent)' },
 };

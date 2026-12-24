@@ -1,49 +1,60 @@
 /* ─────────────────────────────────────────────────────────────────────────────
-   Module Mise en place : mise en page de l'accueil (direction Galet). Les
-   couleurs passent par les jetons d'app.css ; cette feuille ne règle que la
-   grille, par la largeur réellement disponible (requêtes de conteneur, paliers
-   560, 760 et 1080 px). .mep-page est le conteneur, la grille vit sur
-   .mep-grille.
-   Téléphone : les gros boutons d'abord (« Ma liste du service » reste visible
-   sans défiler), puis les repères, puis les listes. Dès 760 px, les repères
-   remontent ; dès 1080 px, ils partagent leur rangée avec les gros boutons.
+   Module Mise en place : ordre des bandeaux de l'accueil. La pile, les repères,
+   les tuiles et la grille des listes viennent d'app.css. Téléphone : les gros
+   boutons d'abord (« Ma liste du service » reste visible sans défiler), puis
+   les repères, puis les listes. Dès 760 px, les repères remontent.
    ───────────────────────────────────────────────────────────────────────────── */
 .mep-page { container-type: inline-size; container-name: mep; min-width: 0; }
-.mep-grille { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
-.mep-entete {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 8px 12px;
-  min-width: 0;
-}
-.mep-haut { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
-.mep-reperes {
-  display: grid;
-  gap: 10px;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  align-items: stretch;
-  min-width: 0;
-}
-/* La carte de repère est une primitive (CarteRepere) : seuls son retrait et
-   son picto suivent la largeur (!important : le cercle pose son display en
-   style inline). */
-.mep-page .ui-repere { padding: 12px; }
-.mep-page .ui-repere-icone { display: none !important; }
-
-@container mep (min-width: 560px) {
-  .mep-grille { gap: 24px; }
-  .mep-haut { gap: 24px; }
-  .mep-page .ui-repere { padding: 14px 16px; }
-  .mep-page .ui-repere-icone { display: inline-flex !important; }
-  .mep-reperes { gap: 12px; }
-}
+.mep-tuiles { order: 10; }
+.mep-reperes { order: 20; --ton: var(--ton-doux); }
+.mep-pile:not(:has(> .mep-reperes)) > .mep-tuiles { --ton: var(--ton-doux); }
+.mep-pile > :is(.grille, .ui-card) { order: 30; }
+.mep-page .pile-tete { order: 1; }
 @container mep (min-width: 760px) {
-  .mep-reperes { order: -1; }
+  .mep-reperes { order: 5; }
+  .mep-pile:has(> .mep-tuiles) > .mep-reperes { --ton: var(--zone); }
+  .mep-tuiles { --ton: var(--ton-doux); }
 }
-@container mep (min-width: 1080px) {
-  .mep-haut { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; }
-  .mep-haut > :only-child { grid-column: 1 / -1; }
-  .mep-tuiles .accueil-grille { grid-template-columns: repeat(2, minmax(0, 1fr)); height: 100%; grid-auto-rows: 1fr; }
+
+/* ── Une liste ───────────────────────────────────────────────────────────── */
+.mep-consigne { display: block; color: var(--text2); font-size: var(--t2); font-weight: var(--g1); }
+.mep-compte { display: inline-flex; align-items: center; gap: 12px; color: var(--text2); font-size: var(--t2); }
+.mep-ligne { display: flex; align-items: center; gap: 4px 14px; min-height: 60px; }
+.mep-ligne > .ui-btn { flex: none; margin-right: -8px; }
+.mep-ligne > .etat { flex: none; }
+/* Toute la ligne se touche, pas seulement la case. */
+.mep-case { display: flex; flex: 1 1 auto; align-items: center; gap: 14px; min-width: 0; min-height: 60px; padding-block: 8px; box-sizing: border-box; font-size: var(--t2); line-height: 1.35; cursor: pointer; }
+.mep-case > input { flex: none; width: 26px; height: 26px; margin: 0; accent-color: var(--accent); cursor: inherit; }
+.mep-nom { color: var(--text); font-size: var(--t3); font-weight: var(--g3); }
+.mep-ligne[data-fait] .mep-nom { color: var(--text2); font-weight: var(--g2); text-decoration: line-through; }
+.mep-quantite { flex: none; margin-left: auto; color: var(--text); font-size: var(--t3); font-weight: var(--g3); font-variant-numeric: tabular-nums; }
+.mep-ligne[data-fait] .mep-quantite { color: var(--text2); font-weight: var(--g2); }
+
+/* ── Composer une liste ──────────────────────────────────────────────────── */
+.mep-choix { display: grid; gap: 26px; min-width: 0; margin-inline: calc(-1 * var(--debord, 0px)); padding: 22px max(14px, var(--debord, 14px)); background: var(--zone); }
+.mep-champs { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 14px; }
+.mep-choix > section { display: grid; gap: 10px; min-width: 0; }
+.mep-carte { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
+.mep-carte > select { flex: 1 1 200px; width: auto !important; }
+.mep-recettes { max-height: 340px; overflow-y: auto; }
+.mep-manuel { display: grid; grid-template-columns: minmax(0, 1fr) 96px 96px; gap: 10px; }
+.mep-manuel-pied { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 16px; }
+.mep-composition { min-width: 0; padding-top: 22px; }
+.mep-composition > .groupe-titre { padding-bottom: 10px; }
+.mep-item { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; padding-block: 10px; }
+.mep-item-nom { display: flex; flex: 1 1 190px; flex-direction: column; min-width: 0; color: var(--text); font-size: var(--t2); overflow-wrap: anywhere; }
+.mep-item-quantite { display: flex; flex: 0 1 190px; gap: 8px; min-width: 0; margin-left: auto; }
+.mep-retirer { flex: none; margin-right: -10px; color: var(--text3); }
+@container mep (max-width: 520px) {
+  .mep-manuel { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .mep-manuel > :first-child { grid-column: 1 / -1; }
+}
+
+/* Deux colonnes dès que chacune garde la place d'un nom et de sa quantité. */
+@container mep (min-width: 880px) {
+  .mep-deux[data-deux], .mep-editeur { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; margin-inline: calc(-1 * var(--debord, 0px)); }
+  .mep-deux[data-deux] > .groupe { padding-inline: var(--debord, 0px); }
+  .mep-editeur { align-items: stretch; }
+  .mep-choix { margin-inline: 0; padding-inline: var(--debord, 14px); }
+  .mep-composition { padding-inline: var(--debord, 0px); }
 }

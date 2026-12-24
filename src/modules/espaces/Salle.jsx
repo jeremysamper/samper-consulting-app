@@ -1,5 +1,5 @@
 import React from 'react';
-import { Armchair, CalendarCheck, ConciergeBell, UsersRound } from 'lucide-react';
+import { Armchair, CalendarCheck, Calculator, ConciergeBell, UsersRound } from 'lucide-react';
 import { Btn, CarteRepere } from '../../components/ui/index.jsx';
 import { usePlanSalle } from '../../hooks/usePlanSalle.js';
 import * as caisse from '../../services/caisseService.js';
@@ -25,7 +25,12 @@ const TONS_STATUT = { arrive: 'succes', confirme: 'info', no_show: 'danger', dem
 const heure = (h) => String(h || '').slice(0, 5);
 const sinon = ({ data, error }) => { if (error) throw Object.assign(new Error(typeof error === 'string' ? error : error.message), { code: error.code }); return data; };
 
-export default function Salle({ etablissement, peut, active }) {
+// Un nœud par plat : son nom se traduit une fois, quelle que soit la quantité.
+const Plats = ({ lignes }) => lignes.map((l, i) => (
+  <React.Fragment key={l.id}>{i > 0 && ', '}<span data-no-translate="">{Number(l.quantite)}</span> <span>{l.libelle}</span></React.Fragment>
+));
+
+export default function Salle({ etablissement, peut, active, tete }) {
   const etabId = etablissement.id;
   const { jour, minutes, iso } = useMoment();
   const service = serviceDuMoment(minutes);
@@ -81,33 +86,36 @@ export default function Salle({ etablissement, peut, active }) {
 
   return (
     <>
-      <div className="esp-barre">
-        <span className="esp-muet">{service === 'midi' ? 'Service de midi' : 'Service du soir'}</span>
-        <span className="esp-barre-gestes">
-          {avecCaisse && <Btn variant="primary" onClick={() => allerA('caisse')}>Ouvrir la caisse</Btn>}
-        </span>
-      </div>
-
-      {etatService === 'pret' && (
-        <div className="esp-reperes">
-          {avecResas && <CarteRepere Icone={UsersRound} valeur={rang.couverts.prevues + rang.couverts.retard} libelle="Couverts attendus" />}
-          {avecResas && <CarteRepere Icone={CalendarCheck} valeur={rang.couverts.arrivees} libelle="Couverts arrivés" />}
-          {avecCaisse && <CarteRepere Icone={Armchair} valeur={`${occupees.length} / ${vues.length}`} libelle="Tables occupées" />}
-          {avecCaisse && <CarteRepere Icone={ConciergeBell} valeur={prets} libelle="Plats prêts" />}
-        </div>
+      {tete(
+        <>
+          <p className="esp-muet">{service === 'midi' ? 'Service de midi' : 'Service du soir'}</p>
+          {avecCaisse && (
+            <div className="esp-gestes">
+              <Btn variant="primary" onClick={() => allerA('caisse')} data-geste="caisse"><Calculator size={20} strokeWidth={1.75} aria-hidden="true" /><span>Ouvrir la caisse</span></Btn>
+            </div>
+          )}
+        </>,
       )}
 
-      <div className="esp-colonnes">
-        <div className="esp-colonne">
+      <div className="bandeaux">
+        {etatService === 'pret' && (avecResas || avecCaisse) && (
+          <div className="esp-reperes">
+            {avecResas && <CarteRepere Icone={UsersRound} valeur={rang.couverts.prevues + rang.couverts.retard} libelle="Couverts attendus" />}
+            {avecResas && <CarteRepere Icone={CalendarCheck} valeur={rang.couverts.arrivees} libelle="Couverts arrivés" />}
+            {avecCaisse && <CarteRepere Icone={Armchair} valeur={`${occupees.length} / ${vues.length}`} libelle="Tables occupées" />}
+            {avecCaisse && <CarteRepere Icone={ConciergeBell} valeur={prets} libelle="Plats prêts" />}
+          </div>
+        )}
+        <div className="paire">
           {(avecCaisse || avecResas) && (
-            <Carte titre="À faire maintenant" compte={faire.length || null} etat={etatService} onReessayer={reprendre} vide={faire.length ? null : 'Rien ne presse pour le moment.'} data-accueil="a-faire">
+            <Carte titre="À faire maintenant" compte={faire.length || null} etat={etatService} onReessayer={reprendre} vide={faire.length ? null : 'Rien d\'urgent.'} ton="nuit" data-accueil="a-faire">
               <Liste>
                 {faire.slice(0, 8).map((x) => (x.type === 'retard' ? (
                   <Ligne key={x.cle} repere={heure(x.resa.heure_arrivee)} titre={<span data-no-translate="">{x.resa.nom}</span>}
                     detail={<Compte n={x.resa.nb_couverts} un="couvert" des="couverts" />} droite={<Etat ton="danger">En retard</Etat>} onClick={ouvrirResa(x.resa)} />
                 ) : (
                   <Ligne key={x.cle} titre={<NomTicket ticket={x.ticket} table={x.nom} />}
-                    detail={x.etat === 'pret' ? x.ticket.lignes.filter(lignePrete).map((l) => `${Number(l.quantite)} ${l.libelle}`).join(', ') : null}
+                    detail={x.etat === 'pret' ? <Plats lignes={x.ticket.lignes.filter(lignePrete)} /> : null}
                     droite={<Etat ton={ETATS_TABLE[x.etat][0]}>{ETATS_TABLE[x.etat][1]}</Etat>} onClick={ouvrirTicket(x.ticket)} />
                 )))}
               </Liste>
@@ -130,7 +138,7 @@ export default function Salle({ etablissement, peut, active }) {
         </div>
 
         {(avecCaisse || avecResas) && (
-          <Carte titre="Les tables" etat={etatDesLectures(salle.status, tickets.status, resas.status)} onReessayer={reprendre} data-accueil="tables"
+          <Carte titre="Tables" etat={etatDesLectures(salle.status, tickets.status, resas.status)} onReessayer={reprendre} data-accueil="tables"
             vide={vues.length ? null : 'Aucune table sur le plan de salle.'} onOuvrir={ouvrirSi(avecCaisse, () => allerA('caisse'))} libelleOuvrir="Ouvrir le plan de la caisse">
             <div className="esp-tables">
               {vues.map((v) => {

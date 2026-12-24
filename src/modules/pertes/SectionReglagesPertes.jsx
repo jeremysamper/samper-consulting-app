@@ -98,7 +98,7 @@ export default function SectionReglagesPertes({ user, etablissement }) {
 
   return (
     <div style={ui.liste} data-section-reglages="pertes">
-      <Ligne colonne titre="Motifs de perte" aide="Les motifs proposés à l'équipe quand elle déclare une perte. Une perte déjà déclarée garde son motif.">
+      <Ligne colonne titre="Motifs de perte" aide="Proposés à la déclaration. Les pertes déjà déclarées gardent leur motif.">
         <ListeTextes
           label="Nouveau motif"
           valeurs={reglages.motifs}
@@ -114,9 +114,9 @@ export default function SectionReglagesPertes({ user, etablissement }) {
           </div>
         )}
       </Ligne>
-      <Ligne colonne titre="Qui valide une perte" aide="Ces rôles voient le bouton « Valider » sur les pertes déclarées.">
+      <Ligne colonne titre="Validation des pertes" aide="Rôles qui peuvent valider une perte.">
         <ChoixMultiple
-          label="Qui valide une perte"
+          label="Validation des pertes"
           options={ROLES_VALIDEURS}
           valeurs={valideursAffiches}
           desactive={enCours}
@@ -126,7 +126,7 @@ export default function SectionReglagesPertes({ user, etablissement }) {
           }}
         />
       </Ligne>
-      <Ligne colonne derniere titre="Seuil d'alerte" aide="La direction est prévenue quand le total des pertes dépasse ce montant sur la période.">
+      <Ligne colonne titre="Seuil d'alerte" aide="La direction est prévenue au-delà de ce montant.">
         {alerte.status === 'loading' && <EtatModule status="loading" />}
         {alerte.status === 'error' && <EtatModule status="error" />}
         {alerte.status === 'ready' && (
@@ -142,7 +142,7 @@ export default function SectionReglagesPertes({ user, etablissement }) {
                 onValider={(n) => ecrireAlerte({ period_days: n })} />
             </label>
             {regle && !regle.is_active && <p style={st.note}>Cette alerte est éteinte.</p>}
-            {!regle && <p style={st.note}>Aucune alerte de pertes pour le moment. Le premier montant enregistré l'allume.</p>}
+            {!regle && <p style={st.note}>Aucune alerte. Saisissez un montant pour l&apos;activer.</p>}
             {regle && peutAlerte && (
               <Btn variant="ghost" disabled={enCours} style={ui.btn44} onClick={() => ecrireAlerte({}, !regle.is_active)}>
                 {regle.is_active ? "Éteindre l'alerte" : "Rallumer l'alerte"}

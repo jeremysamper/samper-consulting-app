@@ -51,6 +51,29 @@ export function fichesEnBrouillon(fiches) {
   return fiches.map((f, i) => (i === 1 || i === 4 ? { ...f, statut: 'brouillon' } : f));
 }
 
+// Trois règles d'alerte (Réglages > Alertes) : deux allumées, dont une a servi
+// ce matin, une coupée.
+export function reglesAlerte() {
+  const r = (n, regle) => ({
+    id: ID(30 + n), etablissement_id: ETAB, created_by: 'demo-patron', description: null, severity: 'warning', schedule_type: 'hourly',
+    schedule_time: null, schedule_days: null, target_roles: ['consultant', 'patron'], is_active: true, last_triggered_at: null,
+    created_at: '2026-03-01T08:00:00Z', updated_at: '2026-03-01T08:00:00Z', ...regle,
+  });
+  return [
+    r(1, {
+      name: 'Relevé HACCP manquant', rule_type: 'haccp_manquant', rule_config: { zone_ids: ['hz-cf1', 'hz-cf2', 'hz-poisson'], expected_by: '11:00' },
+      target_roles: ['patron', 'resp_cuisine', 'consultant'], last_triggered_at: instant(aujourdhui(), '11:15'),
+    }),
+    r(2, {
+      name: 'Pertes de la semaine', rule_type: 'pertes_elevees', rule_config: { threshold_chf: 150, period_days: 7 }, severity: 'critical',
+      schedule_type: 'daily', schedule_time: '09:30:00', last_triggered_at: instant(aujourdhui(), '09:30'),
+    }),
+    r(3, {
+      name: 'Pointage manquant', rule_type: 'pointage_manquant', rule_config: { delay_minutes: 30, notify_employee: true }, is_active: false,
+    }),
+  ];
+}
+
 export function alertesCuisine() {
   const a = (n, rule, severity, title, message, module, h) => ({
     id: ID(20 + n), etablissement_id: ETAB, rule_id: null, rule_type: rule, severity, title, message, link_module: module,

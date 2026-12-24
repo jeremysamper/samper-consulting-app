@@ -1,0 +1,205 @@
+/* ─────────────────────────────────────────────────────────────────────────────
+   Connexion : compte personnel, profils d'un poste, code PIN, double
+   authentification, nouveau mot de passe. Maquettes validées par Jérémy le
+   23.12.2026. Couleurs : jetons --cx-* d'app.css, clairs et sombres.
+
+   Le même contenu se range autrement selon la LARGEUR seule : l'ouverture du
+   clavier change la hauteur d'une fenêtre, jamais la disposition.
+   - téléphone (.cx--telephone, décidé sur l'écran de l'appareil) : un en-tête
+     au logo court, puis une colonne ;
+   - moins de 900 px : le bandeau au logo complet, la connexion dessous ;
+   - dès 900 px : la connexion à gauche (60 %), le logo à droite (40 %) ;
+   - dès 1280 px : moitié, moitié.
+   ───────────────────────────────────────────────────────────────────────────── */
+/* Les marges de sécurité (encoche, barre d'accueil) sont posées par #root : la
+   page les reprend à son compte, et ses aplats vont jusqu'aux bords. */
+.cx { --cx-forme: 456px; --cx-sur: env(safe-area-inset-top, 0px); --cx-sous: env(safe-area-inset-bottom, 0px); --cx-g: env(safe-area-inset-left, 0px); --cx-d: env(safe-area-inset-right, 0px); display: grid; grid-template-rows: auto minmax(0, 1fr); grid-template-columns: minmax(0, 1fr); min-height: 100vh; min-height: 100dvh; margin: calc(-1 * var(--cx-sur)) calc(-1 * var(--cx-d)) calc(-1 * var(--cx-sous)) calc(-1 * var(--cx-g)); background: var(--cx-fond); color: var(--cx-encre); font-family: var(--font); font-size: var(--t2); line-height: 1.4; }
+.cx *, .cx *::before, .cx *::after { box-sizing: border-box; }
+
+/* Le logo : fixe d'une étape à l'autre, jamais recadré. 26 px libres autour,
+   une demi-hauteur de capitale à 420 px de large. */
+.cx-marque { display: flex; align-items: center; justify-content: center; min-width: 0; height: calc(clamp(168px, 32vw, 262px) + var(--cx-sur)); padding: var(--cx-sur) 26px 0; background: var(--cx-marque); }
+.cx-marque > img { display: block; width: 420px; max-width: 100%; height: auto; }
+
+.cx-zone { display: flex; flex-direction: column; min-width: 0; padding: 37px calc(52px + var(--cx-d)) calc(35px + var(--cx-sous)) calc(52px + var(--cx-g)); }
+.cx-haut { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 44px; }
+.cx-corps { display: flex; flex: 1 0 auto; flex-direction: column; align-items: center; justify-content: center; min-width: 0; padding-block: 8px 45px; }
+.cx-bas { display: flex; align-items: center; justify-content: center; min-height: 44px; color: var(--cx-encre2); text-align: center; }
+.cx-bas:empty { display: none; }
+.cx-bloc { width: min(var(--cx-forme), 100%); min-width: 0; }
+.cx-bloc--large { width: min(600px, 100%); container-type: inline-size; }
+
+@media (min-width: 900px) {
+  .cx--ecran { --cx-forme: 440px; grid-template-rows: minmax(0, 1fr); grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
+  .cx--ecran > .cx-marque { position: sticky; top: 0; grid-row: 1; grid-column: 2; height: 100vh; height: 100dvh; padding-top: 0; }
+  .cx--ecran > .cx-zone { grid-row: 1; grid-column: 1; padding-top: calc(40px + var(--cx-sur)); }
+  .cx--ecran .cx-corps { padding-block: 20px 4px; }
+}
+@media (min-width: 1280px) {
+  .cx--ecran { --cx-forme: 464px; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .cx--ecran > .cx-marque > img { width: 474px; }
+}
+/* Fenêtre d'iPad étroite (écran partagé) : le logo reste entier, les onglets
+   perdent leur picto. */
+@media (max-width: 520px) {
+  .cx--ecran > .cx-zone { padding-inline: 24px; }
+  .cx .cx-onglets svg { display: none; }
+}
+/* La même hauteur pour les deux onglets : passer de l'un à l'autre ne bouge rien. */
+.cx-panneau { min-height: 383px; }
+.cx-panneau > .cx-texte { margin-top: 0; }
+
+/* ─── Gestes ─── */
+.cx button { margin: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+.cx button:disabled { cursor: default; }
+.cx .cx-geste { display: inline-flex; align-items: center; gap: 9px; min-width: 0; min-height: 44px; padding: 0; color: var(--cx-action); font-size: var(--t2); font-weight: var(--g3); line-height: 1.35; text-align: left; text-decoration: none; }
+.cx .cx-geste--doux { color: var(--cx-encre2); font-weight: var(--g2); }
+/* Profils et code PIN : les mêmes gestes, un peu plus grands. */
+.cx :is(.cx-profils-bas, .cx-pin-suite, .cx-haut) > .cx-geste { font-size: calc(var(--t2) + 2px); }
+.cx-geste > svg { flex: none; }
+.cx .cx-geste:disabled { opacity: 0.65; }
+@media (hover: hover) { .cx .cx-geste:not(:disabled):hover > span { text-decoration: underline; text-underline-offset: 4px; } }
+.cx .cx-langue { gap: 8px; color: var(--cx-encre); }
+.cx .cx-langue > svg { color: var(--cx-encre2); }
+.cx .cx-action { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 54px; margin-top: 27px; padding: 8px 24px; border-radius: var(--r-rond); background: var(--cx-action); color: var(--cx-sur-action); font-size: var(--t3); font-weight: var(--g3); line-height: 1.3; text-align: center; }
+.cx .cx-action:disabled { opacity: 0.65; }
+.cx :is(button, a):focus-visible { outline: 2px solid var(--cx-action); outline-offset: 3px; border-radius: var(--r); }
+.cx .cx-action:focus-visible { border-radius: var(--r-rond); }
+
+/* ─── Onglets ─── */
+.cx-onglets { position: relative; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin-bottom: 42px; box-shadow: inset 0 -1px 0 var(--cx-filet); }
+.cx-onglets::after { content: ""; position: absolute; bottom: 0; left: 0; width: 50%; height: 3px; background: var(--cx-action); transition: transform var(--mvt-2) var(--courbe); }
+.cx-onglets[data-choix="1"]::after { transform: translateX(100%); }
+.cx .cx-onglets > button { display: flex; align-items: center; justify-content: center; gap: 10px; min-width: 0; min-height: 64px; padding: 0 6px 20px; color: var(--cx-encre2); font-size: var(--t4); font-weight: var(--g1); line-height: 1.2; }
+.cx .cx-onglets > button[aria-selected="true"] { color: var(--cx-action); font-weight: var(--g3); }
+.cx-onglets svg { flex: none; }
+.cx .cx-onglets > button:focus-visible { outline-offset: -2px; }
+
+/* ─── Champs ───
+   app.css passe après cette feuille dans l'application assemblée et pose la
+   hauteur des champs au même poids : celle des maquettes le dit ici. */
+.cx-champ { display: block; min-width: 0; }
+.cx-champ + .cx-champ { margin-top: 25px; }
+.cx-champ > label { display: block; margin-bottom: 12px; color: var(--cx-titre); font-size: var(--t3); font-weight: var(--g3); line-height: 1.35; }
+.cx-saisie { position: relative; display: block; }
+.cx .cx-saisie > input { display: block; width: 100%; min-width: 0; min-height: 54px !important; padding: 0 17px; border: 1px solid var(--cx-bord); border-radius: var(--r); background: var(--cx-champ); color: var(--cx-encre); font-family: var(--font); font-size: var(--t3) !important; }
+.cx .cx-saisie--oeil > input { padding-right: 58px; }
+.cx .cx-saisie > input::placeholder { color: var(--cx-encre2); opacity: 1; }
+.cx .cx-saisie > input:focus { border-color: var(--cx-action) !important; outline: none; box-shadow: inset 0 0 0 1px var(--cx-action), 0 0 0 3px var(--cx-halo); }
+/* Le remplissage du navigateur garde l'encre et le fond du champ, en sombre aussi. */
+.cx .cx-saisie > input:-webkit-autofill { -webkit-text-fill-color: var(--cx-encre); caret-color: var(--cx-encre); box-shadow: inset 0 0 0 60px var(--cx-champ); }
+.cx .cx-saisie > input:-webkit-autofill:focus { box-shadow: inset 0 0 0 1px var(--cx-action), 0 0 0 3px var(--cx-halo), inset 0 0 0 60px var(--cx-champ); }
+.cx .cx-oeil { position: absolute; top: 5px; right: 6px; display: grid; place-items: center; width: 44px; height: 44px; color: var(--cx-encre2); }
+.cx .cx-oeil:focus-visible { outline-offset: -3px; }
+.cx .cx-saisie > .cx-code-libre { font-family: var(--font-num); font-size: var(--t5) !important; letter-spacing: 0.16em; }
+.cx-suite { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 18px; min-height: 44px; margin-top: 11px; }
+.cx-suite > :only-child { margin-left: auto; }
+.cx-case { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; color: var(--cx-titre); font-size: var(--t2); font-weight: var(--g2); cursor: pointer; }
+.cx-case > input { flex: none; width: 20px !important; height: 20px !important; margin: 0; accent-color: var(--cx-action); cursor: pointer; }
+
+/* ─── Textes ─── */
+.cx-titre { margin: 0; color: var(--cx-titre); font-size: var(--t6); font-weight: var(--g2); line-height: 1.25; overflow-wrap: anywhere; }
+.cx-titre:focus { outline: none; }
+.cx-texte { max-width: 42ch; margin: 22px 0 0; color: var(--cx-encre2); font-size: var(--t3); line-height: 1.53; text-wrap: pretty; }
+.cx-texte b { color: var(--cx-encre); font-weight: var(--g2); overflow-wrap: anywhere; }
+.cx-texte + .cx-champ, .cx-texte + form { margin-top: 38px; }
+.cx-mention { display: flex; align-items: flex-start; justify-content: center; gap: 9px; margin: 25px 0 0; color: var(--cx-encre2); line-height: 1.45; }
+.cx-mention > svg { flex: none; }
+.cx-note { margin: 0 0 30px; padding: 14px 17px; border-radius: var(--r); background: var(--cx-doux); color: var(--cx-encre); line-height: 1.5; }
+.cx-titre + .cx-note, .cx-titre + .cx-erreur { margin-top: 28px; }
+.cx-note p { margin: 0; }
+.cx-note b { font-family: var(--font-num); font-weight: var(--g3); letter-spacing: 0.04em; }
+.cx-erreur { display: flex; align-items: flex-start; gap: 9px; margin: 14px 0 -8px; color: var(--danger-text); font-weight: var(--g2); line-height: 1.45; }
+.cx-erreur > svg { flex: none; margin-top: 1px; }
+
+/* ─── Code à six chiffres : un seul champ, posé sur six cases dessinées ─── */
+.cx-code { position: relative; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px; margin-top: 52px; }
+.cx-code > span { display: grid; place-items: center; height: 70px; border: 1px solid var(--cx-bord); border-radius: calc(var(--r) + 2px); background: var(--cx-champ); color: var(--cx-titre); font-size: var(--t6); font-weight: var(--g3); font-variant-numeric: tabular-nums; }
+.cx .cx-code > input { position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0; padding: 0; border: 0; background: transparent; box-shadow: none; color: transparent; caret-color: transparent; font-size: var(--t3) !important; cursor: text; }
+.cx .cx-code > input:-webkit-autofill { -webkit-text-fill-color: transparent; transition: background-color 99999s; }
+.cx .cx-code > input:focus { outline: none; box-shadow: none; }
+.cx .cx-code > input:focus ~ span[data-actif] { border-color: var(--cx-action); box-shadow: inset 0 0 0 1px var(--cx-action), 0 0 0 3px var(--cx-halo); }
+.cx .cx-code > input:focus ~ span[data-actif]:empty::after { content: ""; width: 1.5px; height: 28px; background: var(--cx-action); animation: cx-curseur 1.1s step-end infinite; }
+.cx-code + .cx-action { margin-top: 52px; }
+@keyframes cx-curseur { 50% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .cx .cx-code > input:focus ~ span[data-actif]:empty::after { animation: none; } }
+html[data-mouvement="reduit"] .cx .cx-code > input:focus ~ span[data-actif]:empty::after { animation: none; }
+
+/* ─── Profils d'un poste ─── */
+.cx-bloc--large > .cx-titre { text-align: center; }
+.cx-bloc--large > .cx-erreur { justify-content: center; margin-bottom: -26px; }
+.cx-profils { display: grid; grid-template-columns: repeat(var(--cx-colonnes, 2), minmax(0, 1fr)); gap: 16px; margin-top: 54px; }
+.cx-profils[data-nombre="1"] { --cx-colonnes: 1; width: min(292px, 100%); margin-inline: auto; }
+.cx-profils[data-nombre="beaucoup"] { --cx-colonnes: 3; gap: 12px; }
+.cx .cx-profil { display: flex; align-items: center; gap: 16px; min-width: 0; min-height: 84px; padding: 12px 20px 12px 16px; border: 1px solid var(--cx-bord-doux); border-radius: calc(var(--r) + 2px); background: var(--cx-champ); color: var(--cx-encre); font-size: calc(var(--t3) + 1px); font-weight: var(--g2); line-height: 1.25; text-align: left; }
+.cx-profil > span:nth-child(2) { flex: 1 1 auto; min-width: 0; overflow-wrap: break-word; }
+.cx-profil > svg { flex: none; color: var(--cx-encre2); }
+@media (hover: hover) { .cx .cx-profil:hover { border-color: var(--cx-action); } }
+[data-nombre="beaucoup"] > .cx-profil { gap: 12px; min-height: 68px; padding: 10px 12px; font-size: var(--t3); }
+[data-nombre="beaucoup"] > .cx-profil > svg { display: none; }
+[data-nombre="beaucoup"] > .cx-profil > .cx-avatar { width: 40px; height: 40px; font-size: var(--t2); }
+@container (max-width: 560px) {
+  .cx-profils[data-nombre="beaucoup"] { --cx-colonnes: 2; }
+}
+@container (max-width: 460px) {
+  .cx-profils, .cx-profils[data-nombre="beaucoup"] { --cx-colonnes: 1; }
+}
+.cx-avatar { display: grid; flex: none; place-items: center; width: 48px; height: 48px; border-radius: var(--r-rond); background: var(--cx-teinte-1); color: var(--cx-teinte-1-encre); font-size: var(--t3); font-weight: var(--g3); line-height: 1; }
+.cx-avatar[data-teinte="2"] { background: var(--cx-teinte-2); color: var(--cx-teinte-2-encre); }
+.cx-avatar[data-teinte="3"] { background: var(--cx-teinte-3); color: var(--cx-teinte-3-encre); }
+.cx-avatar[data-teinte="4"] { background: var(--cx-teinte-4); color: var(--cx-teinte-4-encre); }
+.cx-avatar[data-teinte="5"] { background: var(--cx-teinte-5); color: var(--cx-teinte-5-encre); }
+.cx-avatar[data-teinte="6"] { background: var(--cx-teinte-6); color: var(--cx-teinte-6-encre); }
+.cx-profils-bas { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 24px; margin-top: 42px; padding-top: 21px; box-shadow: inset 0 1px 0 var(--cx-filet); }
+
+/* ─── Code PIN ─── */
+.cx-pin { display: flex; flex-direction: column; align-items: center; text-align: center; }
+.cx-pin > .cx-avatar { width: 62px; height: 62px; margin-bottom: 14px; font-size: var(--t5); }
+.cx-pin-aide { min-height: 26px; margin: 22px 0 0; color: var(--cx-encre); font-size: var(--t3); line-height: 1.5; }
+.cx-pin-aide[data-ton="erreur"] { color: var(--danger-text); font-weight: var(--g2); }
+.cx-points { display: flex; justify-content: center; gap: 19px; margin: 24px 0 31px; }
+.cx-points > span { width: 17px; height: 17px; border: 1.5px solid var(--cx-encre2); border-radius: var(--r-rond); }
+.cx-points > span[data-plein] { border-color: var(--cx-action); background: var(--cx-action); }
+.cx-pave { display: grid; grid-template-columns: repeat(3, minmax(0, 110px)); justify-content: center; gap: 12px; width: 100%; }
+.cx .cx-pave > button { display: grid; place-items: center; width: 100%; height: 69px; padding: 0; border: 1px solid var(--cx-bord-doux); border-radius: calc(var(--r) + 2px); background: var(--cx-champ); color: var(--cx-titre); font-family: var(--font); font-size: var(--t6); font-weight: var(--g2); font-variant-numeric: tabular-nums; }
+.cx .cx-pave > button[data-touche="effacer"] { background: var(--cx-doux); }
+.cx .cx-pave > button[data-touche="effacer"]:disabled > svg { opacity: 0.65; }
+@media (hover: hover) { .cx .cx-pave > button:not(:disabled):hover { border-color: var(--cx-action); } }
+.cx-pin-suite { display: flex; align-items: center; justify-content: center; min-height: 44px; margin-top: 18px; color: var(--cx-encre2); }
+
+/* ─── Aide ─── */
+.cx-aide { margin-top: 38px; border-top: 1px solid var(--cx-filet); }
+.cx .cx-aide-ligne { display: flex; align-items: flex-start; gap: 16px; width: 100%; min-height: 64px; padding: 17px 0; border-bottom: 1px solid var(--cx-filet); color: var(--cx-encre2); font-size: var(--t2); font-weight: var(--g1); line-height: 1.45; text-align: left; text-decoration: none; }
+.cx-aide-ligne > svg { flex: none; margin-top: 1px; color: var(--cx-titre); }
+.cx-aide-ligne > svg:last-child { align-self: center; margin: 0; color: var(--cx-encre2); }
+.cx-aide-ligne > span { display: flex; flex: 1 1 auto; flex-direction: column; gap: 4px; min-width: 0; }
+.cx-aide-ligne b { color: var(--cx-titre); font-size: var(--t3); font-weight: var(--g3); line-height: 1.3; }
+@media (hover: hover) { .cx :is(button, a).cx-aide-ligne:hover b { text-decoration: underline; text-underline-offset: 4px; } }
+
+/* ─── Téléphone ─── */
+.cx--telephone { --cx-forme: 440px; }
+.cx--telephone > .cx-marque { justify-content: space-between; gap: 16px; height: calc(83px + var(--cx-sur)); padding: var(--cx-sur) calc(24px + var(--cx-d)) 0 calc(20px + var(--cx-g)); }
+.cx--telephone > .cx-marque > img { width: 151px; }
+.cx .cx-marque > .cx-geste { color: var(--cx-marque-encre); font-size: calc(var(--t2) + 1px); font-weight: var(--g1); }
+.cx .cx-marque > .cx-geste:focus-visible { outline-color: var(--cx-marque-encre); }
+.cx--telephone > .cx-zone { padding: 0 calc(24px + var(--cx-d)) max(18px, var(--cx-sous)) calc(24px + var(--cx-g)); }
+.cx--telephone .cx-corps { justify-content: flex-start; padding-block: 44px 24px; }
+.cx--telephone .cx-onglets > button { font-size: var(--t3); }
+.cx--telephone .cx-onglets svg { display: none; }
+.cx--telephone .cx-titre { font-size: var(--t5); }
+.cx--telephone .cx-bloc--large > .cx-titre { text-align: left; }
+.cx--telephone .cx-code { gap: 8px; margin-top: 36px; }
+.cx--telephone .cx-code > span { height: 58px; font-size: var(--t5); }
+.cx--telephone .cx-code + .cx-action { margin-top: 36px; }
+.cx--telephone .cx-profils { gap: 0; width: 100%; margin-top: 18px; }
+.cx--telephone .cx-profils .cx-profil { gap: 14px; min-height: 76px; padding: 14px 4px 14px 0; border-width: 0 0 1px; border-color: var(--cx-filet); border-radius: 0; background: none; font-size: var(--t3); }
+.cx--telephone .cx-profils .cx-profil > svg { display: block; }
+.cx--telephone .cx-profils .cx-avatar { width: 44px; height: 44px; font-size: var(--t3); }
+.cx--telephone .cx-profils-bas { justify-content: center; margin-top: 26px; padding-top: 0; box-shadow: none; }
+.cx--telephone .cx-pin > .cx-avatar { width: 50px; height: 50px; margin-bottom: 14px; font-size: var(--t4); }
+.cx--telephone .cx-pin .cx-titre { font-size: var(--t6); }
+.cx--telephone .cx-pin-aide { margin-top: 14px; color: var(--cx-encre2); }
+.cx--telephone .cx-points { gap: 15px; margin: 22px 0 36px; }
+.cx--telephone .cx-points > span { width: 16px; height: 16px; }
+.cx--telephone .cx-pave { grid-template-columns: repeat(3, minmax(0, 93px)); gap: 11px; }
+.cx--telephone .cx-pave > button { height: 65px; font-size: var(--t5); }

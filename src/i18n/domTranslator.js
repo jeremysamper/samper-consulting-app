@@ -6,7 +6,8 @@
 // AUCUN module. Le moteur traduit le DOM rendu et se remet à jour à chaque
 // re-rendu React via un MutationObserver.
 //
-// Trois niveaux, du moins cher au plus cher, chacun tenu PAR LANGUE :
+// Trois niveaux, du moins cher au plus cher, chacun tenu PAR LANGUE (les dates,
+// les nombres et les suites de mots connus s'écrivent avec le premier : compose.js) :
 //   1. glossaire statique  → instantané, hors-ligne, gratuit (glossary.js,
 //                            glossaryEs.js, glossaryDe.js, glossaryIt.js,
 //                            glossaryPt.js
@@ -47,6 +48,7 @@
 //     commande) partent des données, pas du DOM : ils restent en français.
 // ════════════════════════════════════════════════════════════════
 import { splitAffixes } from './affixes.js';
+import { assembler, motDePlage, sansMot, signeSeul, traduireCompose } from './compose.js';
 import { DO_NOT_TRANSLATE, isGlossaryReady, loadGlossary, lookupGlossary } from './glossary.js';
 import { fetchSharedTranslations, pushSharedTranslations, translateTexts } from '../services/translationService.js';
 
@@ -187,21 +189,27 @@ const URL_LIKE = /^(https?:\/\/|www\.|[\w.+-]+@[\w-]+\.)/i;
 const UUID_LIKE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}/i;
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}/;
 // Donnée personnelle, jamais un libellé d'interface : une chaîne qui contient
-// un e-mail ou un téléphone (suisse ou international) reste en français et ne
-// part jamais à ai-proxy, où qu'ils soient dans la phrase.
+// un e-mail ou un téléphone (suisse ou international) ne part jamais à ai-proxy,
+// où qu'ils soient dans la phrase. Elle ne se traduit que par un modèle du
+// glossaire (« Essai envoyé à {x} », compose.js), sinon elle reste en français.
 const EMAIL_IN = /[\w.+-]+@[\w-]+\.[\w-]{2,}/;
 const PHONE_IN = /(?:\+|\b00)\s?\d(?:[\s.()/\u{00a0}\u{202f}-]?\d){7,}|\b0\d{2}(?:[\s./\u{00a0}\u{202f}-]?\d{2,3}){3}\b/u;
+
+// Trop court pour le traducteur : le glossaire seul les traduit, et rien d'autre
+// de cette longueur (une unité, des initiales, les codes FR, DE et EN).
+const PETIT_MOT = /^(?:[àÀ]|[aA]u|[eE]t|[oO]u|ni|[dD]u|[dD]e|[lL]e|[eE]n|[lL]u|[cC]h)$|\d (?:à|au) \d/;
+const court = (core) => core.replace(/[^\p{L}]/gu, '').length < 3;
+
+const jamaisEnvoye = (core) => court(core) || EMAIL_IN.test(core) || PHONE_IN.test(core);
 
 /** Le cœur de chaîne mérite-t-il une traduction ? */
 function isTranslatable(core) {
   if (!core || core.length > 600) return false;
   if (DO_NOT_TRANSLATE.has(core)) return false;
   if (URL_LIKE.test(core) || UUID_LIKE.test(core) || ISO_DATE.test(core)) return false;
-  if (EMAIL_IN.test(core) || PHONE_IN.test(core)) return false;
+  if (sansMot(core)) return false;   // « CHF 39.20 »
   // Au moins 3 lettres : écarte « 12 g », « 3 kg », « 18:30 », « CHF 4.50 ».
-  const letters = core.replace(/[^\p{L}]/gu, '');
-  if (letters.length < 3) return false;
-  return true;
+  return !court(core) || PETIT_MOT.test(core);
 }
 
 /** Cet élément porte-t-il un opt-out explicite ? */
@@ -286,6 +294,8 @@ function collectTargets(root, texts, attrs) {
 function resolve(core, lang = currentLang) {
   const fromGlossary = lookupGlossary(core, lang);
   if (fromGlossary) return fromGlossary;
+  const compose = traduireCompose(core, lang);
+  if (compose !== null) return compose;
   const cached = memCaches[lang].get(core);
   return cached === undefined ? null : cached;
 }
@@ -319,16 +329,23 @@ function applyTargets(texts, attrs) {
     const value = node.nodeValue;
     if (written.get(node) === value) continue;   // notre écriture, intacte
     const { pre, core, post } = splitAffixes(value);
+    if (!core && signeSeul(value) !== value) {
+      originals.set(node, value);
+      writeTextNode(node, signeSeul(value));
+      continue;
+    }
     if (!isTranslatable(core)) continue;
 
     originals.set(node, value);
-    const out = resolve(core);
+    const plage = core === 'à' ? motDePlage(node.previousSibling?.textContent, node.nextSibling?.textContent, currentLang) : null;
+    const out = plage ?? resolve(core);
     if (out === null) {
+      if (jamaisEnvoye(core)) continue;
       pendingStrings.add(core);
       deferredTexts.push(node);
       anyMissing = true;
     } else if (out !== core) {
-      writeTextNode(node, pre + out + post);
+      writeTextNode(node, assembler(pre, out, post, currentLang, core));
     }
   }
 
@@ -347,11 +364,12 @@ function applyTargets(texts, attrs) {
     map.set(attr, { src: value, out: undefined });
     const out = resolve(core);
     if (out === null) {
+      if (jamaisEnvoye(core)) continue;
       pendingStrings.add(core);
       deferredAttrs.push(pair);
       anyMissing = true;
     } else if (out !== core) {
-      writeAttr(el, attr, pre + out + post);
+      writeAttr(el, attr, assembler(pre, out, post, currentLang, core));
     }
   }
 

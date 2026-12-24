@@ -1,23 +1,24 @@
-/* Éditeur des quatre espaces : une carte par espace, de une à quatre colonnes
+/* Éditeur des quatre espaces : une colonne par espace, de une à quatre colonnes
    selon la largeur donnée par l'écran qui le monte. Les lignes sont celles de
    l'éditeur du menu (.nav-organizer-row, app.css). */
 .editeur-espaces { container-type: inline-size; min-width: 0; }
-.editeur-espaces-grille { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
+.editeur-espaces-grille { display: grid; grid-template-columns: minmax(0, 1fr); gap: 28px 36px; align-items: start; }
 .editeur-espace {
   display: flex;
   flex-direction: column;
   gap: 8px;
   min-width: 0;
-  padding: 14px;
-  border: 1px solid var(--rule-soft);
-  border-radius: var(--r-lg);
-  background: var(--zone);
 }
 .editeur-espace-tete { position: relative; display: flex; align-items: center; gap: 8px; margin: 0; color: var(--text); font-size: var(--t2); font-weight: var(--g3); }
 .editeur-espace-tete.is-drop-apres::after { content: ''; position: absolute; left: 0; right: 0; bottom: -5px; height: 2px; background: var(--accent); }
 .editeur-espace-compte { margin-left: auto; color: var(--text3); font-family: var(--font-num); font-weight: var(--g1); }
-.editeur-espace-lignes { display: flex; flex-direction: column; gap: 6px; }
-.editeur-espace .nav-organizer-row { padding-left: 0; }
+.editeur-espace-lignes { display: flex; flex-direction: column; }
+/* Ni cadre, ni fond, ni filet : les pictos alignés tiennent la liste. La poignée
+   garde ses 44 px, son picto s'aligne sur le nom de l'espace. */
+.editeur-espace .nav-organizer-row { padding: 0; background: transparent; }
+.editeur-espace .nav-organizer-grip { margin-left: -13px; }
+.editeur-espace .nav-organizer-row.is-drop-avant::before { top: -2px; }
+.editeur-espace .nav-organizer-row.is-drop-apres::after { bottom: -2px; }
 .editeur-espace .nav-organizer-label { overflow: visible; white-space: normal; overflow-wrap: anywhere; line-height: 1.25; }
 .editeur-espace-picto { flex-shrink: 0; margin-right: 8px; color: var(--icone); }
 .editeur-espace-ajout {

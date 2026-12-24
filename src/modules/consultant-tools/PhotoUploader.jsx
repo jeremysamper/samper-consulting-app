@@ -1,13 +1,16 @@
 import React from 'react';
 import { notifyLegacy } from '../../legacy/legacyApi.js';
 import { Camera } from 'lucide-react';
+import { Btn } from '../../components/ui/index.jsx';
 import { messageErreur } from '../../utils/messageErreur.js';
 import {
   ACCEPTED_MIME, HEIC_EXTENSIONS, MAX_FILE_SIZE_MB, COMPRESSION_THRESHOLD_MB,
   getExtension, convertHeicToJpeg, maybeCompress,
 } from './photoProcessing.js';
 
-export default function PhotoUploader({ photoUrl, onUpload, onRemove, size = 100 }) {
+// picto : sans photo, le geste se dit par l'appareil photo seul (une ligne qui
+// se répète, comme les étapes d'une SOP).
+export default function PhotoUploader({ photoUrl, onUpload, onRemove, size = 100, picto = false }) {
   const fileRef = React.useRef(null);
   const [busy, setBusy] = React.useState(false);
   const [busyLabel, setBusyLabel] = React.useState('');
@@ -98,48 +101,39 @@ export default function PhotoUploader({ photoUrl, onUpload, onRemove, size = 100
       onChange={handleChange}
     />
   );
-
-  // Sans photo : un bouton qui dit ce qu'il fait, pas un carré vide avec une
-  // icône posée dans un coin.
-  if (!photoUrl) {
+  // Sans photo, un seul geste ; avec elle, la photo nue et ses deux gestes à
+  // côté : rien ne se pose sur l'image.
+  const attente = busyLabel || 'Envoi…';
+  if (!photoUrl && picto) {
     return (
-      <div style={{ flexShrink: 0 }}>
-        <button
-          type="button"
-          onClick={() => fileRef.current?.click()}
-          disabled={busy}
-          style={{ display: 'inline-flex', alignItems: 'center', gap: 8, minHeight: 40, padding: '8px 14px', background: 'var(--btn-fond)', borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--btn-bord)', borderRadius: 'var(--r)', color: 'var(--btn-texte)', fontSize: 'var(--t2)', fontWeight: 'var(--g2)', cursor: busy ? 'wait' : 'pointer', fontFamily: 'var(--font)' }}
-        >
-          <Camera size={15} aria-hidden="true" />
-          {busy ? (busyLabel || 'Envoi…') : 'Ajouter une photo'}
+      <>
+        <button type="button" className="picto" onClick={() => fileRef.current?.click()} disabled={busy} title={busy ? attente : 'Ajouter une photo'} aria-label={busy ? attente : 'Ajouter une photo'}>
+          <Camera size={19} strokeWidth={1.75} aria-hidden="true" />
         </button>
         {champFichier}
-      </div>
+      </>
+    );
+  }
+  if (!photoUrl) {
+    return (
+      <span style={{ display: 'inline-flex', flexShrink: 0 }}>
+        <Btn onClick={() => fileRef.current?.click()} disabled={busy}>
+          <Camera size={18} strokeWidth={1.75} aria-hidden="true" />
+          <span>{busy ? attente : 'Ajouter une photo'}</span>
+        </Btn>
+        {champFichier}
+      </span>
     );
   }
 
   return (
-    <div style={{ position: 'relative', width: size, height: size, flexShrink: 0 }}>
-      <img src={photoUrl} alt="" style={{ width: size, height: size, objectFit: 'cover', borderRadius: 'var(--r)' }}/>
-      <div style={{ position: 'absolute', bottom: 4, right: 4, display: 'flex', gap: 4 }}>
-        <button
-          type="button"
-          style={{ minWidth: 26, height: 26, padding: busy ? '0 6px' : 0, borderRadius: 'var(--r)', background: 'rgba(0,0,0,0.6)', color: '#fff', border: 'none', cursor: busy ? 'wait' : 'pointer', fontSize: 'var(--t1)', whiteSpace: 'nowrap' }}
-          title={photoUrl ? 'Changer la photo' : 'Ajouter une photo'}
-          onClick={() => fileRef.current?.click()}
-          disabled={busy}
-        >{busy ? (busyLabel || '…') : <Camera size={14} aria-hidden="true" />}</button>
-        {photoUrl && !busy && (
-          <button
-            type="button"
-            style={{ width: 26, height: 26, borderRadius: 'var(--r)', background: 'rgba(220,38,38,0.85)', color: '#fff', border: 'none', cursor: 'pointer', fontSize: 'var(--t1)' }}
-            title="Retirer la photo"
-            aria-label="Retirer la photo"
-            onClick={onRemove}
-          >×</button>
-        )}
-      </div>
+    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 16, flexShrink: 0 }}>
+      <img src={photoUrl} alt="" style={{ display: 'block', width: size, height: size, objectFit: 'cover', borderRadius: 'var(--r)' }} />
+      <span style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start' }}>
+        <Btn onClick={() => fileRef.current?.click()} disabled={busy} ariaLabel="Changer la photo" style={{ marginInline: 0 }}>{busy ? attente : 'Changer'}</Btn>
+        {!busy && <Btn onClick={onRemove} ariaLabel="Retirer la photo" style={{ marginInline: 0 }}>Retirer</Btn>}
+      </span>
       {champFichier}
-    </div>
+    </span>
   );
 }

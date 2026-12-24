@@ -263,7 +263,7 @@ test('pointage : pas de pastille sur un service retouché par la personne elle-m
   assert.equal(pastillePointage({ ...IND, services_sans_pointage: ['s-2'] }, shift, maintenant), 2);
   const sql = lireMigration('20261115_points_shifts_retouche.sql');
   assert.ok(sql.includes("'services_sans_pointage'"), 'clé lue par la pastille, écrite par points_indicateurs');
-  assert.match(EXPLICATIONS_ACTIONS.pointage_ponctuel, /que vous n'avez pas planifié vous-même/);
+  assert.match(EXPLICATIONS_ACTIONS.pointage_ponctuel, /que vous n'avez pas planifié/);
 });
 
 test('popup : crédits à moins de 1,5 s fondus en un seul, au-delà un popup neuf', () => {
@@ -279,7 +279,7 @@ test('popup : crédits à moins de 1,5 s fondus en un seul, au-delà un popup ne
 test('miroir borne : la pastille et la base disent la même heure avant le début', () => {
   const sql = lireMigration('20261115_points_pointage_borne.sql');
   assert.ok(sql.includes("(new.date + new.debut) - interval '60 minutes'"), 'borne de 60 minutes en base');
-  assert.match(EXPLICATIONS_ACTIONS.pointage_ponctuel, /dans l'heure qui précède le début/);
+  assert.match(EXPLICATIONS_ACTIONS.pointage_ponctuel, /au plus tôt une heure avant/);
 });
 
 import { MOTIF_PHOTO_CADEAU, photoCadeauValide } from './bareme.js';

@@ -147,7 +147,7 @@ test('demande de précision : mail au client et note de la réservation', () => 
   assert.equal(m.a, 'bernard@exemple.ch');
   assert.equal(m.corps.includes('dégustation du vendredi 5 mars 2027 à midi'), true);
   assert.equal(m.corps.includes('mariage du samedi 12 juin 2027 (Mariage n°1, Prestige)'), true);
-  assert.equal(m.corps.includes('Entrées : les organisateurs en retiennent 3, dont 1 végétarienne, chaque convive choisit la sienne.\n- Tartare\n- Velouté'), true);
+  assert.equal(m.corps.includes('Entrées : 3 au choix, dont 1 végétarienne, une par convive.\n- Tartare\n- Velouté'), true);
   assert.equal(m.corps.endsWith('Avec nos meilleures salutations,\n\nBrasserie Démo'), true);
   // Sans date choisie : la phrase tient sans elle.
   assert.equal(mailPrecisionMenu({ source }).corps.includes('Pour préparer votre dégustation, nous'), true);

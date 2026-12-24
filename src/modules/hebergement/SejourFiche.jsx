@@ -1,8 +1,7 @@
 import React from 'react';
 import { Btn } from '../../components/ui/index.jsx';
 import { Fenetre, st } from '../../components/ui/Fenetres.jsx';
-import { Puce } from '../dashboard/tableauUi.jsx';
-import { Champ, h } from './hotelUi.jsx';
+import { Champ, DuAu, Puce, h } from './hotelUi.jsx';
 import { chambreProposee } from './checkin.js';
 import InscriptionsSejour from '../activites/InscriptionsSejour.jsx';
 import SegmentedTabs from '../../components/ui/SegmentedTabs.jsx';
@@ -98,15 +97,15 @@ export default function SejourFiche({ sejour, chambres, sejours, hotes = [], tar
     <Fenetre
       id="sejour-fiche"
       titre={<span data-no-translate>{s.nomHote}</span>}
-      sousTitre={<span data-no-translate>{dateCourte(s.arrivee)} - {dateCourte(s.depart)}</span>}
+      sousTitre={<DuAu du={s.arrivee} au={s.depart} />}
       onClose={onClose}
       largeur={560}
       pied={peutGerer ? (
         <>
           {occupe && (
-            <button type="button" style={st.secondaire} onClick={() => lancer('annuler', () => onStatut(s, 'annule').then((r) => ({ ...r, fermer: !r?.error })))} disabled={!!enCours}>
+            <Btn variant="danger" style={{ marginRight: 'auto' }} onClick={() => lancer('annuler', () => onStatut(s, 'annule').then((r) => ({ ...r, fermer: !r?.error })))} disabled={!!enCours}>
               Annuler le séjour
-            </button>
+            </Btn>
           )}
           <button type="button" style={st.secondaire} onClick={() => onModifier(s)} disabled={!!enCours}>Modifier</button>
           {s.statut === 'prevu' && (
@@ -142,7 +141,7 @@ export default function SejourFiche({ sejour, chambres, sejours, hotes = [], tar
             ? <SegmentedTabs tabs={ETATS_ALLERGIES} active={s.allergiesEtat || ''} onChange={choisirAllergies} size="sm" retourLigne titre="Allergies et régimes demandés au client" />
             : <span style={f.valeur}>{libelleEtatAllergies(s.allergiesEtat)}</span>}
           {!s.allergiesEtat && <span style={{ ...h.detail, color: 'var(--warning-text)', fontWeight: 'var(--g2)' }}>Pas encore demandé. La réponse est attendue avant le check-in.</span>}
-          {s.allergiesEtat === 'refus' && <span style={h.detail}>Le client n'a pas souhaité répondre. La cuisine le voit sur son récapitulatif.</span>}
+          {s.allergiesEtat === 'refus' && <span style={h.detail}>Le client n&apos;a pas souhaité répondre. La cuisine en est informée.</span>}
         </div>
       )}
       {vigilances && (vigilances.liste.length > 0 || (peutGerer && occupe)) && (
@@ -164,15 +163,15 @@ export default function SejourFiche({ sejour, chambres, sejours, hotes = [], tar
               <span data-no-translate>{`${ho.prenom} ${ho.nom}`.trim()}</span>
               {ho.preferences && <> <span style={h.detail} data-no-translate>{ho.preferences}</span></>}
               {ho.allergies && <> <span style={{ ...h.detail, color: 'var(--danger-text)' }} data-no-translate>{ho.allergies}</span></>}
-              {peutGerer && onLierHote && <> <Btn small onClick={() => onLierHote(s, null)}>Détacher</Btn></>}
+              {peutGerer && onLierHote && <> <Btn small style={{ marginInline: -8 }} onClick={() => onLierHote(s, null)}>Détacher</Btn></>}
             </>);
           }
           if (!peutGerer) return ligne('Fiche hôte', 'Aucune');
           const candidats = hotes.filter((x) => !x.archive).sort((a, b) => `${a.nom} ${a.prenom}`.localeCompare(`${b.nom} ${b.prenom}`, 'fr')).slice(0, 500);
           return ligne('Fiche hôte', <span style={{ display: 'inline-flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
-            <select style={{ ...h.saisie, width: 'auto', minHeight: 36, padding: '6px 8px' }} value="" onChange={(ev) => ev.target.value && onLierHote?.(s, ev.target.value)} data-no-translate>
+            <select style={{ ...h.saisie, width: 'auto', minHeight: 36, padding: '6px 8px' }} value="" onChange={(ev) => ev.target.value && onLierHote?.(s, ev.target.value)}>
               <option value="">Relier à une fiche…</option>
-              {candidats.map((x) => <option key={x.id} value={x.id}>{`${x.prenom} ${x.nom}`.trim()}{x.email ? ` (${x.email})` : ''}</option>)}
+              {candidats.map((x) => <option data-no-translate="" key={x.id} value={x.id}>{`${x.prenom} ${x.nom}`.trim()}{x.email ? ` (${x.email})` : ''}</option>)}
             </select>
             <Btn small onClick={() => onCreerHote?.(s)}>Créer la fiche</Btn>
           </span>, false);
@@ -209,24 +208,24 @@ export default function SejourFiche({ sejour, chambres, sejours, hotes = [], tar
           ))}
           {peutGerer && (
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-              <select style={{ ...h.saisie, width: 'auto', minHeight: 36, padding: '6px 8px' }} value="" onChange={(ev) => ev.target.value && restaurant.onLier('reservation', ev.target.value)} data-no-translate>
+              <select style={{ ...h.saisie, width: 'auto', minHeight: 36, padding: '6px 8px' }} value="" onChange={(ev) => ev.target.value && restaurant.onLier('reservation', ev.target.value)}>
                 <option value="">{'Relier une réservation de table…'}</option>
-                {restaurant.reservations.map((r) => <option key={r.id} value={r.id}>{r.libelle}</option>)}
+                {restaurant.reservations.map((r) => <option data-no-translate="" key={r.id} value={r.id}>{r.libelle}</option>)}
               </select>
-              <select style={{ ...h.saisie, width: 'auto', minHeight: 36, padding: '6px 8px' }} value="" onChange={(ev) => ev.target.value && restaurant.onLier('groupe', ev.target.value)} data-no-translate>
+              <select style={{ ...h.saisie, width: 'auto', minHeight: 36, padding: '6px 8px' }} value="" onChange={(ev) => ev.target.value && restaurant.onLier('groupe', ev.target.value)}>
                 <option value="">{'Relier un groupe…'}</option>
-                {restaurant.groupes.map((g) => <option key={g.id} value={g.id}>{g.libelle}</option>)}
+                {restaurant.groupes.map((g) => <option data-no-translate="" key={g.id} value={g.id}>{g.libelle}</option>)}
               </select>
             </div>
           )}
           {/* Lot 14 du panel : les autres séjours du même groupe, ouverts d'un toucher. */}
           {restaurant.freres?.length > 0 && (
             <>
-              <div style={h.sousTitre}>Les autres séjours du groupe</div>
+              <div style={h.sousTitre}>Autres séjours du groupe</div>
               <div style={f.freres} data-freres="">
                 {restaurant.freres.map(({ sejour: x, numero }, i) => (
                   <button
-                    key={x.id} type="button" className="tdb-lien" data-frere={x.id}
+                    key={x.id} type="button" className="hotel-ligne" data-frere={x.id}
                     style={{ ...f.frere, ...(i === restaurant.freres.length - 1 ? { borderBottomWidth: 0 } : null) }}
                     onClick={() => onOuvrirSejour?.(x)}
                   >

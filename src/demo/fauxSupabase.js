@@ -21,6 +21,7 @@ import { defaultPermissions } from '../modules/moduleConfig.js';
 import { ROLES_POURBOIRES, REFUS_POURBOIRES, changementPourboiresRefuse } from '../modules/caisse/gardesCaisse.js';
 import { modePrix, refusDevisAncienBundle, refusDevisPrix, refusFacturePrix, totalLignesDemo } from './gardesDevis.js';
 import { ROLES_GERER_GROUPES, poserEtatGroupe, refusMajGroupe } from './gardesGroupes.js';
+import { poserReservationDuGroupe } from './groupesVersReservations.js';
 import { TABLES_CATALOGUE, refusCatalogue } from './gardesCatalogue.js';
 import { journalQr, poserQr, refusQr } from './gardesQr.js';
 import { poserNoteFrais } from './gardesNotesFrais.js';
@@ -173,6 +174,7 @@ const DEFAUTS = {
   cartes: { plats: [], archive: false, masquee: false, ordre: 0, genre: 'mets' },
   plat_formats: { ordre: 0 },
   produits: { categorie: 'Autres', unite_ref: 'g', actif: true, allergenes: [], strategie_prix: 'max', prix_verrouille: false },
+  sop_executions: { statut: 'en_cours', heure_debut: () => new Date().toISOString(), date_execution: () => aujourdhui(), total_etapes: 0, etapes_cochees: 0 },
   pertes: { quantite: 0, unite: 'pcs', valeur_unit: 0, valide: false, produit_id: null, recette_id: null, mep_item_id: null, source: 'saisie' },
   haccp_releves: {},
   documents: { roles_visibles: null },
@@ -260,6 +262,8 @@ const DEFAUTS = {
   // Défauts des colonnes de groupe_evenements ; menu_personnalise : lot 3a des
   // devis (migration 20261202_groupes_menu_personnalise), nul = le menu modèle.
   groupe_evenements: { statut: 'a_lire', annule: false, allergenes_ids: [], choix: {}, menu_personnalise: null, created_by: () => sessionUid },
+  // Demandes de groupe (migration 20261223_groupe_demandes).
+  groupe_demandes: { statut: 'en_cours', groupe_ids: [], contenu: {}, created_by: () => sessionUid },
   // version_courante : lot 5a des devis (migration 20261204_devis_versions),
   // reposée par versionnerDevis à chaque écriture.
   // Lot 6a : prix_mode, défaut 'ttc' de la colonne (20261205_devis_prix_ht).
@@ -492,6 +496,9 @@ function avantEcriture(type, table, ligne, avant) {
   // Déclencheur groupe_evenements_avant_maj : à relire, horodatages de l'état
   // et colonnes système (le refus est passé par gardeEcriture).
   if (table === 'groupe_evenements' && type === 'UPDATE' && avant) poserEtatGroupe(ligne, avant, { uid: sessionUid, maintenant });
+  // Déclencheur groupe_evenements_vers_reservation : sa ligne dans Réservations.
+  if (table === 'groupe_evenements') poserReservationDuGroupe(db, ligne, avant, { id: uuid(), uid: sessionUid, maintenant });
+  if (table === 'groupe_demandes') ligne.updated_at = maintenant;
 }
 
 // Lecture filtrée comme la RLS : messages privés des seuls participants,

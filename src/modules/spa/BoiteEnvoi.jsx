@@ -1,8 +1,9 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { AlertCircle, KeyRound, Mail, MailCheck, RefreshCw } from 'lucide-react';
+import { AlertCircle, KeyRound, RefreshCw } from 'lucide-react';
+import { Btn, Etat } from '../../components/ui/index.jsx';
 import { notify } from '../../components/toast/index.js';
 import { appelerMailer } from './spaData.js';
-import { st } from './spaUi.jsx';
+import { Encart, st } from './spaUi.jsx';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Boîte d'envoi du spa (onglet E-mails, direction).
@@ -37,12 +38,12 @@ function nomBoite(b) {
 const TEXTES = {
   spa: {
     lieu: 'du spa',
-    usages: 'Les confirmations de rendez-vous, les bons cadeaux et les nouvelles partiront de votre adresse.',
+    usages: 'Confirmations, bons cadeaux et nouvelles envoyés depuis votre adresse.',
     tous: 'tous les spas',
   },
   restaurant: {
     lieu: 'du restaurant',
-    usages: 'Les confirmations de réservation et leur récapitulatif partiront de votre adresse (et celles du spa, si l\'établissement en a un).',
+    usages: 'Confirmations de réservation envoyées depuis votre adresse.',
     tous: 'tous les établissements',
   },
 };
@@ -113,7 +114,7 @@ export default function BoiteEnvoi({ etablissementId, etat, erreurService, onRec
     if (w) {
       try {
         w.document.title = 'Connexion';
-        w.document.body.style.cssText = 'margin:0;height:100vh;display:flex;align-items:center;justify-content:center;font:15px system-ui,sans-serif;color:#535f5a;background:#f4f1eb;';
+        w.document.body.style.cssText = 'margin:0;height:100vh;display:flex;align-items:center;justify-content:center;font:15px system-ui,sans-serif;color:#4a5963;background:#e8ebee;';
         w.document.body.textContent = 'Ouverture de la connexion…';
       } catch { /* fenêtre déjà sur une autre page */ }
     }
@@ -184,14 +185,11 @@ export default function BoiteEnvoi({ etablissementId, etat, erreurService, onRec
 
   if (erreurService) {
     return (
-      <div style={{ ...st.encartAttention, marginBottom: 14 }}>
-        <AlertCircle size={18} strokeWidth={1.8} aria-hidden="true" style={{ flexShrink: 0, marginTop: 2, color: 'var(--spa-kin)' }} />
-        <span>{erreurService}</span>
-      </div>
+      <div style={{ marginBottom: 14 }}><Encart icone={AlertCircle} ton="alerte">{erreurService}</Encart></div>
     );
   }
   if (!etat) {
-    return <div style={{ ...s.carte, color: 'var(--spa-ink2)', fontSize: 14 }} aria-live="polite">Vérification de votre adresse e-mail…</div>;
+    return <p className="spa-note" aria-live="polite">Vérification de votre adresse e-mail…</p>;
   }
 
   const b = etat.boite;
@@ -200,20 +198,17 @@ export default function BoiteEnvoi({ etablissementId, etat, erreurService, onRec
   // ── Boîte connectée ──
   if (b && b.statut === 'actif' && !changer && !smtp) {
     return (
-      <div style={{ ...s.carte, background: 'var(--spa-matcha-soft)', borderColor: 'transparent' }}>
-        <span aria-hidden="true" style={{ ...s.icone, color: 'var(--spa-matcha)' }}><MailCheck size={20} strokeWidth={1.8} /></span>
-        <div style={s.texte}>
-          <div style={s.titre}>Vos e-mails partent de cette adresse</div>
-          <div style={{ fontSize: 15, fontWeight: 600, overflowWrap: 'anywhere' }} data-no-translate>{b.adresse}</div>
-          <div style={s.aide}>
-            {nomBoite(b)}, connectée le {dateCourte(b.connecteAt)}. Quand un client répond, sa réponse arrive ici.
-          </div>
+      <div className="spa-liaison">
+        <div className="spa-liaison-texte">
+          <Etat ton="success">Vos e-mails partent de cette adresse</Etat>
+          <b data-no-translate>{b.adresse}</b>
+          <p className="spa-note">
+            <span data-no-translate>{nomBoite(b)}</span><span>, reliée le </span><span data-no-translate>{dateCourte(b.connecteAt)}</span><span>. Quand un client répond, sa réponse arrive ici.</span>
+          </p>
         </div>
-        <div style={s.actions}>
-          <button type="button" onClick={() => setChanger(true)} disabled={Boolean(enCours)} style={st.secondaire}>Changer d'adresse</button>
-          <button type="button" onClick={deconnecter} disabled={Boolean(enCours)} style={st.danger}>
-            {enCours === 'deconnexion' ? 'Déconnexion…' : 'Déconnecter'}
-          </button>
+        <div className="spa-liaison-gestes">
+          <Btn onClick={() => setChanger(true)} disabled={Boolean(enCours)}>Changer d'adresse</Btn>
+          <Btn variant="danger" onClick={deconnecter} disabled={Boolean(enCours)}>{enCours === 'deconnexion' ? 'Déconnexion…' : 'Déconnecter'}</Btn>
         </div>
       </div>
     );
@@ -223,30 +218,29 @@ export default function BoiteEnvoi({ etablissementId, etat, erreurService, onRec
   if (b && b.statut === 'erreur' && !changer && !smtp) {
     const parMotDePasse = b.fournisseur === 'smtp';
     return (
-      <div style={{ ...s.carte, background: 'var(--spa-sakura-soft)', borderColor: 'transparent' }}>
-        <span aria-hidden="true" style={{ ...s.icone, color: 'var(--spa-sakura)' }}><AlertCircle size={20} strokeWidth={1.8} /></span>
-        <div style={s.texte}>
-          <div style={s.titre}>Votre adresse e-mail n'est plus connectée</div>
-          <div style={{ fontSize: 15, fontWeight: 600, overflowWrap: 'anywhere' }} data-no-translate>{b.adresse}</div>
-          <div style={s.aide}>
+      <div className="spa-liaison">
+        <div className="spa-liaison-texte">
+          <Etat ton="danger">Votre adresse e-mail n'est plus connectée</Etat>
+          <b data-no-translate>{b.adresse}</b>
+          <p className="spa-note">
             {parMotDePasse
-              ? 'Le mot de passe de cette adresse a été refusé : il a sans doute changé. Saisissez-le à nouveau.'
+              ? 'Mot de passe refusé. Saisissez-le à nouveau.'
               : 'Cliquez sur « Reconnecter », puis acceptez à nouveau.'}{' '}
             {etat.resend ? 'En attendant, les e-mails partent d\'une adresse de secours, à votre nom.' : 'En attendant, aucun e-mail ne part.'}
-            {consultant && b.derniereErreur && <span style={{ display: 'block', marginTop: 4 }}>Détail : {b.derniereErreur}</span>}
-          </div>
+            {consultant && b.derniereErreur && <span style={{ display: 'block', marginTop: 4 }}>Détail&nbsp;: {b.derniereErreur}</span>}
+          </p>
         </div>
-        <div style={s.actions}>
+        <div className="spa-liaison-gestes">
+          <Btn onClick={deconnecter} disabled={Boolean(enCours)}>Déconnecter</Btn>
           {parMotDePasse ? (
-            <button type="button" onClick={() => ouvrirSmtp(b)} disabled={Boolean(enCours)} style={st.principal}>
-              <KeyRound size={16} strokeWidth={1.8} aria-hidden="true" /> Saisir le mot de passe
-            </button>
+            <Btn variant="primary" onClick={() => ouvrirSmtp(b)} disabled={Boolean(enCours)}>
+              <KeyRound size={17} strokeWidth={1.75} aria-hidden="true" /> <span>Saisir le mot de passe</span>
+            </Btn>
           ) : (
-            <button type="button" onClick={() => connecter(b.fournisseur)} disabled={Boolean(enCours) || !connexions[b.fournisseur]} style={st.principal}>
-              <RefreshCw size={16} strokeWidth={1.8} aria-hidden="true" /> {enCours === b.fournisseur ? 'Connexion…' : `Reconnecter ${nomBoite(b)}`}
-            </button>
+            <Btn variant="primary" onClick={() => connecter(b.fournisseur)} disabled={Boolean(enCours) || !connexions[b.fournisseur]}>
+              <RefreshCw size={17} strokeWidth={1.75} aria-hidden="true" /> {enCours === b.fournisseur ? <span>Connexion…</span> : <span>Reconnecter <span data-no-translate>{nomBoite(b)}</span></span>}
+            </Btn>
           )}
-          <button type="button" onClick={deconnecter} disabled={Boolean(enCours)} style={st.discret}>Déconnecter</button>
         </div>
       </div>
     );
@@ -258,62 +252,46 @@ export default function BoiteEnvoi({ etablissementId, etat, erreurService, onRec
   // sait pas relier une boîte Infomaniak, le bouton reste alors caché.
   const smtpDispo = Boolean(connexions.smtp);
   return (
-    <div style={s.carte}>
-      <span aria-hidden="true" style={{ ...s.icone, color: 'var(--spa-mizu)' }}><Mail size={20} strokeWidth={1.8} /></span>
-      <div style={s.texte}>
-        <div style={s.titre}>{changer ? 'Connecter une autre adresse' : `Connectez l'adresse e-mail ${txt.lieu}`}</div>
-        <div style={{ ...s.aide, marginTop: 2 }}>
-          {txt.usages} Vos clients vous répondront directement.
-        </div>
+    <div className="spa-liaison">
+      <div className="spa-liaison-texte">
+        <h3 className="groupe-titre">{changer ? 'Connecter une autre adresse' : `Adresse e-mail ${txt.lieu}`}</h3>
+        <p className="spa-note">{txt.usages} Vos clients vous répondent directement.</p>
         {smtpDispo ? (
-          <ol style={s.etapes}>
-            <li>Cliquez sur le bouton de votre messagerie : Gmail, Outlook ou Infomaniak.</li>
+          <ol className="spa-etapes">
+            <li>Cliquez sur le nom de votre messagerie : Gmail, Outlook ou Infomaniak.</li>
             <li>Connectez-vous avec l'adresse e-mail {txt.lieu} (pour Infomaniak : l'adresse et son mot de passe).</li>
-            <li>C'est fait, une fois pour toutes.</li>
           </ol>
         ) : (
-          <ol style={s.etapes}>
+          <ol className="spa-etapes">
             <li>Cliquez sur « Connecter Gmail » ou « Connecter Outlook ».</li>
             <li>Connectez-vous avec l'adresse e-mail {txt.lieu}.</li>
-            <li>Acceptez. C'est fait, une fois pour toutes.</li>
+            <li>Acceptez les droits demandés.</li>
           </ol>
         )}
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 12 }}>
-          {/* Une messagerie dont l'accès n'est pas encore créé n'est pas
-              proposée : un bouton grisé qui annonce « bientôt » n'aide personne. */}
-          {Object.entries(FOURNISSEURS).filter(([id]) => connexions[id]).map(([id, f]) => {
-            const dispo = Boolean(connexions[id]);
-            return (
-              <button
-                key={id}
-                type="button"
-                onClick={() => connecter(id)}
-                disabled={!dispo || Boolean(enCours)}
-                title={f.detail}
-                style={{ ...(id === 'google' && dispo ? st.principal : st.secondaire), opacity: dispo && !enCours ? 1 : 0.55 }}
-              >
-                <Mail size={16} strokeWidth={1.8} aria-hidden="true" /> {enCours === id ? 'Connexion…' : `Connecter ${f.nom}`}
-              </button>
-            );
-          })}
+        {/* Une messagerie dont l'accès n'est pas encore créé n'est pas
+            proposée : un bouton grisé qui annonce « bientôt » n'aide personne. */}
+        <div className="spa-liaison-gestes" style={{ paddingTop: 8 }}>
+          {Object.entries(FOURNISSEURS).filter(([id]) => connexions[id]).map(([id, f]) => (
+            <Btn key={id} variant={id === 'google' ? 'primary' : 'ghost'} onClick={() => connecter(id)} disabled={Boolean(enCours)} title={f.detail} style={{ marginInline: 0 }}>
+              {enCours === id ? 'Connexion…' : <span>Connecter <span data-no-translate>{f.nom}</span></span>}
+            </Btn>
+          ))}
           {smtpDispo && (
-            <button
-              type="button"
+            <Btn
+              variant={connexions.google ? 'ghost' : 'primary'}
               onClick={() => (smtp ? setSmtp(null) : ouvrirSmtp())}
               disabled={Boolean(enCours)}
               title="Adresse hébergée chez Infomaniak, ou chez un autre hébergeur"
               aria-expanded={Boolean(smtp)}
-              style={{ ...(connexions.google ? st.secondaire : st.principal), opacity: enCours ? 0.55 : 1 }}
+              style={{ marginInline: 0 }}
             >
-              <Mail size={16} strokeWidth={1.8} aria-hidden="true" /> Connecter Infomaniak
-            </button>
+              <span>Connecter <span data-no-translate>Infomaniak</span></span>
+            </Btn>
           )}
-          {(changer || smtp) && (
-            <button type="button" onClick={() => { setChanger(false); setSmtp(null); }} style={st.discret}>Annuler</button>
-          )}
+          {(changer || smtp) && <Btn onClick={() => { setChanger(false); setSmtp(null); }} style={{ marginInline: 0 }}>Annuler</Btn>}
         </div>
         {smtp && (
-          <form onSubmit={relierSmtp} style={s.formulaire}>
+          <form onSubmit={relierSmtp} style={{ paddingTop: 14 }}>
             <div style={st.grille2}>
               <div>
                 <label style={st.label} htmlFor={`${idChamp}-adresse`}>Adresse e-mail</label>
@@ -341,7 +319,7 @@ export default function BoiteEnvoi({ etablissementId, etat, erreurService, onRec
             </div>
             {smtp.autre ? (
               <div style={{ marginTop: 12 }}>
-                <label style={st.label} htmlFor={`${idChamp}-hote`}>Serveur d'envoi de votre hébergeur</label>
+                <label style={st.label} htmlFor={`${idChamp}-hote`}>Serveur d'envoi de l'hébergeur</label>
                 <input
                   id={`${idChamp}-hote`}
                   type="text"
@@ -351,65 +329,42 @@ export default function BoiteEnvoi({ etablissementId, etat, erreurService, onRec
                   placeholder="asmtp.mail.hostpoint.ch"
                   style={st.champ}
                 />
-                <div style={st.aide}>Connexion sécurisée SSL, port 465 : le serveur doit l'accepter.</div>
+                <div style={st.aide}>Connexion SSL, port 465.</div>
               </div>
             ) : (
-              <button type="button" onClick={() => setSmtp((p) => ({ ...p, autre: true }))} style={{ ...st.lien, marginTop: 6 }}>
-                Adresse chez un autre hébergeur (Hostpoint, Bluewin…) ?
-              </button>
+              <Btn onClick={() => setSmtp((p) => ({ ...p, autre: true }))} style={{ marginLeft: -8, marginRight: 0, marginTop: 6, whiteSpace: 'normal', textAlign: 'left' }}>
+                Autre hébergeur (Hostpoint, Bluewin)
+              </Btn>
             )}
-            <div style={{ ...s.aide, marginTop: 8 }}>
-              Le mot de passe est celui de l'adresse e-mail, celui de votre logiciel de messagerie. S'il est refusé alors qu'il est juste, créez un mot de passe d'application chez Infomaniak et saisissez-le ici. Un e-mail d'essai part vers l'adresse pour vérifier que tout fonctionne.
-            </div>
-            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 12 }}>
-              <button type="submit" disabled={Boolean(enCours)} style={{ ...st.principal, opacity: enCours ? 0.55 : 1 }}>
-                {enCours === 'smtp' ? 'Vérification…' : 'Relier l\'adresse'}
-              </button>
+            <p className="spa-note" style={{ marginTop: 8 }}>
+              Mot de passe de votre messagerie. S&apos;il est refusé, créez un mot de passe d&apos;application chez Infomaniak. Un e-mail d&apos;essai vérifie la connexion.
+            </p>
+            <div style={{ marginTop: 12 }}>
+              <Btn variant="primary" type="submit" disabled={Boolean(enCours)}>{enCours === 'smtp' ? 'Vérification…' : 'Relier l\'adresse'}</Btn>
             </div>
           </form>
         )}
-        <div style={{ ...s.aide, marginTop: 10 }}>
-          Gmail pour une adresse Gmail ou Google, Outlook pour une adresse Outlook, Hotmail ou Microsoft{smtpDispo ? ', Infomaniak pour une adresse hébergée chez Infomaniak' : ''}.{' '}
+        <p className="spa-note" style={{ marginTop: 10 }}>
+          Outlook convient aussi aux adresses Hotmail et Microsoft.{' '}
           {!b && (etat.resend
             ? 'En attendant, les e-mails partent d\'une adresse de secours, à votre nom.'
-            : 'Tant qu\'aucune adresse n\'est connectée, aucun e-mail ne part.')}
-        </div>
+            : 'Sans adresse connectée, aucun e-mail ne part.')}
+        </p>
         {consultant && (aucuneConnexion || !connexions.google || !connexions.microsoft) && (
-          <div style={{ ...st.encartInfo, marginTop: 12, fontSize: 13 }}>
-            <span>
+          <div style={{ marginTop: 12 }}>
+            <Encart>
               Pas encore activé : les accès{' '}
               {Object.entries(FOURNISSEURS).filter(([id]) => !connexions[id]).map(([, f]) => f.editeur).join(' et ')}
               {' '}sont à créer une seule fois, pour {txt.tous}.{smtpDispo ? ' Infomaniak fonctionne déjà.' : ''}
-            </span>
+            </Encart>
           </div>
         )}
         {!consultant && aucuneConnexion && !smtpDispo && (
-          <div style={{ ...st.encartInfo, marginTop: 12, fontSize: 13 }}>
-            <span>La connexion d'une adresse n'est pas encore possible ici. Votre consultant peut l'activer.</span>
+          <div style={{ marginTop: 12 }}>
+            <Encart>Connexion d&apos;une adresse indisponible. Votre consultant peut l&apos;activer.</Encart>
           </div>
         )}
       </div>
     </div>
   );
 }
-
-const s = {
-  carte: {
-    display: 'flex', alignItems: 'flex-start', gap: 14, flexWrap: 'wrap', marginBottom: 14,
-    padding: '16px 18px', borderRadius: 'var(--spa-r)', background: 'var(--spa-surface)',
-    borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--spa-line)', boxShadow: 'var(--spa-shadow)',
-  },
-  icone: {
-    width: 42, height: 42, borderRadius: 21, flexShrink: 0, display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-    background: 'var(--spa-surface)',
-  },
-  texte: { flex: '1 1 260px', minWidth: 0 },
-  titre: { fontFamily: 'var(--font-serif)', fontSize: 19, lineHeight: 1.25, marginBottom: 2 },
-  aide: { fontSize: 13, color: 'var(--spa-ink2)', lineHeight: 1.5, marginTop: 4 },
-  etapes: { margin: '10px 0 0', paddingLeft: 20, fontSize: 13.5, lineHeight: 1.7, color: 'var(--spa-ink)' },
-  formulaire: {
-    marginTop: 14, padding: '14px 16px', borderRadius: 'var(--spa-r-sm)', background: 'var(--spa-surface2)',
-    borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--spa-line)',
-  },
-  actions: { display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', alignSelf: 'center' },
-};

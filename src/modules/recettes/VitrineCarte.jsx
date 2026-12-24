@@ -1,80 +1,88 @@
 import React from 'react';
-import { Clock } from 'lucide-react';
-import VignetteFiche from '../../components/fiches/VignetteFiche.jsx';
-import SectionFiches, { GrilleFiches } from '../../components/fiches/SectionFiches.jsx';
-import { recettesOuvrablesDuPlat, allergenesDuPlat } from '../../components/fiches/rangementFiches.js';
+import ColonnesFiches, { LigneFiche, hauteurLigne } from '../../components/fiches/ColonnesFiches.jsx';
+import { fichesDuPlat, sousRecettesDeLaCarte } from '../../components/fiches/colonnesFiches.js';
 import { categorieDuPlat } from '../../utils/categoriesPlat.js';
+import MosaiquePlats from './MosaiquePlats.jsx';
 
-// ─── VitrineCarte : les plats de la carte du moment, en vignettes ───────────
-// Toucher la vignette d'un plat ouvre sa première fiche ouvrable (même nombre
-// de gestes que l'ancien lien sous la description, cible dix fois plus
-// grande). Un plat à deux fiches ou plus garde la liste « Fiches du plat »
-// sous sa vignette ; un plat sans fiche visible n'ouvre rien et le dit.
-// Allergènes et temps : toutes les recettes du plat, cachées comprises
-// (cacher une préparation ne retire jamais un allergène d'un plat servi).
-// Aucun montant : la carte du moment est une vue de service.
+// ─── VitrineCarte : la carte du moment ──────────────────────────────────────
+// Deux lectures de la même carte (22.12.2026, choisies par Jérémy) :
+// - « plats » : la mosaïque (MosaiquePlats), chaque plat en photo ou son nom
+//   en grand, ses sous-recettes écrites dessous ;
+// - « sous-recettes » : toutes celles de la carte, une fois chacune, en
+//   colonnes par catégorie, avec les plats qui s'en servent.
+// Un plat sans fiche visible le dit. Aucun montant : la carte du moment est
+// une vue de service.
 //
 // Props :
-//   plats          : plats de la carte affichée, déjà filtrés (recherche, onglet)
-//   categories     : catégories présentes, dans l'ordre de service
-//   recettesActives: recettes non archivées, cachées comprises
+//   vue             : 'plats' ou 'sous-recettes'
+//   plats, categories : plats déjà filtrés, catégories dans l'ordre du service
 //   recettesVisibles: recettes ouvrables (ni archivées ni cachées)
-//   canFiches      : droit « fiches » (bouton Modifier du plat)
-//   onOuvrirRecette(recette, plat), onModifierPlat(plat)
-//   ficheQuitteeId, refQuittee : la vignette quittée à l'ouverture d'une
-//                    fiche reçoit la ref, pour la ramener à l'écran au retour.
+//   groupesSous     : sousRecettesDeLaCarte, déjà filtré par catégorie
+//   largeur         : largeur réelle de la page
+//   canFiches, crayons : droit « fiches » ; crayons montrés sur chaque plat
+//   onOuvrirRecette(recette, cle, plat), onModifierPlat(plat)
+//   ficheQuitteeId, refQuittee : la ligne quittée à l'ouverture d'une fiche
+//                     reçoit la ref, pour la ramener à l'écran au retour.
 export const clePlat = (plat) => `plat:${plat.id}`;
+const cleSousRecette = (r) => `sous-recette:${r.id}`;
+export { sousRecettesDeLaCarte };
+
+// « Velouté », « a, b », « a, b et 4 autres » : chaque nom dans son nœud.
+export function NomsDesPlats({ plats, avant = null }) {
+  if (!plats.length) return null;
+  const montres = plats.slice(0, 2);
+  const reste = plats.length - montres.length;
+  return (
+    <span className="cf-detail">
+      {avant}
+      {montres.map((p, i) => <React.Fragment key={p.id}>{i > 0 && ', '}<span>{p.nom}</span></React.Fragment>)}
+      {reste > 0 && <>{' '}<span>et</span> <span data-no-translate="">{reste}</span> <span>{reste > 1 ? 'autres' : 'autre'}</span></>}
+    </span>
+  );
+}
 
 export default function VitrineCarte({
-  plats, categories, recettesActives, recettesVisibles, canFiches,
+  vue = 'plats', plats, categories, recettesVisibles, groupesSous, largeur, canFiches, crayons = false,
   onOuvrirRecette, onModifierPlat, ficheQuitteeId, refQuittee,
 }) {
-  const visiblesParId = React.useMemo(() => new Map((recettesVisibles || []).map((r) => [r.id, r])), [recettesVisibles]);
-  const activesParId = React.useMemo(() => new Map((recettesActives || []).map((r) => [r.id, r])), [recettesActives]);
+  const lignes = React.useMemo(() => {
+    const visibles = new Map((recettesVisibles || []).map((r) => [r.id, r]));
+    return new Map((plats || []).map((p) => [p.id, fichesDuPlat(p, visibles)]));
+  }, [plats, recettesVisibles]);
 
-  const vignette = (plat) => {
-    const ouvrables = recettesOuvrablesDuPlat(plat, visiblesParId);
-    const { recettes: toutes, valeurs: allergenes } = allergenesDuPlat(plat, activesParId);
-    // Temps le plus long des recettes du plat.
-    const tempsMax = Math.max(0, ...toutes.map((r) => Number(r.tempsTotal) || 0));
-    const premiere = ouvrables[0] || null;
-    const cle = clePlat(plat);
+  if (vue === 'sous-recettes') {
     return (
-      <VignetteFiche
-        key={plat.id}
-        refVignette={cle === ficheQuitteeId ? refQuittee : undefined}
-        titre={plat.nom}
-        photo={plat.photoUrl}
-        categorie={categorieDuPlat(plat)}
-        texte={plat.description}
-        allergenes={allergenes}
-        meta={[tempsMax > 0 && { cle: 'temps', Icone: Clock, contenu: <><span data-no-translate="">{tempsMax}</span> min</> }]}
-        mention={premiere ? null : 'Fiche à venir'}
-        // Plat à plusieurs fiches : chaque fiche s'ouvre par sa ligne, la
-        // vignette ne rouvre pas la première (une seule façon d'ouvrir).
-        onOuvrir={premiere && ouvrables.length < 2 ? () => onOuvrirRecette(premiere, plat) : null}
-        liens={ouvrables.length > 1 ? {
-          titre: 'Fiches du plat',
-          items: ouvrables.map((r) => ({ cle: r.id, nom: r.nom, onOuvrir: () => onOuvrirRecette(r, plat) })),
-        } : null}
-        actions={canFiches ? (nommer) => (
-          <button type="button" className="fv-action" {...nommer('modifier')} onClick={() => onModifierPlat(plat)}>Modifier</button>
-        ) : null}
-      />
+      <ColonnesFiches
+        groupes={groupesSous}
+        largeur={largeur}
+        compter
+        hauteur={({ recette, plats: p }, piste) => hauteurLigne({ nom: recette.nom, detail: p.slice(0, 2).reduce((s, x) => s + String(x.nom || '').length + 2, 0) }, piste)}
+      >
+        {({ recette, plats: p }) => {
+          const cle = cleSousRecette(recette);
+          return (
+            <LigneFiche
+              key={recette.id}
+              refLigne={cle === ficheQuitteeId ? refQuittee : undefined}
+              nom={recette.nom}
+              precisions={<NomsDesPlats plats={p} />}
+              onOuvrir={() => onOuvrirRecette(recette, cle)}
+            />
+          );
+        }}
+      </ColonnesFiches>
     );
-  };
+  }
 
   return (
-    <GrilleFiches colonne>
-      {categories.map((cat) => {
-        const platsCat = plats.filter((p) => categorieDuPlat(p) === cat);
-        if (!platsCat.length) return null;
-        return (
-          <SectionFiches key={cat} titre={cat} nombre={platsCat.length}>
-            {platsCat.map(vignette)}
-          </SectionFiches>
-        );
-      })}
-    </GrilleFiches>
+    <MosaiquePlats
+      groupes={categories.map((c) => [c, plats.filter((p) => categorieDuPlat(p) === c)])}
+      largeur={largeur}
+      lignes={lignes}
+      crayons={crayons}
+      onOuvrir={(r, plat) => onOuvrirRecette(r, clePlat(plat), plat)}
+      onModifier={canFiches ? onModifierPlat : null}
+      refDe={(plat) => (clePlat(plat) === ficheQuitteeId ? refQuittee : undefined)}
+    />
   );
 }

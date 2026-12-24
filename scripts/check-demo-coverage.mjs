@@ -43,6 +43,8 @@ const FONCTIONS_HORS_DEMO = {};
 // fichiers suivis si `partout` (un hook exporté).
 const RELAIS = [
   { fichier: 'src/hooks/useFacturationGroupes.js', type: 'table', motif: /\blireTable\(\s*('[a-z0-9_]+')/g },
+  { fichier: 'src/hooks/useGroupesAlerte.js', type: 'table', motif: /\buseCompte\(\s*('[a-z0-9_]+')/g },
+  { fichier: 'src/modules/compte/useEtatsReglages.js', type: 'table', motif: /\blireTable\(\s*('[a-z0-9_]+')/g },
   { fichier: 'src/modules/comptabilite/comptaService.js', type: 'table', partout: true, motif: /\buseTableCompta\(\s*('[a-z0-9_]+')/g },
   { fichier: 'src/modules/demarrage/demarrageService.js', type: 'table', motif: /\bidsDe\(\s*('[a-z0-9_]+')/g },
   { fichier: 'src/modules/demarrage/exempleService.js', type: 'table', motif: /\bORDRE_EFFACEMENT\s*=\s*\[([^\]]*)\]/g },

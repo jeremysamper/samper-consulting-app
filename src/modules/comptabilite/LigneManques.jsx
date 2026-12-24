@@ -1,11 +1,11 @@
 import React from 'react';
-import { st as ui } from './comptaUi.jsx';
+import { BandeauGestes } from '../../components/ui/Couleurs.jsx';
 
 // ─────────────────────────────────────────────────────────────────────────────
-// « Pour des chiffres justes : 1 jour sans chiffre d'affaires, 1 facture sans
-// montant hors TVA, ... » : chaque manque est un lien vers l'écran qui le
-// corrige. Rien à signaler : la ligne n'est pas rendue. Lot 3 (tablette) :
-// une liste, un manque par ligne, chacun une cible de 44 px au doigt.
+// « À compléter » : ce qui manque à la période (un jour sans
+// chiffre d'affaires, une facture sans montant hors TVA, ...), dans le bandeau
+// pétrole. Une ligne par manque, avec le mot du geste qui le corrige ; elle
+// ouvre l'écran où il se corrige. Rien à signaler : rien n'est rendu.
 // Le nombre vit dans son propre nœud, la phrase reste une clé du glossaire.
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -20,11 +20,16 @@ const TEXTES = {
   aucuneCharge: 'aucune charge fixe saisie',
   inventaire: 'pas d\'inventaire au début ou à la fin',
 };
+// Le geste écrit au bout de la ligne ; « Voir » quand l'écran ne fait que
+// montrer ce qui manque (des heures à pointer se corrigent au planning).
+const GESTES = { jours: 'Saisir', sansHt: 'Vérifier', sansTaux: 'Vérifier', sansCout: 'Compléter', doublons: 'Vérifier', aucuneCharge: 'Saisir' };
+
+const capitale = (t) => t.charAt(0).toUpperCase() + t.slice(1);
 
 export function TexteManque({ m }) {
   const t = TEXTES[m.id];
   if (!t) return <span>{m.texte}</span>;
-  if (typeof t === 'string') return <span>{t}</span>;
+  if (typeof t === 'string') return <span>{capitale(t)}</span>;
   return <><span>{m.n}</span> <span>{m.n > 1 ? t[1] : t[0]}</span></>;
 }
 
@@ -33,24 +38,16 @@ export function TexteManque({ m }) {
 export default function LigneManques({ manques, onOuvrir, onManque }) {
   if (!manques?.length) return null;
   return (
-    <div style={st.bloc} data-manques="">
-      <p style={st.titre}>Pour des chiffres justes</p>
-      <ul style={st.liste}>
-        {manques.map((m) => (
-          <li key={m.id}>
-            <button type="button" className="touch-target" style={{ ...ui.lien, ...st.entree }} onClick={() => (onManque ? onManque(m) : onOuvrir(m.ecran))} data-manque={m.id}>
-              <span><TexteManque m={m} /></span>
-            </button>
-          </li>
-        ))}
-      </ul>
-    </div>
+    <BandeauGestes
+      titre="À compléter"
+      data-manques=""
+      lignes={manques.map((m) => ({
+        id: m.id,
+        titre: <TexteManque m={m} />,
+        geste: GESTES[m.id] || 'Voir',
+        onClick: () => (onManque ? onManque(m) : onOuvrir(m.ecran)),
+        attrs: { 'data-manque': m.id },
+      }))}
+    />
   );
 }
-
-const st = {
-  bloc: { display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 },
-  titre: { margin: 0, fontSize: 'var(--t2)', color: 'var(--warning-text)', fontWeight: 'var(--g2)' },
-  liste: { margin: 0, padding: 0, listStyle: 'none', display: 'flex', flexDirection: 'column', fontSize: 'var(--t2)' },
-  entree: { textAlign: 'left' },
-};

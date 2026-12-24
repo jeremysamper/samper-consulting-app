@@ -133,9 +133,9 @@ test('période précédente incomplète : chiffre d\'affaires non comparable', (
 });
 
 test('écart avec la période précédente', () => {
-  assert.equal(ecart(64210, 59400), '+8 %');
-  assert.equal(ecart(4640, 4800), '-3 %');
-  assert.equal(ecart(100, 100), '0 %');
+  assert.equal(ecart(64210, 59400), '+8\u00a0%');
+  assert.equal(ecart(4640, 4800), '-3\u00a0%');
+  assert.equal(ecart(100, 100), '0\u00a0%');
   assert.equal(ecart(100, null), 'n/a');
   assert.equal(ecart(100, 0), 'n/a');
   assert.equal(ecart(null, 100), 'n/a');

@@ -17,7 +17,7 @@ import './inventaire.css';
 //                l'ordre du tour, avec ce qui y est compté et son anneau (mêmes
 //                comptes que les onglets de zone du comptage, avancementZones)
 //
-// La carte n'a pas de flèche : la tuile « Je compte » ouvre le comptage. Au
+// La carte n'a pas de flèche : la tuile « Compter le stock » ouvre le comptage. Au
 // téléphone (inventaire.css), le repère des produits comptés n'est pas rendu :
 // la carte le dit déjà. Sans inventaire, la carte n'est pas rendue.
 // Nombres, dates et noms dans leurs propres nœuds : la phrase autour reste une
@@ -83,7 +83,7 @@ export function CarteInventaire({ dernier, perimetreActif }) {
           <N>{comptes}</N> {comptes > 1 ? 'produits comptés sur' : 'produit compté sur'} <N>{lignes.length}</N>
         </div>
       </div>
-      <div className={zones.length > 1 ? 'inv-zones' : 'inv-zones inv-zones--une'}>
+      <div className={zones.length > 1 ? 'inv-zones detail' : 'inv-zones inv-zones--une detail'}>
         {zones.map(z => {
           const fini = z.total > 0 && z.comptes === z.total;
           const encre = fini ? 'var(--carte-nuit-succes)' : 'var(--carte-nuit-info)';
@@ -96,7 +96,7 @@ export function CarteInventaire({ dernier, perimetreActif }) {
                   : <span style={{ ...cs.libelle, ...st.tuileNom }} data-no-translate="">{perimetreActif}</span>}
                 <span style={{ ...st.tuileEtat, color: encre }}>{fini ? 'compté' : 'à compter'}</span>
               </span>
-              <Anneau part={z.total ? z.comptes / z.total : 0} couleur={encre} piste="var(--carte-nuit)" />
+              <Anneau part={z.total ? z.comptes / z.total : 0} couleur={encre} piste="var(--carte-nuit-piste)" />
             </div>
           );
         })}

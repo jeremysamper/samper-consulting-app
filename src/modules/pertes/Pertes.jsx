@@ -2,48 +2,42 @@ import React from 'react';
 import { getDemoData, canManageModule, getPermissionsForRole } from '../../data/demoData.js';
 import { pdfUtils } from '../../services/pdf.js';
 import { alertLegacy, confirmLegacy, notifyLegacy, readLegacyStorage, writeLegacyStorage } from '../../legacy/legacyApi.js';
+import { ChevronDown, Download, ListChecks } from 'lucide-react';
 import { dbService } from '../../services/dbService.js';
 import { useSelection } from '../../hooks/useSelection.js';
 import { SelectionToolbar } from '../../components/ui/SelectionToolbar.jsx';
 import { exportRowsToXlsx } from '../../utils/exportXlsx.js';
 import { userDisplay } from '../../utils/userDisplay.js';
+import GestesTete from '../../components/ui/GestesTete.jsx';
 import SearchToggle from '../../components/ui/SearchToggle.jsx';
 import { Btn, ChoixFiltre, Panneau } from '../../components/ui/index.jsx';
-import { CarteRepartition, CarteSeptJours, ReperesPertes } from './CartesPertes.jsx';
+import { CouleursPertes } from './CartesPertes.jsx';
 import { zurichToday } from '../../utils/zurichTime.js';
 import './pertes.css';
 import PastillePoints, { porteurPoints } from '../points/PastillePoints.jsx';
 import { usePastillesPoints } from '../points/IndicateursPoints.jsx';
-import { BoutonActions, Choix, Fenetre, st as stFenetre } from '../../components/ui/Fenetres.jsx';
-import AccueilModule from '../../components/parcours/AccueilModule.jsx';
+import { BoutonActions, Choix, Fenetre, fen, st as stFenetre } from '../../components/ui/Fenetres.jsx';
 import { normalizeSearch } from '../../utils/searchText.js';
 import { messageErreur } from '../../utils/messageErreur.js';
+import { formatDateLongue } from '../../utils/dateHelpers.js';
 import { datePerte, periodePertes, totauxPertes, unitePerte } from './calculPertes.js';
-import { Printer, Trash2 } from 'lucide-react';
 import { useReglagesModule } from '../../hooks/useReglagesModule.js';
 import { peutValider } from '../../utils/reglagesModules.js';
 import BoutonRegler from '../../components/ui/BoutonRegler.jsx';
 import { PertesFrequentes } from './DeclarationRapide.jsx';
 
-// Choix exclusif en tuiles (motif, unité) : un toucher au lieu des deux d'une
-// liste déroulante, même valeur écrite. data-cadre : chaque tuile garde son
-// cadre (un bouton se voit) ; data-choix-<nom> : crochet du banc. Le choix en
-// cours est un aplat sombre ; un libellé peut tenir sur deux lignes, le
-// bouton prend donc le rayon --r, pas la pilule.
+// Choix exclusif en mots (motif, unité) : un toucher au lieu des deux d'une
+// liste déroulante, même valeur écrite. data-choix-<nom> : crochet du banc.
 function ChoixTuiles({ nom, libelle, valeur, options, onChange }) {
   const idLibelle = `pertes-${nom}`;
   return (
     <div style={{ ...pts.field, gridColumn: '1/-1' }}>
       <div id={idLibelle} style={pts.fieldLabel}>{libelle}</div>
-      <div role="radiogroup" aria-labelledby={idLibelle} style={pts.tuilesChoix}>
+      <div role="radiogroup" aria-labelledby={idLibelle} className="mots">
         {options.map(o => {
           const choisi = valeur === o;
           return (
-            <button key={o} type="button" role="radio" aria-checked={choisi} data-cadre="" {...{ [`data-choix-${nom}`]: o }}
-              onClick={() => onChange(o)}
-              style={{ ...pts.tuileChoix, ...(choisi ? pts.tuileChoisie : null) }}>
-              <span style={{ fontSize: 'var(--t2)', fontWeight: 'var(--g2)', lineHeight: 1.25 }}>{o}</span>
-            </button>
+            <button key={o} type="button" role="radio" aria-checked={choisi} {...{ [`data-choix-${nom}`]: o }} onClick={() => onChange(o)}>{o}</button>
           );
         })}
       </div>
@@ -52,15 +46,12 @@ function ChoixTuiles({ nom, libelle, valeur, options, onChange }) {
 }
 
 // PERTES
-// Le module s'ouvre sur le registre, comme avant. Au-dessus, deux gros
-// boutons : « Je jette » (le formulaire de déclaration, même droit qu'avant)
-// et « Exporter » (même fenêtre de choix que l'ancien bouton). Valider,
-// supprimer et sélectionner restent au droit « gérer ».
-// Direction Galet : les quatre chiffres en repères, les gros boutons gardés,
-// les filtres en pilules au-dessus du registre, le registre dans une carte
-// (la zone capturée par l'export, à l'intérieur, ne change pas), puis deux
-// cartes de mise en avant : les sept derniers jours et la répartition par
-// catégorie (pertes.css pour la grille, CartesPertes.jsx pour les cartes).
+// Le module s'ouvre sur le registre. En tête, « Déclarer une perte » (le formulaire de
+// déclaration) et « Exporter » (la fenêtre de choix) ; puis la rangée de
+// couleur (CartesPertes.jsx), les produits fréquents, à déclarer en deux
+// touches, et le registre. Au téléphone, les produits fréquents passent avant
+// les chiffres (pertes.css). Valider, supprimer et sélectionner restent au
+// droit « gérer ». La zone capturée par l'export (pertes-print) ne change pas.
 const Pertes = ({ user, etablissement }) => {
   const etabId = etablissement?.id || 'etab-1';
   // Jour de Zurich, pas d'UTC : une perte déclarée entre minuit et 1 h (2 h en
@@ -73,7 +64,6 @@ const Pertes = ({ user, etablissement }) => {
   const pastilles = usePastillesPoints();
   const [pertes, setPertes] = React.useState(() => legacySB ? [] : readLegacyStorage('sc_pertes', demoData.pertes));
   const [showForm, setShowForm] = React.useState(false);
-  const [fenetreExport, setFenetreExport] = React.useState(false);
   const [search, setSearch] = React.useState('');
   const [motifFilter, setMotifFilter] = React.useState('Tous');
   // Motifs et valideurs de la maison (Réglages > Pertes) ; sans réglage, ceux
@@ -147,19 +137,20 @@ const Pertes = ({ user, etablissement }) => {
   // ─── Mode sélection : suppression et export en lot ───
   const supprimerSelection = async () => {
     if (!canManage || sel.count === 0) return;
-    if (!confirmLegacy(`Supprimer ${sel.count} perte(s) sélectionnée(s) ?`)) return;
+    if (!confirmLegacy(sel.count > 1 ? `Supprimer ${sel.count} pertes ?` : 'Supprimer cette perte ?')) return;
     setBulkBusy(true);
-    let ok = 0;
+    const faites = new Set();
     for (const id of Array.from(sel.ids)) {
       if (legacySB) {
-        try { await legacySB.db.deletePerte(id); ok += 1; }
+        try { await legacySB.db.deletePerte(id); faites.add(id); }
         catch (err) { console.error('[deletePerte]', err); }
-      } else { ok += 1; }
+      } else { faites.add(id); }
     }
-    setPertes(prev => prev.filter(p => !sel.ids.has(p.id)));
+    const echecs = sel.count - faites.size;
+    setPertes(prev => prev.filter(p => !faites.has(p.id)));
     setBulkBusy(false);
     sel.exit();
-    notifyLegacy(`${ok} perte(s) supprimée(s).`, 'success');
+    notifyLegacy(echecs ? `Pertes supprimées : ${faites.size}. Échecs : ${echecs}.` : `Pertes supprimées : ${faites.size}.`, echecs ? 'warning' : 'success');
   };
 
   const exporterSelection = async () => {
@@ -174,7 +165,7 @@ const Pertes = ({ user, etablissement }) => {
     ]);
     try {
       await exportRowsToXlsx(`pertes-${todayStr}.xlsx`, 'Pertes', headers, data, [12, 28, 18, 16, 10, 10, 18, 18, 12, 30]);
-      notifyLegacy(`${rows.length} perte(s) exportée(s) en Excel.`, 'success');
+      notifyLegacy(`Pertes exportées en Excel : ${rows.length}.`, 'success');
     } catch (err) {
       notifyLegacy('Export impossible. ' + messageErreur(err, 'pertes'), 'error');
     }
@@ -260,35 +251,39 @@ const Pertes = ({ user, etablissement }) => {
     }
     pdfUtils.exportElementToPdf('pertes-print', 'pertes.pdf', { etablissement, title: 'Registre des pertes' });
   };
+  const exportsRegistre = [
+    { titre: 'Télécharger le PDF', detail: 'Le registre de la période affichée.', onClick: exportPertes },
+    { titre: 'Imprimer', detail: "Le même registre, envoyé à l'imprimante.", onClick: printPertes },
+  ];
 
   return (
     <div style={pts.root}>
       <div className="pertes-page">
-      <div className="pertes-grille">
-      <div className="pertes-haut">
-      {/* Les tâches, en gros boutons (hors impression). */}
-      <div className="pertes-tuiles no-print">
-        <AccueilModule tuiles={[
-          { id: 'jette', Icone: Trash2, libelle: 'Je jette', etat: <>produit, quantité, motif</>, visible: Boolean(perms.pertes), onClick: () => setShowForm(true), pastille: <PastillePoints n={pastilles.pastille('perte_declaree')} /> },
-          { id: 'exporter', Icone: Printer, libelle: 'Exporter', etat: <>PDF ou imprimante</>, onClick: () => setFenetreExport(true) },
-        ]} />
-        {/* Deux touches : le produit, puis « Déclarer » (plan 15, lot 4). */}
-        {Boolean(perms.pertes) && <div style={{ marginTop: 16 }}><PertesFrequentes etablissement={etablissement} user={user} /></div>}
+      <div className="pile pertes-pile">
+      <div className="pile-tete pertes-tete no-print">
+        <span className="couleur-sous">{formatDateLongue(zurichToday())}</span>
+        {Boolean(perms.pertes) && (
+          <Btn variant="primary" onClick={() => setShowForm(true)}>
+            Déclarer une perte<PastillePoints n={pastilles.pastille('perte_declaree')} coin="ligne" />
+          </Btn>
+        )}
       </div>
 
-      {/* Repères : les chiffres de l'ensemble affiché. */}
-      <ReperesPertes
+      <CouleursPertes
+        pertes={filtered}
+        aujourdhui={zurichToday()}
         totalValeur={totalValeur}
         periode={periodePertes(filtered)}
         declarations={filtered.length}
         nonValidees={pertesEtab.filter(p=>!p.valide).length}
         parCategorie={parCategorie}
       />
-      </div>
 
-      {/* Filtres du registre : la loupe et le motif dans une liste (huit
-          pilules ne tenaient pas sur une ligne de tablette). */}
-      <div style={pts.header}>
+      {/* Deux touches : le produit, puis « Déclarer » (plan 15, lot 4). */}
+      {Boolean(perms.pertes) && <PertesFrequentes etablissement={etablissement} user={user} />}
+
+      {/* Filtres du registre : la loupe et le motif dans une liste. */}
+      <div style={pts.header} className="pertes-filtres">
         <div style={pts.headerLeft}>
           <SearchToggle value={search} onChange={setSearch} placeholder="Rechercher un produit…" />
           <ChoixFiltre
@@ -301,20 +296,17 @@ const Pertes = ({ user, etablissement }) => {
         </div>
         {!sel.active && (
           <div className="module-actions">
-            {canManage && <Btn variant="ghost" onClick={sel.enter}>Sélectionner</Btn>}
+            <GestesTete id="pertes-gestes" titre="Pertes" gestes={[
+              canManage && { titre: 'Sélectionner', Icone: ListChecks, onClick: sel.enter },
+              { titre: 'Exporter le registre', Icone: Download, choix: exportsRegistre },
+            ]}>
+              {canManage && <Btn onClick={sel.enter}>Sélectionner</Btn>}
+              <BoutonActions id="pertes-exporter" className="ui-btn ui-btn--ghost" style={stFenetre.secondaire} label="Exporter" titre="Exporter le registre des pertes" sections={[{ items: exportsRegistre }]} />
+            </GestesTete>
             <BoutonRegler section="pertes" user={user} etablissement={etablissement} />
           </div>
         )}
       </div>
-      {fenetreExport && (
-        <Fenetre id="pertes-exporter" titre="Exporter le registre des pertes" onClose={() => setFenetreExport(false)}>
-          <div style={stFenetre.section}>
-            <Choix titre="Télécharger le PDF" detail="Le registre de la période affichée." onClick={() => { setFenetreExport(false); exportPertes(); }} />
-            <Choix titre="Imprimer" detail="Le même registre, envoyé à l'imprimante." onClick={() => { setFenetreExport(false); printPertes(); }} />
-          </div>
-        </Fenetre>
-      )}
-
       {/* Barre d'outils du mode sélection */}
       {sel.active && (
         <SelectionToolbar
@@ -330,10 +322,13 @@ const Pertes = ({ user, etablissement }) => {
         />
       )}
 
-      {/* Registre : une carte blanche autour de la zone capturée par l'export,
-          dont le contenu et les styles en ligne ne changent pas. */}
+      {/* Registre : la zone capturée par l'export, dont le contenu et les
+          styles en ligne ne changent pas. */}
       <Panneau style={pts.registre}>
-      <div style={pts.tableWrap} id="pertes-print" className="grid-table-scroll">
+      <div
+        style={{ ...pts.tableWrap, ...(sel.active ? { '--c-choix': '44px' } : null), ...(colonnesAction ? { '--c-gestes': '64px 58px' } : null) }}
+        id="pertes-print" className="grid-table-scroll grid-table-scroll--fiches pertes-registre"
+      >
         {/* Colonnes dynamiques : les 2 colonnes d'action n'existent que pour les
             rôles gestionnaires, sinon les cellules débordent sur une ligne implicite. */}
         <div className="grid-table-row" style={{ ...pts.tableHead, gridTemplateColumns: (sel.active ? '44px ' : '') + '90px 2fr 1.2fr 1fr 90px 100px 100px 90px' + (colonnesAction ? ' 80px 80px' : '') }}>
@@ -362,7 +357,7 @@ const Pertes = ({ user, etablissement }) => {
               ...(sel.active && sel.isSelected(p.id) ? { background: 'var(--bg)' } : {}),
             }}>
               {sel.active && (
-                <label className="no-print" style={pts.caseCible}>
+                <label className="no-print" data-col="choix" style={pts.caseCible}>
                   <input
                     type="checkbox"
                     aria-label={p.produit}
@@ -372,34 +367,34 @@ const Pertes = ({ user, etablissement }) => {
                   />
                 </label>
               )}
-              <span style={pts.cell} data-no-translate>{datePerte(p.date, todayStr)}</span>
-              <span style={{...pts.cellBold, flex:2}}>
+              <span data-col="detail" style={pts.cell} data-no-translate>{datePerte(p.date, todayStr)}</span>
+              <span data-col="nom" style={{...pts.cellBold, flex:2}}>
                 {p.produit}
                 {p.commentaire && <div style={{fontSize: 'var(--t1)',color:'var(--text2)',fontWeight: 'var(--g1)',marginTop:1}} data-no-translate>{p.commentaire}</div>}
               </span>
-              <span style={pts.cell}><span style={pts.motifTag}>{p.motif}</span></span>
-              <span style={pts.cell}>{p.categorie}</span>
-              <span style={{...pts.cell,textAlign:'right'}}>{p.quantite} {unitePerte(p.quantite, p.unite)}</span>
-              <span style={{...pts.cell,textAlign:'right',color:'var(--danger-strong)',fontWeight: 'var(--g2)'}}>−CHF {valeur}</span>
-              <span style={pts.cell}>
+              <span data-col="detail" style={pts.cell}><span style={pts.motifTag}>{p.motif}</span></span>
+              <span data-col="detail" style={pts.cell}>{p.categorie}</span>
+              <span data-col="detail" style={{...pts.cell,textAlign:'right'}}>{p.quantite} {unitePerte(p.quantite, p.unite)}</span>
+              <span data-col="chiffre" style={{...pts.cell,textAlign:'right',color:'var(--danger-strong)',fontWeight: 'var(--g2)'}}>−CHF {valeur}</span>
+              <span data-col="detail" style={pts.cell}>
                 <div style={{display:'flex',alignItems:'center',gap:6}}>
-                  <div style={{...pts.empDot, background:role?.couleur}} data-no-translate>{emp.avatar}</div>
+                  <div style={{...pts.empDot, background:role?.couleur}} data-role-couleur="initiales" data-no-translate>{emp.avatar}</div>
                   <span style={{fontSize: 'var(--t1)'}} data-no-translate>{emp.found ? emp.prenom : emp.name}</span>
                 </div>
               </span>
-              <span style={pts.cell}>
-                <span style={{...pts.badge, background:p.valide?'var(--success-bg)':'var(--warning-bg)', color:p.valide?'var(--success-text)':'var(--warning-text)'}}>
+              <span data-col="detail" style={pts.cell}>
+                <span data-statut={p.valide ? 'valide' : 'attente'} style={{...pts.badge, background:p.valide?'var(--success-bg)':'var(--warning-bg)', color:p.valide?'var(--success-text)':'var(--warning-text)'}}>
                   {p.valide ? 'Validé' : 'À valider'}
                 </span>
               </span>
               {colonnesAction && (
-                <span>
+                <span data-col="action">
                   {canVal && <button style={pts.valBtn} onClick={()=>valider(p.id)}>Valider</button>}
                 </span>
               )}
-              {colonnesAction && !canManage && <span/>}
+              {colonnesAction && !canManage && <span data-col="action-fin"/>}
               {canManage && (
-                <span>
+                <span data-col="action-fin">
                   <BoutonActions
                     id={`perte-${p.id}`}
                     label="Gérer"
@@ -417,15 +412,6 @@ const Pertes = ({ user, etablissement }) => {
 
       </Panneau>
 
-      {/* Les sept derniers jours (carte soleil) et la répartition par
-          catégorie (carte ciel), sur le même ensemble que les repères. Sans
-          perte valorisée, rien n'est rendu. */}
-      {totalValeur > 0 && (
-        <div className="pertes-cartes">
-          <CarteSeptJours pertes={filtered} aujourdhui={zurichToday()} />
-          <CarteRepartition parCategorie={parCategorie} totalValeur={totalValeur} />
-        </div>
-      )}
       </div>
       </div>
 
@@ -434,7 +420,7 @@ const Pertes = ({ user, etablissement }) => {
         <div className="modal-full-overlay" style={pts.overlay} onClick={() => setShowForm(false)}>
           <div className="modal-full" style={pts.modal} onClick={e=>e.stopPropagation()}>
             <div style={pts.modalHeader}>
-              <div style={{fontWeight: 'var(--g3)',fontSize: 'var(--t3)',fontFamily: 'var(--font)'}}>Déclarer une perte</div>
+              <div style={fen.titre}>Déclarer une perte</div>
               <button type="button" className="ui-fermer" aria-label="Fermer" style={pts.closeBtn} onClick={()=>setShowForm(false)}>×</button>
             </div>
             <div style={pts.modalBody}>
@@ -445,15 +431,10 @@ const Pertes = ({ user, etablissement }) => {
                 <div style={{...pts.field, gridColumn:'1/-1', position: 'relative'}}>
                   <label style={pts.fieldLabel}>
                     Produit *
-                    {catalogue.length > 0 && (
-                      <span style={{ marginLeft: 8, fontSize: 'var(--t1)', color: 'var(--text2)', fontWeight: 'var(--g1)', fontStyle: 'italic' }}>
-                        ({catalogue.length} produits dans le catalogue - tapez pour rechercher)
-                      </span>
-                    )}
                   </label>
                   <input
                     style={pts.fieldInput}
-                    placeholder={catalogue.length > 0 ? "Tapez pour piocher dans le catalogue ou saisir un nom libre" : "Nom du produit"}
+                    placeholder="Nom du produit"
                     value={form.produit}
                     autoComplete="off"
                     onChange={e => {
@@ -504,7 +485,7 @@ const Pertes = ({ user, etablissement }) => {
                     return (
                       <div style={{
                         position: 'absolute', top: '100%', left: 0, right: 0,
-                        background: 'var(--surface)', border: '1px solid var(--border)',
+                        background: 'var(--surface)',
                         borderRadius: 'var(--r)', maxHeight: 280, overflowY: 'auto',
                         boxShadow: 'var(--sh-lg)', zIndex: 10,
                         marginTop: 2,
@@ -527,10 +508,9 @@ const Pertes = ({ user, etablissement }) => {
                             }}
                             onMouseEnter={() => setAutocompleteFocus(i)}
                             style={{
-                              padding: '8px 12px',
+                              padding: '9px 14px',
                               cursor: 'pointer',
-                              borderBottom: i < matches.length - 1 ? '1px solid var(--border)' : 'none',
-                              background: i === autocompleteFocus ? 'var(--bg)' : 'transparent',
+                              background: i === autocompleteFocus ? 'var(--selection)' : 'transparent',
                               display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8,
                             }}
                           >
@@ -549,9 +529,6 @@ const Pertes = ({ user, etablissement }) => {
                             )}
                           </div>
                         ))}
-                        <div style={{ padding: '6px 12px', fontSize: 'var(--t1)', color: 'var(--text2)', borderTop: '1px solid var(--border)', background: 'var(--bg)', fontStyle: 'italic' }}>
-                          ↑↓ pour naviguer, Entrée pour valider, Échap pour fermer
-                        </div>
                       </div>
                     );
                   })()}
@@ -568,11 +545,10 @@ const Pertes = ({ user, etablissement }) => {
                 )}
                 <ChoixTuiles nom="unite" libelle="Unité" valeur={form.unite} options={UNITES} onChange={u => setForm({ ...form, unite: u })} />
                 <ChoixTuiles nom="motif" libelle="Motif *" valeur={form.motif} options={reglagesPertes.motifs} onChange={m => setForm({ ...form, motif: m })} />
-                {!details && (
-                  <button type="button" style={pts.plusDetails} onClick={() => setDetails(true)} data-pertes-details="">
-                    Plus de détails : date, catégorie, commentaire
-                  </button>
-                )}
+                <button type="button" style={pts.plusDetails} aria-expanded={details} onClick={() => setDetails((v) => !v)} data-pertes-details="">
+                  <span>Date, catégorie, commentaire</span>
+                  <ChevronDown size={18} strokeWidth={1.75} aria-hidden="true" style={details ? { transform: 'rotate(180deg)' } : undefined} />
+                </button>
                 {details && <>
                 <div style={pts.field}>
                   <label style={pts.fieldLabel}>Date *</label>
@@ -610,22 +586,13 @@ const Pertes = ({ user, etablissement }) => {
 const pts = {
   // Case de sélection : le label est la cible, 44 x 44 (règle de l'iPad).
   caseCible:{display:'flex',alignItems:'center',justifyContent:'center',width:44,height:44,cursor:'pointer'},
-  plusDetails:{gridColumn:'1/-1',justifySelf:'start',minHeight:44,padding:'0 4px',background:'transparent',borderWidth:0,borderStyle:'none',color:'var(--lien)',fontSize:'var(--t2)',fontFamily:'var(--font)',cursor:'pointer',textDecoration:'underline',textUnderlineOffset:3},
+  plusDetails:{gridColumn:'1/-1',justifySelf:'start',display:'inline-flex',alignItems:'center',gap:8,minHeight:44,padding:0,background:'transparent',borderWidth:0,borderStyle:'none',color:'var(--text2)',fontSize:'var(--t2)',fontWeight:'var(--g2)',fontFamily:'var(--font)',cursor:'pointer'},
   root:{display:'flex',flexDirection:'column',gap:16},
-  // Carte du registre (Panneau) : sans retrait, le tableau défile dedans.
-  registre:{padding:0,overflow:'hidden',minWidth:0},
+  // Bandeau du registre (Panneau) : le tableau défile dedans.
+  registre:{padding:0,minWidth:0},
   header:{display:'flex',alignItems:'center',justifyContent:'space-between',gap:12,flexWrap:'wrap'},
   // Une seule ligne : loupe + onglets de motifs qui coulissent (pas d'empilement).
   headerLeft:{display:'flex',alignItems:'center',gap:8,minWidth:0,maxWidth:'100%'},
-  headerRight:{display:'flex',gap:8},
-  motifTabs:{display:'flex',gap:4,flexWrap:'wrap'},
-  motifBtn:{padding:'5px 12px',border:'1px solid var(--border)',borderRadius: 'var(--r)',background:'var(--surface)',color:'var(--text2)',fontSize: 'var(--t1)',cursor:'pointer',fontFamily:'var(--font)'},
-  addBtn:{padding:'8px 16px',background:'var(--accent)',color:'var(--on-accent)',border:'none',borderRadius: 'var(--r)',fontSize: 'var(--t2)',fontWeight: 'var(--g2)',cursor:'pointer',fontFamily:'var(--font)'},
-  exportBtn:{padding:'8px 16px',background: 'var(--btn-fond)', borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--btn-bord)', color: 'var(--btn-texte)',fontWeight:'var(--g2)',borderRadius: 'var(--r)',fontSize: 'var(--t2)',cursor:'pointer',fontFamily:'var(--font)'},
-  kpiBar:{display:'grid',gridTemplateColumns:'repeat(auto-fill,minmax(180px,1fr))',gap:'12px 32px'},
-  kpiCard:{background:'var(--surface)',border:'1px solid var(--border)',borderRadius:'var(--r)', boxShadow: 'var(--sh-xs)',padding:'14px 16px'},
-  kpiLabel:{fontSize: 'var(--t1)',fontWeight: 'var(--g2)',color:'var(--text2)',marginBottom:6},
-  kpiVal:{fontSize: 'var(--t4)',fontWeight: 'var(--g3)',fontFamily:'var(--font-num)',color:'var(--text)'},
   tableWrap:{background:'var(--surface)',border:'1px solid var(--border)',borderRadius:'var(--r)', boxShadow: 'var(--sh-xs)',overflow:'hidden'},
   tableHead:{display:'grid',gridTemplateColumns:'90px 2fr 1.2fr 1fr 90px 100px 100px 90px 80px',padding:'9px 18px',background:'var(--bg)',fontSize: 'var(--t1)',fontWeight: 'var(--g3)',color:'var(--text2)',borderBottom:'1px solid var(--rule-soft)',gap:10},
   tableRow:{display:'grid',gridTemplateColumns:'90px 2fr 1.2fr 1fr 90px 100px 100px 90px 80px',padding:'12px 18px',borderBottom:'1px solid var(--rule-soft)',gap:10,alignItems:'center'},
@@ -634,26 +601,17 @@ const pts = {
   badge:{display:'inline-block',padding:'3px 9px',borderRadius: 'var(--r)',fontSize: 'var(--t1)',fontWeight: 'var(--g2)'},
   motifTag:{fontSize: 'var(--t1)',background:'var(--selection)',color:'var(--text2)',padding:'2px 8px',borderRadius: 'var(--r)',fontWeight: 'var(--g2)'},
   empDot:{width:22,height:22,borderRadius: 'var(--r)',display:'flex',alignItems:'center',justifyContent:'center',color:'#fff',fontWeight: 'var(--g3)',fontSize: 'var(--t1)',flexShrink:0},
-  valBtn:{background: 'var(--success-bg-soft)',border: '1px solid transparent',color:'var(--success-text)',borderRadius: 'var(--r-full)',padding:'4px 10px',fontSize: 'var(--t1)',fontWeight: 'var(--g2)',cursor:'pointer',fontFamily:'var(--font)'},
-  gererBtn:{background: 'var(--btn-fond)',borderWidth: 1,borderStyle: 'solid',borderColor: 'var(--btn-bord)',color:'var(--btn-texte)',borderRadius: 'var(--r-full)',padding:'4px 10px',fontSize: 'var(--t1)',fontWeight: 'var(--g2)',cursor:'pointer',fontFamily:'var(--font)'},
-  chartCard:{background:'var(--surface)',border:'1px solid var(--border)',borderRadius:'var(--r)', boxShadow: 'var(--sh-xs)',padding:'18px 20px'},
-  chartTitle:{fontSize: 'var(--t1)',fontWeight: 'var(--g3)',color:'var(--text)',marginBottom:14},
-  chartBars:{display:'flex',flexDirection:'column',gap:10},
-  barRow:{display:'grid',gridTemplateColumns:'130px 1fr 90px 40px',gap:12,alignItems:'center'},
-  barLabel:{fontSize: 'var(--t1)',color:'var(--text)',fontWeight: 'var(--g2)'},
-  barTrack:{height:8,background:'var(--bg)',borderRadius: 'var(--r)',overflow:'hidden',border:'1px solid var(--border)'},
-  barFill:{height:'100%',background:'var(--accent)',borderRadius: 'var(--r)',transition:'width .4s'},
-  barVal:{fontSize: 'var(--t1)',color:'var(--danger-strong)',fontWeight: 'var(--g2)',textAlign:'right'},
-  barPct:{fontSize: 'var(--t1)',color:'var(--text2)',textAlign:'right'},
+  valBtn:{background: 'transparent',border: 'none',color:'var(--success-text)',borderRadius: 'var(--r)',padding:'4px 0',fontSize: 'var(--t2)',fontWeight: 'var(--g3)',cursor:'pointer',fontFamily:'var(--font)'},
+  gererBtn:{background: 'transparent',border: 'none',color:'var(--lien)',borderRadius: 'var(--r)',padding:'4px 0',fontSize: 'var(--t2)',fontWeight: 'var(--g3)',cursor:'pointer',fontFamily:'var(--font)'},
   overlay:{position:'fixed',inset:0,background:'rgba(0,0,0,0.4)',display:'flex',alignItems:'center',justifyContent:'center',zIndex:1000},
   // Les champs défilent, la barre d'action reste au bas de la fenêtre (les
   // tuiles allongent le formulaire) ; sur téléphone, .modal-full la passe en
   // plein écran.
-  modal:{background:'var(--surface)',borderRadius: 'var(--r-xl)',width:520,maxWidth:'90vw',maxHeight:'90vh',display:'flex',flexDirection:'column',overflow:'hidden',boxShadow:'var(--sh-lg)'},
-  barreForm:{display:'flex',gap:10,justifyContent:'flex-end',padding:'12px 22px',borderTop:'1px solid var(--border)',flexShrink:0},
-  modalHeader:{display:'flex',alignItems:'center',justifyContent:'space-between',padding:'18px 22px',borderBottom:'1px solid var(--border)',flexShrink:0},
-  closeBtn:{background:'none',border:'none',fontSize: 'var(--t3)',cursor:'pointer',color:'var(--text2)'},
-  modalBody:{padding:'22px',flex:'1 1 auto',minHeight:0,overflowY:'auto'},
+  modal:{...fen.cadre,width:520,maxWidth:'90vw'},
+  barreForm:fen.pied,
+  modalHeader:fen.entete,
+  closeBtn:fen.fermer,
+  modalBody:fen.corps,
   // Plancher a 200px : un input[type=date] rendu par iOS occupe ~192px et
   // refuse de rétrécir sous cette taille. Avec deux colonnes cote a cote sur
   // un telephone, la colonne de droite (Motif, Unite, Categorie) partait hors
@@ -663,11 +621,7 @@ const pts = {
   field:{display:'flex',flexDirection:'column',gap:6},
   fieldLabel:{fontSize: 'var(--t1)',fontWeight: 'var(--g2)',color:'var(--text2)'},
   fieldInput:{padding:'9px 12px',borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--champ-bord)',borderRadius: 'var(--r)',fontSize: 'var(--t2)',color:'var(--text)',background:'var(--surface)',fontFamily:'var(--font)',outline:'none'},
-  // Tuiles du motif et de l'unité : celles du rôle dans Rôles & accès (44 px).
-  tuilesChoix:{display:'grid',gridTemplateColumns:'repeat(auto-fill, minmax(min(100%, 104px), 1fr))',gap:6},
-  tuileChoix:{display:'flex',alignItems:'center',justifyContent:'center',width:'100%',minHeight:44,padding:'6px 8px',borderWidth:1,borderStyle:'solid',borderColor:'var(--btn-bord)',borderRadius:'var(--r)',background:'var(--btn-fond)',color:'var(--btn-texte)',fontFamily:'var(--font)',textAlign:'center',cursor:'pointer'},
-  tuileChoisie:{borderColor:'var(--accent)',background:'var(--accent)',color:'var(--on-accent)'},
-  previewVal:{ borderLeft: '2px solid var(--danger-bd)', padding: '10px 0 10px 12px',fontSize: 'var(--t2)',color:'var(--text)',marginTop:8},
+  previewVal:{fontSize: 'var(--t3)',color:'var(--text)',marginTop:16},
 };
 
 export default Pertes;

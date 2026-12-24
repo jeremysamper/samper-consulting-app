@@ -1,9 +1,8 @@
 import React from 'react';
-import { Btn } from '../../components/ui/index.jsx';
+import { Btn, GroupeListe, Rangee } from '../../components/ui/index.jsx';
 import { notify } from '../../components/toast/index.js';
 import { zurichAjouterJours } from '../../utils/zurichTime.js';
-import { Puce } from '../dashboard/tableauUi.jsx';
-import { h } from '../hebergement/hotelUi.jsx';
+import { Puce } from '../hebergement/hotelUi.jsx';
 import { dateCourte, heureZurich, jourZurich, personnes, placesRestantes } from '../hebergement/hotelData.js';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -17,7 +16,7 @@ import { dateCourte, heureZurich, jourZurich, personnes, placesRestantes } from 
 // refuse une activité complète.
 // ─────────────────────────────────────────────────────────────────────────────
 
-export default function InscriptionsSejour({ sejour, activites, inscriptions, aujourdhui, max = 6 }) {
+export default function InscriptionsSejour({ sejour, activites, inscriptions, aujourdhui, max = 6, fenetre = true }) {
   const [enCours, setEnCours] = React.useState('');
   const fin = zurichAjouterJours(aujourdhui, 7);
   const maintenant = new Date().toISOString();
@@ -39,39 +38,27 @@ export default function InscriptionsSejour({ sejour, activites, inscriptions, au
     if (r.error) notify(r.error, 'error');
     else notify('Séjour inscrit.', 'success');
   };
-
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }} data-inscriptions-sejour="">
-      <div style={h.sousTitre}>Activités des prochains jours</div>
+    <GroupeListe className={fenetre ? 'fenetre-bandes' : ''} titre="Activités des prochains jours" data-inscriptions-sejour="">
       {prochaines.map((a) => {
         const inscrite = inscriptionDe(a);
         const restantes = placesRestantes(a, inscriptions.rows);
         const complet = restantes != null && restantes < nb;
         return (
-          <div key={a.id} style={st.ligne}>
-            <span style={{ flex: '1 1 180px', minWidth: 0 }}>
-              <span style={{ fontSize: 'var(--t2)', color: 'var(--text)' }} data-no-translate>{a.titre}</span>
-              <span style={{ ...h.detail, display: 'block' }}>
+          <Rangee
+            key={a.id} brut titre={a.titre}
+            detail={(
+              <>
                 {jourZurich(a.debut) === aujourdhui ? <span>aujourd'hui</span> : <span data-no-translate>{dateCourte(jourZurich(a.debut)).slice(0, 5)}</span>}
                 {' '}<span data-no-translate>{heureZurich(a.debut)}</span>
                 {restantes != null && <>, <span data-no-translate>{restantes}</span> <span>{restantes > 1 ? 'places libres' : 'place libre'}</span></>}
-              </span>
-            </span>
-            {inscrite
-              ? <Puce ton="success">Inscrit</Puce>
-              : complet
-                ? <Puce ton="danger">Complet</Puce>
-                : <Btn onClick={() => inscrire(a)} disabled={!!enCours} style={{ minHeight: 44, flexShrink: 0 }}>Inscrire</Btn>}
-          </div>
+              </>
+            )}
+            droite={inscrite ? <Puce ton="success">Inscrit</Puce> : complet ? <Puce ton="danger">Complet</Puce> : null}
+            geste={!inscrite && !complet ? <Btn onClick={() => inscrire(a)} disabled={!!enCours}>Inscrire</Btn> : null}
+          />
         );
       })}
-    </div>
+    </GroupeListe>
   );
 }
-
-const st = {
-  ligne: {
-    display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', padding: '6px 0',
-    borderBottomWidth: 1, borderBottomStyle: 'solid', borderBottomColor: 'var(--rule-soft)',
-  },
-};

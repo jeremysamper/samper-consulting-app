@@ -3,6 +3,10 @@ import { notify } from '../../components/toast/index.js';
 import { confirmLegacy } from '../../legacy/legacyApi.js';
 import { dbService } from '../../services/dbService.js';
 import { useReglageModifie } from '../../services/reglagesSignal.js';
+import { Btn } from '../../components/ui/index.jsx';
+import { fen, st } from '../../components/ui/Fenetres.jsx';
+import { LigneInterrupteur } from '../roles/Interrupteur.jsx';
+import './factures.css';
 import {
   CLES_EMAIL, DEFAULT_EMAIL_SUBJECT, DEFAULT_EMAIL_TEMPLATE, DEFAULT_FACTURE_TEXTS, EMAIL_VARS, FACTURE_TEXT_FIELDS,
   SIGNAL_NOTIFICATION, choisirClientTextes, factureTextsKey, lireReglagesEmail, mergeFactureTexts, useClientTextes,
@@ -53,27 +57,16 @@ export function SectionFacturesTextes({ user, etablissement, signaler, revenir }
   return (
     <div style={s.racine} data-factures-textes="">
       <div>
-        <div style={s.modalLabel}>Client</div>
-        <div style={s.clients} data-no-translate>
-          {liste.map((c) => {
-            const choisi = c.id === clientId;
-            return (
-              <button
-                key={c.id}
-                type="button"
-                aria-pressed={choisi}
-                style={{ ...s.puce, ...(choisi ? s.puceActive : null) }}
-                onClick={() => changerClient(c.id)}
-              >
-                <span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: '50%', background: c.couleur || 'var(--accent)' }} />
-                {c.nom}
-              </button>
-            );
-          })}
+        <h3 id="fac-textes-client" style={fen.rubrique}>Client</h3>
+        <div className="mots" role="group" aria-labelledby="fac-textes-client" data-no-translate="">
+          {liste.map((c) => (
+            <button key={c.id} type="button" aria-pressed={c.id === clientId} onClick={() => changerClient(c.id)}>
+              <span aria-hidden="true" data-couleur-maison="" className="fac-point" style={{ background: c.couleur || 'var(--accent)' }} />
+              {c.nom}
+            </button>
+          ))}
         </div>
-        <div style={s.aide}>
-          Émetteur, bloc client, coordonnées de paiement, mention TVA et signature : chaque client peut avoir ses propres textes.
-        </div>
+        <p className="phrase">Chaque client peut avoir ses propres textes sur la facture.</p>
       </div>
       <EditeurTextes
         key={clientId}
@@ -145,68 +138,59 @@ function EditeurTextes({ clientId, client, modifieRef, signaler, revenir }) {
             {/* Intertitre au premier champ d'un groupe : la liste compte
                 dix-huit champs, elle a besoin d'un repère. */}
             {f.groupe && f.groupe !== FACTURE_TEXT_FIELDS[i - 1]?.groupe && (
-              <div style={s.modalGroupTitle}>{f.groupe}</div>
+              <h3 style={{ ...fen.rubrique, margin: '14px 0 12px' }}>{f.groupe}</h3>
             )}
             {f.type === 'bool' ? (
-              <label style={s.modalCheckRow}>
-                <input
-                  type="checkbox"
-                  checked={!!brouillon[f.key]}
-                  onChange={e => setBrouillon(prev => ({ ...prev, [f.key]: e.target.checked }))}
-                  style={{ accentColor: 'var(--accent)', width: 18, height: 18, flexShrink: 0 }}
-                />
-                <span style={{ fontSize: 'var(--t2)', fontWeight: 'var(--g3)', color: 'var(--text)' }}>{f.label}</span>
-              </label>
+              <LigneInterrupteur
+                checked={!!brouillon[f.key]}
+                onChange={() => setBrouillon(prev => ({ ...prev, [f.key]: !prev[f.key] }))}
+                label={f.label}
+                detail={f.hint}
+              >{f.label}</LigneInterrupteur>
             ) : (
               <>
-                <label style={s.modalLabel}>{f.label}</label>
+                <label style={s.label} htmlFor={`fac-texte-${f.key}`}>{f.label}</label>
                 {f.rows > 0 ? (
                   <textarea
+                    id={`fac-texte-${f.key}`}
                     value={brouillon[f.key] ?? ''}
                     onChange={e => setBrouillon(prev => ({ ...prev, [f.key]: e.target.value }))}
                     rows={f.rows}
                     placeholder={f.key === 'client' ? blocClientAuto : undefined}
-                    style={{ ...s.modalInput, resize: 'vertical', fontFamily: 'inherit', lineHeight: 1.55 }}
+                    style={{ ...st.champ, resize: 'vertical', lineHeight: 1.55 }}
                   />
                 ) : (
                   <input
+                    id={`fac-texte-${f.key}`}
                     type="text"
                     value={brouillon[f.key] ?? ''}
                     onChange={e => setBrouillon(prev => ({ ...prev, [f.key]: e.target.value }))}
-                    style={s.modalInput}
+                    style={st.champ}
                   />
                 )}
               </>
             )}
-            {f.hint && (
-              <div style={{ fontSize: 'var(--t1)', color: 'var(--text2)', marginTop: 4, lineHeight: 1.45 }}>{f.hint}</div>
-            )}
+            {f.hint && f.type !== 'bool' && <p className="phrase" style={{ paddingBlock: '6px 0' }}>{f.hint}</p>}
           </div>
         ))}
       </div>
 
       {/* Pied gardé en vue, comme celui de la fenêtre : « Enregistrer » ne
           coûte pas un défilement après la retouche d'un champ du milieu. */}
-      <div style={s.piedFixe} data-factures-pied="">
-        <button
-          style={s.modalDangerBtn}
+      <div className="barre-bas" data-factures-pied="">
+        <Btn
+          variant="danger"
+          style={{ flex: '0 0 auto', marginRight: 'auto' }}
           onClick={() => {
             if (confirmLegacy('Restaurer les textes par défaut pour cet établissement ?')) {
               setBrouillon({ ...DEFAULT_FACTURE_TEXTS });
             }
           }}
         >
-          ↺ Réinitialiser
-        </button>
-        <div style={{ flex: 1 }} />
-        <button style={s.modalGhostBtn} onClick={annuler}>Annuler</button>
-        <button
-          style={{ ...s.modalPrimaryBtn, opacity: occupe ? 0.6 : 1 }}
-          onClick={enregistrer}
-          disabled={occupe}
-        >
-          {occupe ? 'Enregistrement…' : 'Enregistrer'}
-        </button>
+          Réinitialiser
+        </Btn>
+        <Btn onClick={annuler}>Annuler</Btn>
+        <Btn variant="primary" onClick={enregistrer} disabled={occupe}>{occupe ? 'Enregistrement…' : 'Enregistrer'}</Btn>
       </div>
     </>
   );
@@ -251,73 +235,65 @@ export function SectionFacturesEmail({ user, revenir }) {
 
   return (
     <div style={{ ...s.racine, maxWidth: 620 }} data-factures-email="">
-      <div>
-        <label style={s.modalCheckRow}>
-          <input
-            type="checkbox"
-            checked={reglages.enabled}
-            onChange={e => regler('enabled', e.target.checked)}
-            style={{ accentColor: 'var(--accent)', width: 18, height: 18, flexShrink: 0 }}
-          />
-          <span style={{ fontSize: 'var(--t2)', fontWeight: 'var(--g3)', color: 'var(--text)' }}>Notification client</span>
-        </label>
-        <div style={s.aide}>
-          {reglages.enabled
-            ? 'Après envoi dans Documents, un brouillon prérempli s\'ouvre directement dans Gmail (objet, destinataire et message).'
-            : 'Aucune notification ne sera proposée après l\'envoi dans Documents.'}
-        </div>
-      </div>
+      <LigneInterrupteur
+        checked={reglages.enabled}
+        onChange={() => regler('enabled', !reglages.enabled)}
+        label="Message au client"
+        detail={reglages.enabled
+          ? "Après l'envoi dans Documents, le message s'ouvre déjà rempli."
+          : "Aucun message n'est proposé après l'envoi dans Documents."}
+      >Message au client</LigneInterrupteur>
 
       <div style={s.corps} data-factures-champs="">
         <div>
-          <label style={s.modalLabel}>Objet</label>
+          <label style={s.label} htmlFor="fac-type-objet">Objet</label>
           <input
+            id="fac-type-objet"
             type="text"
             value={reglages.subject}
             onChange={e => regler('subject', e.target.value)}
-            style={s.modalInput}
+            style={st.champ}
           />
         </div>
 
         <div>
-          <label style={s.modalLabel}>Copie (Cc) par défaut</label>
+          <label style={s.label} htmlFor="fac-type-copie">Copie par défaut</label>
           <input
+            id="fac-type-copie"
             type="email"
             value={reglages.cc}
             onChange={e => regler('cc', e.target.value)}
-            placeholder="comptable@exemple.ch (facultatif)"
-            style={s.modalInput}
+            placeholder="Facultatif"
+            style={st.champ}
           />
         </div>
 
         <div>
-          <label style={s.modalLabel}>Message</label>
+          <label style={s.label} htmlFor="fac-type-texte">Message</label>
           <textarea
+            id="fac-type-texte"
             ref={messageRef}
             value={reglages.template}
             onChange={e => regler('template', e.target.value)}
             rows={14}
-            style={{ ...s.modalInput, resize: 'vertical', fontFamily: 'inherit', lineHeight: 1.44, minHeight: 280 }}
+            style={{ ...st.champ, resize: 'vertical', lineHeight: 1.5, minHeight: 280 }}
           />
         </div>
 
         <div>
-          <div style={{ fontSize: 'var(--t1)', color: 'var(--text2)', marginBottom: 6 }}>
-            Variables remplacées à l'envoi (cliquez pour insérer dans le message) :
-          </div>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-            {EMAIL_VARS.map(v => (
-              <button key={v} type="button" style={s.varChip} onClick={() => insererVariable(v)}>
-                {`{{${v}}}`}
-              </button>
-            ))}
+          <p className="phrase" style={{ paddingTop: 0 }}>Remplis automatiquement à l&apos;envoi. Touchez un mot pour l&apos;ajouter.</p>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0 6px', marginLeft: -8 }} data-no-translate="">
+            {EMAIL_VARS.map(v => <Btn key={v} style={{ marginInline: 0 }} onClick={() => insererVariable(v)}>{`{{${v}}}`}</Btn>)}
           </div>
         </div>
       </div>
 
-      <div style={s.pied} data-factures-pied="">
-        <button
-          style={s.modalDangerBtn}
+      {/* Rien à enregistrer ici : chaque changement l'est déjà. Le bouton ramène
+          à la facture restée ouverte. */}
+      <div className="barre-bas" data-factures-pied="">
+        <Btn
+          variant="danger"
+          style={{ flex: '0 0 auto', marginRight: 'auto' }}
           onClick={() => {
             if (confirmLegacy('Restaurer l\'objet et le message par défaut ?')) {
               regler('template', DEFAULT_EMAIL_TEMPLATE);
@@ -325,58 +301,17 @@ export function SectionFacturesEmail({ user, revenir }) {
             }
           }}
         >
-          ↺ Réinitialiser
-        </button>
-        <div style={{ flex: 1 }} />
-        {/* Rien à écrire ici, chaque changement l'est déjà : le bouton ramène à
-            la facture, comme il fermait la fenêtre, ou confirme. */}
-        <button
-          style={s.modalPrimaryBtn}
-          onClick={() => (revenir ? revenir() : notify('Message type enregistré.', 'success'))}
-        >
-          Enregistrer
-        </button>
+          Réinitialiser
+        </Btn>
+        {revenir
+          ? <Btn onClick={() => revenir()}>Revenir à la facture</Btn>
+          : <span style={{ color: 'var(--text2)', fontSize: 'var(--t2)' }}>Chaque changement s'enregistre tout de suite.</span>}
       </div>
     </div>
   );
 }
-
 const s = {
   racine: { display: 'flex', flexDirection: 'column', gap: 16, width: '100%', maxWidth: 640, minWidth: 0, boxSizing: 'border-box' },
   corps: { display: 'flex', flexDirection: 'column', gap: 14 },
-  pied: { display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', padding: '12px 0', borderTop: '1px solid var(--border)' },
-  piedFixe: {
-    display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', padding: '12px 0', borderTop: '1px solid var(--border)',
-    position: 'sticky', bottom: 0, background: 'var(--bg)', zIndex: 1,
-  },
-  aide: { fontSize: 'var(--t1)', color: 'var(--text2)', lineHeight: 1.5 },
-  clients: { display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 8 },
-  puce: {
-    display: 'inline-flex', alignItems: 'center', gap: 7, minHeight: 44, boxSizing: 'border-box',
-    padding: '7px 14px', borderRadius: 22,
-    background: 'var(--bg)',
-    borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--border)',
-    color: 'var(--text)', fontFamily: 'var(--font)', fontSize: 'var(--t2)', cursor: 'pointer',
-  },
-  puceActive: { background: 'var(--selection)', borderColor: 'var(--onglet)', color: 'var(--text)' },
-
-  // Champs et boutons : les styles des fenêtres d'origine de Factures.jsx. Le
-  // bouton principal prend le jeton --on-accent, lisible aussi en sombre.
-  modalLabel: { fontSize: 'var(--t1)', fontWeight: 'var(--g3)', color: 'var(--text2)', display: 'block', marginBottom: 4 },
-  modalInput: { width: '100%', padding: '9px 12px', borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--champ-bord)', borderRadius: 'var(--r)', fontSize: 'var(--t2)', fontFamily: 'var(--font)', background: 'var(--surface)', color: 'var(--text)', boxSizing: 'border-box' },
-  modalPrimaryBtn: { padding: '9px 16px', background: 'var(--accent)', color: 'var(--on-accent)', border: 'none', borderRadius: 'var(--r)', cursor: 'pointer', fontFamily: 'var(--font)', fontSize: 'var(--t2)', fontWeight: 'var(--g3)' },
-  modalGhostBtn: { padding: '8px 14px', background: 'var(--btn-fond)', color: 'var(--btn-texte)', fontWeight: 'var(--g2)', borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--btn-bord)', borderRadius: 'var(--r)', cursor: 'pointer', fontFamily: 'var(--font)', fontSize: 'var(--t2)' },
-  modalDangerBtn: { padding: '8px 14px', background: 'none', color: 'var(--danger-strong)', border: '1px solid var(--danger-bd)', borderRadius: 'var(--r)', cursor: 'pointer', fontFamily: 'var(--font)', fontSize: 'var(--t2)' },
-  modalGroupTitle: {
-    fontSize: 'var(--t1)', fontWeight: 'var(--g3)', color: 'var(--text)', fontFamily: 'var(--font)',
-    paddingTop: 6, marginBottom: 10, borderTop: '1px solid var(--border)',
-  },
-  modalCheckRow: {
-    display: 'flex', alignItems: 'center', gap: 10, minHeight: 44, cursor: 'pointer',
-  },
-  varChip: {
-    padding: '5px 9px', borderRadius: 'var(--r)', background: 'var(--bg)',
-    border: '1px solid var(--border)', color: 'var(--text2)',
-    fontFamily: 'var(--font)', fontSize: 'var(--t1)', cursor: 'pointer',
-  },
+  label: { ...st.label, display: 'block', marginBottom: 6 },
 };

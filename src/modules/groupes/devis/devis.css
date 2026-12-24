@@ -1,6 +1,7 @@
 /* ─────────────────────────────────────────────────────────────────────────────
-   Éditeur de devis en plein écran (lot 2 des devis, 01.12.2026), direction
-   Galet. Couleurs, rayons, tailles et ombres par les jetons d'app.css.
+   Éditeur de devis en plein écran (lot 2 des devis, 01.12.2026) : une pile de
+   bandeaux, le récapitulatif à droite. Couleurs, rayons, tailles et ombres par
+   les jetons d'app.css.
    Deux colonnes quand l'écran a la place (DevisEcran mesure sa largeur) ; les
    lignes du devis suivent la largeur de leur tableau (requêtes de conteneur
    sur .dv-blocs), jamais celle de la fenêtre.
@@ -28,10 +29,10 @@
   margin: 0;
   padding: 0;
   min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
 }
+.dv-principal > .ui-card { padding: 0 !important; }
+/* À côté du récapitulatif, les bandeaux s'arrêtent à son bord (gouttière de 24 px). */
+.dv-grille--deux > .dv-principal > .ui-card { --bord-d: -24px !important; }
 /* Le récapitulatif reste en vue pendant le défilement du devis. */
 .dv-cote {
   position: sticky;
@@ -39,6 +40,7 @@
   align-self: start;
   min-width: 0;
 }
+.dv-cote > .ui-card { --bord-g: 0px !important; padding: 20px 0 22px 24px !important; }
 
 /* ── Sections repliables ── */
 .dv-section { min-width: 0; }
@@ -47,11 +49,11 @@
   align-items: center;
   gap: 12px;
   width: 100%;
-  min-height: 56px;
-  padding: 10px var(--dv-retrait, 18px);
+  min-height: 60px;
+  padding: 10px 0;
   background: transparent;
   border-width: 0;
-  border-radius: var(--r-lg);
+  border-radius: 0;
   cursor: pointer;
   text-align: left;
   font-family: var(--font);
@@ -69,7 +71,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: var(--t1);
+  font-size: var(--t2);
   color: var(--text2);
 }
 .dv-section-chevron { flex: 0 0 auto; color: var(--text2); }
@@ -78,7 +80,7 @@
   display: flex;
   flex-direction: column;
   gap: 14px;
-  padding: 0 var(--dv-retrait, 18px) var(--dv-retrait, 18px);
+  padding: 0 0 24px;
   min-width: 0;
 }
 .dv-champs {
@@ -165,7 +167,13 @@
 .dv-ligne select, .dv-ligne input { min-width: 0; width: 100%; }
 /* Champ de TVA : le libellé court est affiché, la liste native (invisible,
    par-dessus) garde les libellés longs et le clavier. */
-.dv-tva:focus-within { outline: 2px solid var(--accent); outline-offset: 1px; }
+.dv-tva:focus-within { outline: 2px solid var(--accent-encre); outline-offset: 1px; }
+/* Un texte déjà écrit se lit sans case : le contour revient au survol et dès
+   qu'on écrit. La quantité et le prix gardent la leur, ce sont eux qu'on change. */
+:is(.dv-ligne, .dv-composant) > :is([data-zone="lib"], [data-zone="uni"], [data-zone="type"], .dv-tva:not([data-tva-a-choisir])):not(:hover, :focus, :focus-within, :placeholder-shown) {
+  border-color: transparent !important;
+  background: transparent !important;
+}
 .dv-det:focus, .dv-det:hover {
   border-color: var(--champ-bord) !important;
   background: var(--surface) !important;
@@ -496,18 +504,15 @@
   position: sticky;
   bottom: 0;
   z-index: 5;
-  margin-top: 16px;
+  margin-inline: calc(-1 * var(--debord, 0px));
   background: var(--zone);
-  border: 1px solid var(--rule-soft);
-  border-radius: var(--r-lg) var(--r-lg) 0 0;
   box-shadow: var(--sh-lg);
   min-width: 0;
 }
 .dv-barre-recap {
   max-height: min(60vh, 520px);
   overflow-y: auto;
-  padding: 16px 16px 6px;
-  border-bottom: 1px solid var(--rule-soft);
+  padding: 16px max(16px, var(--debord, 16px)) 6px;
 }
 .dv-barre-bouton {
   display: flex;
@@ -516,16 +521,16 @@
   gap: 4px 10px;
   width: 100%;
   min-height: 56px;
-  padding: 8px 16px;
+  padding: 8px max(16px, var(--debord, 16px));
   background: transparent;
   border-width: 0;
-  border-radius: var(--r-lg);
+  border-radius: 0;
   cursor: pointer;
   font-family: var(--font);
   color: var(--text);
   text-align: left;
 }
-.dv-barre-libelle { font-size: var(--t1); color: var(--text3); }
+.dv-barre-libelle { font-size: var(--t2); color: var(--text2); }
 .dv-barre-total {
   font-family: var(--font-num);
   font-weight: var(--g-chiffre);
@@ -534,15 +539,12 @@
   white-space: nowrap;
 }
 .dv-barre-alerte {
-  padding: 3px 10px;
-  border-radius: var(--r-full);
-  background: var(--warning-bg);
   color: var(--warning-text);
-  font-size: var(--t1);
-  font-weight: var(--g2);
+  font-size: var(--t2);
+  font-weight: var(--g3);
   white-space: nowrap;
 }
-.dv-barre-action { font-size: var(--t1); color: var(--text2); }
+.dv-barre-action { font-size: var(--t2); font-weight: var(--g3); color: var(--lien); }
 @container dvbarre (max-width: 440px) {
   .dv-barre-action { display: none; }
 }

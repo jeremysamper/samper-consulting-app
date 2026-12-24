@@ -1,5 +1,5 @@
 import React from 'react';
-import { BellRing, Minus, Plus, ShoppingBag } from 'lucide-react';
+import { BellRing, ChevronRight, X } from 'lucide-react';
 import { appelerTable, compterConsultations, lireCartePublique } from './api.js';
 import {
   adresseDepuisChemin, articlesDuPlat, cadreVueZoomee, cartesAffichees, ficheClient, gestesPermis, jetonDepuisRecherche,
@@ -13,6 +13,9 @@ import {
   LIMITES, ajouter, articlesDe, chargeLignes, lignesPanier, nbArticles, nettoyerPanier, peutAjouter, quantiteDe, retirer,
   totalPanier, verifierEnvoi,
 } from '../commande/regles.js';
+import { ICONES_ALLERGENES } from '../components/fiches/visuelFiche.js';
+import { Champ, Coche, EnTete, Pas, montrerMot, refuse } from '../publique/pieces.jsx';
+import './carte.css';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Carte interactive publique (/carte/<adresse>).
@@ -24,7 +27,8 @@ import {
 // Les zones sont en pourcentage de leur page : le zoom du téléphone les garde
 // sur les plats. Seule la carte envoyée par la maison s'affiche, avec son
 // vrai design : pas de version texte. Chaque zone porte le nom de son plat,
-// que les lecteurs d'écran annoncent.
+// que les lecteurs d'écran annoncent. Apparence : la feuille commune des pages
+// publiques (src/publique/), en gris neutres (carte.css).
 //
 // Lot 2 : le QR d'une table porte son jeton (?t=). La carte nomme alors la
 // table dans l'en-tête, et « Commander » (commande par QR allumée et ouverte)
@@ -47,13 +51,14 @@ import {
 //   message après l'envoi (carte_appeler).
 // - La carte selon l'heure : à la première lecture, la page suit « servir »
 //   (la carte dont une plage couvre l'heure). Les autres cartes publiées de
-//   la maison sont des pastilles sous l'en-tête ; le jeton de la table suit.
+//   la maison sont des mots sous l'en-tête ; le jeton de la table suit.
 //
 // Lot 4 :
 // - Les langues. Chaque langue d'une carte est sa propre version publiée, du
-//   même groupe. Quand le groupe en a plusieurs, des pilules de langue
-//   ouvrent la rangée, avant les cartes : au téléphone, un client étranger
-//   les voit sans faire défiler. Au premier chargement, la langue vient
+//   même groupe. Quand le groupe en a plusieurs, elles s'écrivent en tête, à
+//   côté du nom de la maison (FR, EN au téléphone, en toutes lettres sur un
+//   grand écran) : un client étranger voit la sienne sans faire défiler. Au
+//   premier chargement, la langue vient
 //   de l'adresse (?l=en), sinon du téléphone si le groupe l'a, sinon le
 //   français. Rien n'est gardé sur l'appareil ; le jeton de la table suit.
 //   Les phrases fixes viennent de langues.js, le nom et la description des
@@ -65,148 +70,10 @@ import {
 
 const SOURCE_WIDGET = 'carte-interactive';
 const chf = (n) => (Math.round(Number(n || 0) * 100) / 100).toFixed(2);
-const BAS = 'max(20px, env(safe-area-inset-bottom))';
+// « 16.00 CHF », puis « 2 × 16.00 = 32.00 CHF » dès le deuxième.
+const compte = (n, prix) => (n > 1 ? `${n} × ${chf(prix)} = ${chf(prix * n)} CHF` : `${chf(prix)} CHF`);
 // Délai avant l'envoi des fiches vues : plusieurs fiches partent ensemble.
 const ATTENTE_ENVOI = 4000;
-
-const s = {
-  entete: {
-    position: 'sticky', top: 0, zIndex: 5, display: 'flex', flexDirection: 'column', gap: 10,
-    padding: '10px 16px', paddingTop: 'max(10px, env(safe-area-inset-top))', background: 'var(--surface)', boxShadow: 'var(--ombre)',
-  },
-  enteteRang: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
-  noms: { display: 'flex', flexDirection: 'column', minWidth: 0 },
-  maison: { fontSize: 17, fontWeight: 600, lineHeight: 1.25, overflowWrap: 'anywhere' },
-  nomCarte: { fontSize: 14, color: 'var(--texte2)', lineHeight: 1.3, overflowWrap: 'anywhere' },
-  actions: { display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 },
-  pastilles: { display: 'flex', gap: 8, overflowX: 'auto', margin: '0 -16px', padding: '0 16px 2px', scrollbarWidth: 'none' },
-  pastille: {
-    minHeight: 36, padding: '0 14px', borderRadius: 999, borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--filet)',
-    background: 'var(--surface)', color: 'var(--texte)', fontSize: 14, fontWeight: 500, cursor: 'pointer', whiteSpace: 'nowrap', flexShrink: 0,
-  },
-  pastilleChoisie: { background: 'var(--fonce)', color: 'var(--sur-fonce)', borderColor: 'var(--fonce)' },
-  groupePastilles: { display: 'flex', gap: 8, flexShrink: 0 },
-  separateur: { width: 1, alignSelf: 'stretch', margin: '6px 4px', background: 'var(--filet)', flexShrink: 0 },
-  fermerCarte: {
-    width: 44, height: 44, borderRadius: 999, border: 'none', background: 'var(--fond)', color: 'var(--texte)',
-    fontSize: 24, lineHeight: 1, cursor: 'pointer', flexShrink: 0,
-  },
-  barre: {
-    position: 'fixed', left: 0, right: 0, bottom: BAS, zIndex: 7, display: 'flex', justifyContent: 'center', gap: 10,
-    padding: '0 16px', pointerEvents: 'none',
-  },
-  commander: {
-    display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 52, padding: '0 28px', borderRadius: 999,
-    border: 'none', background: 'var(--fonce)', color: 'var(--sur-fonce)', fontSize: 16, fontWeight: 500, textDecoration: 'none',
-    boxShadow: 'var(--ombre)', whiteSpace: 'nowrap', cursor: 'pointer', pointerEvents: 'auto', minWidth: 0,
-  },
-  service: {
-    display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 52, padding: '0 20px', borderRadius: 999,
-    border: 'none', background: 'var(--surface)', color: 'var(--texte)', fontSize: 16, fontWeight: 500,
-    boxShadow: 'var(--ombre)', whiteSpace: 'nowrap', cursor: 'pointer', pointerEvents: 'auto', flexShrink: 0,
-  },
-  corps: { width: '100%', maxWidth: 920, margin: '0 auto', padding: '16px 12px 32px', display: 'flex', flexDirection: 'column', gap: 16 },
-  page: { position: 'relative', width: '100%', borderRadius: 12, overflow: 'hidden', background: 'var(--surface)', boxShadow: 'var(--ombre)' },
-  image: { display: 'block', width: '100%', height: 'auto' },
-  zone: {
-    position: 'absolute', padding: 0, margin: 0, border: 'none', background: 'transparent', cursor: 'pointer', borderRadius: 6,
-    WebkitTapHighlightColor: 'rgba(0,0,0,0.08)',
-  },
-  // Plat en rupture : un voile clair sur la zone (le nom reste lisible) et la
-  // mention posée à cheval sur son bord bas, à droite : le coin le plus souvent
-  // vide d'une ligne de carte, sous le prix et après la description.
-  voileEpuise: { position: 'absolute', inset: 0, borderRadius: 6, background: 'rgba(255,255,255,0.5)', pointerEvents: 'none' },
-  epuise: {
-    position: 'absolute', right: 4, bottom: 3, padding: '1px 8px', borderRadius: 999,
-    background: 'var(--alerte-fond)', color: 'var(--alerte)', fontSize: 12, fontWeight: 600, lineHeight: 1.4,
-    whiteSpace: 'nowrap', pointerEvents: 'none', boxShadow: 'var(--ombre)',
-  },
-  // Plat dans la commande : sa quantité, dans la marge à gauche de la ligne,
-  // où elle ne couvre ni le nom ni le prix imprimés.
-  dansCommande: {
-    position: 'absolute', left: -1, top: '50%', transform: 'translate(-100%, -50%)',
-    minWidth: 20, height: 20, padding: '0 5px', boxSizing: 'border-box', borderRadius: 999,
-    background: 'var(--fonce)', color: 'var(--sur-fonce)', fontSize: 12, fontWeight: 600, lineHeight: '20px', textAlign: 'center',
-    pointerEvents: 'none', boxShadow: 'var(--ombre)',
-  },
-  indice: {
-    position: 'fixed', left: '50%', bottom: BAS, transform: 'translateX(-50%)', zIndex: 6,
-    padding: '10px 18px', borderRadius: 999, background: 'var(--fonce)', color: 'var(--sur-fonce)', fontSize: 15,
-    boxShadow: 'var(--ombre)', pointerEvents: 'none', whiteSpace: 'nowrap',
-  },
-  pied: { fontSize: 13, color: 'var(--texte2)', lineHeight: 1.5, textAlign: 'center', margin: '4px 8px 0' },
-  message: { maxWidth: 480, margin: '18vh auto 0', padding: '0 24px', textAlign: 'center', display: 'flex', flexDirection: 'column', gap: 16, alignItems: 'center' },
-  messageTitre: { fontSize: 20, fontWeight: 600, lineHeight: 1.3 },
-  messageTexte: { fontSize: 16, color: 'var(--texte2)', lineHeight: 1.5, margin: 0 },
-  bouton: {
-    display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8,
-    minHeight: 48, padding: '0 22px', borderRadius: 999, border: 'none', background: 'var(--fonce)', color: 'var(--sur-fonce)',
-    fontSize: 16, fontWeight: 500, cursor: 'pointer',
-  },
-  boutonPlein: { width: '100%', minHeight: 52 },
-  boutonDoux: {
-    display: 'inline-flex', alignItems: 'center', justifyContent: 'center', minHeight: 48, padding: '0 22px', borderRadius: 999,
-    borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--filet)', background: 'var(--surface)', color: 'var(--texte)',
-    fontSize: 16, fontWeight: 500, cursor: 'pointer',
-  },
-  // Bords écrits un à un, pas en raccourci inset : le cadre d'un écran zoomé
-  // (cadreVueZoomee) les remplace sans mêler raccourci et propriétés longues.
-  voile: {
-    position: 'fixed', top: 0, right: 0, bottom: 0, left: 0, zIndex: 20, background: 'rgba(15, 18, 23, 0.5)', display: 'flex', alignItems: 'flex-end', justifyContent: 'center',
-  },
-  feuille: {
-    position: 'relative', width: '100%', maxWidth: 560, maxHeight: '88vh', overflowY: 'auto', background: 'var(--surface)',
-    borderRadius: '24px 24px 0 0', paddingBottom: BAS, boxShadow: '0 -8px 32px rgba(15,18,23,0.18)',
-  },
-  ficheCorps: { padding: '18px 20px 4px', display: 'flex', flexDirection: 'column', gap: 14 },
-  ficheTete: { display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 12, paddingRight: 44 },
-  ficheNom: { fontSize: 22, fontWeight: 600, lineHeight: 1.25, margin: 0, overflowWrap: 'anywhere' },
-  fichePrix: { fontSize: 19, fontWeight: 500, fontVariantNumeric: 'tabular-nums', flexShrink: 0 },
-  ficheRupture: { padding: '10px 14px', borderRadius: 12, background: 'var(--alerte-fond)', color: 'var(--alerte)', fontSize: 15, fontWeight: 500 },
-  ficheTexte: { fontSize: 16, lineHeight: 1.55, margin: 0, color: 'var(--texte)' },
-  ficheSection: { display: 'flex', flexDirection: 'column', gap: 6, paddingTop: 12, borderTop: '1px solid var(--filet)' },
-  ficheTitre: { fontSize: 14, fontWeight: 600, color: 'var(--texte2)' },
-  ficheNote: { fontSize: 14, lineHeight: 1.5, color: 'var(--texte2)', margin: 0 },
-  accord: { fontSize: 16, lineHeight: 1.5, margin: 0 },
-  fermer: {
-    position: 'absolute', top: 10, right: 10, zIndex: 1, width: 44, height: 44, borderRadius: 999, border: 'none',
-    background: 'rgba(255,255,255,0.92)', color: 'var(--texte)', fontSize: 26, lineHeight: 1, cursor: 'pointer', boxShadow: 'var(--ombre)',
-  },
-  // Commande : lignes d'articles, pas de quantité.
-  article: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, minHeight: 56 },
-  articleTexte: { display: 'flex', flexDirection: 'column', minWidth: 0 },
-  articleNom: { fontSize: 16, fontWeight: 500, lineHeight: 1.35, overflowWrap: 'anywhere' },
-  articlePrix: { fontSize: 15, color: 'var(--texte2)', fontVariantNumeric: 'tabular-nums' },
-  pas: { display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 },
-  rond: {
-    width: 44, height: 44, borderRadius: 999, border: 'none', background: 'var(--fonce)', color: 'var(--sur-fonce)',
-    display: 'inline-flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', flexShrink: 0,
-  },
-  rondDoux: { background: 'var(--fond)', color: 'var(--texte)' },
-  quantite: { minWidth: 24, textAlign: 'center', fontSize: 17, fontWeight: 500, fontVariantNumeric: 'tabular-nums' },
-  feuilleCorps: { padding: '22px 20px 8px', display: 'flex', flexDirection: 'column', gap: 16 },
-  feuilleTitre: { fontSize: 22, fontWeight: 600, lineHeight: 1.25, margin: 0, paddingRight: 44 },
-  sousLigne: { fontSize: 15, color: 'var(--texte2)', margin: 0 },
-  lignes: { display: 'flex', flexDirection: 'column' },
-  ligneArticle: { borderBottom: '1px solid var(--filet)' },
-  total: { display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', fontSize: 17, fontWeight: 600 },
-  chiffre: { fontVariantNumeric: 'tabular-nums' },
-  label: { display: 'flex', flexDirection: 'column', gap: 6, fontSize: 15, fontWeight: 500 },
-  champ: {
-    minHeight: 48, padding: '0 14px', borderRadius: 14, borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--champ)',
-    background: 'var(--surface)', color: 'var(--texte)', fontSize: 17, fontFamily: 'inherit', width: '100%',
-  },
-  avis: { fontSize: 14, lineHeight: 1.5, color: 'var(--texte2)', margin: 0 },
-  erreur: { padding: '10px 14px', borderRadius: 12, background: 'var(--alerte-fond)', color: 'var(--alerte)', fontSize: 15, margin: 0 },
-  envoye: { display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12, textAlign: 'center', padding: '8px 0' },
-  choix: { display: 'flex', flexDirection: 'column', gap: 10 },
-  choixBouton: {
-    display: 'flex', alignItems: 'center', gap: 12, width: '100%', minHeight: 56, padding: '0 18px', borderRadius: 16,
-    borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--filet)', background: 'var(--surface)', color: 'var(--texte)',
-    fontSize: 17, fontWeight: 500, textAlign: 'left', cursor: 'pointer',
-  },
-  rang: { display: 'flex', gap: 10, flexWrap: 'wrap' },
-};
 
 function lireVueVisible() {
   try { return window.visualViewport || null; } catch { return null; }
@@ -216,218 +83,215 @@ function lireVueVisible() {
 // Échap et le voile la ferment ; le défilement de la page est tenu.
 // Ouverte sur une carte zoomée, elle se pose sur la zone visible à
 // l'échelle 1 (cadreVueZoomee), comme sur l'écran de base.
-function Feuille({ titreId, onFermer, libelleFermer, children }) {
+//   sous  : sous le titre (le prix du plat, la table)
+//   coche : l'envoi a réussi, la coche se trace devant le titre
+//   barre : le geste de la feuille, toujours en vue pendant qu'elle défile
+function Feuille({ titreId, titre, sous, coche = false, onFermer, libelleFermer, barre, children }) {
   const bouton = React.useRef(null);
   const [cadre] = React.useState(() => cadreVueZoomee(lireVueVisible()));
   React.useEffect(() => {
     bouton.current?.focus();
     const touche = (e) => { if (e.key === 'Escape') onFermer(); };
     window.addEventListener('keydown', touche);
-    const avant = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    return () => { window.removeEventListener('keydown', touche); document.body.style.overflow = avant; };
+    // C'est html qui défile : tenir body ne tiendrait rien.
+    const page = document.documentElement;
+    const avant = page.style.overflow;
+    page.style.overflow = 'hidden';
+    return () => { window.removeEventListener('keydown', touche); page.style.overflow = avant; };
   }, [onFermer]);
 
   return (
-    <div className="carte-voile" style={cadre ? { ...s.voile, ...cadre } : s.voile} onClick={onFermer}>
-      <div
-        className="carte-feuille"
-        style={s.feuille}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={titreId}
-        onClick={(e) => e.stopPropagation()}
-      >
-        <button ref={bouton} type="button" style={s.fermer} onClick={onFermer} aria-label={libelleFermer}>×</button>
+    <div className="carte-voile" style={cadre || undefined} onClick={onFermer}>
+      <div className="carte-feuille" role="dialog" aria-modal="true" aria-labelledby={titreId} onClick={(e) => e.stopPropagation()}>
+        <header className="carte-feuille-tete">
+          {coche && <Coche />}
+          <div aria-live="polite">
+            <h2 id={titreId}>{titre}</h2>
+            {sous && <p>{sous}</p>}
+          </div>
+          <button ref={bouton} type="button" className="pub-picto" onClick={onFermer} aria-label={libelleFermer}>
+            <X size={24} strokeWidth={1.8} aria-hidden="true" />
+          </button>
+        </header>
         {children}
+        {barre}
       </div>
     </div>
   );
 }
 
-// Les boutons moins et plus d'un article ; « Ajouter » tant qu'il n'est pas
-// dans la commande et qu'il n'a pas de format.
-function Pas({ t, nom, quantite, peutPlus, onPlus, onMoins }) {
+// Un article et sa quantité : son nom, son prix, moins et plus.
+function LigneArticle({ t, nom, nomLu = nom, detail, id, panier, onPlus, onMoins }) {
   return (
-    <div style={s.pas}>
-      {quantite > 0 && (
-        <>
-          <button type="button" style={{ ...s.rond, ...s.rondDoux }} onClick={onMoins} aria-label={t.retirer(nom)}>
-            <Minus size={18} aria-hidden="true" />
-          </button>
-          <span style={s.quantite} aria-live="polite">{quantite}</span>
-        </>
-      )}
-      <button type="button" style={s.rond} onClick={onPlus} disabled={!peutPlus} aria-label={t.ajouter(nom)}>
-        <Plus size={18} aria-hidden="true" />
-      </button>
-    </div>
+    <li className="pub-ligne">
+      <div className="pub-ligne-corps">
+        <span className="pub-ligne-titre">{nom}</span>
+        <span className="pub-ligne-detail">{detail}</span>
+      </div>
+      <Pas
+        n={quantiteDe(panier, id)}
+        plein={!peutAjouter(panier, id)}
+        onMoins={() => onMoins(id)}
+        onPlus={() => onPlus(id)}
+        moins={t.retirer(nomLu)}
+        plus={t.ajouter(nomLu)}
+      />
+    </li>
   );
 }
 
 function FicheClient({ t, fiche, articles, panier, onPlus, onMoins, onFermer }) {
   const commandable = !fiche.rupture && articles.length > 0;
-  const dans = articles.reduce((n, a) => n + quantiteDe(panier, a.id), 0);
+  // Un seul article, sans format : la barre du bas le commande. Sinon, une
+  // ligne par format sous la description.
+  const seul = commandable && articles.length === 1 && !articles[0].formatId ? articles[0] : null;
+  const dans = seul ? quantiteDe(panier, seul.id) : 0;
   return (
-    <Feuille titreId="fiche-nom" onFermer={onFermer} libelleFermer={t.fermerFiche}>
-      <div style={s.ficheCorps}>
-        <div style={s.ficheTete}>
-          <h2 id="fiche-nom" style={s.ficheNom}>{fiche.nom}</h2>
-          {fiche.prix && <span style={s.fichePrix}>{fiche.prix}</span>}
+    <Feuille
+      titreId="fiche-nom"
+      titre={fiche.nom}
+      sous={fiche.prix}
+      onFermer={onFermer}
+      libelleFermer={t.fermerFiche}
+      barre={seul && (
+        <div className="pub-barre" role="group" aria-label={t.commanderCePlat}>
+          {dans === 0 ? (
+            <button type="button" className="pub-plein carte-large" onClick={() => onPlus(seul.id)} disabled={!peutAjouter(panier, seul.id)}>
+              {t.ajouterCommande}
+            </button>
+          ) : (
+            <>
+              <p className="pub-barre-texte"><strong>{t.dansVotreCommande}</strong>{compte(dans, seul.prix)}</p>
+              <Pas
+                n={dans}
+                plein={!peutAjouter(panier, seul.id)}
+                onMoins={() => onMoins(seul.id)}
+                onPlus={() => onPlus(seul.id)}
+                moins={t.retirer(fiche.nom)}
+                plus={t.ajouter(fiche.nom)}
+              />
+            </>
+          )}
         </div>
-        {fiche.rupture && <div style={s.ficheRupture}>{t.epuisePourAujourdhui}</div>}
-        {commandable && (
-          <div style={s.ficheSection} aria-label={t.commanderCePlat} role="group">
-            {articles.length === 1 && !articles[0].formatId && dans === 0 ? (
-              // Le prix est déjà dans l'en-tête : le bouton tient sur une ligne.
-              <button type="button" style={{ ...s.bouton, ...s.boutonPlein }} onClick={() => onPlus(articles[0].id)} disabled={!peutAjouter(panier, articles[0].id)}>
-                <Plus size={18} aria-hidden="true" />
-                <span>{t.ajouterCommande}</span>
-              </button>
-            ) : articles.length === 1 && !articles[0].formatId ? (
-              <div style={s.article}>
-                <span style={s.articleTexte}>
-                  <span style={s.articleNom}>{t.dansVotreCommande}</span>
-                  <span style={s.articlePrix}>{chf(articles[0].prix)} CHF</span>
-                </span>
-                <Pas
-                  t={t}
-                  nom={fiche.nom}
-                  quantite={dans}
-                  peutPlus={peutAjouter(panier, articles[0].id)}
-                  onPlus={() => onPlus(articles[0].id)}
-                  onMoins={() => onMoins(articles[0].id)}
-                />
-              </div>
-            ) : (
-              <>
-                <div style={s.ficheTitre}>{t.choisirFormat}</div>
-                {articles.map((a) => (
-                  <div key={a.id} style={s.article}>
-                    <span style={s.articleTexte}>
-                      <span style={s.articleNom}>{a.format || fiche.nom}</span>
-                      <span style={s.articlePrix}>{chf(a.prix)} CHF</span>
-                    </span>
-                    <Pas
-                      t={t}
-                      nom={a.format ? `${fiche.nom}, ${a.format}` : fiche.nom}
-                      quantite={quantiteDe(panier, a.id)}
-                      peutPlus={peutAjouter(panier, a.id)}
-                      onPlus={() => onPlus(a.id)}
-                      onMoins={() => onMoins(a.id)}
-                    />
-                  </div>
-                ))}
-              </>
-            )}
-          </div>
-        )}
-        {fiche.description && <p style={s.ficheTexte}>{fiche.description}</p>}
-        <div style={s.ficheSection}>
-          <div style={s.ficheTitre}>{t.allergenes}</div>
-          <p style={s.ficheTexte}>{fiche.allergenes}</p>
-          <p style={s.ficheNote}>{t.allergiesCarte}</p>
+      )}
+    >
+      {(fiche.rupture || fiche.description) && (
+        <div className="carte-bloc">
+          {fiche.rupture && <p className="pub-etat" data-ton="danger">{t.epuisePourAujourdhui}</p>}
+          {fiche.description && <p>{fiche.description}</p>}
         </div>
-        {fiche.accords.length > 0 && (
-          <div style={s.ficheSection}>
-            <div style={s.ficheTitre}>{t.accords}</div>
-            {fiche.accords.map((a, i) => (
-              <p key={i} style={s.accord}>
-                {a.type} : {a.nom}{a.region ? `, ${a.region}` : ''}
-              </p>
+      )}
+      {commandable && !seul && (
+        <div role="group" aria-label={t.commanderCePlat}>
+          <h3 className="carte-bloc carte-bloc--titre">{t.choisirFormat}</h3>
+          <ul className="pub-liste pub-liste--suite">
+            {articles.map((a) => (
+              <LigneArticle
+                key={a.id}
+                t={t}
+                id={a.id}
+                nom={a.format || fiche.nom}
+                nomLu={a.format ? `${fiche.nom}, ${a.format}` : fiche.nom}
+                detail={`${chf(a.prix)} CHF`}
+                panier={panier}
+                onPlus={onPlus}
+                onMoins={onMoins}
+              />
             ))}
-          </div>
-        )}
+          </ul>
+        </div>
+      )}
+      <div className="carte-bloc">
+        <h3>{t.allergenes}</h3>
+        {fiche.cases.length > 0 ? (
+          <ul className="carte-damier">
+            {fiche.cases.map(({ id, libelle }) => {
+              const Icone = ICONES_ALLERGENES[id];
+              return <li key={id || libelle}>{Icone && <Icone size={20} strokeWidth={1.5} aria-hidden="true" />}<span>{libelle}</span></li>;
+            })}
+          </ul>
+        ) : <p>{fiche.allergenes}</p>}
+        <p className="pub-note">{t.allergiesCarte}</p>
       </div>
+      {fiche.accords.length > 0 && (
+        <>
+          <h3 className="carte-bloc carte-bloc--titre">{t.accords}</h3>
+          <dl className="pub-liste pub-liste--suite">
+            {fiche.accords.map((a, i) => (
+              <div key={i} className="pub-ligne">
+                <dt>{a.type}</dt>
+                <dd>{a.nom}{a.region ? `, ${a.region}` : ''}</dd>
+              </div>
+            ))}
+          </dl>
+        </>
+      )}
     </Feuille>
-  );
-}
-
-function Coche() {
-  return (
-    <svg className="carte-coche" width="56" height="56" viewBox="0 0 56 56" aria-hidden="true">
-      <circle cx="28" cy="28" r="28" fill="var(--ok-fond)" />
-      <path d="M17 29l7 7 15-16" fill="none" stroke="var(--ok)" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" pathLength="1" />
-    </svg>
   );
 }
 
 function FeuilleCommande({ t, table, panier, produits, nomLigne, setPanier, envoi, erreur, resultat, prenom, setPrenom, onEnvoyer, onFermer }) {
   const lignes = lignesPanier(panier, produits);
   const total = totalPanier(panier, produits);
+  // Le prénom refusé le dit sous le champ, qui prend la main ; le reste se lit
+  // au-dessus du bouton.
+  const refusPrenom = erreur === 'prenom' ? t.commande.prenom : null;
+  React.useEffect(() => { if (refusPrenom) document.getElementById('carte-prenom')?.focus(); }, [refusPrenom]);
   if (resultat) {
     return (
-      <Feuille titreId="commande-titre" onFermer={onFermer} libelleFermer={t.fermer}>
-        <div style={s.feuilleCorps}>
-          <div style={s.envoye} aria-live="polite">
-            <Coche />
-            <h2 id="commande-titre" style={{ ...s.feuilleTitre, paddingRight: 0 }}>{t.commandeEnvoyee}</h2>
-            <p style={s.ficheTexte}>{t.merci(resultat.prenom, table)}</p>
-            <p style={s.sousLigne}>{t.aPayer(t.articles(resultat.articles), chf(resultat.total))}</p>
-            <button type="button" style={s.bouton} onClick={onFermer}>{t.revenirCarte}</button>
-          </div>
+      <Feuille titreId="commande-titre" coche titre={t.commandeEnvoyee} onFermer={onFermer} libelleFermer={t.fermer}>
+        <div className="carte-bloc">
+          <p>{t.merci(resultat.prenom, table)}</p>
+          <p className="pub-phrase">{t.aPayer(t.articles(resultat.articles), chf(resultat.total))}</p>
+          <div className="pub-gestes"><button type="button" className="pub-plein" onClick={onFermer}>{t.revenirCarte}</button></div>
         </div>
       </Feuille>
     );
   }
   return (
-    <Feuille titreId="commande-titre" onFermer={onFermer} libelleFermer={t.fermerCommande}>
-      <div style={s.feuilleCorps}>
-        <div>
-          <h2 id="commande-titre" style={s.feuilleTitre}>{t.maCommande}</h2>
-          {table && <p style={s.sousLigne}>{table}</p>}
-        </div>
-        {lignes.length === 0 ? <p style={s.ficheTexte}>{t.commande.vide}</p> : (
-          <div style={s.lignes}>
+    <Feuille titreId="commande-titre" titre={t.maCommande} sous={table} onFermer={onFermer} libelleFermer={t.fermerCommande}>
+      {lignes.length === 0 ? <p className="carte-bloc pub-phrase">{t.commande.vide}</p> : (
+        <>
+          <ul className="pub-liste pub-liste--suite">
             {lignes.map((l) => (
-              <div key={l.id} style={{ ...s.article, ...s.ligneArticle }}>
-                <span style={s.articleTexte}>
-                  <span style={s.articleNom}>{nomLigne(l)}</span>
-                  <span style={s.articlePrix}>
-                    {l.quantite > 1 ? `${l.quantite} × ${chf(l.prix)} = ${chf(l.prix * l.quantite)} CHF` : `${chf(l.prix)} CHF`}
-                  </span>
-                </span>
-                <Pas
-                  t={t}
-                  nom={nomLigne(l)}
-                  quantite={l.quantite}
-                  peutPlus={peutAjouter(panier, l.id)}
-                  onPlus={() => setPanier((x) => ajouter(x, l.id))}
-                  onMoins={() => setPanier((x) => retirer(x, l.id))}
-                />
-              </div>
+              <LigneArticle
+                key={l.id}
+                t={t}
+                id={l.id}
+                nom={nomLigne(l)}
+                detail={compte(l.quantite, l.prix)}
+                panier={panier}
+                onPlus={(id) => setPanier((x) => ajouter(x, id))}
+                onMoins={(id) => setPanier((x) => retirer(x, id))}
+              />
             ))}
-          </div>
-        )}
-        {lignes.length > 0 && (
-          <div style={s.total}>
-            <span>{t.total}</span>
-            <span style={s.chiffre}>{chf(total)} CHF</span>
-          </div>
-        )}
-        <label style={s.label}>
-          <span>{t.prenom}</span>
+          </ul>
+          <p className="carte-bloc carte-total"><span>{t.total}</span><strong>{chf(total)} CHF</strong></p>
+        </>
+      )}
+      <form className="carte-bloc carte-bloc--doux" noValidate onSubmit={(e) => { e.preventDefault(); if (lignes.length) onEnvoyer(); }}>
+        <Champ id="carte-prenom" libelle={t.prenom} erreur={refusPrenom}>
           <input
-            style={s.champ}
+            id="carte-prenom"
+            className="pub-champ"
             value={prenom}
             onChange={(e) => setPrenom(e.target.value)}
             maxLength={LIMITES.prenom}
             autoComplete="given-name"
             enterKeyHint="send"
             placeholder={t.prenomAide}
+            {...refuse('carte-prenom', refusPrenom)}
           />
-        </label>
-        <p style={s.avis}>{t.avis}</p>
-        {erreur && <p style={s.erreur} role="alert">{erreur === 'tableQr' ? t.tableQr : t.commande[erreur] || t.commande.reseau}</p>}
-        <button
-          type="button"
-          style={{ ...s.bouton, ...s.boutonPlein }}
-          onClick={onEnvoyer}
-          disabled={envoi || lignes.length === 0}
-        >
-          {envoi ? t.envoiEnCours : t.envoyerCommande}
-        </button>
-      </div>
+        </Champ>
+        <p className="pub-note">{t.avis}</p>
+        {erreur && !refusPrenom && <p className="pub-refus" role="alert">{erreur === 'tableQr' ? t.tableQr : t.commande[erreur] || t.commande.reseau}</p>}
+        <div className="pub-gestes">
+          <button type="submit" className="pub-plein" disabled={envoi || lignes.length === 0}>
+            {envoi && <span className="pub-roue" aria-hidden="true" />}
+            {envoi ? t.envoiEnCours : t.envoyerCommande}
+          </button>
+        </div>
+      </form>
     </Feuille>
   );
 }
@@ -437,6 +301,7 @@ function FeuilleService({ t, gestes, table, onAppeler, onFermer }) {
   const [etape, setEtape] = React.useState(gestes.length === 1 ? { type: gestes[0] } : null);
   const [envoi, setEnvoi] = React.useState(false);
   const [reponse, setReponse] = React.useState(null);
+  const fait = Boolean(reponse?.ok);
 
   async function confirmer() {
     if (envoi) return;
@@ -447,45 +312,44 @@ function FeuilleService({ t, gestes, table, onAppeler, onFermer }) {
   }
 
   return (
-    <Feuille titreId="service-titre" onFermer={onFermer} libelleFermer={t.fermer}>
-      <div style={s.feuilleCorps}>
-        {!etape && (
-          <>
-            <div>
-              <h2 id="service-titre" style={s.feuilleTitre}>{t.serviceTable}</h2>
-              {table && <p style={s.sousLigne}>{table}</p>}
-            </div>
-            <div style={s.choix}>
-              {gestes.map((type) => (
-                <button key={type} type="button" style={s.choixBouton} onClick={() => setEtape({ type })}>
-                  {libelles[type].libelle}
+    <Feuille
+      titreId="service-titre"
+      coche={fait}
+      titre={fait ? reponse.texte : etape ? libelles[etape.type].question(table) : t.serviceTable}
+      sous={etape ? null : table}
+      onFermer={onFermer}
+      libelleFermer={t.fermer}
+    >
+      {!etape && (
+        <ul className="pub-liste pub-liste--suite">
+          {gestes.map((type) => (
+            <li key={type} className="pub-ouvre">
+              <button type="button" className="pub-ligne" onClick={() => setEtape({ type })}>
+                <span className="pub-ligne-corps pub-ligne-titre">{libelles[type].libelle}</span>
+                <ChevronRight size={22} strokeWidth={1.8} aria-hidden="true" />
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {etape && (
+        <div className="carte-bloc">
+          {reponse && !fait && <p className="pub-refus" role="alert">{reponse.texte}</p>}
+          <div className="pub-gestes">
+            {fait ? <button type="button" className="pub-plein" onClick={onFermer}>{t.revenirCarte}</button> : (
+              <>
+                <button type="button" className="pub-plein" onClick={confirmer} disabled={envoi}>
+                  {envoi && <span className="pub-roue" aria-hidden="true" />}
+                  {envoi ? t.envoiEnCours : libelles[etape.type].oui}
                 </button>
-              ))}
-            </div>
-          </>
-        )}
-        {etape && !reponse?.ok && (
-          <>
-            <h2 id="service-titre" style={s.feuilleTitre}>{libelles[etape.type].question(table)}</h2>
-            {reponse && <p style={s.erreur} role="alert">{reponse.texte}</p>}
-            <div style={s.rang}>
-              <button type="button" style={s.bouton} onClick={confirmer} disabled={envoi}>
-                {envoi ? t.envoiEnCours : libelles[etape.type].oui}
-              </button>
-              <button type="button" style={s.boutonDoux} onClick={gestes.length === 1 ? onFermer : () => { setEtape(null); setReponse(null); }}>
-                {t.annuler}
-              </button>
-            </div>
-          </>
-        )}
-        {etape && reponse?.ok && (
-          <div style={s.envoye} aria-live="polite">
-            <Coche />
-            <h2 id="service-titre" style={{ ...s.feuilleTitre, paddingRight: 0 }}>{reponse.texte}</h2>
-            <button type="button" style={s.bouton} onClick={onFermer}>{t.revenirCarte}</button>
+                <button type="button" className="pub-texte" onClick={gestes.length === 1 ? onFermer : () => { setEtape(null); setReponse(null); }}>
+                  {t.annuler}
+                </button>
+              </>
+            )}
           </div>
-        )}
-      </div>
+        </div>
+      )}
     </Feuille>
   );
 }
@@ -525,7 +389,6 @@ export default function CartePublique() {
   const [bascule, setBascule] = React.useState(false);
   const [ouverte, setOuverte] = React.useState(null);
   const [feuille, setFeuille] = React.useState(null); // null | 'commande' | 'service'
-  const [indice, setIndice] = React.useState(true);
   const [commande, setCommande] = React.useState(null); // { slug, produits }
   const [panier, setPanier] = React.useState({});
   const [prenom, setPrenom] = React.useState('');
@@ -541,8 +404,8 @@ export default function CartePublique() {
   const minuteur = React.useRef(null);
 
   // Première lecture : la version dans la langue voulue, puis « servir », la
-  // carte de cette heure (dans cette langue quand elle existe). Une pastille
-  // choisie (suivre = false) montre la carte demandée.
+  // carte de cette heure (dans cette langue quand elle existe). Une carte ou une
+  // langue touchée (suivre = false) s'ouvre telle quelle.
   const charger = React.useCallback(async (adr = adresse, { suivre = true, jetonLu = jeton } = {}) => {
     if (!adr) { setEtat({ statut: 'introuvable' }); return; }
     const lisible = (x) => x && !x.erreur && Array.isArray(x.pages);
@@ -589,7 +452,7 @@ export default function CartePublique() {
   }, [envoyerComptes]);
   React.useEffect(() => () => clearTimeout(minuteur.current), []);
 
-  // Premier chargement seulement : les pastilles relisent elles-mêmes.
+  // Premier chargement seulement : toucher une carte ou une langue relit déjà.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   React.useEffect(() => { charger(); }, []);
   // Carte posée dans la page du site : le fond du site reste visible autour.
@@ -598,11 +461,6 @@ export default function CartePublique() {
     document.documentElement.style.background = 'transparent';
     document.body.style.background = 'transparent';
   }, [mode]);
-  React.useEffect(() => {
-    if (etat.statut !== 'pret') return undefined;
-    const t = setTimeout(() => setIndice(false), 7000);
-    return () => clearTimeout(t);
-  }, [etat.statut]);
 
   const donnees = etat.donnees;
   // Avant la carte, les messages suivent la langue voulue ; ensuite celle de la carte.
@@ -649,7 +507,6 @@ export default function CartePublique() {
     const plat = platsParId.get(platId);
     if (!plat) return;
     retourFocus.current = declencheur || null;
-    setIndice(false);
     setOuverte(ficheClient(plat, donnees.recettes, donnees.accords, ficheId, langue, donnees.fiches));
     if (compteur.current.fiche(donnees.adresse, platId) && !minuteur.current) {
       minuteur.current = setTimeout(() => envoyerComptes(), ATTENTE_ENVOI);
@@ -662,7 +519,6 @@ export default function CartePublique() {
   const fermer = React.useCallback(() => { setOuverte(null); rendreFocus(); }, []);
   const ouvrirFeuille = (nom, declencheur) => {
     retourFocus.current = declencheur || null;
-    setIndice(false);
     setErreur(null);
     setFeuille(nom);
   };
@@ -739,24 +595,23 @@ export default function CartePublique() {
     window.addEventListener('keydown', touche);
     return () => window.removeEventListener('keydown', touche);
   }, [mode, ouverte]);
-
-  if (etat.statut === 'lecture') {
-    return <div style={s.message} aria-live="polite" lang={langue}><p style={s.messageTexte}>{t.chargement}</p></div>;
-  }
-  if (etat.statut === 'introuvable') {
+  const fermeture = mode === 'modal' ? fermerFenetre : null;
+  if (etat.statut !== 'pret') {
+    const lecture = etat.statut === 'lecture';
+    const reseau = etat.statut === 'reseau';
     return (
-      <div style={s.message} lang={langue}>
-        <div style={s.messageTitre}>{t.indisponible}</div>
-        <p style={s.messageTexte}>{t.indisponibleDetail}</p>
-      </div>
-    );
-  }
-  if (etat.statut === 'reseau') {
-    return (
-      <div style={s.message} lang={langue}>
-        <div style={s.messageTitre}>{t.reseau}</div>
-        <p style={s.messageTexte}>{t.reseauDetail}</p>
-        <button type="button" style={s.bouton} onClick={() => { setEtat({ statut: 'lecture' }); charger(); }}>{t.reessayer}</button>
+      <div className="pub carte" data-mode={mode} lang={langue}>
+        <main>
+          <EnTete titre={lecture ? null : reseau ? t.reseau : t.indisponible} onFermer={fermeture} libelleFermer={t.fermerCarte} />
+          <div className={lecture ? 'pub-rang' : 'pub-bande'} aria-live="polite">
+            <p className="pub-phrase">{lecture ? t.chargement : reseau ? t.reseauDetail : t.indisponibleDetail}</p>
+            {reseau && (
+              <div className="pub-gestes">
+                <button type="button" className="pub-plein" onClick={() => { setEtat({ statut: 'lecture' }); charger(); }}>{t.reessayer}</button>
+              </div>
+            )}
+          </div>
+        </main>
       </div>
     );
   }
@@ -767,82 +622,60 @@ export default function CartePublique() {
   // Lot 2 : sans article dans la commande, « Commander » mène à la page de
   // commande (les boissons). Avec des articles, « Ma commande » les montre.
   const lien = enPage ? lienCommande(donnees.commande, donnees.table ? jeton : '') : '';
-  // Lot 4 : une pastille par carte (dans la langue ouverte), puis les langues
-  // de la carte ouverte, sur la même rangée.
+  // Lot 4 : les langues de la carte ouverte, à côté du nom de la maison ; les
+  // autres cartes (dans la langue ouverte), sur leur ligne, qui reste en haut.
   const cartes = cartesAffichees(donnees.cartes, langue);
   const versions = versionsDuGroupe(donnees.cartes, donnees.groupe);
   const barre = nb > 0 || lien || gestes.length > 0;
 
   return (
-    <>
-      <header style={s.entete}>
-        <div style={s.enteteRang}>
-          <div style={s.noms}>
-            <span style={s.maison}>{donnees.etablissement}</span>
-            {sousTitre && <span style={s.nomCarte}>{sousTitre}</span>}
-          </div>
-          <div style={s.actions}>
-            {mode === 'modal' && (
-              <button type="button" style={s.fermerCarte} onClick={fermerFenetre} aria-label={t.fermerCarte}>×</button>
-            )}
-          </div>
+    <div className="pub carte" data-mode={mode}>
+      <header className="pub-rang carte-tete">
+        <div className="carte-noms">
+          <h1>{donnees.etablissement}</h1>
+          {sousTitre && <p>{sousTitre}</p>}
         </div>
-        {(cartes.length > 1 || versions.length > 1) && (
-          <div style={s.pastilles}>
-            {versions.length > 1 && (
-              <nav style={s.groupePastilles} aria-label={t.langue}>
-                {versions.map((v) => {
-                  const l = v.langue || 'fr';
-                  const choisie = v.adresse === donnees.adresse;
-                  return (
-                    <button
-                      key={v.adresse}
-                      type="button"
-                      lang={l}
-                      style={choisie ? { ...s.pastille, ...s.pastilleChoisie } : s.pastille}
-                      aria-pressed={choisie}
-                      disabled={bascule}
-                      onClick={() => choisirLangue(v)}
-                    >
-                      {NOMS_LANGUES[l]}
-                    </button>
-                  );
-                })}
-              </nav>
-            )}
-            {cartes.length > 1 && versions.length > 1 && <span style={s.separateur} aria-hidden="true" />}
-            {cartes.length > 1 && (
-              <nav style={s.groupePastilles} aria-label={t.nosCartes}>
-                {cartes.map((c) => {
-                  const choisie = c.adresse === donnees.adresse;
-                  return (
-                    <button
-                      key={c.adresse}
-                      type="button"
-                      style={choisie ? { ...s.pastille, ...s.pastilleChoisie } : s.pastille}
-                      aria-pressed={choisie}
-                      disabled={bascule}
-                      onClick={() => choisirCarte(c.adresse)}
-                    >
-                      {c.nom}
-                    </button>
-                  );
-                })}
-              </nav>
-            )}
-          </div>
+        {versions.length > 1 && (
+          <nav className="pub-mots pub-mots--glisse carte-langues" aria-label={t.langue} ref={montrerMot}>
+            {versions.map((v) => {
+              const l = v.langue || 'fr';
+              const code = l.toUpperCase();
+              return (
+                <button key={v.adresse} type="button" lang={l} className="pub-mot" aria-label={`${code}, ${NOMS_LANGUES[l]}`} aria-pressed={v.adresse === donnees.adresse} disabled={bascule} onClick={() => choisirLangue(v)}>
+                  <span className="carte-code">{code}</span>
+                  <span className="carte-langue">{NOMS_LANGUES[l]}</span>
+                </button>
+              );
+            })}
+          </nav>
+        )}
+        {fermeture && (
+          <button type="button" className="pub-picto carte-fermer" onClick={fermeture} aria-label={t.fermerCarte}>
+            <X size={24} strokeWidth={1.8} aria-hidden="true" />
+          </button>
         )}
       </header>
+      {cartes.length > 1 && (
+        <nav className="carte-cartes" aria-label={t.nosCartes}>
+          <div className="pub-mots pub-mots--glisse" ref={montrerMot}>
+            {cartes.map((c) => (
+              <button key={c.adresse} type="button" className="pub-mot" aria-pressed={c.adresse === donnees.adresse} disabled={bascule} onClick={() => choisirCarte(c.adresse)}>
+                {c.nom}
+              </button>
+            ))}
+          </div>
+        </nav>
+      )}
 
-      <main style={barre ? { ...s.corps, paddingBottom: 104 } : s.corps} aria-busy={bascule}>
+      <main aria-busy={bascule}>
+        {ordre.length > 0 && <p className="pub-rang carte-indice">{t.indice}</p>}
         {donnees.pages.map((page, i) => (
-          <div key={page.id} style={s.page}>
+          <div key={page.id} className="carte-page">
             <img
               src={page.image}
               alt={t.pageCarte(i + 1)}
               width={page.largeur}
               height={page.hauteur}
-              style={s.image}
               loading={i === 0 ? 'eager' : 'lazy'}
               decoding="async"
             />
@@ -855,51 +688,34 @@ export default function CartePublique() {
                   key={z.id}
                   type="button"
                   className="carte-zone"
+                  data-epuise={plat.rupture ? '1' : undefined}
                   aria-label={t.zone(plat.nom, plat.rupture, n)}
-                  style={{ ...s.zone, left: `${z.x * 100}%`, top: `${z.y * 100}%`, width: `${z.largeur * 100}%`, height: `${z.hauteur * 100}%` }}
+                  style={{ left: `${z.x * 100}%`, top: `${z.y * 100}%`, width: `${z.largeur * 100}%`, height: `${z.hauteur * 100}%` }}
                   onClick={(e) => ouvrir(z.plat, z.fiche, e.currentTarget)}
                 >
-                  {plat.rupture && <><span style={s.voileEpuise} /><span style={s.epuise}>{t.epuiseAujourdhui}</span></>}
-                  {n > 0 && <span style={s.dansCommande}>{n}</span>}
+                  {plat.rupture && <span className="pub-etat carte-epuise" data-ton="danger">{t.epuiseAujourdhui}</span>}
+                  {n > 0 && <span className="carte-nombre">{n}</span>}
                 </button>
               );
             })}
           </div>
         ))}
-
-        <p style={s.pied}>{t.prixChf} {t.allergiesCarte}</p>
+        <p className="pub-rang pub-note carte-mentions">{t.prixChf} {t.allergiesCarte}</p>
       </main>
 
-      {indice && ordre.length > 0 && (
-        <div
-          className="carte-indice"
-          style={barre ? { ...s.indice, bottom: `calc(${BAS} + 64px)` } : s.indice}
-          role="status"
-        >
-          {t.indice}
-        </div>
-      )}
       {barre && (
-        <div style={s.barre}>
+        <div className="pub-barre pub-barre--monte">
           {gestes.length > 0 && (
-            <button type="button" className="carte-commander" style={s.service} onClick={(e) => ouvrirFeuille('service', e.currentTarget)}>
-              <BellRing size={18} aria-hidden="true" />
-              <span>{t.service}</span>
+            <button type="button" className={`${nb > 0 || lien ? 'pub-texte' : 'pub-plein'} carte-commander`} onClick={(e) => ouvrirFeuille('service', e.currentTarget)}>
+              <BellRing size={18} strokeWidth={1.8} aria-hidden="true" />{t.service}
             </button>
           )}
           {nb > 0 && (
-            <button
-              key={nb}
-              type="button"
-              className="carte-commander carte-battement"
-              style={s.commander}
-              onClick={(e) => ouvrirFeuille('commande', e.currentTarget)}
-            >
-              <ShoppingBag size={18} aria-hidden="true" />
-              <span>{t.maCommandeArticles(t.articles(nb))}</span>
+            <button key={nb} type="button" className="pub-plein carte-commander carte-battement" onClick={(e) => ouvrirFeuille('commande', e.currentTarget)}>
+              {t.maCommandeArticles(t.articles(nb))}
             </button>
           )}
-          {nb === 0 && lien && <a className="carte-commander" href={lien} style={s.commander}>{t.commander}</a>}
+          {nb === 0 && lien && <a className="pub-plein carte-commander" href={lien}>{t.commander}</a>}
         </div>
       )}
       {ouverte && (
@@ -925,7 +741,7 @@ export default function CartePublique() {
           erreur={erreur}
           resultat={resultat}
           prenom={prenom}
-          setPrenom={setPrenom}
+          setPrenom={(v) => { setPrenom(v); if (erreur === 'prenom') setErreur(null); }}
           onEnvoyer={envoyer}
           onFermer={fermerFeuille}
         />
@@ -933,6 +749,6 @@ export default function CartePublique() {
       {feuille === 'service' && gestes.length > 0 && (
         <FeuilleService t={t} gestes={gestes} table={tableLue} onAppeler={appeler} onFermer={fermerFeuille} />
       )}
-    </>
+    </div>
   );
 }

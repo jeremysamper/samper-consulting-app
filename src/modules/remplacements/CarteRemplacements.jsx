@@ -58,14 +58,12 @@ export default function CarteRemplacements({ service, userId, chef = false, nomD
   };
 
   return (
-    // Card ne transmet ni classe ni attribut : l'enveloppe les porte.
     <section data-remplacements="" className="no-print" style={style}>
-      <Panneau style={s.carte}>
         <div style={s.entete}>
           <div style={s.titreCarte}>Remplacements</div>
           <span style={s.compte} data-no-translate>{total}</span>
         </div>
-        <div className="pl-traiter-liste">
+        <div className="grille">
           {aRepondre.map((p) => {
             const d = demandeParId.get(p.demande_id);
             return (
@@ -91,7 +89,7 @@ export default function CarteRemplacements({ service, userId, chef = false, nomD
                   <span>Vous avez accepté de remplacer</span> <span data-no-translate>{nomDe(d.absent_id)}</span>.
                 </div>
                 <Creneau d={d} />
-                <div style={s.detail}>Votre responsable doit encore valider. Le planning change à ce moment-là.</div>
+                <div style={s.detail}>En attente de validation par votre responsable.</div>
               </div>
             );
           })}
@@ -126,24 +124,19 @@ export default function CarteRemplacements({ service, userId, chef = false, nomD
             );
           })}
         </div>
-      </Panneau>
     </section>
   );
 }
 
 const s = {
-  carte: { display: 'flex', flexDirection: 'column', gap: 12, minWidth: 0 },
-  entete: { display: 'flex', alignItems: 'center', gap: 10 },
-  titreCarte: { fontSize: 'var(--t3)', fontWeight: 'var(--g3)', color: 'var(--text)' },
-  compte: {
-    minWidth: 28, height: 28, padding: '0 8px', borderRadius: 'var(--r-full)', background: 'var(--piste)', color: 'var(--text)',
-    display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 'var(--t1)', fontWeight: 'var(--g3)', fontFamily: 'var(--font-num)',
-  },
-  // Tuile intérieure : une demande, ses boutons dessous.
-  item: { background: 'var(--piste)', borderRadius: 'var(--r)', padding: 14, display: 'flex', flexDirection: 'column', gap: 6, minWidth: 0 },
+  entete: { display: 'flex', alignItems: 'baseline', gap: 10, marginBottom: 12 },
+  titreCarte: { fontSize: 'var(--t4)', fontWeight: 'var(--g2)', color: 'var(--text)' },
+  compte: { fontSize: 'var(--t2)', color: 'var(--text2)', fontFamily: 'var(--font-num)' },
+  // Une demande, ses boutons dessous (.grille).
+  item: { display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0 },
   titre: { fontSize: 'var(--t2)', fontWeight: 'var(--g3)', color: 'var(--text)', lineHeight: 1.4 },
   detail: { fontSize: 'var(--t1)', color: 'var(--text2)', lineHeight: 1.5 },
   note: { fontSize: 'var(--t1)', color: 'var(--text)', lineHeight: 1.5, whiteSpace: 'pre-wrap' },
-  boutons: { display: 'flex', gap: 8, marginTop: 6 },
-  bouton: { flex: '1 1 0', minHeight: 40, fontSize: 'var(--t2)' },
+  boutons: { display: 'flex', gap: 12, marginTop: 'auto', paddingTop: 6, flexWrap: 'wrap' },
+  bouton: { minHeight: 44, fontSize: 'var(--t2)' },
 };

@@ -18,7 +18,7 @@ export const QUESTIONS = [
   {
     id: 'mois_contre_mois',
     libelle: 'Ce mois contre le mois dernier',
-    detail: 'Les ventes du mois, comparées aux mêmes jours du mois dernier.',
+    detail: 'Ventes comparées aux mêmes jours du mois dernier',
     demande: {
       periode: 'mois', pas: 'jour', comparaison: 'precedente',
       chiffres: ['comptabilite.ca_ttc'],
@@ -28,19 +28,19 @@ export const QUESTIONS = [
   {
     id: 'meilleur_jour',
     libelle: 'Meilleur jour',
-    detail: 'Les ventes jour par jour sur 30 jours, et les couverts par jour de la semaine.',
+    detail: 'Ventes sur 30 jours et couverts par jour de la semaine',
     demande: {
       periode: '30j', pas: 'jour',
       graphiques: [
         { mesures: ['comptabilite.ca_ttc'] },
-        { mesures: ['reservations.couverts_jour_ouverture'], ventilation: 'jour_semaine' },
+        { mesures: ['reservations.couverts_jour_ouverture'], ventilation: 'jour_semaine', type: 'barres' },
       ],
     },
   },
   {
     id: 'cout_personnel',
     libelle: 'Coût du personnel',
-    detail: "Le coût estimé du personnel et sa part du chiffre d'affaires, semaine par semaine.",
+    detail: "Coût estimé et part du chiffre d'affaires, par semaine",
     demande: {
       periode: 'mois', pas: 'semaine', comparaison: 'precedente',
       chiffres: ['comptabilite.personnel', 'comptabilite.personnel_pct'],
@@ -55,6 +55,6 @@ export const demandeQuestion = (id) => QUESTIONS.find((q) => q.id === id)?.deman
 // une des questions.
 export const VUE_APP = 'app';
 export const OPTIONS_VUE_MAISON = [
-  { id: VUE_APP, label: "La vue de l'app" },
+  { id: VUE_APP, label: "Vue par défaut" },
   ...QUESTIONS.map((q) => ({ id: q.id, label: q.libelle })),
 ];

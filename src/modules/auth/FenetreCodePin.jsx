@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { notify } from '../../components/toast/index.js';
+import { Btn } from '../../components/ui/index.jsx';
 import { Fenetre, st } from '../../components/ui/Fenetres.jsx';
 import { inviterPin } from '../../services/postePartage.js';
 import { zurichDateHeure } from '../../utils/zurichTime.js';
@@ -64,14 +65,14 @@ export default function FenetreCodePin({ personne, etablissementId, aPin = false
   const fin = resultat?.expireLe ? zurichDateHeure(resultat.expireLe) : null;
 
   const pied = etat === 'code'
-    ? <button type="button" style={st.primaire} onClick={onClose}>Fermer</button>
+    ? <Btn variant="primary" onClick={onClose}>Fermer</Btn>
     : (
       <>
-        <button type="button" style={st.secondaire} onClick={onClose}>{etat === 'envoi' ? 'Fermer' : 'Annuler'}</button>
+        <Btn onClick={onClose}>{etat === 'envoi' ? 'Fermer' : 'Annuler'}</Btn>
         {permis && (
-          <button type="button" style={st.primaire} onClick={creer} disabled={etat === 'envoi'}>
+          <Btn variant="primary" onClick={creer} disabled={etat === 'envoi'}>
             {etat === 'envoi' ? 'Création…' : 'Créer le code'}
-          </button>
+          </Btn>
         )}
       </>
     );
@@ -86,14 +87,14 @@ export default function FenetreCodePin({ personne, etablissementId, aPin = false
               <span>Valable jusqu&apos;au</span> <span data-no-translate="">{`${fin.date}, ${fin.heure}`}</span>
             </div>
           )}
-          <div style={st.remarque}>Ce code ne s&apos;affichera plus. Donnez-le maintenant à la personne. Sur la tablette, elle touche « J&apos;ai un code d&apos;invitation ».</div>
+          <div style={st.remarque}>Notez ce code, il ne s&apos;affichera plus. Sur la tablette, la personne touche « Profil introuvable ? », puis « Code d&apos;invitation ».</div>
         </>
       ) : (
         <>
           <div style={s.ligne}>Un code d&apos;invitation permet à cette personne de choisir son code à 4 chiffres sur la tablette.</div>
           <div style={st.remarque}>Il est valable 24 heures et ne sert qu&apos;une fois. Il remplace le code d&apos;invitation précédent.</div>
           {aPin && <div style={st.remarque}>Son code PIN actuel sera effacé, et ses sessions ouvertes par code se fermeront.</div>}
-          {!permis && <div style={s.alerte}>{phraseGesteRefuse(role)}</div>}
+          {!permis && <p className="phrase" data-ton="warning" style={{ paddingBlock: 0 }}>{phraseGesteRefuse(role)}</p>}
         </>
       )}
     </Fenetre>
@@ -103,5 +104,4 @@ export default function FenetreCodePin({ personne, etablissementId, aPin = false
 const s = {
   code: { fontFamily: 'var(--font-num)', fontSize: 'var(--t6)', fontWeight: 'var(--g-chiffre)', letterSpacing: '0.12em', textAlign: 'center', color: 'var(--text)', padding: '8px 0' },
   ligne: { fontSize: 'var(--t2)', color: 'var(--text)', lineHeight: 1.5 },
-  alerte: { borderLeftWidth: 2, borderLeftStyle: 'solid', borderLeftColor: 'var(--warning-bd)', paddingLeft: 12, fontSize: 'var(--t2)', color: 'var(--text)', lineHeight: 1.5 },
 };

@@ -1,6 +1,7 @@
 import React from 'react';
 import { notifyLegacy } from '../../legacy/legacyApi.js';
-import { Btn } from '../../components/ui/index.jsx';
+import { Btn, Etat } from '../../components/ui/index.jsx';
+import { st as stF } from '../../components/ui/Fenetres.jsx';
 import EcranTache from '../../components/parcours/EcranTache.jsx';
 import LignesARattacher from './LignesARattacher.jsx';
 import { libelleVoir, VisionneusePieces } from './achatsPieces.jsx';
@@ -8,6 +9,7 @@ import { libelleType, prixLusDuDocument } from './achatsLogic.js';
 import { libelleTaux, montantTvaDepuisTotaux } from './tvaAchats.js';
 import ChampTauxTva from './ChampTauxTva.jsx';
 import { dateCH } from './inventaireLignes.js';
+import './inventaire.css';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // « Vérifier la lecture » : chaque document lu passe par cet écran, un à la
@@ -22,6 +24,7 @@ import { dateCH } from './inventaireLignes.js';
 // Les écritures restent dans Inventaire.jsx (onEnregistrer, enregistrerDoc).
 // ─────────────────────────────────────────────────────────────────────────────
 
+const N = ({ children }) => <span data-no-translate="">{children}</span>;
 const chf = (n) => (Number(n) || 0).toLocaleString('fr-CH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 // « 1'234.50 », « 1 234,50 », « 454.5 » : saisie libre du montant.
 // null = vide, undefined = illisible.
@@ -114,37 +117,36 @@ export default function VerifierLecture({
   };
 
   const champ = (cle, label, input) => (
-    <label style={st.champ}>
-      <span style={st.label}>{label}{nonLu[cle] && <span style={st.nonLu}>Non lu</span>}</span>
+    <label key={cle}>
+      <span style={{ ...stF.label, display: 'flex', alignItems: 'center', gap: 10 }}>{label}{nonLu[cle] && <Etat ton="warning">non lu</Etat>}</span>
       {input}
     </label>
   );
-  const styleChamp = (cle) => ({ ...st.input, ...(nonLu[cle] ? { borderColor: 'var(--warning-bd)' } : {}) });
+  const styleChamp = (cle) => ({ ...stF.champ, ...(nonLu[cle] ? { borderColor: 'var(--warning-bd)' } : {}) });
 
   return (
     <EcranTache
       titre="Vérifier la lecture"
-      etat={<>Document <span>{position}</span> / <span>{total}</span></>}
+      etat={<><span>Document</span> <N>{position} / {total}</N></>}
       onRetour={onRetour}
+      actions={avecPiece ? <Btn onClick={() => setApercu(true)}>{libelleVoir(doc)}</Btn> : null}
     >
-      <div style={st.carte}>
-        <div style={st.ligneTitre}>
-          <div style={st.resume}>
-            <span>{libelleType(doc.typeDocument)}</span>, lecture du <span>{dateCH(String(doc.createdAt || '').slice(0, 10))}</span>
-            {doc.nomFichier ? <>, <span data-no-translate>{doc.nomFichier}</span></> : null}
-            , <span>{nbLignes}</span> {nbLignes > 1 ? 'lignes lues' : 'ligne lue'}
-          </div>
-          {avecPiece && <Btn small variant="ghost" onClick={() => setApercu(true)}>{libelleVoir(doc)}</Btn>}
-        </div>
-
-        {etape === 'champs' && (
-          <>
-            {Math.abs(ecart) > 0.05 && (
-              <div style={st.alerte}>
-                Les lignes lues font <span data-no-translate>CHF {chf(somme)}</span>, le total lu <span data-no-translate>CHF {chf(totalHTSaisi)}</span> : vérifiez sur le document.
-              </div>
-            )}
-            <div style={st.grille}>
+      <div className="inv-ecran pile">
+      <p className="phrase">
+        <span>{libelleType(doc.typeDocument)}</span>, <span>lecture du</span> <N>{dateCH(String(doc.createdAt || '').slice(0, 10))}</N>
+        {doc.nomFichier ? <>, <N>{doc.nomFichier}</N></> : null}
+        , <N>{nbLignes}</N> <span>{nbLignes > 1 ? 'lignes lues' : 'ligne lue'}</span>
+      </p>
+      {etape === 'champs' && (
+        <section className="groupe">
+          <div className="bandes">
+            <div className="ach-verifier">
+              {Math.abs(ecart) > 0.05 && (
+                <p className="phrase" data-ton="warning">
+                  <span>Les lignes lues font</span> <N>CHF {chf(somme)}</N>, <span>le total lu</span> <N>CHF {chf(totalHTSaisi)}</N> : <span>vérifiez sur le document.</span>
+                </p>
+              )}
+              <div className="ach-champs">
               {champ('fournisseur', 'Fournisseur', (
                 <>
                   <input
@@ -175,51 +177,48 @@ export default function VerifierLecture({
               ))}
               {facture && champ('tva', 'Taux de TVA', canRegler
                 ? <ChampTauxTva valeur={v.tvaTaux} onChange={t => maj({ tvaTaux: t })} style={styleChamp('tva')} />
-                : <span style={st.lecture} data-no-translate>{libelleTaux(v.tvaTaux) || '-'}</span>)}
+                : <span className="ach-lu" data-no-translate="">{libelleTaux(v.tvaTaux) || '-'}</span>)}
               {facture && canRegler && champ('echeance', 'Échéance', (
                 <input type="date" value={v.dateEcheance} min="2000-01-01" max="2099-12-31" onChange={e => maj({ dateEcheance: e.target.value })} style={styleChamp('echeance')} />
               ))}
               {perimetres.length > 1 && (
-                <label style={st.champ}>
-                  <span style={st.label}>Périmètre</span>
-                  <select value={v.perimetre} onChange={e => maj({ perimetre: e.target.value })} style={st.input}>
+                <label>
+                  <span style={stF.label}>Périmètre</span>
+                  <select value={v.perimetre} onChange={e => maj({ perimetre: e.target.value })} style={stF.champ}>
                     {Array.from(new Set([...perimetres, v.perimetre])).map(p => <option key={p} value={p}>{p}</option>)}
                   </select>
                 </label>
               )}
-            </div>
-            {facture && (
-              <div style={st.tvaLigne}>
-                {tva.montantTva != null
-                  ? <>Montant de TVA : <span data-no-translate>CHF {chf(tva.montantTva)}</span>{tva.estime ? <>, <span>estimé depuis le taux</span></> : null}</>
-                  : <>Montant de TVA : <span>non calculable</span></>}
-                {tva.coherent === false && (
-                  <span style={st.alerte}> Le taux ne correspond pas aux totaux : vérifiez sur le document.</span>
-                )}
-                {tva.coherent === false && (
-                  <label style={st.valider}>
-                    <input type="checkbox" checked={tvaValidee} onChange={e => setTvaValidee(e.target.checked)} style={st.case} />
-                    <span>Les montants sont justes (plusieurs taux de TVA) : valider la facture telle quelle.</span>
-                  </label>
-                )}
               </div>
-            )}
-            <div style={st.pied}>
-              <span style={st.aide}>
-                {/* Chaque champ manquant dans son nœud : la phrase reste au glossaire. */}
-                {manque.length
-                  ? <>À saisir avant d’enregistrer : {manque.map((m, i) => <React.Fragment key={m}>{i ? ', ' : ''}<span>{m}</span></React.Fragment>)}. Le document et sa photo sont déjà gardés.</>
-                  : illisible ? 'Montant illisible : écrivez par exemple 454.50.' : 'Le document et sa photo sont déjà gardés.'}
-              </span>
-              <Btn variant="primary" onClick={enregistrer} disabled={!peutEnregistrer}>{busy ? 'Enregistrement…' : 'Enregistrer'}</Btn>
+              {facture && (
+                <p className="phrase">
+                  <span>Montant de TVA</span> : {tva.montantTva != null
+                    ? <><N>CHF {chf(tva.montantTva)}</N>{tva.estime ? <>, <span>estimé depuis le taux</span></> : null}.</>
+                    : <span>non calculable.</span>}
+                  {tva.coherent === false && <span style={{ color: 'var(--warning-text)' }}> Le taux ne correspond pas aux totaux : vérifiez sur le document.</span>}
+                </p>
+              )}
+              {facture && tva.coherent === false && (
+                <label className="ach-valider">
+                  <span className="ach-case"><input type="checkbox" checked={tvaValidee} onChange={e => setTvaValidee(e.target.checked)} /></span>
+                  <span>Montants justes, avec plusieurs taux de TVA.</span>
+                </label>
+              )}
             </div>
-          </>
-        )}
+          </div>
+          <div className="pile-tete" style={{ paddingTop: 14 }}>
+            <p className="phrase" style={{ flex: '1 1 260px' }}>
+              {/* Chaque champ manquant dans son nœud : la phrase reste au glossaire. */}
+              {manque.length
+                ? <>À saisir avant d’enregistrer&nbsp;: {manque.map((m, i) => <React.Fragment key={m}>{i ? ', ' : ''}<span>{m}</span></React.Fragment>)}. Le document et sa photo sont déjà gardés.</>
+                : illisible ? 'Montant illisible : écrivez par exemple 454.50.' : 'Le document et sa photo sont déjà gardés.'}
+            </p>
+            <Btn variant="primary" onClick={enregistrer} disabled={!peutEnregistrer}>{busy ? 'Enregistrement…' : 'Enregistrer'}</Btn>
+          </div>
+        </section>
+      )}
 
-        {etape === 'rattachement' && (
-          <div style={st.enregistre}>Document enregistré.</div>
-        )}
-      </div>
+      {etape === 'rattachement' && <div><Etat ton="success">Document enregistré</Etat></div>}
 
       {etape === 'rattachement' && (
         <>
@@ -234,40 +233,21 @@ export default function VerifierLecture({
             enregistrerDoc={enregistrerDoc}
             onAjouterLignes={onAjouterLignes}
           />
-          <div style={st.actions}>
+          <div className="pile-tete" style={{ paddingTop: 14, justifyContent: 'flex-end' }}>
             {prixLus.length > 0 && (
-              <Btn variant="ghost" onClick={appliquerPrix} disabled={busy}>
-                Appliquer les prix lus <span>({prixLus.length})</span>
+              <Btn onClick={appliquerPrix} disabled={busy}>
+                <span><span>Appliquer les prix lus</span> <N>({prixLus.length})</N></span>
               </Btn>
             )}
-            <span style={{ flex: 1 }} />
-            <Btn variant="ghost" onClick={onTerminer}>Terminer</Btn>
+            {/* Dernier document : « Terminer » est déjà le bouton plein. */}
+            {libelleSuivant !== 'Terminer' && <Btn onClick={onTerminer}>Terminer</Btn>}
             <Btn variant="primary" onClick={onSuivant}>{libelleSuivant}</Btn>
           </div>
         </>
       )}
+      </div>
 
       {apercu && <VisionneusePieces doc={doc} etabId={etabId} onClose={fermerApercu} />}
     </EcranTache>
   );
 }
-
-const st = {
-  carte: { background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 'var(--r)', padding: '14px 16px', display: 'flex', flexDirection: 'column', gap: 12, minWidth: 0 },
-  ligneTitre: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' },
-  resume: { fontSize: 'var(--t2)', color: 'var(--text)', lineHeight: 1.45 },
-  alerte: { fontSize: 'var(--t1)', color: 'var(--warning-text)', lineHeight: 1.5 },
-  grille: { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 200px), 1fr))', gap: 10 },
-  champ: { display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0 },
-  label: { fontSize: 'var(--t1)', fontWeight: 'var(--g2)', color: 'var(--text2)', display: 'flex', alignItems: 'center', gap: 8 },
-  nonLu: { fontSize: 'var(--t1)', fontWeight: 'var(--g2)', padding: '2px 8px', borderRadius: 'var(--r)', background: 'var(--warning-bg)', color: 'var(--warning-text)', borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--warning-bd)' },
-  input: { padding: '9px 10px', borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--champ-bord)', borderRadius: 'var(--r)', background: 'var(--surface)', color: 'var(--text)', fontSize: 'var(--t2)', fontFamily: 'var(--font)', minHeight: 44, boxSizing: 'border-box', width: '100%', minWidth: 0 },
-  lecture: { display: 'flex', alignItems: 'center', minHeight: 44, fontSize: 'var(--t2)', color: 'var(--text)', fontFamily: 'var(--font-num)' },
-  valider: { display: 'flex', alignItems: 'center', gap: 10, minHeight: 44, marginTop: 4, fontSize: 'var(--t2)', color: 'var(--text)', cursor: 'pointer' },
-  case: { width: 20, height: 20, flex: '0 0 auto', accentColor: 'var(--accent)' },
-  tvaLigne: { fontSize: 'var(--t1)', color: 'var(--text)', lineHeight: 1.5 },
-  pied: { display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', justifyContent: 'flex-end' },
-  aide: { fontSize: 'var(--t1)', color: 'var(--text2)', flex: '1 1 220px', minWidth: 0, lineHeight: 1.45 },
-  enregistre: { fontSize: 'var(--t2)', color: 'var(--success-text)' },
-  actions: { display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
-};

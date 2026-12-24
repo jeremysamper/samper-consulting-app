@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, Minus, Plus, ShoppingBag } from 'lucide-react';
+import { ArrowLeft } from 'lucide-react';
 import { envoyerCommande, idAppareil, lireCarte } from './api.js';
 import { MESSAGES_COMMANDE } from './messages.js';
 import {
@@ -7,6 +7,7 @@ import {
   quantiteDe, retirer, totalPanier, verifierEnvoi,
 } from './regles.js';
 import { jetonDepuisRecherche, libelleTable } from '../modules/recettes/carteGraphique/zones.js';
+import { Champ, Coche, EnTete, Pas, montrerMot, refuse } from '../publique/pieces.jsx';
 import './commande.css';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -18,9 +19,8 @@ import './commande.css';
 // la confirme au bar, où une pièce d'identité peut être demandée pour
 // l'alcool. Le paiement se fait à table ou au comptoir, jamais ici.
 //
-// Pensée pour le téléphone. Apparence de l'app (cartes blanches à grand
-// rayon, pilules, aplat sombre pour l'action et le choix), avec ses jetons à
-// elle : la page n'embarque pas app.css. États et mouvements : commande.css.
+// Pensée pour le téléphone. Apparence de l'app, en bandeaux, par la feuille
+// commune des pages publiques (src/publique/).
 // Thème : celui du téléphone, ou ?theme=dark | light.
 // Le panier tient sur le téléphone le temps de l'onglet (sessionStorage).
 //
@@ -32,7 +32,8 @@ import './commande.css';
 
 const FINE = ' ';
 const MESSAGES = MESSAGES_COMMANDE;
-
+// Le champ qu'un refus concerne : sa phrase s'écrit sous lui.
+const CHAMP_REFUSE = { table: 'cq-table', prenom: 'cq-prenom' };
 
 const chf = (n) => (Math.round(Number(n || 0) * 100) / 100).toFixed(2);
 const articles = (n) => `${n} article${n > 1 ? 's' : ''}`;
@@ -43,36 +44,6 @@ function lireParametres() {
   const prefere = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-color-scheme: dark)').matches;
   const theme = q.get('theme') === 'dark' || q.get('theme') === 'light' ? q.get('theme') : (prefere ? 'dark' : 'light');
   return { slug: (chemin?.[1] || '').toLowerCase(), theme, jeton: jetonDepuisRecherche(window.location.search) };
-}
-
-// Jetons de la page : les valeurs de l'app (bloc :root et bloc sombre
-// d'app.css), recopiées ici parce que la page vit seule.
-function jetons(theme) {
-  const sombre = theme === 'dark';
-  return {
-    '--q-bg': sombre ? '#071319' : '#e8ebee',
-    '--q-surface': sombre ? '#11252e' : '#ffffff',
-    '--q-piste': sombre ? '#0c1c24' : '#eef1f4',
-    '--q-ink': sombre ? '#e9f1f4' : '#10191d',
-    '--q-ink2': sombre ? '#b5c5cc' : '#47535a',
-    '--q-ink3': sombre ? '#95a9b1' : '#57636a',
-    '--q-line': sombre ? '#223a45' : '#d6dce0',
-    '--q-champ': sombre ? '#66838f' : '#b4bdc4',
-    '--q-btn-bord': sombre ? '#4f6d79' : '#c2cad0',
-    '--q-selection': sombre ? '#1b3540' : '#dae1e6',
-    '--q-sh': sombre ? '0 2px 8px rgba(0, 0, 0, 0.5)' : '0 1px 2px rgba(9, 30, 40, 0.04), 0 8px 24px rgba(9, 30, 40, 0.06)',
-    '--q-sh-lg': sombre ? '0 8px 28px rgba(0, 0, 0, 0.6)' : '0 4px 12px rgba(9, 30, 40, 0.08), 0 16px 40px rgba(9, 30, 40, 0.12)',
-    '--q-focus': sombre ? '#74aec3' : '#12587a',
-    '--q-accent': sombre ? '#74aec3' : '#003042',
-    '--q-on-accent': sombre ? '#06202b' : '#ffffff',
-    '--q-ciel': sombre ? '#16323d' : '#e3eef4',
-    '--q-ciel-texte': sombre ? '#d6e7ee' : '#123746',
-    '--q-ok': sombre ? '#86d6a0' : '#116530',
-    '--q-ok-soft': sombre ? 'rgba(134, 214, 160, 0.14)' : '#dcfce7',
-    '--q-danger': sombre ? '#fb8f8f' : '#a11616',
-    '--q-danger-soft': sombre ? 'rgba(251, 143, 143, 0.12)' : '#fee2e2',
-    colorScheme: sombre ? 'dark' : 'light',
-  };
 }
 
 function lirePanierGarde(slug) {
@@ -101,12 +72,15 @@ export default function CommandeQr() {
   const [prenom, setPrenom] = useState('');
   const [envoi, setEnvoi] = useState(false);
   const [erreur, setErreur] = useState(null);
+  const [fautif, setFautif] = useState(null); // id du champ que l'erreur concerne
   const [resultat, setResultat] = useState(null);
   const [categorie, setCategorie] = useState(null);
   const sections = useRef({});
+  const bande = useRef(null);
+  const cible = useRef(0); // jusqu'à quand la catégorie touchée tient, le temps du défilement
   const appareil = useMemo(idAppareil, []);
 
-  useEffect(() => { document.documentElement.style.background = jetons(theme)['--q-bg']; }, [theme]);
+  useEffect(() => { document.documentElement.dataset.theme = theme; }, [theme]);
   useEffect(() => { garderPanier(slug, panier); }, [slug, panier]);
 
   const charger = useCallback(async () => {
@@ -141,17 +115,54 @@ export default function CommandeQr() {
     return m;
   }, [produits]);
 
+  // Le mot souligné suit la lecture : la dernière catégorie passée en haut.
+  const categories = carte?.categories;
+  useEffect(() => {
+    if (etat !== 'pret' || etape !== 'carte') return undefined;
+    let image = 0;
+    const lire = () => {
+      image = 0;
+      if (Date.now() < cible.current) return;
+      const vues = (categories || []).filter((c) => sections.current[c.id]);
+      const enFin = window.scrollY > 0 && window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 2;
+      const lue = enFin ? vues.at(-1) : vues.filter((c) => sections.current[c.id].getBoundingClientRect().top <= 90).at(-1) || vues[0];
+      if (lue) setCategorie(lue.id);
+    };
+    const suivre = () => { if (!image) image = requestAnimationFrame(lire); };
+    window.addEventListener('scroll', suivre, { passive: true });
+    return () => { window.removeEventListener('scroll', suivre); cancelAnimationFrame(image); };
+  }, [etat, etape, categories]);
+
+  useEffect(() => { montrerMot(bande.current); }, [categorie, etape]);
+
   function allerA(id) {
+    cible.current = Date.now() + 900;
     setCategorie(id);
     const el = sections.current[id];
     if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 
+  // Un champ refusé dit ce qui manque et prend la main ; il se tait dès qu'on le corrige.
+  function refuser(code) {
+    const id = CHAMP_REFUSE[code] || null;
+    setErreur(MESSAGES[code] || MESSAGES.reseau);
+    setFautif(id && document.getElementById(id) ? id : null);
+    const el = id && document.getElementById(id);
+    el?.focus({ preventScroll: true });
+    el?.scrollIntoView({ block: 'center' });
+  }
+  function corrige(id) {
+    if (fautif !== id) return;
+    setFautif(null);
+    setErreur(null);
+  }
+
   async function envoyer() {
     if (envoi) return;
     const manque = verifierEnvoi({ panier, produits, prenom, auBar, table, tableConnue });
-    if (manque) { setErreur(MESSAGES[manque] || MESSAGES.reseau); return; }
+    if (manque) { refuser(manque); return; }
     setErreur(null);
+    setFautif(null);
     setEnvoi(true);
     try {
       const r = await envoyerCommande({
@@ -176,92 +187,79 @@ export default function CommandeQr() {
         const c = await charger();
         if (code === 'ferme' || (c && !c.ouvert)) { setEtape('carte'); return; }
       }
-      setErreur(MESSAGES[code] || MESSAGES.reseau);
+      refuser(code);
     } finally {
       setEnvoi(false);
     }
   }
 
-  const style = jetons(theme);
+  const refusDe = (id) => (fautif === id ? erreur : null);
+  const versCarte = () => { setEtape('carte'); setErreur(null); setFautif(null); };
 
   return (
-    <div className="cq-racine" data-theme={theme} style={style}>
-      <main className="cq-page">
-        <header className="cq-tete">
-          <p className="cq-sur">Commander depuis votre place</p>
-          <h1 className="cq-titre">{carte?.etablissement || (etat === 'chargement' ? '' : 'Commande en ligne')}</h1>
-        </header>
+    <div className="pub" data-theme={theme}>
+      <main>
+        <EnTete
+          nom={carte?.etablissement}
+          titre={etat === 'chargement' ? null : 'Commande en ligne'}
+          sous="Commander depuis votre place"
+        />
 
         {etat === 'chargement' && (
-          <div className="cq-carte" aria-busy="true" aria-label="Chargement de la carte">
-            {[0, 1, 2, 3].map((i) => <div key={i} className="cq-squelette" />)}
+          <div className="pub-liste" aria-busy="true" aria-label="Chargement de la carte">
+            {[0, 1, 2, 3, 4, 5].map((i) => <div key={i} className="pub-ligne"><div className="pub-attente cq-attente" style={{ animationDelay: `${i * 60}ms` }} /></div>)}
           </div>
         )}
 
-        {etat === 'introuvable' && (
-          <section className="cq-carte cq-message cq-entree">
-            <p>{MESSAGES.introuvable}</p>
-          </section>
-        )}
+        {etat === 'introuvable' && <p className="pub-bande pub-phrase pub-entre">{MESSAGES.introuvable}</p>}
 
         {etat === 'erreur' && (
-          <section className="cq-carte cq-message cq-entree">
-            <p>La carte ne se charge pas. Vérifiez la connexion.</p>
-            <button type="button" className="cq-bouton cq-secondaire" onClick={() => { setEtat('chargement'); charger(); }}>Réessayer</button>
-          </section>
+          <div className="pub-bande pub-entre">
+            <p className="pub-phrase">La carte ne se charge pas. Vérifiez la connexion.</p>
+            <div className="pub-gestes">
+              <button type="button" className="pub-plein" onClick={() => { setEtat('chargement'); charger(); }}>Réessayer</button>
+            </div>
+          </div>
         )}
 
         {etat === 'ferme' && (
-          <section className="cq-carte cq-message cq-entree">
-            <p className="cq-fort">La commande en ligne est fermée pour le moment.</p>
+          <div className="pub-bande pub-entre">
+            <h2 className="pub-titre">La commande en ligne est fermée pour le moment.</h2>
             {(carte?.plages || []).length > 0 && (
               <>
-                <p>Elle est ouverte chaque jour{FINE}:</p>
+                <p className="pub-phrase">Elle est ouverte chaque jour{FINE}:</p>
                 <ul className="cq-plages">
                   {carte.plages.map((p) => <li key={`${p.de}-${p.a}`}>{libellePlage(p)}</li>)}
                 </ul>
               </>
             )}
-            <p>Le personnel prend volontiers votre commande.</p>
-          </section>
+            <p className="pub-phrase">Le personnel prend volontiers votre commande.</p>
+          </div>
         )}
 
         {etat === 'pret' && etape === 'carte' && (
-          <>
+          <div className="pub-etape">
             {(carte.categories || []).length > 1 && (
               <nav className="cq-onglets" aria-label="Catégories">
-                {carte.categories.map((c) => (
-                  <button
-                    key={c.id}
-                    type="button"
-                    className="cq-pilule"
-                    data-actif={categorie === c.id ? '1' : undefined}
-                    aria-pressed={categorie === c.id}
-                    onClick={() => allerA(c.id)}
-                  >
-                    {c.nom}
-                  </button>
-                ))}
+                <div className="pub-mots pub-mots--glisse" ref={bande}>
+                  {carte.categories.map((c) => (
+                    <button key={c.id} type="button" className="pub-mot" aria-current={categorie === c.id ? 'true' : undefined} onClick={() => allerA(c.id)}>
+                      {c.nom}
+                    </button>
+                  ))}
+                </div>
               </nav>
             )}
             {produits.length === 0 && (
-              <section className="cq-carte cq-message cq-entree">
-                <p>Aucune boisson n'est proposée en ligne pour le moment. Le personnel prend volontiers votre commande.</p>
-              </section>
+              <p className="pub-bande pub-phrase pub-entre">Aucune boisson n'est proposée en ligne pour le moment. Le personnel prend volontiers votre commande.</p>
             )}
-            {(carte.categories || []).map((c, ic) => {
+            {(carte.categories || []).map((c) => {
               const liste = parCategorie.get(c.id) || [];
               if (!liste.length) return null;
               return (
-                <section
-                  key={c.id}
-                  className="cq-section cq-entree"
-                  style={{ '--cq-delai': `${Math.min(ic * 60, 240)}ms` }}
-                  ref={(el) => { sections.current[c.id] = el; }}
-                  aria-labelledby={`cq-cat-${c.id}`}
-                >
-                  <h2 id={`cq-cat-${c.id}`} className="cq-section-titre">{c.nom}</h2>
-                  <div className="cq-carte cq-liste">
+                <section key={c.id} className="cq-section pub-entre" ref={(el) => { sections.current[c.id] = el; }} aria-labelledby={`cq-cat-${c.id}`}>
+                  <h2 id={`cq-cat-${c.id}`} className="pub-rang pub-titre cq-cat">{c.nom}</h2>
+                  <ul className="pub-liste">
                     {liste.map((p) => {
                       const formats = Array.isArray(p.formats) ? p.formats : [];
                       // Sans format, ou un seul format : une ligne, comme avant.
@@ -282,148 +280,138 @@ export default function CommandeQr() {
                       }
                       // Plusieurs formats : le nom, puis une ligne par format.
                       return (
-                        <div key={p.id} className="cq-groupe" data-formats="">
-                          <div className="cq-ligne cq-ligne-tete">
+                        <li key={p.id} className="cq-groupe" data-formats="">
+                          <div className="cq-groupe-tete">
                             {p.photo ? <img className="cq-photo" src={p.photo} alt="" loading="lazy" /> : null}
-                            <div className="cq-ligne-texte"><span className="cq-nom">{p.nom}</span></div>
+                            <span className="pub-ligne-titre">{p.nom}</span>
                           </div>
-                          {formats.map((f) => {
-                            const cle = cleArticle(p.id, f.id);
-                            return (
-                              <LigneProduit
-                                key={cle}
-                                produit={{ id: cle, nom: f.libelle, prix: f.prix }}
-                                nomAccessible={`${p.nom}, ${f.libelle}`}
-                                format
-                                quantite={quantiteDe(panier, cle)}
-                                peutPlus={peutAjouter(panier, cle)}
-                                onPlus={() => setPanier((x) => ajouter(x, cle))}
-                                onMoins={() => setPanier((x) => retirer(x, cle))}
-                              />
-                            );
-                          })}
-                        </div>
+                          <ul>
+                            {formats.map((f) => {
+                              const cle = cleArticle(p.id, f.id);
+                              return (
+                                <LigneProduit
+                                  key={cle}
+                                  produit={{ id: cle, nom: f.libelle, prix: f.prix }}
+                                  nomAccessible={`${p.nom}, ${f.libelle}`}
+                                  quantite={quantiteDe(panier, cle)}
+                                  peutPlus={peutAjouter(panier, cle)}
+                                  onPlus={() => setPanier((x) => ajouter(x, cle))}
+                                  onMoins={() => setPanier((x) => retirer(x, cle))}
+                                />
+                              );
+                            })}
+                          </ul>
+                        </li>
                       );
                     })}
-                  </div>
+                  </ul>
                 </section>
               );
             })}
-            <div className="cq-pied-espace" aria-hidden="true" />
             {nb > 0 && (
-              <div className="cq-pied">
-                <button type="button" className="cq-bouton cq-principal cq-pied-bouton" onClick={() => { setEtape('panier'); setErreur(null); window.scrollTo({ top: 0 }); }}>
-                  <ShoppingBag size={18} aria-hidden="true" />
-                  <span>Voir le panier</span>
-                  <span className="cq-pied-detail">{articles(nb)}, {chf(total)} CHF</span>
-                </button>
+              <div className="pub-barre pub-barre--monte">
+                <p className="pub-barre-texte"><strong>{chf(total)} CHF</strong>{articles(nb)}</p>
+                <button type="button" className="pub-plein" onClick={() => { setEtape('panier'); setErreur(null); setFautif(null); window.scrollTo({ top: 0 }); }}>Voir le panier</button>
               </div>
             )}
-          </>
+          </div>
         )}
 
         {etat === 'pret' && etape === 'panier' && (
-          <div className="cq-entree">
-            <button type="button" className="cq-bouton cq-lien cq-retour" onClick={() => { setEtape('carte'); setErreur(null); }}>
-              <ArrowLeft size={18} aria-hidden="true" />
-              <span>Retour à la carte</span>
-            </button>
-
-            <section className="cq-carte cq-bloc" aria-labelledby="cq-panier-titre">
-              <h2 id="cq-panier-titre" className="cq-bloc-titre">Votre commande</h2>
-              {lignes.length === 0 && <p className="cq-doux">{MESSAGES.vide}</p>}
-              <div className="cq-liste">
-                {lignes.map((l) => (
-                  <LigneProduit
-                    key={l.id}
-                    produit={l}
-                    quantite={l.quantite}
-                    peutPlus={peutAjouter(panier, l.id)}
-                    onPlus={() => setPanier((x) => ajouter(x, l.id))}
-                    onMoins={() => setPanier((x) => retirer(x, l.id))}
-                    sousTotal
-                  />
-                ))}
-              </div>
-              {lignes.length > 0 && (
-                <div className="cq-total">
+          <div className="pub-entre">
+            <div className="pub-rang">
+              <button type="button" className="pub-texte" onClick={versCarte}>
+                <ArrowLeft size={18} strokeWidth={2} aria-hidden="true" />Retour à la carte
+              </button>
+              <h2 className="pub-titre cq-panier-titre">Votre commande</h2>
+            </div>
+            {lignes.length === 0 ? <p className="pub-bande pub-phrase">{MESSAGES.vide}</p> : (
+              <>
+                <ul className="pub-liste">
+                  {lignes.map((l) => (
+                    <LigneProduit
+                      key={l.id}
+                      produit={l}
+                      quantite={l.quantite}
+                      peutPlus={peutAjouter(panier, l.id)}
+                      onPlus={() => setPanier((x) => ajouter(x, l.id))}
+                      onMoins={() => setPanier((x) => retirer(x, l.id))}
+                      sousTotal
+                    />
+                  ))}
+                </ul>
+                <div className="pub-bande pub-bande--ciel cq-total">
                   <span>Total</span>
-                  <span className="cq-chiffre">{chf(total)} CHF</span>
+                  <strong>{chf(total)} CHF</strong>
                 </div>
-              )}
-            </section>
+              </>
+            )}
 
-            <section className="cq-carte cq-bloc" aria-labelledby="cq-ou-titre">
-              <h2 id="cq-ou-titre" className="cq-bloc-titre">{tableConnue ? 'Votre table' : <>Où êtes-vous{FINE}?</>}</h2>
-              {tableConnue && <p className="cq-table-connue">{libelleTable(carte.table)}</p>}
+            <section className="pub-bande" aria-labelledby="cq-ou-titre">
+              <h2 id="cq-ou-titre" className="pub-titre">{tableConnue ? libelleTable(carte.table) : <>Où êtes-vous{FINE}?</>}</h2>
               {!tableConnue && (
-                <div className="cq-choix" role="group" aria-label="Où êtes-vous">
-                  <button type="button" className="cq-pilule" data-actif={!auBar ? '1' : undefined} aria-pressed={!auBar} onClick={() => setAuBar(false)}>À une table</button>
-                  <button type="button" className="cq-pilule" data-actif={auBar ? '1' : undefined} aria-pressed={auBar} onClick={() => setAuBar(true)}>Au bar</button>
+                <div className="pub-touches cq-ou" style={{ '--n': 2 }} role="group" aria-label="Où êtes-vous">
+                  <button type="button" className="pub-touche" aria-pressed={!auBar} onClick={() => { setAuBar(false); corrige('cq-table'); }}>À une table</button>
+                  <button type="button" className="pub-touche" aria-pressed={auBar} onClick={() => { setAuBar(true); corrige('cq-table'); }}>Au bar</button>
                 </div>
               )}
-              {!tableConnue && !auBar && (
-                <label className="cq-champ-bloc">
-                  <span className="cq-label">Numéro de la table</span>
+              <div className="pub-champs">
+                {!tableConnue && !auBar && (
+                  <Champ id="cq-table" libelle="Numéro de la table" erreur={refusDe('cq-table')}>
+                    <input
+                      id="cq-table"
+                      className="pub-champ"
+                      value={table}
+                      onChange={(e) => { setTable(e.target.value); corrige('cq-table'); }}
+                      maxLength={LIMITES.table}
+                      autoComplete="off"
+                      enterKeyHint="next"
+                      placeholder="Écrit sur la table"
+                      {...refuse('cq-table', refusDe('cq-table'))}
+                    />
+                  </Champ>
+                )}
+                <Champ id="cq-prenom" libelle="Votre prénom" erreur={refusDe('cq-prenom')}>
                   <input
-                    className="cq-champ"
-                    value={table}
-                    onChange={(e) => setTable(e.target.value)}
-                    maxLength={LIMITES.table}
-                    autoComplete="off"
-                    enterKeyHint="next"
-                    placeholder="Écrit sur la table"
+                    id="cq-prenom"
+                    className="pub-champ"
+                    value={prenom}
+                    onChange={(e) => { setPrenom(e.target.value); corrige('cq-prenom'); }}
+                    maxLength={LIMITES.prenom}
+                    autoComplete="given-name"
+                    enterKeyHint="send"
+                    placeholder="Pour vous retrouver"
+                    {...refuse('cq-prenom', refusDe('cq-prenom'))}
                   />
-                </label>
-              )}
-              <label className="cq-champ-bloc">
-                <span className="cq-label">Votre prénom</span>
-                <input
-                  className="cq-champ"
-                  value={prenom}
-                  onChange={(e) => setPrenom(e.target.value)}
-                  maxLength={LIMITES.prenom}
-                  autoComplete="given-name"
-                  enterKeyHint="send"
-                  placeholder="Pour vous retrouver"
-                />
-              </label>
+                </Champ>
+              </div>
             </section>
 
-            <section className="cq-avis" aria-label="Avant d'envoyer">
+            <section className="pub-bande pub-bande--doux" aria-label="Avant d'envoyer">
               <p>L'équipe confirme votre commande au bar avant de la préparer. Une pièce d'identité peut vous être demandée pour l'alcool.</p>
-              <p>Vous payez à table ou au comptoir, comme d'habitude.</p>
+              <p className="cq-payer">Vous payez à table ou au comptoir, comme d'habitude.</p>
+              {erreur && !fautif && <p key={erreur} className="pub-refus pub-entre" role="alert">{erreur}</p>}
+              <div className="pub-gestes">
+                <button type="button" className="pub-plein" onClick={envoyer} disabled={envoi || lignes.length === 0}>
+                  {envoi && <span className="pub-roue" aria-hidden="true" />}
+                  {envoi ? 'Envoi en cours' : 'Envoyer la commande'}
+                </button>
+              </div>
             </section>
-
-            {erreur && <p className="cq-erreur" role="alert">{erreur}</p>}
-
-            <button
-              type="button"
-              className="cq-bouton cq-principal cq-envoyer"
-              onClick={envoyer}
-              disabled={envoi || lignes.length === 0}
-            >
-              {envoi ? <span className="cq-roue" aria-hidden="true" /> : null}
-              <span>{envoi ? 'Envoi en cours' : 'Envoyer la commande'}</span>
-            </button>
           </div>
         )}
 
         {etape === 'envoye' && resultat && (
-          <section className="cq-carte cq-message cq-envoye cq-entree" aria-live="polite">
-            <svg className="cq-coche" width="56" height="56" viewBox="0 0 56 56" aria-hidden="true">
-              <circle cx="28" cy="28" r="28" fill="var(--q-ok-soft)" />
-              <path d="M17 29l7 7 15-16" fill="none" stroke="var(--q-ok)" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" pathLength="1" />
-            </svg>
-            <h2 className="cq-bloc-titre">Commande envoyée</h2>
+          <section className="pub-bande pub-entre" aria-live="polite">
+            <div className="pub-envoye"><Coche /><h2>Commande envoyée</h2></div>
             <p>
               Merci {resultat.prenom}. L'équipe confirme votre commande au bar
               {resultat.table ? `, pour la table ${resultat.table}` : ''}.
             </p>
-            <p className="cq-doux">{articles(resultat.articles)}, {chf(resultat.total)} CHF, à payer à table ou au comptoir.</p>
-            <button type="button" className="cq-bouton cq-secondaire" onClick={() => { setEtape('carte'); setResultat(null); charger(); }}>
-              Commander autre chose
-            </button>
+            <p className="pub-phrase">{articles(resultat.articles)}, {chf(resultat.total)} CHF, à payer à table ou au comptoir.</p>
+            <div className="pub-gestes">
+              <button type="button" className="pub-texte" onClick={() => { setEtape('carte'); setResultat(null); charger(); }}>Commander autre chose</button>
+            </div>
           </section>
         )}
       </main>
@@ -432,39 +420,21 @@ export default function CommandeQr() {
 }
 
 // detail : le format d'un produit vendu dans un seul format (« 75 cl »), dit
-// devant son prix. format : la ligne d'un format sous le nom de sa boisson.
-function LigneProduit({ produit, quantite, peutPlus, onPlus, onMoins, sousTotal = false, detail = null, format = false, nomAccessible = null }) {
+// devant son prix. Sous le nom de sa boisson, un format est lui-même une ligne.
+function LigneProduit({ produit, quantite, peutPlus, onPlus, onMoins, sousTotal = false, detail = null, nomAccessible = null }) {
   const prix = Number(produit.prix) || 0;
   const nomLu = nomAccessible || produit.nom;
   return (
-    <div className={format ? 'cq-ligne cq-ligne-format' : 'cq-ligne'} data-choisi={quantite > 0 ? '1' : undefined}>
+    <li className="pub-ligne" data-choisi={quantite > 0 ? '1' : undefined}>
       {produit.photo ? <img className="cq-photo" src={produit.photo} alt="" loading="lazy" /> : null}
-      <div className="cq-ligne-texte">
-        <span className="cq-nom">{produit.nom}</span>
-        <span className="cq-prix">
+      <div className="pub-ligne-corps">
+        <span className="pub-ligne-titre">{produit.nom}</span>
+        <span className="pub-ligne-detail">
           {detail ? `${detail}, ` : ''}
           {sousTotal && quantite > 1 ? `${quantite} × ${chf(prix)} = ${chf(prix * quantite)} CHF` : `${chf(prix)} CHF`}
         </span>
       </div>
-      <div className="cq-pas">
-        {quantite > 0 && (
-          <>
-            <button type="button" className="cq-rond cq-rond-doux" onClick={onMoins} aria-label={`Retirer ${nomLu}`}>
-              <Minus size={18} aria-hidden="true" />
-            </button>
-            <span className="cq-quantite" aria-live="polite">{quantite}</span>
-          </>
-        )}
-        <button
-          type="button"
-          className="cq-rond"
-          onClick={onPlus}
-          disabled={!peutPlus}
-          aria-label={`Ajouter ${nomLu}`}
-        >
-          <Plus size={18} aria-hidden="true" />
-        </button>
-      </div>
-    </div>
+      <Pas n={quantite} plein={!peutPlus} onMoins={onMoins} onPlus={onPlus} moins={`Retirer ${nomLu}`} plus={`Ajouter ${nomLu}`} />
+    </li>
   );
 }

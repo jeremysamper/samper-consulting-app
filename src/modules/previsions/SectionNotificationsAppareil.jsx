@@ -4,7 +4,8 @@ import { ceQueRecoit, pageEssai } from '../caisse/avisPret.js';
 import { isPageActiveForEtab, peutOuvrirPage } from '../moduleConfig.js';
 import { notify } from '../../components/toast/index.js';
 import { avisMessagesActif, demanderPermissionAvis, reglerAvisMessages } from '../../services/avisMessages.js';
-import { CaseReglage } from '../compte/sections/reglagesModulesUi.jsx';
+import Interrupteur from '../roles/Interrupteur.jsx';
+import { Ligne, ui } from '../compte/sections/reglagesUi.jsx';
 
 // Section « Notifications sur cet appareil » de la page des réglages : le
 // panneau d'origine, posé dans la page, avec l'état et les trois gestes du
@@ -20,7 +21,7 @@ export default function SectionNotificationsAppareil({ user, etablissement, perm
   const voitMessages = peutOuvrirPage('messages', user, permissions) && isPageActiveForEtab(etablissement, 'messages');
   if (!etabId) return null;
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 16, minWidth: 0 }}>
+    <div style={ui.liste}>
       {(recoit.reservations || recoit.platsPrets) && <PanneauNotifications notifs={notifs} recoit={recoit} />}
       {voitMessages && <AvisMessages />}
     </div>
@@ -38,13 +39,9 @@ function AvisMessages() {
   };
   return (
     <div data-reglage-avis-messages="">
-      <div style={{ fontSize: 'var(--t2)', fontWeight: 'var(--g3)', color: 'var(--text)', marginBottom: 4 }}>Messages</div>
-      <CaseReglage
-        libelle="Me prévenir d'un nouveau message"
-        aide="Sur cet appareil, pendant que l'app est ouverte ou en arrière-plan. Le contenu du message ne s'affiche pas."
-        coche={actif}
-        onChange={basculer}
-      />
+      <Ligne titre="Nouveaux messages" aide="App ouverte ou en arrière-plan. Le contenu du message reste masqué.">
+        <Interrupteur checked={actif} onChange={() => basculer(!actif)} label="Me prévenir d'un nouveau message" />
+      </Ligne>
     </div>
   );
 }

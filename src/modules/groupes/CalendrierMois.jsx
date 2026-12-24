@@ -5,16 +5,15 @@ import { metaStatut, metaType, rangStatut } from './typesGroupe.js';
 // Calendrier d'un mois entier, lisible d'un coup d'œil sur l'iPad du passe
 // comme sur un téléphone.
 //
-// Une case = un jour. Un jour qui porte un groupe prend la couleur de son
-// état : rouge (pas encore lu), orange (lu, pas préparé), vert (prêt). Rien
-// d'autre ne porte de couleur, c'est ce qui laisse le mois se lire tout seul,
-// de loin, sur l'iPad du passe.
+// Une case = un jour, une semaine = un bandeau (un ton sur deux). Un groupe
+// s'écrit dans son jour, son nom en gras, et
+// un point dit son état : rouge (pas encore lu), orange (lu, pas préparé),
+// vert (prêt). Une date gardée pour un client (`options`) porte un cercle vide
+// et passe après les groupes : elle n'est pas encore à préparer. Rien d'autre ne porte de couleur, c'est ce qui laisse le mois se
+// lire tout seul, de loin, sur l'iPad du passe. Plusieurs groupes le même jour :
+// le moins avancé d'abord. Le dessin est dans groupes.css (.cal).
 //
-// Plusieurs groupes le même jour : la case prend la couleur du MOINS avancé
-// (un jour n'est vert que si tout y est prêt), et chaque étiquette garde son
-// propre liseré.
-//
-// TOUTE LA CASE est la cible tactile, pas l'aplat : à 50 px de large sur un
+// TOUTE LA CASE est la cible tactile, pas le nom : à 50 px de large sur un
 // téléphone, viser une étiquette de 14 px de haut est un tap raté sur deux.
 // Le parent décide de ce qu'ouvre un tap selon le nombre de groupes du jour.
 //
@@ -48,7 +47,7 @@ function grilleDuMois(annee, mois) {
 }
 
 export default function CalendrierMois({
-  annee, mois, groupes, aujourdhui, densite = 'large', peutCreer = false, onJour,
+  annee, mois, groupes, options = [], aujourdhui, densite = 'large', peutCreer = false, onJour,
 }) {
   const compact = densite === 'compacte';
   const cases = grilleDuMois(annee, mois);
@@ -58,108 +57,83 @@ export default function CalendrierMois({
     if (!parJour.has(g.dateEvenement)) parJour.set(g.dateEvenement, []);
     parJour.get(g.dateEvenement).push(g);
   });
+  const gardeesLe = (iso) => options.filter((o) => o.date === iso);
 
   const maxEtiquettes = compact ? 2 : 3;
 
   return (
-    <div style={s.cadre}>
-      <div style={s.grille} aria-hidden="true">
-        {(compact ? JOURS_COURTS : JOURS_LONGS).map((j, i) => (
-          <div key={i} style={{ ...s.enTeteJour, ...(i >= 5 ? s.enTeteWeekend : null) }}>{j}</div>
-        ))}
+    <div className="cal" data-densite={densite}>
+      <div className="cal-tete" aria-hidden="true">
+        {(compact ? JOURS_COURTS : JOURS_LONGS).map((j, i) => <div key={i}>{j}</div>)}
       </div>
 
       {/* Pas de role="grid" : ce motif promet une navigation aux flèches et
           remplacerait le rôle natif des boutons (VoiceOver n'annoncerait plus
           qu'un jour est activable). Des boutons étiquetés suffisent. */}
-      <div style={s.grille} role="group" aria-label="Calendrier des groupes">
+      <div className="cal-jours" role="group" aria-label="Calendrier des groupes">
         {cases.map((c) => {
           const duJour = c.dansLeMois
             ? (parJour.get(c.iso) || []).slice().sort((a, b) =>
               rangStatut(a.statut) - rangStatut(b.statut) || (a.heure || '').localeCompare(b.heure || ''))
             : [];
-          const estAujourdhui = c.iso === aujourdhui;
-          const estPasse = c.iso < aujourdhui;
-          const actif = c.dansLeMois && (duJour.length > 0 || peutCreer);
+          const gardees = c.dansLeMois ? gardeesLe(c.iso) : [];
+          const actif = c.dansLeMois && (duJour.length > 0 || gardees.length > 0 || peutCreer);
           const visibles = duJour.slice(0, maxEtiquettes);
-          const reste = duJour.length - visibles.length;
-          // Trié du moins avancé au plus avancé : le premier donne la couleur.
-          const etatDuJour = duJour.length ? metaStatut(duJour[0].statut) : null;
+          const gardeesVisibles = gardees.slice(0, maxEtiquettes - visibles.length);
+          const reste = duJour.length + gardees.length - visibles.length - gardeesVisibles.length;
+          const etat = {
+            className: 'cal-jour',
+            'data-hors': c.dansLeMois ? undefined : '',
+            'data-aujourdhui': c.iso === aujourdhui ? '' : undefined,
+            'data-passe': c.iso < aujourdhui ? '' : undefined,
+          };
 
           const contenu = (
             <>
-              <span style={{
-                ...s.numero,
-                ...(estAujourdhui ? s.numeroAujourdhui : null),
-                ...(!c.dansLeMois ? s.numeroHorsMois : null),
-              }}>
-                {c.jour}
-              </span>
+              <span className="cal-numero">{c.jour}</span>
               {visibles.map((g) => {
-                const m = metaStatut(g.statut);
                 const type = metaType(g.typeGroupe);
                 const nomType = compact ? type.court : densite === 'moyenne' ? type.moyen : type.label;
                 // Le client nomme la case dès qu'elle a la place (iPad, bureau) ;
-                // au téléphone, le sigle du type et du menu.
-                const nomClient = !compact && g.nom ? g.nom : null;
+                // au téléphone, le sigle du type et du menu, un code maison : pas
+                // de traduction.
                 return (
-                  <span key={g.id} style={{
-                    ...s.etiquette,
-                    ...(compact ? s.etiquetteCompacte : null),
-                    color: m.texte,
-                    borderLeftColor: m.barre,
-                  }}>
-                    {/* Le sigle court (« AD1 ») est un code maison : pas de traduction. */}
-                    <span
-                      style={{ ...s.etiquetteTitre, ...(compact ? s.etiquetteTitreCompact : null) }}
-                      data-no-translate={compact ? '' : undefined}
-                    >
-                      {nomClient
-                        ? <span style={s.etiquetteClient}>{nomClient}</span>
-                        : <>
-                          <span style={s.etiquetteType}>{nomType}</span>
-                          {g.menuNumero
-                            ? <span style={s.etiquetteNumero}>{compact ? g.menuNumero : ` n°${g.menuNumero}`}</span>
-                            : null}
-                        </>}
+                  <span key={g.id} className="cal-groupe">
+                    <span className="grp-point" style={{ color: metaStatut(g.statut).barre }} aria-hidden="true" />
+                    <span className="cal-nom" data-no-translate={compact || g.nom ? '' : undefined}>
+                      {!compact && g.nom
+                        ? g.nom
+                        : <>{nomType}{g.menuNumero ? (compact ? g.menuNumero : ` n°${g.menuNumero}`) : null}</>}
                     </span>
-                    <span style={s.etiquettePax}>
+                    <span className="cal-couverts">
                       {g.nbPax}{compact ? 'p' : (g.nbPax > 1 ? ' couverts' : ' couvert')}{densite === 'large' && g.heure ? `, ${g.heure}` : ''}
                     </span>
                   </span>
                 );
               })}
-              {reste > 0 && <span style={s.reste}>+{reste}</span>}
+              {gardeesVisibles.map((o) => (
+                <span key={o.id} className="cal-groupe">
+                  <span className="grp-point grp-point--garde" aria-hidden="true" />
+                  <span className="cal-nom" data-no-translate={compact || o.nom ? '' : undefined}>
+                    {!compact && o.nom ? o.nom : compact ? metaType(o.type).court : metaType(o.type).label}
+                  </span>
+                  <span className="cal-couverts">
+                    {compact ? (o.nb ? `${o.nb}p` : '') : 'date gardée'}
+                  </span>
+                </span>
+              ))}
+              {reste > 0 && <span className="cal-reste">+{reste}</span>}
             </>
           );
 
-          const styleCase = {
-            ...s.case,
-            minHeight: compact ? 66 : 88,
-            ...(compact ? { padding: 3 } : null),
-            ...(c.colonne >= 5 ? s.caseWeekend : null),
-            ...(!c.dansLeMois ? s.caseHorsMois : null),
-            ...(etatDuJour ? { background: etatDuJour.fond } : null),
-            ...(etatDuJour && estPasse ? s.casePassee : null),
-          };
-
-          if (!actif) {
-            return <div key={c.iso} data-cadre style={styleCase}>{contenu}</div>;
-          }
+          if (!actif) return <div key={c.iso} {...etat}>{contenu}</div>;
 
           const d = new Date(c.iso + 'T00:00:00');
           const etiquetteAria = `${JOURS_ARIA[(d.getDay() + 6) % 7]} ${c.jour}, `
-            + (duJour.length ? `${duJour.length} groupe${duJour.length > 1 ? 's' : ''}` : 'aucun groupe, ajouter');
+            + (duJour.length ? `${duJour.length} groupe${duJour.length > 1 ? 's' : ''}` : gardees.length ? 'date gardée' : 'aucun groupe, ajouter');
 
           return (
-            <button
-              key={c.iso}
-              type="button"
-              data-cadre
-              aria-label={etiquetteAria}
-              onClick={() => onJour?.(c.iso, duJour)}
-              style={{ ...styleCase, ...s.caseBouton }}
-            >
+            <button key={c.iso} type="button" {...etat} aria-label={etiquetteAria} onClick={() => onJour?.(c.iso, duJour, gardees)}>
               {contenu}
             </button>
           );
@@ -168,103 +142,3 @@ export default function CalendrierMois({
     </div>
   );
 }
-
-const s = {
-  cadre: {
-    background: 'var(--surface)',
-    border: '1px solid var(--border)',
-    borderRadius: 'var(--r)',
-    overflow: 'hidden',
-    boxShadow: 'var(--sh-xs)',
-  },
-  grille: {
-    display: 'grid',
-    gridTemplateColumns: 'repeat(7, minmax(0, 1fr))',
-  },
-  enTeteJour: {
-    padding: '8px 2px',
-    textAlign: 'center',
-    fontSize: 11,
-    fontWeight: 700,
-    letterSpacing: '0.04em',
-    textTransform: 'uppercase',
-    color: 'var(--text2)',
-    background: 'transparent',
-    borderBottom: '1px solid var(--border)',
-  },
-  enTeteWeekend: { color: 'var(--text3)' },
-  case: {
-    display: 'flex',
-    flexDirection: 'column',
-    alignItems: 'stretch',
-    justifyContent: 'flex-start',
-    gap: 3,
-    minWidth: 0,
-    padding: 4,
-    boxSizing: 'border-box',
-    background: 'transparent',
-    borderStyle: 'solid',
-    borderColor: 'var(--border)',
-    borderWidth: '0 1px 1px 0',
-    borderRadius: 0,
-    textAlign: 'left',
-    fontFamily: 'var(--font)',
-    color: 'var(--text)',
-  },
-  caseBouton: { cursor: 'pointer', margin: 0 },
-  caseWeekend: { background: 'color-mix(in oklab, var(--text) 3%, transparent)' },
-  caseHorsMois: { background: 'transparent', opacity: 0.4 },
-  // Un groupe passé reste visible (on y revient pour le refaire l'an prochain)
-  // mais ne doit plus attirer l'œil autant qu'un groupe à venir.
-  casePassee: { opacity: 0.55 },
-  numero: {
-    alignSelf: 'flex-start',
-    minWidth: 22,
-    height: 22,
-    padding: '0 4px',
-    boxSizing: 'border-box',
-    display: 'inline-flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 11,
-    fontSize: 12,
-    fontWeight: 700,
-    color: 'var(--text2)',
-    flexShrink: 0,
-  },
-  numeroAujourdhui: { background: 'var(--accent)', color: 'var(--on-accent)' },
-  numeroHorsMois: { color: 'var(--text3)', fontWeight: 500 },
-  // Deux lignes : le groupe, puis ses couverts. Sur fond de surface, pour se
-  // détacher de la case teintée ; le liseré porte l'état propre à CE groupe.
-  etiquette: {
-    display: 'flex',
-    flexDirection: 'column',
-    minWidth: 0,
-    padding: '3px 5px',
-    borderRadius: 5,
-    borderLeftWidth: 3,
-    borderLeftStyle: 'solid',
-    background: 'var(--surface)',
-    lineHeight: 1.25,
-    flexShrink: 0,
-  },
-  etiquetteCompacte: { padding: '2px 1px 2px 3px' },
-  etiquetteTitre: { display: 'flex', minWidth: 0, fontSize: 11, fontWeight: 700, whiteSpace: 'nowrap' },
-  etiquetteTitreCompact: { fontSize: 13 },
-  etiquetteType: { minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' },
-  // Le nom du client sur deux lignes au plus (lot 3) : coupé sur une ligne, il
-  // ne se lisait pas dans une case de tablette (« Association des am… »).
-  etiquetteClient: {
-    minWidth: 0, whiteSpace: 'normal', overflowWrap: 'anywhere', overflow: 'hidden',
-    display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical',
-  },
-  etiquetteNumero: { flexShrink: 0, whiteSpace: 'pre' },
-  etiquettePax: {
-    fontSize: 11,
-    fontWeight: 500,
-    whiteSpace: 'nowrap',
-    overflow: 'hidden',
-    textOverflow: 'ellipsis',
-  },
-  reste: { fontSize: 11, fontWeight: 700, color: 'var(--text2)', paddingLeft: 4 },
-};

@@ -117,11 +117,11 @@ export default function Cloture({ etablissementId, onDocument, onChange, termina
   const compte = [fond, comptees, motif, ...Object.values(boucles)].some((x) => String(x || '').trim());
 
   return (
-    <div style={st.racine} data-caisse-cloture="" data-brouillon={compte ? '' : undefined}>
+    <div className="caisse-ecran" data-caisse-cloture="" data-brouillon={compte ? '' : undefined}><div className="paire">
       {faite && <Resultat cloture={faite} onDocument={onDocument} onFermer={() => setFaite(null)} avecCartes={reels.length > 0} bouclements={bouclesFaits} />}
 
       {!faite && (
-        <>
+        <section className="bandeau" style={st.carte}>
           <div style={st.etapes} aria-label="Étapes de la clôture">
             {['Vérifier', 'Compter', 'Figer'].map((nom, i) => (
               <span key={nom} style={{ ...st.etape, ...(etape === i + 1 ? st.etapeActive : null) }}>
@@ -131,11 +131,11 @@ export default function Cloture({ etablissementId, onDocument, onChange, termina
           </div>
 
           {etape === 1 && (
-            <div style={st.carte} data-cadre="" data-cloture-etape="1">
+            <div style={st.etapeCorps} data-cloture-etape="1">
               <div style={st.sousTitre}>Jour à clôturer</div>
               <div style={st.rang}>
                 {jours.map((j) => (
-                  <Btn key={j} variant={jour === j ? 'primary' : 'ghost'} onClick={() => setJour(j)} style={st.btnChoix}>
+                  <Btn key={j} choisi={jour === j} onClick={() => setJour(j)} style={st.btnChoix}>
                     <span style={st.num}>{dateCH(j)}</span>
                     {j === etat.jour && <span>{' '}</span>}
                     {j === etat.jour && <span>aujourd'hui</span>}
@@ -150,7 +150,7 @@ export default function Cloture({ etablissementId, onDocument, onChange, termina
               {etat.ouverts > 0 ? (
                 <div style={st.alerte}>
                   <p style={st.ligneForte}><span style={st.num}>{etat.ouverts}</span> <span>tickets encore ouverts.</span></p>
-                  <p style={st.aide}>Encaissez-les ou annulez-les d'abord. Sinon ils passeront au jour suivant : un ticket encaissé après la clôture appartient au lendemain.</p>
+                  <p style={st.aide}>Encaissez-les ou annulez-les. Sinon, ils passent au lendemain.</p>
                 </div>
               ) : (
                 <p style={st.aide}>Aucun ticket ouvert : la caisse peut être clôturée.</p>
@@ -158,7 +158,7 @@ export default function Cloture({ etablissementId, onDocument, onChange, termina
               {complementaire && (
                 <div style={st.alerte}>
                   <p style={st.ligneForte}>Ce jour est déjà clôturé.</p>
-                  <p style={st.aide}>Une clôture ne se modifie pas. Pour corriger un comptage, vous pouvez enregistrer une clôture complémentaire, avec un motif.</p>
+                  <p style={st.aide}>Une clôture ne se modifie pas. Pour corriger un comptage, faites une clôture complémentaire.</p>
                 </div>
               )}
               {ventesGardees > 0 && (
@@ -177,8 +177,8 @@ export default function Cloture({ etablissementId, onDocument, onChange, termina
           )}
 
           {etape === 2 && (
-            <div style={st.carte} data-cadre="" data-cloture-etape="2">
-              <p style={st.aide}>Comptez les billets et les pièces de la caisse, sans les pourboires. Le montant attendu s'affiche après la clôture, pas avant.</p>
+            <div style={st.etapeCorps} data-cloture-etape="2">
+              <p style={st.aide}>Comptez les billets et les pièces, sans les pourboires. Le montant attendu s&apos;affiche après la clôture.</p>
               <label style={st.champLabel}>
                 <span style={st.sousTitre}>Fond de caisse, CHF</span>
                 <Input value={fond} onChange={(e) => setFond(e.target.value)} placeholder="0.00" type="text" inputMode="decimal" style={st.champ} />
@@ -194,12 +194,12 @@ export default function Cloture({ etablissementId, onDocument, onChange, termina
                 </label>
               ))}
               {reels.length > 0 && (
-                <p style={st.aide}>Faites le bouclement sur le terminal, puis recopiez son total des cartes. L'écart avec la caisse s'affiche après la clôture.</p>
+                <p style={st.aide}>Faites le bouclement du terminal et recopiez son total. L&apos;écart s&apos;affiche après la clôture.</p>
               )}
               {complementaire && (
                 <label style={st.champLabel}>
                   <span style={st.sousTitre}>Motif de la clôture complémentaire</span>
-                  <Input value={motif} onChange={(e) => setMotif(e.target.value)} placeholder="Pourquoi corriger" style={st.champ} />
+                  <Input value={motif} onChange={(e) => setMotif(e.target.value)} placeholder="Raison de la correction" style={st.champ} />
                 </label>
               )}
               <div style={st.pied}>
@@ -210,26 +210,26 @@ export default function Cloture({ etablissementId, onDocument, onChange, termina
           )}
 
           {etape === 3 && (
-            <div style={st.carte} data-cadre="" data-cloture-etape="3">
+            <div style={st.etapeCorps} data-cloture-etape="3">
               <p style={st.ligneForte}>
                 <span>Clôturer le</span> <span style={st.num}>{dateCH(jour)}</span>
               </p>
               <p style={st.aide}>
                 <span>Fond de caisse</span> <span style={st.num}>{chf(nombre(fond) ?? 0)}</span><span>, espèces comptées</span> <span style={st.num}>{chf(nombre(comptees))}</span> <span>CHF.</span>
               </p>
-              <p style={st.aide}>Une fois figée, la clôture ne se modifie plus. Les ventes du jour, la TVA par taux et l'écart de caisse y sont enregistrés tels quels.</p>
+              <p style={st.aide}>La clôture est définitive. Elle enregistre les ventes, la TVA et l&apos;écart de caisse du jour.</p>
               <div style={st.pied}>
                 <Btn variant="ghost" onClick={() => setEtape(2)} style={st.btn44}>Retour</Btn>
                 <Btn variant="primary" disabled={enCours} onClick={figer} style={st.btnAction}>Figer la clôture</Btn>
               </div>
             </div>
           )}
-        </>
+        </section>
       )}
 
       {clotures.length > 0 && (
-        <div className="caisse-liste" style={st.carte} data-cadre="">
-          <div style={st.sousTitre}>Clôtures enregistrées</div>
+        <section className="bandeau" style={st.carte}>
+          <h2 style={st.titreListe}>Clôtures enregistrées</h2>
           {clotures.map((c) => (
             <div key={c.id} style={st.ligneCloture} data-cloture={c.numero}>
               <span style={st.ligneClotureCorps}>
@@ -245,9 +245,9 @@ export default function Cloture({ etablissementId, onDocument, onChange, termina
               <Btn variant="ghost" onClick={() => onDocument?.(c)} style={st.btn44}>PDF</Btn>
             </div>
           ))}
-        </div>
+        </section>
       )}
-    </div>
+    </div></div>
   );
 }
 
@@ -258,7 +258,7 @@ function Resultat({ cloture, onDocument, onFermer, avecCartes = false, bouclemen
   const c = t.cartes || null;
   const montrerCartes = Boolean(c) && (avecCartes || (c.terminaux || []).length > 0);
   return (
-    <div style={st.carte} data-cadre="" data-cloture-resultat="">
+    <section className="bandeau" style={st.carte} data-cloture-resultat="">
       <p style={st.titre}>
         <span>Clôture</span> <span>Z</span><span style={st.num}>{cloture.numero}</span>{', '}<span style={st.num}>{dateCH(cloture.jour_exploitation)}</span>
       </p>
@@ -274,7 +274,7 @@ function Resultat({ cloture, onDocument, onFermer, avecCartes = false, bouclemen
       <p style={st.aide}>
         <span style={st.num}>{t.ventes?.tickets || 0}</span> <span>tickets,</span> <span style={st.num}>{t.annulations?.tickets || 0}</span> <span>annulations.</span>
       </p>
-      <div style={{ ...st.grand, ...st.ecart }}>
+      <div style={st.grand}>
         <span style={st.grandLibelle}>Écart de caisse</span>
         <span style={st.grandValeur}><span>{chf(ecart)}</span> <span style={st.devise}>CHF</span></span>
       </div>
@@ -312,7 +312,7 @@ function Resultat({ cloture, onDocument, onFermer, avecCartes = false, bouclemen
                   <span>Terminal relié</span> <span data-no-translate>{x.nom}</span><span> :</span> <span style={st.num}>{chf(x.net)}</span> <span>CHF,</span> <span style={st.num}>{x.nombre}</span> <span>{Number(x.nombre) > 1 ? 'paiements' : 'paiement'}</span>
                 </p>
                 {b && (
-                  <div style={{ ...st.grand, ...st.ecart }}>
+                  <div style={st.grand}>
                     <span style={st.grandLibelle}>Écart avec le bouclement du terminal</span>
                     <span style={st.grandValeur}><span>{chf(e)}</span> <span style={st.devise}>CHF</span></span>
                   </div>
@@ -337,47 +337,39 @@ function Resultat({ cloture, onDocument, onFermer, avecCartes = false, bouclemen
         <Btn variant="ghost" onClick={onFermer} style={st.btn44}>Fermer</Btn>
         <Btn variant="primary" onClick={() => onDocument?.(cloture)} style={st.btnAction}>PDF de clôture</Btn>
       </div>
-    </div>
+    </section>
   );
 }
 
 const st = {
-  racine: { display: 'flex', flexDirection: 'column', gap: 16, marginTop: 12, maxWidth: 640, minWidth: 0 },
   erreur: { display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', color: 'var(--text)', marginTop: 12 },
-  etapes: { display: 'flex', gap: 8, flexWrap: 'wrap' },
-  // Étapes en pilules sur la piste ; l'étape en cours en aplat sombre.
-  etape: { fontSize: 'var(--t2)', color: 'var(--text2)', padding: '6px 14px', borderRadius: 'var(--r-full)', background: 'var(--piste)' },
-  etapeActive: { color: 'var(--on-accent)', background: 'var(--accent)', fontWeight: 'var(--g3)' },
+  // Où on en est : trois mots, celui de l'étape en cours souligné.
+  etapes: { display: 'flex', gap: '4px 22px', flexWrap: 'wrap' },
+  etape: { fontSize: 'var(--t2)', color: 'var(--text2)', padding: '6px 0' },
+  etapeActive: { '--choisi': 1 },
+  etapeCorps: { display: 'flex', flexDirection: 'column', gap: 12, minWidth: 0 },
   bloc: { display: 'flex', flexDirection: 'column', gap: 10, minWidth: 0 },
-  // Chaque étape, le résultat et les clôtures enregistrées : une carte blanche
-  // (direction Galet).
-  carte: {
-    display: 'flex', flexDirection: 'column', gap: 10, minWidth: 0, padding: '16px 18px', boxSizing: 'border-box',
-    background: 'var(--zone)', borderRadius: 'var(--r-lg)', boxShadow: 'var(--sh)',
-    borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--rule-soft)',
-  },
+  carte: { display: 'flex', flexDirection: 'column', gap: 12, minWidth: 0 },
+  titreListe: { margin: 0, fontSize: 'var(--t3)', fontWeight: 'var(--g3)', color: 'var(--text)', lineHeight: 1.3 },
   rang: { display: 'flex', gap: 8, flexWrap: 'wrap' },
   sousTitre: { fontSize: 'var(--t1)', fontWeight: 'var(--g3)', color: 'var(--text2)' },
   aide: { fontSize: 'var(--t2)', color: 'var(--text2)', margin: 0, lineHeight: 1.4 },
   ligneForte: { fontSize: 'var(--t2)', fontWeight: 'var(--g3)', color: 'var(--text)', margin: 0 },
   titre: { fontSize: 'var(--t4)', fontFamily: 'var(--font)', fontWeight: 'var(--g3)', color: 'var(--text)', margin: 0 },
-  // Tuile intérieure d'une carte : un avertissement, un écart.
-  alerte: { padding: '10px 14px', borderRadius: 'var(--r)', background: 'var(--piste)', display: 'flex', flexDirection: 'column', gap: 4 },
+  alerte: { display: 'flex', flexDirection: 'column', gap: 4, padding: '6px 0' },
   champLabel: { display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0 },
   champ: { minHeight: 52, fontSize: 18, minWidth: 0, width: '100%', boxSizing: 'border-box' },
   btn44: { minHeight: 44, flexShrink: 0 },
-  btnChoix: { minHeight: 56, fontSize: 16, flex: '1 1 160px' },
-  btnAction: { minHeight: 56, fontSize: 16, flex: '1 1 200px' },
+  btnChoix: { minHeight: 44, gap: 4 },
+  btnAction: { minHeight: 52, fontSize: 16 },
   pied: { display: 'flex', gap: 10, flexWrap: 'wrap', justifyContent: 'flex-end' },
   num: { fontFamily: 'var(--font-num)' },
   grand: { display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 12 },
   grandLibelle: { fontSize: 'var(--t2)', color: 'var(--text2)' },
   grandValeur: { fontSize: 'var(--t6)', fontWeight: 'var(--g-chiffre)', fontFamily: 'var(--font-num)', lineHeight: 1.1, color: 'var(--text)' },
   devise: { fontSize: 'var(--t2)', fontWeight: 'var(--g2)', color: 'var(--text2)' },
-  ecart: { padding: '10px 14px', borderRadius: 'var(--r)', background: 'var(--piste)' },
   ligneCloture: {
-    display: 'flex', alignItems: 'center', gap: 10, minHeight: 56, padding: '6px 0',
-    borderBottomWidth: 1, borderBottomStyle: 'solid', borderBottomColor: 'var(--rule-soft)',
+    display: 'flex', alignItems: 'center', gap: 10, minHeight: 52, padding: '4px 0',
   },
   ligneClotureCorps: { display: 'flex', flexDirection: 'column', gap: 2, flex: 1, minWidth: 0 },
 };

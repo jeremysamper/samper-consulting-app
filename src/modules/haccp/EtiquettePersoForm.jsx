@@ -1,6 +1,8 @@
 import React from 'react';
 import { DUREE_MAX_JOURS, validerEtiquettePerso } from '../../utils/etiquettesDlc.js';
-import { hcfg, hs } from './HACCP.styles.js';
+import { hs } from './HACCP.styles.js';
+import { LigneInterrupteur } from '../roles/Interrupteur.jsx';
+import { Btn, encadreStyle } from '../../components/ui/index.jsx';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // ÉTIQUETTE MAISON : création / modification
@@ -97,7 +99,7 @@ const EtiquettePersoForm = ({ etiquette, existantes = [], busy = false, onSave, 
                 autoFocus
               />
               <div style={{ fontSize: 'var(--t1)', color: 'var(--text2)', lineHeight: 1.4 }}>
-                C'est ce nom qui s'imprime en tête de l'étiquette.
+                Imprimé en tête de l&apos;étiquette.
               </div>
             </div>
 
@@ -107,21 +109,10 @@ const EtiquettePersoForm = ({ etiquette, existantes = [], busy = false, onSave, 
               'Conservation entre 0 et 3 °C, à partir de la date de fabrication.',
             )}
 
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-              <div
-                style={{ ...hcfg.toggle, background: f.congelable ? 'var(--accent)' : 'var(--border)' }}
-                onClick={() => set({ congelable: !f.congelable })}
-                role="switch"
-                aria-checked={f.congelable}
-                aria-label="Préparation congelable"
-              >
-                <div style={{ ...hcfg.toggleThumb, left: f.congelable ? 'calc(100% - 20px)' : '2px' }} />
-              </div>
-              <span style={{ fontSize: 'var(--t2)', color: 'var(--text)', fontWeight: 'var(--g2)' }}>Préparation congelable</span>
-            </div>
+            <LigneInterrupteur checked={f.congelable} onChange={() => set({ congelable: !f.congelable })} label="Préparation congelable">Préparation congelable</LigneInterrupteur>
 
             {f.congelable ? (
-              <div data-cadre="" style={{ background: 'var(--zone)', border: '1px solid var(--rule-soft)', borderRadius: 'var(--r)', padding: 14, display: 'flex', flexDirection: 'column', gap: 12 }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
                 {champDuree(
                   'Durée au congélateur (jours) *',
                   'dureeVieCongeleJours',
@@ -130,33 +121,27 @@ const EtiquettePersoForm = ({ etiquette, existantes = [], busy = false, onSave, 
                 {champDuree(
                   'Durée après décongélation (jours) *',
                   'dureeVieDecongeleJours',
-                  'Compte à partir de la mise en décongélation. Ne jamais recongeler.',
+                  'Dès la mise en décongélation. Ne jamais recongeler.',
                 )}
               </div>
             ) : (
               <div style={{ fontSize: 'var(--t1)', color: 'var(--text2)', lineHeight: 1.5 }}>
-                Sans durée de surgélation, l'étiquette reste grisée dans les modes
-                Surgélation et Décongélation.
+                Sans cette durée, pas d&apos;étiquette Surgélation ni Décongélation.
               </div>
             )}
 
             {erreur && (
-              <div style={{ padding: '10px 0 10px 12px',  borderLeft: '2px solid var(--danger-bd)',  fontSize: 'var(--t1)', color: 'var(--danger-strong)', lineHeight: 1.4 }}>
+              <div role="alert" style={encadreStyle('erreur')}>
                 {erreur}
               </div>
             )}
           </div>
 
-          <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end', marginTop: 20 }}>
-            <button type="button" style={hs.cancelBtn} onClick={onCancel} disabled={busy}>Annuler</button>
-            <button
-              type="button"
-              style={{ ...hs.saveBtn, opacity: busy ? 0.6 : 1 }}
-              onClick={handleSave}
-              disabled={busy}
-            >
+          <div style={hs.pied}>
+            <Btn onClick={onCancel} disabled={busy}>Annuler</Btn>
+            <Btn variant="primary" onClick={handleSave} disabled={busy}>
               {busy ? 'Enregistrement…' : (etiquette?.id ? 'Enregistrer' : 'Ajouter l\'étiquette')}
-            </button>
+            </Btn>
           </div>
         </div>
       </div>

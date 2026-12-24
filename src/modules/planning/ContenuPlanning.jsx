@@ -21,13 +21,13 @@ export default function ContenuPlanning({
   clavier, constatsCcnt, constatsCcntCase, contratsEtab, coutJours, currentMonthLabel, DAYS,
   debutGrille, demoData, dureeLisible, echanges, enSections, etablissement, filtreEffectif,
   finGrille, getMondayOfCurrentWeek, getShiftsDay, glisse, glisser, glisserActif, groupesActifs,
-  horairesCouvrent, horizon, idPl, isMobile, jourMobileDemande, joursGrille, libelleFermeture,
+  horairesCouvrent, horizon, idPl, isMobile, jourMobileDemande, jourPointageDemande, joursGrille, libelleFermeture,
   libelles, lignesGrille, marquesPub, mobileDate, monSolde, monthlyHoursByUser, nomDe,
   ongletsGroupes, openAddPrefill, openEditShift, passeFiltre, phones, planningEtab, planningVisible,
   pointageDate, pointePourMoi, pointerArrivee, pointerDepart, pointsCcntPub, porteeCout, prenomDe,
-  publicationEmploye, publicationsEtab, remplirCase, remplissage, resetPointage, selectedDate,
+  publicationEmploye, publicationsEtab, remplirCase, remplissage, selectedDate,
   selectedIds, selectionMode, semaineDemandee, setCoutJours, setExportOuvert, setGroupeFiltre,
-  setHorizon, setMobileDate, setSelectedDate, setSelectedShift, setShowDetailModal, shiftsGrille,
+  setHorizon, setMobileDate, setPointageDate, setSelectedDate, setSelectedShift, setShowDetailModal, shiftsGrille,
   todayStr, toggleShiftSelected, user, voitCoutPersonnel, weeklyHoursByUser
 }) {
   // Coût de la période affichée en une ligne au-dessus de la grille, rendu
@@ -61,8 +61,6 @@ export default function ContenuPlanning({
         // une pilule de la barre (fenêtre).
         <div className="pl-planning">
         <LibellesHoraires libelles={libelles} />
-        <div className="pl-planning-grille">
-        <div className="pl-planning-principal">
         {isMobile ? (
           <PlanningTelephone
             absencesVisibles={absencesVisibles}
@@ -114,6 +112,7 @@ export default function ContenuPlanning({
             weeklyHoursByUser={weeklyHoursByUser}
           />
         )}
+        <div className="paire pl-suites">
         {voitCoutPersonnel && (
           <React.Suspense fallback={null}>
             <CarteCoutPersonnel
@@ -131,28 +130,26 @@ export default function ContenuPlanning({
             />
           </React.Suspense>
         )}
-        {canWrite && (
-          <div className="no-print">
-            <PanneauCcnt constats={constatsCcnt} personnes={lignesGrille} nomDe={nomDe} pointsMaison={pointsCcntPub} />
-          </div>
-        )}
-        </div>
+        {canWrite && <PanneauCcnt constats={constatsCcnt} personnes={lignesGrille} nomDe={nomDe} pointsMaison={pointsCcntPub} />}
         </div>
         </div>
       ) : activeTab === 'pointage' ? (
         <PointageJour
+          aujourdhui={todayStr}
           canPointShift={canPointShift}
-          canWrite={canWrite}
-          demoData={demoData}
           dureeLisible={dureeLisible}
           enSections={enSections}
+          filtreEffectif={filtreEffectif}
           isMobile={isMobile}
+          jourDemande={jourPointageDemande}
+          onJour={setPointageDate}
+          ongletsGroupes={ongletsGroupes}
           passeFiltre={passeFiltre}
           planningVisible={planningVisible}
           pointageDate={pointageDate}
+          setGroupeFiltre={setGroupeFiltre}
           pointerArrivee={pointerArrivee}
           pointerDepart={pointerDepart}
-          resetPointage={resetPointage}
           setSelectedShift={setSelectedShift}
           setShowDetailModal={setShowDetailModal}
         />

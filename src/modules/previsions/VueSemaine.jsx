@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Btn, Panneau } from '../../components/ui/index.jsx';
+import { Btn, NavPeriode, Panneau } from '../../components/ui/index.jsx';
 import { usePrevisionsSemaine } from '../../hooks/usePrevisionsSemaine.js';
 import { useIsMobile } from '../../hooks/useIsMobile.js';
 import {
@@ -63,8 +63,7 @@ function SkeletonRow() {
 const pluriel = (n, mot) => `${n} ${mot}${n > 1 ? 's' : ''}`;
 
 // ── Une réservation dans le planning ─────────────────────────────────────
-function ResaPuce({ resa, svc, onOpen }) {
-  const meta      = SERVICE_META[svc];
+function LigneResa({ resa, onOpen }) {
   const demande   = resa.statut === 'demande';
   const noShow    = resa.statut === 'no_show';
   const passeport = !!resa.passeport_gourmand;
@@ -88,127 +87,56 @@ function ResaPuce({ resa, svc, onOpen }) {
       title={titre}
       aria-label={titre}
       onClick={(e) => { e.stopPropagation(); onOpen?.(resa); }}
-      className="touch-target"
-      style={{
-        display: 'inline-flex', alignItems: 'center', gap: 5,
-        maxWidth: '100%', minWidth: 0, minHeight: 30,
-        padding: '4px 8px', borderRadius: 'var(--r)',
-        // Une demande venue du site n'est pas encore une réservation : trait
-        // pointillé ambre, le même « à confirmer » que dans la vue jour.
-        // Passeport gourmand : cadre vert, plus épais que le liseré d'un
-        // statut pour ne pas se confondre avec « à table ».
-        borderWidth: passeport ? 2 : 1, borderStyle: demande ? 'dashed' : 'solid',
-        borderColor: passeport ? 'var(--success-text)' : demande ? 'var(--warning-bd)' : meta.bordure,
-        background: passeport ? 'var(--success-bg-soft)' : meta.fond, color: 'var(--text)',
-        fontFamily: 'var(--font)', fontSize: 'var(--t1)', lineHeight: 1.3,
-        cursor: 'pointer', textAlign: 'left',
-        opacity: noShow ? 0.55 : 1,
-      }}
+      className="sem-resa touch-target"
+      data-etat={noShow ? 'absent' : demande ? 'demande' : undefined}
+      data-passeport={passeport ? '' : undefined}
     >
-      <span style={{ fontSize: 'var(--t1)', color: meta.couleur, fontFamily: 'var(--font-num)', flexShrink: 0 }}>
-        {heure}
+      <span className="sem-heure">{heure}</span>
+      <span className="sem-qui" data-groupe={resa.est_groupe ? '' : undefined}>
+        {allergies.length > 0 && <span aria-hidden="true" className="sem-point" />}
+        <span>{resa.nom}</span>
       </span>
-      {allergies.length > 0 && (
-        <span aria-hidden="true" style={{
-          width: 6, height: 6, borderRadius: '50%', flexShrink: 0,
-          background: 'var(--danger-text)', alignSelf: 'center',
-        }} />
-      )}
-      <span style={{
-        fontWeight: resa.est_groupe ? 'var(--g3)' : 'var(--g2)',
-        overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', minWidth: 0,
-        textDecoration: noShow ? 'line-through' : 'none',
-      }}>
-        {resa.nom}
-      </span>
-      <span style={{ fontWeight: 'var(--g3)', color: meta.couleur, fontFamily: 'var(--font-num)', flexShrink: 0 }}>
-        {resa.nb_couverts}
-      </span>
+      <span className="sem-nb">{resa.nb_couverts}</span>
     </button>
   );
 }
 
-// Les réservations d'un service pour un jour, à la suite, dans l'ordre des
-// heures. Elles passent à la ligne : un samedi à trente tables reste lisible
-// sans faire défiler la cellule.
-function ListeService({ resas, svc, onOpen, vide = true }) {
-  if (!resas.length) {
-    return vide
-      ? <span style={{ fontSize: 'var(--t1)', color: 'var(--text3)' }}>-</span>
-      : null;
-  }
-  return (
-    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, minWidth: 0 }}>
-      {resas.map((r) => <ResaPuce key={r.id} resa={r} svc={svc} onOpen={onOpen} />)}
-    </div>
-  );
+// Les réservations d'un service pour un jour, dans l'ordre des heures, de haut
+// en bas : un samedi à trente tables reste lisible sans faire défiler la case.
+function ListeService({ resas, onOpen }) {
+  if (!resas.length) return null;
+  return <div className="sem-liste">{resas.map((r) => <LigneResa key={r.id} resa={r} onOpen={onOpen} />)}</div>;
 }
 
-// Couverts d'un service ce jour-là, en petit : la cuisine s'en sert encore.
+// Couverts d'un service ce jour-là : la cuisine s'en sert.
 function couvertsService(jour, svc) {
   return jour[`couverts_${svc}`] || 0;
 }
 
 function Allergenes({ tags, max = 3 }) {
   if (!tags.length) return null;
-  return (
-    <div style={{ fontSize: 'var(--t1)', color: 'var(--danger-text)', marginTop: 4, lineHeight: 1.35, fontWeight: 'var(--g2)' }}>
-      {tags.slice(0, max).join(', ')}{tags.length > max ? ` +${tags.length - max}` : ''}
-    </div>
-  );
+  return <span className="sem-allergies">{tags.slice(0, max).join(', ')}{tags.length > max ? ` +${tags.length - max}` : ''}</span>;
 }
 
-// ── Desktop / tablette : une ligne par jour, une colonne par service ─────
-function LigneJour({ jour, services, auj, onDayClick, onOpen, colonnes, ferme = false }) {
-  const [survol, setSurvol] = useState(false);
+// ── Ordinateur, tablette : une rangée par jour, une case par service ─────
+function LigneJour({ jour, services, auj, onDayClick, onOpen, ferme = false }) {
   const total = jour.total_couverts || 0;
   const tags  = Array.isArray(jour.tags_critiques) ? jour.tags_critiques : [];
   return (
-    <div style={{
-      display: 'grid', gridTemplateColumns: colonnes,
-      borderBottom: '1px solid var(--rule-soft)',
-      background: auj ? 'var(--selection)' : 'var(--zone)',
-    }}>
-      <button
-        type="button"
-        onClick={() => onDayClick(jour.date_service)}
-        onMouseEnter={() => setSurvol(true)} onMouseLeave={() => setSurvol(false)}
-        title="Ouvrir la journée"
-        style={{
-          textAlign: 'left', padding: '10px 12px', border: 'none',
-          borderLeft: `3px solid ${auj ? 'var(--onglet)' : 'transparent'}`,
-          background: survol ? 'var(--selection)' : 'transparent',
-          cursor: 'pointer', fontFamily: 'var(--font)', minWidth: 0,
-        }}
-      >
-        <div style={{ fontSize: 'var(--t2)', fontWeight: 'var(--g3)', color: auj ? 'var(--lien)' : 'var(--text)' }}>
-          {formatJourSemaine(jour.date_service)}
-          <span style={{ fontSize: 'var(--t1)', fontWeight: 'var(--g2)', color: 'var(--text3)', marginLeft: 6 }}>
-            {formatDateCourte(jour.date_service)}
-          </span>
-        </div>
-        <div style={{ fontSize: 'var(--t1)', color: 'var(--text2)', marginTop: 2 }}>
-          {total > 0 ? pluriel(total, 'couvert') : etatJourVide(ferme)}
-        </div>
+    <div className="q-rang" data-aujourdhui={auj ? '' : undefined}>
+      <button type="button" className="q-case sem-date" onClick={() => onDayClick(jour.date_service)} title="Ouvrir la journée">
+        <span className="q-jour">{formatJourSemaine(jour.date_service)} <span>{formatDateCourte(jour.date_service)}</span></span>
+        <span>{total > 0 ? pluriel(total, 'couvert') : etatJourVide(ferme)}</span>
         <Allergenes tags={tags} />
       </button>
       {services.map((svc) => {
-        const resas = jour.resas[svc] || [];
         const n = couvertsService(jour, svc);
         return (
-          <div
-            key={svc}
-            onClick={() => onDayClick(jour.date_service)}
-            style={{
-              padding: '8px 10px', minWidth: 0, cursor: 'pointer',
-              borderLeft: `3px solid ${SERVICE_META[svc].bordure}`,
-              display: 'flex', flexDirection: 'column', gap: 5,
-            }}
-          >
-            <ListeService resas={resas} svc={svc} onOpen={onOpen} />
-            {n > 0 && (
-              <div style={{ fontSize: 'var(--t1)', color: 'var(--text3)' }}>{pluriel(n, 'couvert')}</div>
-            )}
+          <div key={svc} className="q-case sem-service" onClick={() => onDayClick(jour.date_service)}>
+            {n > 0
+              ? <span className="sem-couverts"><span>{n}</span> <span>{n > 1 ? 'couverts' : 'couvert'}</span></span>
+              : <span className="sem-couverts">Aucune réservation</span>}
+            <ListeService resas={jour.resas[svc] || []} onOpen={onOpen} />
           </div>
         );
       })}
@@ -216,55 +144,27 @@ function LigneJour({ jour, services, auj, onDayClick, onOpen, colonnes, ferme = 
   );
 }
 
-// ── Mobile : une carte par jour, les services l'un sous l'autre ──────────
+// ── Téléphone : un bandeau par jour, les services l'un sous l'autre ──────
 function CarteJour({ jour, services, auj, onDayClick, onOpen, ferme = false }) {
   const total = jour.total_couverts || 0;
   const tags  = Array.isArray(jour.tags_critiques) ? jour.tags_critiques : [];
   const avecResas = services.filter((svc) => (jour.resas[svc] || []).length > 0);
   return (
-    <div style={{
-      borderBottom: '1px solid var(--rule-soft)',
-      borderLeft: `3px solid ${auj ? 'var(--onglet)' : 'transparent'}`,
-      background: auj ? 'var(--selection)' : 'var(--zone)',
-    }}>
-      <button
-        type="button"
-        onClick={() => onDayClick(jour.date_service)}
-        style={{
-          width: '100%', display: 'flex', alignItems: 'baseline', justifyContent: 'space-between',
-          gap: 8, padding: '12px 14px 6px', border: 'none', background: 'transparent',
-          cursor: 'pointer', fontFamily: 'var(--font)', textAlign: 'left',
-        }}
-      >
-        <span>
-          <span style={{ fontWeight: 'var(--g3)', fontSize: 'var(--t2)', color: auj ? 'var(--lien)' : 'var(--text)' }}>
-            {formatJourSemaine(jour.date_service)}
-          </span>
-          <span style={{ fontSize: 'var(--t1)', color: 'var(--text3)', marginLeft: 7 }}>
-            {formatDateCourte(jour.date_service)}
-          </span>
-        </span>
-        <span style={{ fontSize: 'var(--t1)', color: 'var(--text2)' }}>
-          {total > 0 ? pluriel(total, 'couvert') : etatJourVide(ferme)} ›
-        </span>
+    <div className="bandeau" data-aujourdhui={auj ? '' : undefined} style={{ '--pan-haut': '12px' }}>
+      <button type="button" className="sem-telephone-tete" onClick={() => onDayClick(jour.date_service)}>
+        <span className="q-jour">{formatJourSemaine(jour.date_service)} <span>{formatDateCourte(jour.date_service)}</span></span>
+        <span>{total > 0 ? pluriel(total, 'couvert') : etatJourVide(ferme)}</span>
       </button>
-      <div style={{ padding: '0 14px 12px', display: 'flex', flexDirection: 'column', gap: 8 }}>
-        {avecResas.length === 0 && (
-          <div style={{ fontSize: 'var(--t1)', color: 'var(--text3)' }}>Aucune réservation</div>
-        )}
-        {avecResas.map((svc) => (
-          <div key={svc}>
-            <div style={{
-              fontSize: 'var(--t1)', fontWeight: 'var(--g3)',
-              color: SERVICE_META[svc].couleur, marginBottom: 4,
-            }}>
-              {SERVICE_META[svc].label} : {pluriel(couvertsService(jour, svc), 'couvert')}
-            </div>
-            <ListeService resas={jour.resas[svc]} svc={svc} onOpen={onOpen} vide={false} />
+      <Allergenes tags={tags} max={6} />
+      {avecResas.map((svc) => (
+        <div key={svc}>
+          <div className="sem-service-nom">
+            <span aria-hidden="true" className="q-point" style={{ color: SERVICE_META[svc].couleur }} />
+            {SERVICE_META[svc].label} : {pluriel(couvertsService(jour, svc), 'couvert')}
           </div>
-        ))}
-        {tags.length > 0 && <Allergenes tags={tags} max={6} />}
-      </div>
+          <ListeService resas={jour.resas[svc]} onOpen={onOpen} />
+        </div>
+      ))}
     </div>
   );
 }
@@ -286,43 +186,33 @@ export default function VueSemaine({ etablissementId, onDayClick, onOpenResa, re
   const totalSemaine = (semaine || []).reduce((s, j) => s + (j.total_couverts || 0), 0);
   const semaineVide  = semaine !== null && semaine.every((j) => !Object.values(j.resas).some((l) => l.length));
   const services   = SERVICES_AFFICHES;
-  const colonnes   = `104px repeat(${services.length}, minmax(0, 1fr))`;
 
   return (
     <div style={{ marginTop: 16 }}>
 
       {/* ── Navigation semaine ── */}
-      <div style={{
-        display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-        flexWrap: 'wrap', gap: 8, marginBottom: 12,
-      }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <Btn small ariaLabel="Semaine précédente" onClick={() => setDateDebut((d) => addDays(d, -7))}>←</Btn>
-          <span style={{
-            fontSize: 'var(--t2)', fontWeight: 'var(--g3)', color: 'var(--text)',
-            fontFamily: 'var(--font-num)', minWidth: 110, textAlign: 'center',
-          }}>
-            {formatDateCourte(dateDebut)} au {formatDateCourte(addDays(dateDebut, 6))}
+      <NavPeriode
+        titre={`${formatDateCourte(dateDebut)} au ${formatDateCourte(addDays(dateDebut, 6))}`}
+        precedent="Semaine précédente"
+        suivant="Semaine suivante"
+        onPrecedent={() => setDateDebut((d) => addDays(d, -7))}
+        onSuivant={() => setDateDebut((d) => addDays(d, 7))}
+        onAujourdhui={depuisAujourdhui ? null : () => setDateDebut(debutDuJour())}
+        style={{ marginBottom: 12 }}
+      >
+        {/* Masqué pendant un changement de semaine : ce total-là, sans date
+            à côté, serait encore celui de la semaine précédente. */}
+        {totalSemaine > 0 && !loading && (
+          <span style={{ marginLeft: 'auto', fontSize: 'var(--t2)', color: 'var(--text2)' }}>
+            <span>{`${totalSemaine} ${totalSemaine > 1 ? 'couverts' : 'couvert'}`}</span> <span>{depuisAujourdhui ? 'sur les sept prochains jours' : 'sur la semaine'}</span>
           </span>
-          <Btn small ariaLabel="Semaine suivante" onClick={() => setDateDebut((d) => addDays(d, 7))}>→</Btn>
-        </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <Btn small onClick={() => setDateDebut(debutDuJour())}>Aujourd'hui</Btn>
-          {/* Masqué pendant un changement de semaine : ce total-là, sans date
-              à côté, serait encore celui de la semaine précédente. */}
-          {totalSemaine > 0 && !loading && (
-            <span style={{ fontSize: 'var(--t1)', color: 'var(--text2)' }}>
-              {totalSemaine} couvert{totalSemaine > 1 ? 's' : ''} {depuisAujourdhui ? 'sur les sept prochains jours' : 'sur la semaine'}
-            </span>
-          )}
-        </div>
-      </div>
+        )}
+      </NavPeriode>
 
       {/* ── Erreur ── */}
       {error && (
         <div style={{
-          padding: '10px 0 10px 12px',  
-          borderLeft: '2px solid var(--danger-bd)', color: 'var(--danger-text)', fontSize: 'var(--t2)',
+          padding: '10px 0', color: 'var(--danger-text)', fontSize: 'var(--t2)',
           marginBottom: 12, display: 'flex', alignItems: 'center',
           justifyContent: 'space-between', gap: 12,
         }}>
@@ -336,12 +226,9 @@ export default function VueSemaine({ etablissementId, onDayClick, onOpenResa, re
 
       {/* ── Skeleton (premier chargement uniquement) ── */}
       {loading && semaine === null && (
-        <div style={{
-          border: '1px solid var(--border)', borderRadius: 'var(--r)',
-          overflow: 'hidden', background: 'var(--surface)',
-        }}>
+        <Panneau>
           {[...Array(7)].map((_, i) => <SkeletonRow key={i} />)}
-        </div>
+        </Panneau>
       )}
 
       {/* ── État vide ── */}
@@ -360,61 +247,45 @@ export default function VueSemaine({ etablissementId, onDayClick, onOpenResa, re
 
       {/* ── Planning 7 jours ── */}
       {semaine !== null && !semaineVide && (
-        <Panneau style={{ padding: 0, overflow: 'hidden' }}>
+        <>
           {!isMobile && (
-            <div style={{
-              display: 'grid', gridTemplateColumns: colonnes,
-              borderBottom: '1px solid var(--rule-soft)', background: 'var(--bg)',
-            }}>
-              <div style={{ padding: '8px 12px', fontSize: 'var(--t1)', fontWeight: 'var(--g3)', color: 'var(--text3)' }}>
-                Jour
-              </div>
+            <div className="q-tete">
+              <div>Jour</div>
               {services.map((svc) => (
-                <div key={svc} style={{
-                  padding: '8px 10px', fontSize: 'var(--t1)', fontWeight: 'var(--g3)',
-                  color: SERVICE_META[svc].couleur,
-                  borderLeft: `3px solid ${SERVICE_META[svc].bordure}`,
-                  background: SERVICE_META[svc].fond,
-                }}>
+                <div key={svc}>
+                  <span aria-hidden="true" className="q-point" style={{ color: SERVICE_META[svc].couleur }} />
                   {SERVICE_META[svc].label}
                 </div>
               ))}
             </div>
           )}
-          {semaine.map((jour) => (isMobile ? (
-            <CarteJour
-              key={jour.date_service}
-              jour={jour}
-              services={services}
-              auj={isAujourdhui(jour.date_service)}
-              ferme={maisonFermee(maison.fermetures, jour.date_service)}
-              onDayClick={onDayClick}
-              onOpen={onOpenResa}
-            />
-          ) : (
-            <LigneJour
-              key={jour.date_service}
-              jour={jour}
-              services={services}
-              colonnes={colonnes}
-              auj={isAujourdhui(jour.date_service)}
-              ferme={maisonFermee(maison.fermetures, jour.date_service)}
-              onDayClick={onDayClick}
-              onOpen={onOpenResa}
-            />
-          )))}
-        </Panneau>
+          <div className={isMobile ? 'bandeaux' : 'quadrille'}>
+            {semaine.map((jour) => {
+              const Jour = isMobile ? CarteJour : LigneJour;
+              return (
+                <Jour
+                  key={jour.date_service}
+                  jour={jour}
+                  services={services}
+                  auj={isAujourdhui(jour.date_service)}
+                  ferme={maisonFermee(maison.fermetures, jour.date_service)}
+                  onDayClick={onDayClick}
+                  onOpen={onOpenResa}
+                />
+              );
+            })}
+          </div>
+        </>
       )}
 
       {/* ── Légende ── */}
       {semaine !== null && !semaineVide && (
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 14, marginTop: 8, fontSize: 'var(--t1)', color: 'var(--text3)' }}>
-          <span>Touchez un nom pour ouvrir la réservation, le jour pour la journée.</span>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 18px', marginTop: 12, fontSize: 'var(--t2)', color: 'var(--text2)' }}>
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
-            <span aria-hidden="true" style={{ width: 6, height: 6, borderRadius: '50%', background: 'var(--danger-text)' }} />
+            <span aria-hidden="true" className="sem-point" />
             allergie signalée
           </span>
-          <span>pointillés : demande à confirmer</span>
+          <span className="sem-legende-demande">demande à confirmer</span>
         </div>
       )}
     </div>

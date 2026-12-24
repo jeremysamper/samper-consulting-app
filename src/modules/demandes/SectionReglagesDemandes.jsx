@@ -1,10 +1,13 @@
 import React from 'react';
-import { Btn } from '../../components/ui/index.jsx';
+import { Btn, Compte, Precisions, Rangee } from '../../components/ui/index.jsx';
+import { Fenetre, st as fst } from '../../components/ui/Fenetres.jsx';
 import { notify } from '../../components/toast/index.js';
 import { useReglagesModule } from '../../hooks/useReglagesModule.js';
+import { ecrireReglagesDemandesQr, lireReglagesDemandesQr } from '../../services/demandesQrService.js';
 import { CATEGORIES_DEMANDE_DEFAUT } from '../../utils/reglagesModules.js';
-import { Ligne, ui } from '../compte/sections/reglagesUi.jsx';
-import { EtatModule, st as stm } from '../compte/sections/reglagesModulesUi.jsx';
+import ListeTriable from '../caisse/ListeTriable.jsx';
+import { ChoixPilules, ui } from '../compte/sections/reglagesUi.jsx';
+import { EtatModule } from '../compte/sections/reglagesModulesUi.jsx';
 import { POLES, PRIORITES, libelleDe } from '../hebergement/hotelData.js';
 import { delaiLisible } from './demandesCourantes.js';
 import BlocDemandesQr from './BlocDemandesQr.jsx';
@@ -17,15 +20,30 @@ import BlocDemandesQr from './BlocDemandesQr.jsx';
 // reglages_modules, module 'demandes', categories. Sans réglage : la liste
 // d'origine (CATEGORIES_DEMANDE_DEFAUT). Écriture : direction de la maison
 // (RLS) ; la section n'est proposée qu'à la direction de l'hôtel.
+// Une demande renommée garde son ouverture aux hôtes : le nom est la clé des
+// deux listes, le bloc des QR suit.
 // ─────────────────────────────────────────────────────────────────────────────
 
-const VIDE = { libelle: '', pole: 'etages', priorite: 'normale', delai: '30' };
+const VIDE = { libelle: '', pole: 'etages', priorite: 'normale', delai_minutes: 30 };
+const DELAIS = [5, 10, 15, 20, 30, 45, 60, 90, 120, 180, 240, 480, 720, 1440, 2880, 4320, 10080];
+const cle = (t) => String(t ?? '').trim().toLowerCase();
+
+// L'ouverture aux hôtes suit le nouveau nom. Rend un message en cas d'échec.
+async function suivreLeNom(etabId, ancien, neuf) {
+  const { data, error } = await lireReglagesDemandesQr(etabId);
+  if (error) return error;
+  if (!data.libelles.some((l) => cle(l) === cle(ancien))) return null;
+  const r = await ecrireReglagesDemandesQr(etabId, { ...data, libelles: data.libelles.map((l) => (cle(l) === cle(ancien) ? neuf : l)) });
+  return r.error || null;
+}
 
 export default function SectionReglagesDemandes({ etablissement }) {
   const etabId = etablissement?.id || null;
   const { reglages, status, enregistrer } = useReglagesModule(etabId, 'demandes');
   const [enCours, setEnCours] = React.useState(false);
-  const [f, setF] = React.useState(VIDE);
+  const [edition, setEdition] = React.useState(null); // { source (null = neuve), v }
+  const [confirmer, setConfirmer] = React.useState(false);
+  const [version, setVersion] = React.useState(0);
   if (!etabId) return null;
   if (status !== 'ready') return <EtatModule status={status} />;
 
@@ -39,69 +57,111 @@ export default function SectionReglagesDemandes({ etablissement }) {
   };
 
   const liste = reglages.categories;
-  const ajouter = async () => {
-    const libelle = f.libelle.trim();
-    if (!libelle) return;
-    if (libelle.length > 60) { notify('60 caractères au plus.', 'warning'); return; }
-    if (liste.some((c) => c.libelle.toLowerCase() === libelle.toLowerCase())) { notify('Cette demande est déjà dans la liste.', 'warning'); return; }
-    if (liste.length >= 40) { notify('40 demandes au plus.', 'warning'); return; }
-    const delai = String(f.delai).trim() === '' ? null : Number(f.delai);
-    if (delai != null && (!Number.isInteger(delai) || delai < 5 || delai > 10080)) { notify('Un délai entre 5 et 10 080 minutes, ou vide.', 'warning'); return; }
-    if (await ecrire([...liste, { libelle, pole: f.pole, priorite: f.priorite, delai_minutes: delai }])) setF({ ...VIDE, pole: f.pole });
+  const fermer = () => setEdition(null);
+  const regler = (k, v) => setEdition((e) => ({ ...e, v: { ...e.v, [k]: v } }));
+
+  const garder = async () => {
+    const { source, v } = edition;
+    const libelle = v.libelle.trim();
+    if (!libelle) { notify('Donnez un nom à la demande.', 'warning'); return; }
+    if (liste.some((c) => cle(c.libelle) === cle(libelle) && c.libelle !== source?.libelle)) { notify('Cette demande est déjà dans la liste.', 'warning'); return; }
+    if (!source && liste.length >= 40) { notify('40 demandes au plus.', 'warning'); return; }
+    const neuve = { libelle, pole: v.pole, priorite: v.priorite, delai_minutes: v.delai_minutes ? Number(v.delai_minutes) : null };
+    if (!(await ecrire(source ? liste.map((c) => (c.libelle === source.libelle ? { ...c, ...neuve } : c)) : [...liste, neuve]))) return;
+    fermer();
+    if (source && source.libelle !== libelle) {
+      const refus = await suivreLeNom(etabId, source.libelle, libelle);
+      if (refus) notify(refus, 'error');
+      setVersion((n) => n + 1);
+    }
+  };
+  const retirer = async () => {
+    if (await ecrire(liste.filter((x) => x.libelle !== edition.source.libelle))) fermer();
   };
 
   return (
     <div style={ui.liste} data-section-reglages="demandes">
-      <Ligne colonne titre="Demandes courantes" aide="Elles s'affichent en tête du formulaire « Nouvelle demande ». Un toucher remplit la demande, son pôle, sa priorité et son échéance.">
-        <div style={stm.liste}>
-          {liste.length === 0 && <p style={stm.vide}>Aucune demande courante : le formulaire s'ouvre vide.</p>}
-          {liste.map((c) => (
-            <div key={c.libelle} style={stm.ligne} data-valeur-liste="">
-              <span style={st.texte}>
-                <span style={stm.texte} data-no-translate="">{c.libelle}</span>
-                <span style={st.detail}>
+      <section className="groupe" style={{ paddingTop: 0 }}>
+        <div className="groupe-tete">
+          <h2 className="groupe-titre"><Compte titre="Demandes courantes" n={liste.length} /></h2>
+          <Btn ariaLabel="Ajouter une demande courante" disabled={enCours} onClick={() => setEdition({ source: null, v: VIDE })}>Ajouter</Btn>
+        </div>
+        {liste.length === 0 && <p className="phrase">Aucune demande courante : le formulaire s&apos;ouvre vide.</p>}
+        <ListeTriable
+          items={liste} cle={(c) => c.libelle} desactive={liste.length < 2}
+          onOrdonner={(ids) => ecrire(ids.map((id) => liste.find((c) => c.libelle === id)).filter(Boolean))}
+          rendu={(c) => (
+            <Rangee
+              titre={c.libelle} brut data-valeur-liste="" onClick={() => setEdition({ source: c, v: { ...VIDE, ...c } })}
+              detail={(
+                <>
                   <span>{libelleDe(POLES, c.pole)}</span>, <span>{libelleDe(PRIORITES, c.priorite).toLowerCase()}</span>
                   {c.delai_minutes ? <>, <span>dans</span> <span data-no-translate="">{delaiLisible(c.delai_minutes)}</span></> : null}
-                </span>
-              </span>
-              <Btn variant="ghost" disabled={enCours} style={stm.btn44} onClick={() => ecrire(liste.filter((x) => x.libelle !== c.libelle))}>Retirer</Btn>
+                </>
+              )}
+              droite={<span className="regl-action">Modifier</span>}
+            />
+          )}
+        />
+        <Precisions titre="Affichage des demandes">
+          <p>En haut du formulaire « Nouvelle demande ». Un toucher remplit le pôle, la priorité et l&apos;échéance.</p>
+          {reglages.categoriesReglees && (confirmer ? (
+            <div className="regl-gestes">
+              <p className="phrase" data-ton="warning" role="alert">Votre liste sera remplacée par les neuf demandes d&apos;origine.</p>
+              <Btn onClick={() => setConfirmer(false)}>Garder ma liste</Btn>
+              <Btn variant="danger" disabled={enCours} onClick={async () => { setConfirmer(false); await ecrire(CATEGORIES_DEMANDE_DEFAUT); }}>Remplacer</Btn>
             </div>
-          ))}
-          <div style={stm.ajout}>
-            <input type="text" value={f.libelle} maxLength={60} aria-label="Nouvelle demande courante" placeholder="Peignoir en plus"
-              onChange={(e) => setF((p) => ({ ...p, libelle: e.target.value }))} onKeyDown={(e) => { if (e.key === 'Enter') ajouter(); }} style={stm.champ} />
-            <select aria-label="Pôle" value={f.pole} onChange={(e) => setF((p) => ({ ...p, pole: e.target.value }))} style={{ ...stm.champ, flex: '0 1 160px' }}>
-              {POLES.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
-            </select>
-            <select aria-label="Priorité" value={f.priorite} onChange={(e) => setF((p) => ({ ...p, priorite: e.target.value }))} style={{ ...stm.champ, flex: '0 1 140px' }}>
-              {PRIORITES.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
-            </select>
-            <span style={st.delai}>
-              <input type="text" inputMode="numeric" value={f.delai} aria-label="Délai en minutes" onChange={(e) => setF((p) => ({ ...p, delai: e.target.value }))}
-                style={{ ...stm.champ, width: 88, flex: '0 0 auto', textAlign: 'right', fontFamily: 'var(--font-num)' }} />
-              <span style={stm.unite}>min</span>
-            </span>
-            <Btn variant="primary" disabled={enCours || !f.libelle.trim()} style={stm.btn44} onClick={ajouter}>Ajouter</Btn>
-          </div>
-        </div>
-      </Ligne>
+          ) : <div className="regl-gestes"><Btn onClick={() => setConfirmer(true)}>Reprendre la liste d&apos;origine</Btn></div>)}
+        </Precisions>
+      </section>
+
       <BlocDemandesQr
         etablissement={etablissement}
         categories={liste}
         categoriesReglees={reglages.categoriesReglees}
         enregistrerCategories={ecrire}
+        version={version}
       />
-      <Ligne colonne derniere titre="Liste d'origine" aide="Les neuf demandes proposées avant tout réglage.">
-        <div>
-          <Btn variant="ghost" disabled={enCours || !reglages.categoriesReglees} style={ui.btn44} onClick={() => ecrire(CATEGORIES_DEMANDE_DEFAUT)}>Reprendre la liste d'origine</Btn>
-        </div>
-      </Ligne>
+
+      {edition && (
+        <Fenetre
+          key={edition.source?.libelle || 'neuve'} id="demande-courante" titre={edition.source?.libelle || 'Nouvelle demande courante'} onClose={fermer}
+          pied={(
+            <>
+              {edition.source && <Btn variant="danger" style={{ marginRight: 'auto' }} disabled={enCours} onClick={retirer}>Retirer</Btn>}
+              <Btn onClick={fermer} disabled={enCours}>Annuler</Btn>
+              <Btn variant="primary" disabled={enCours || !edition.v.libelle.trim()} onClick={garder}>{edition.source ? 'Enregistrer' : 'Ajouter'}</Btn>
+            </>
+          )}
+        >
+          <label style={st.champ}>
+            <span style={fst.label}>Demande</span>
+            <input
+              type="text" value={edition.v.libelle} maxLength={60} placeholder="Peignoir en plus" autoFocus={!edition.source} style={fst.champ}
+              onChange={(e) => regler('libelle', e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') garder(); }}
+            />
+          </label>
+          <label style={st.champ}>
+            <span style={fst.label}>Pôle</span>
+            <select value={edition.v.pole} onChange={(e) => regler('pole', e.target.value)} style={fst.champ}>
+              {POLES.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
+            </select>
+          </label>
+          <div style={st.champ}>
+            <span style={fst.label}>Priorité</span>
+            <ChoixPilules label="Priorité" valeur={edition.v.priorite} options={PRIORITES} onChange={(p) => regler('priorite', p)} />
+          </div>
+          <label style={st.champ}>
+            <span style={fst.label}>À faire dans</span>
+            <select value={edition.v.delai_minutes || ''} onChange={(e) => regler('delai_minutes', e.target.value ? Number(e.target.value) : null)} style={fst.champ}>
+              <option value="">Sans délai</option>
+              {[...new Set([...DELAIS, Number(edition.v.delai_minutes) || 30])].sort((a, b) => a - b).map((m) => <option key={m} value={m} data-no-translate="">{delaiLisible(m)}</option>)}
+            </select>
+          </label>
+        </Fenetre>
+      )}
     </div>
   );
 }
 
-const st = {
-  texte: { display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 },
-  detail: { fontSize: 'var(--t1)', color: 'var(--text2)' },
-  delai: { display: 'inline-flex', alignItems: 'center', gap: 8 },
-};
+const st = { champ: { display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0 } };

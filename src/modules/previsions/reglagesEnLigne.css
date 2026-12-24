@@ -1,0 +1,53 @@
+/* ─────────────────────────────────────────────────────────────────────────────
+   Réglages > Réservation en ligne. La semaine type reprend le tableau des
+   services (.quadrille, app.css) : un jour par rangée, un service par colonne,
+   chaque case s'ouvre au toucher. Le reste passe par les lignes de réglage
+   (compte/reglages.css).
+   ───────────────────────────────────────────────────────────────────────────── */
+.resl-semaine { --colonnes: calc(84px + var(--debord, 14px)) repeat(var(--services, 2), minmax(0, 1fr)); }
+.resl-semaine .q-case { padding: 11px 12px; }
+.resl-semaine .q-tete > * { padding-inline: 12px; }
+.resl-semaine :is(.q-rang, .q-tete) > :first-child { padding-left: var(--debord, 14px); }
+.resl-semaine :is(.q-rang, .q-tete) > :last-child { padding-right: var(--debord, 14px); }
+.resl-jour { align-self: stretch; display: flex; align-items: center; color: var(--text); font-size: calc(var(--t2) + 1px); font-weight: var(--g3); }
+.resl-case { display: flex; flex-direction: column; justify-content: center; gap: 1px; min-height: 60px; margin: 0; border: 0; border-radius: 0; color: var(--text); font: inherit; font-size: var(--t2); line-height: 1.4; text-align: left; cursor: pointer; }
+.resl-heures { font-size: calc(var(--t2) + 1px); font-weight: var(--g2); font-variant-numeric: tabular-nums; }
+.resl-heures > span:not([data-no-translate]), .resl-couverts, .resl-ferme { color: var(--text2); font-weight: var(--g1); }
+/* Un nombre propre à ce jour se lit dans l'encre pleine. */
+.resl-couverts[data-regle] { color: var(--text); }
+.resl-case:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -3px; }
+@media (hover: hover) { .resl-case:hover :is(.resl-heures, .resl-ferme) { text-decoration: underline; text-underline-offset: 3px; } }
+
+/* Les champs d'un service, dans sa fenêtre. */
+.resl-champs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px 16px; }
+@media (max-width: 520px) {
+  .resl-champs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .resl-champs > :last-child { grid-column: 1 / -1; }
+}
+
+/* Une demi-heure, un champ. */
+.resl-rythme > div { display: grid; gap: 8px; }
+.resl-rythme > div > b { color: var(--text); font-weight: var(--g3); }
+.resl-rythme > div > div { display: grid; grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); gap: 10px 12px; }
+.resl-rythme label { display: flex; flex-direction: column; gap: 4px; font-variant-numeric: tabular-nums; }
+
+/* Fermer un service : le jour, le moment, le geste, sur une ligne. */
+.resl-ajout { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 22px; padding-top: 14px; }
+
+/* Le lien, son QR code et le code à coller. */
+.resl-adresse { display: flex; align-items: center; gap: 8px; min-width: 0; max-width: 460px; }
+.resl-adresse > span { flex: none; color: var(--text2); font-size: var(--t2); }
+.resl-adresse > input { flex: 1 1 120px; min-width: 0; }
+.resl-partage { display: flex; align-items: flex-start; gap: 18px; min-width: 0; }
+.resl-partage > button { display: flex; flex: none; flex-direction: column; align-items: center; gap: 6px; width: 104px; margin: 0; padding: 0; border: 0; border-radius: var(--r); background: transparent; color: var(--lien); font: inherit; font-size: var(--t2); font-weight: var(--g3); cursor: pointer; }
+.resl-partage img { display: block; width: 104px; height: 104px; border-radius: var(--r); }
+.resl-partage > button:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+.resl-partage > div { min-width: 0; }
+.resl-partage b { display: block; padding-bottom: 4px; color: var(--text); font-size: calc(var(--t2) + 1px); font-weight: var(--g3); line-height: 1.4; overflow-wrap: anywhere; }
+.lien-geste.resl-lien { display: inline; min-height: 0; }
+.precisions > .resl-codes { max-width: none; gap: 22px; }
+.resl-codes b { color: var(--text); font-weight: var(--g3); }
+.resl-codes pre { margin: 8px 0 4px; padding: 12px 14px; border-radius: var(--r); background: var(--zone-demi); color: var(--text); font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: 12px; line-height: 1.6; white-space: pre-wrap; word-break: break-all; }
+.resl-couleur { display: inline-flex; align-items: center; gap: 12px; color: var(--text); cursor: pointer; }
+.resl-couleur > input { width: 44px; height: 44px; padding: 0; border: 1px solid var(--champ-bord); border-radius: var(--r); background: none; cursor: pointer; }
+.resl-questions:not(:empty) { margin-top: -9px; }

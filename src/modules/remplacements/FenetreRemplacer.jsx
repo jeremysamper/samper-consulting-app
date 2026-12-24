@@ -185,7 +185,7 @@ export default function FenetreRemplacer({ shiftId, service, nomDe = () => '', o
                   {nouveaux.length ? (demande ? 'Proposer aussi à' : 'Personnes disponibles') : 'Aucune autre personne disponible'}
                 </div>
                 {!nouveaux.length && !demande && (
-                  <p style={s.remarque}>Personne du même groupe n'est libre sur ce créneau. Les personnes écartées et leur raison sont dessous.</p>
+                  <p style={s.remarque}>Personne de libre dans ce groupe. Les raisons sont ci-dessous.</p>
                 )}
                 <div style={s.liste}>
                   {disponibles.map((c) => (
@@ -203,7 +203,7 @@ export default function FenetreRemplacer({ shiftId, service, nomDe = () => '', o
 
               {nouveaux.length > 0 && (
                 <label style={stF.section}>
-                  <span style={stF.label}>Un mot pour l'équipe (facultatif)</span>
+                  <span style={stF.label}>Message à l'équipe (facultatif)</span>
                   <textarea
                     value={message}
                     maxLength={300}
@@ -234,7 +234,7 @@ export default function FenetreRemplacer({ shiftId, service, nomDe = () => '', o
                   )}
                 </div>
               )}
-              <p style={s.remarque}>Le planning ne change qu'à votre validation. Vous pouvez annuler la demande jusque-là.</p>
+              <p style={s.remarque}>Le planning change après votre validation. Avant, la demande peut être annulée.</p>
             </>
           )}
         </>
@@ -246,7 +246,7 @@ export default function FenetreRemplacer({ shiftId, service, nomDe = () => '', o
 const s = {
   remarque: { margin: 0, fontSize: 'var(--t1)', color: 'var(--text2)', lineHeight: 1.5 },
   piedLigne: { display: 'flex', gap: 8, justifyContent: 'flex-end', alignItems: 'center', flexWrap: 'wrap', width: '100%' },
-  suivi: { background: 'var(--piste)', borderRadius: 'var(--r)', padding: 14, display: 'flex', flexDirection: 'column', gap: 8 },
+  suivi: { display: 'flex', flexDirection: 'column', gap: 8 },
   suiviTitre: { fontSize: 'var(--t2)', fontWeight: 'var(--g3)', color: 'var(--text)', lineHeight: 1.4 },
   suiviListe: { display: 'flex', flexDirection: 'column', gap: 4 },
   suiviLigne: { fontSize: 'var(--t1)', color: 'var(--text)', display: 'flex', gap: 8, justifyContent: 'space-between' },

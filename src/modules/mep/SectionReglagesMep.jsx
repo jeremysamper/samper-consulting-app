@@ -1,5 +1,5 @@
 import React from 'react';
-import { Btn } from '../../components/ui/index.jsx';
+import { Btn, Rangee } from '../../components/ui/index.jsx';
 import { BoutonActions, Fenetre, st as fs } from '../../components/ui/Fenetres.jsx';
 import { notify } from '../../components/toast/index.js';
 import { confirmLegacy } from '../../legacy/legacyApi.js';
@@ -97,32 +97,34 @@ export default function SectionReglagesMep({ etablissement }) {
 
   return (
     <div style={ui.liste} data-section-reglages="mep">
-      <Ligne colonne titre="Postes" aide="Les postes de la cuisine, pour ranger les modèles et les listes de mise en place.">
+      <Ligne colonne titre="Postes" aide="Pour ranger les listes par poste de cuisine.">
         <ListeTextes label="Nouveau poste" valeurs={reglages.postes} max={30} maxLen={40} placeholder="Garde-manger"
-          desactive={enCours} vide="Aucun poste pour le moment : les modèles valent pour toute la cuisine." onChange={ecrirePostes} />
+          desactive={enCours} vide="Aucun poste. Les modèles valent pour toute la cuisine." onChange={ecrirePostes} />
       </Ligne>
-      <Ligne colonne derniere titre="Modèles de liste" aide="Une liste type, à reprendre quand on prépare la mise en place.">
+      <Ligne colonne titre="Modèles de liste" aide="Listes types à réutiliser.">
         {modeles.status === 'loading' && <EtatModule status="loading" />}
         {modeles.status === 'error' && <EtatModule status="error" />}
         {modeles.status === 'ready' && (
-          <div style={st.modeles}>
+          <div>
             {modeles.modeles.length === 0 && <p style={st.note}>Aucun modèle pour le moment.</p>}
             {modeles.modeles.map((m) => (
-              <div key={m.id} style={st.modele} data-modele-mep="">
-                <button type="button" style={st.modeleBouton} onClick={() => setEdition(m)}>
-                  <span style={st.modeleNom} data-no-translate="">{m.nom}</span>
-                  <span style={st.modeleDetail}>
+              <Rangee
+                key={m.id} data-modele-mep="" onClick={() => setEdition(m)} brut titre={m.nom}
+                detail={(
+                  <>
                     {m.poste ? <span data-no-translate="">{m.poste}</span> : <span>Tous les postes</span>}
                     <span>, </span>
                     <span data-no-translate="">{(m.lignes || []).length}</span>{' '}
                     <span>{(m.lignes || []).length > 1 ? 'lignes' : 'ligne'}</span>
-                  </span>
-                </button>
-                <BoutonActions id={`mep-modele-${m.id}`} label="Gérer" titre="Gérer" sousTitre={<span data-no-translate="">{m.nom}</span>} sections={[{ items: [
-                  { titre: 'Modifier', onClick: () => setEdition(m) },
-                  { titre: 'Supprimer', danger: true, onClick: () => supprimerModele(m) },
-                ] }]} />
-              </div>
+                  </>
+                )}
+                geste={(
+                  <BoutonActions id={`mep-modele-${m.id}`} label="Gérer" titre="Gérer" style={fs.secondaire} sousTitre={<span data-no-translate="">{m.nom}</span>} sections={[{ items: [
+                    { titre: 'Modifier', onClick: () => setEdition(m) },
+                    { titre: 'Supprimer', danger: true, onClick: () => supprimerModele(m) },
+                  ] }]} />
+                )}
+              />
             ))}
             <div style={ui.pied}>
               <Btn variant="primary" style={ui.btn44} onClick={() => setEdition(VIDE)}>Nouveau modèle</Btn>
@@ -164,14 +166,14 @@ function FenetreModele({ modele, postes, onClose, onSave }) {
       largeur={620}
       pied={(
         <>
-          <button type="button" style={fs.secondaire} onClick={onClose}>Annuler</button>
-          <button type="button" style={{ ...fs.primaire, opacity: enCours ? 0.6 : 1 }} disabled={enCours} onClick={valider}>Enregistrer</button>
+          <Btn onClick={onClose}>Annuler</Btn>
+          <Btn variant="primary" disabled={enCours} onClick={valider}>{enCours ? 'Enregistrement…' : 'Enregistrer'}</Btn>
         </>
       )}
     >
       <label style={fs.section}>
         <span style={fs.label}>Nom du modèle</span>
-        <input style={fs.champ} value={m.nom} maxLength={80} placeholder="Service du soir" onChange={(e) => setM({ ...m, nom: e.target.value })} />
+        <input type="text" style={fs.champ} value={m.nom} maxLength={80} placeholder="Service du soir" onChange={(e) => setM({ ...m, nom: e.target.value })} />
       </label>
       <label style={fs.section}>
         <span style={fs.label}>Poste</span>
@@ -186,13 +188,13 @@ function FenetreModele({ modele, postes, onClose, onSave }) {
         {m.lignes.length === 0 && <p style={st.note}>Aucune ligne pour le moment.</p>}
         {m.lignes.map((l, i) => (
           <div key={i} style={st.ligneModele}>
-            <input style={{ ...fs.champ, flex: '2 1 200px' }} value={l.label} maxLength={120} aria-label="Préparation" placeholder="Préparation"
+            <input type="text" style={{ ...fs.champ, flex: '2 1 200px' }} value={l.label} maxLength={120} aria-label="Préparation" placeholder="Préparation"
               onChange={(e) => majLigne(i, 'label', e.target.value)} />
-            <input style={{ ...fs.champ, flex: '0 1 90px', width: 90 }} value={l.quantite} inputMode="decimal" aria-label="Quantité" placeholder="Quantité"
+            <input type="text" style={{ ...fs.champ, flex: '0 1 90px', width: 90 }} value={l.quantite} inputMode="decimal" aria-label="Quantité" placeholder="Quantité"
               onChange={(e) => majLigne(i, 'quantite', e.target.value)} />
-            <input style={{ ...fs.champ, flex: '0 1 110px', width: 110 }} value={l.unite || ''} maxLength={20} aria-label="Unité" placeholder="Unité"
+            <input type="text" style={{ ...fs.champ, flex: '0 1 110px', width: 110 }} value={l.unite || ''} maxLength={20} aria-label="Unité" placeholder="Unité"
               onChange={(e) => majLigne(i, 'unite', e.target.value)} />
-            <CaseReglage libelle="Congelable" coche={Boolean(l.congelable)} onChange={(v) => majLigne(i, 'congelable', v)} />
+            <CaseReglage choix libelle="Congelable" coche={Boolean(l.congelable)} onChange={(v) => majLigne(i, 'congelable', v)} />
             <Btn variant="ghost" style={ui.btn44} onClick={() => setM((x) => ({ ...x, lignes: x.lignes.filter((_, j) => j !== i) }))}>Retirer</Btn>
           </div>
         ))}
@@ -206,17 +208,5 @@ function FenetreModele({ modele, postes, onClose, onSave }) {
 
 const st = {
   note: { margin: 0, fontSize: 'var(--t2)', color: 'var(--text2)' },
-  modeles: { display: 'flex', flexDirection: 'column', minWidth: 0 },
-  modele: {
-    display: 'flex', alignItems: 'center', gap: 12, minHeight: 'var(--ligne-aeree)',
-    borderBottomWidth: 1, borderBottomStyle: 'solid', borderBottomColor: 'var(--rule-soft)',
-  },
-  modeleBouton: {
-    flex: 1, minWidth: 0, minHeight: 44, display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 2,
-    padding: '6px 0', background: 'transparent', borderWidth: 0, borderStyle: 'none', borderRadius: 0,
-    textAlign: 'left', cursor: 'pointer', fontFamily: 'var(--font)', color: 'var(--text)',
-  },
-  modeleNom: { fontSize: 'var(--t2)', fontWeight: 'var(--g2)' },
-  modeleDetail: { fontSize: 'var(--t1)', color: 'var(--text2)' },
-  ligneModele: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, paddingBottom: 8, borderBottomWidth: 1, borderBottomStyle: 'solid', borderBottomColor: 'var(--rule-soft)' },
+  ligneModele: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, paddingBottom: 12 },
 };

@@ -27,37 +27,37 @@ export const familleComptabilite = {
       id: 'comptabilite.ca_ttc', libelle: 'Ventes TVA comprise', unite: 'chf', nature: 'flux',
       valeur: (p) => p.ventes?.ttc ?? null,
       ventilations: [{ id: 'taux', libelle: 'Par taux de TVA', parts: (p) => (p.ventes?.parTaux || []).map((t) => ({ cle: `t${t.taux}`, libelle: `${String(t.taux).replace('.', ',')} %`, brut: true, valeur: t.ttc })) }],
-      phrase: 'Chiffre du jour saisi ou clôturé par la caisse, à défaut ventes de la caisse reliée, plus les notes de séjour d\'un hôtel.',
+      phrase: 'Ventes du jour, saisies ou lues en caisse, notes de séjour comprises.',
     },
     {
       id: 'comptabilite.ca_ht', libelle: 'Chiffre d\'affaires hors TVA', unite: 'chf', nature: 'flux',
       valeur: (p) => p.ca,
-      phrase: 'Ventes moins la TVA, calculée sur le total de chaque taux : la somme des points peut s\'écarter du total de quelques centimes.',
+      phrase: 'Ventes, TVA déduite. Arrondis de quelques centimes possibles.',
     },
     {
       id: 'comptabilite.matiere', libelle: 'Coût matière', unite: 'chf', nature: 'flux',
       valeur: (p) => p.matiere?.ht ?? null,
-      phrase: 'Achats hors TVA de la période, par date de facture, avec la règle des Analyses des dépenses.',
+      phrase: 'Achats hors TVA, à la date de la facture.',
     },
     {
       id: 'comptabilite.matiere_pct', libelle: 'Coût matière en % du chiffre', unite: 'pct', nature: 'taux',
       valeur: (p) => pct(p.ratios?.matierePct),
-      phrase: 'Coût matière divisé par le chiffre d\'affaires hors TVA ; recalculé sur chaque pas.',
+      phrase: 'Coût matière divisé par le chiffre d\'affaires hors TVA.',
     },
     {
       id: 'comptabilite.marge_brute', libelle: 'Marge brute', unite: 'chf', nature: 'taux',
       valeur: (p) => p.margeBrute,
-      phrase: 'Chiffre d\'affaires hors TVA moins le coût matière, recalculée sur chaque pas ; n/a pour un pas sans vente ou sans facture chiffrée.',
+      phrase: 'Chiffre d\'affaires hors TVA moins le coût matière. n/a sans vente ou sans facture.',
     },
     {
       id: 'comptabilite.charges', libelle: 'Charges fixes hors TVA', unite: 'chf', nature: 'flux',
       valeur: (p) => p.charges,
-      phrase: 'Charges fixes saisies, au prorata des jours du pas.',
+      phrase: 'Charges fixes saisies, réparties par jour.',
     },
     {
       id: 'comptabilite.personnel', libelle: 'Coût du personnel estimé', unite: 'chf', nature: 'flux', reserve: 'direction',
       valeur: (p) => p.personnel,
-      phrase: 'Estimation depuis les heures pointées, les salaires saisis et les charges sociales. Réservé à la direction.',
+      phrase: 'Estimation : heures pointées, salaires et charges sociales. Réservé à la direction.',
     },
     {
       id: 'comptabilite.personnel_pct', libelle: 'Coût du personnel en % du chiffre', unite: 'pct', nature: 'taux', reserve: 'direction',
@@ -67,12 +67,12 @@ export const familleComptabilite = {
     {
       id: 'comptabilite.tva_estimee', libelle: 'TVA estimée à payer', unite: 'chf', nature: 'flux',
       valeur: (p) => p.tvaEstimee ?? null,
-      phrase: 'TVA collectée moins impôt préalable, ou chiffre fois le taux de la dette fiscale nette, comme la Vue d\'ensemble ; arrondie sur le total, la somme des points peut s\'en écarter de quelques centimes.',
+      phrase: 'TVA des ventes moins TVA des achats, ou taux de la dette fiscale nette. Arrondis de quelques centimes possibles.',
     },
     {
       id: 'comptabilite.resultat', libelle: 'Résultat estimé', unite: 'chf', nature: 'taux',
       valeur: (p) => p.resultat,
-      phrase: 'Marge brute moins les charges fixes et, pour la direction, le coût du personnel estimé ; recalculé sur chaque pas, n/a quand la marge l\'est.',
+      phrase: 'Marge brute moins les charges fixes. Pour la direction, coût du personnel estimé déduit aussi.',
     },
   ],
 };

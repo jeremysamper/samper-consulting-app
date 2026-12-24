@@ -146,9 +146,9 @@ export function etatEmploye({ semaine, publications, aPublie, horaires, aujourdh
 // Message de la confirmation (notify), une phrase fixe par cas : la
 // traduction de l'écran reste sur le glossaire.
 export const MESSAGES_PUBLICATION = {
-  publiee: 'Planning publié. Une notification part aux personnes concernées.',
+  publiee: 'Planning publié. Les personnes concernées sont prévenues.',
   publieeSansHoraire: 'Planning publié. Personne n\'a d\'horaire cette semaine.',
-  annonce: 'Changements annoncés. Une notification part aux personnes concernées.',
+  annonce: 'Changements annoncés. Les personnes concernées sont prévenues.',
 };
 
 // lignes : les publications que l'écran vient d'ajouter.
@@ -162,10 +162,10 @@ export function messageConfirmation(lignes) {
 
 export const ERREURS_PUBLICATION = {
   droit: 'Seuls ceux qui gèrent le planning peuvent le publier.',
-  sansChangement: 'Aucun changement depuis la dernière publication de cette semaine.',
-  passee: 'Cette semaine est passée : elle ne se publie plus.',
-  absente: 'La publication du planning n\'est pas encore activée sur la base de données.',
-  autre: 'La publication n\'a pas abouti. Vérifiez la connexion puis réessayez.',
+  sansChangement: 'Aucun changement depuis la dernière publication.',
+  passee: 'Semaine passée, publication impossible.',
+  absente: 'Publication du planning indisponible pour le moment.',
+  autre: 'Publication impossible. Vérifiez la connexion, puis réessayez.',
 };
 
 const RELATION_ABSENTE = new Set(['42P01', 'PGRST205', 'PGRST202']);

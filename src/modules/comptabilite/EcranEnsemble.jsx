@@ -1,5 +1,6 @@
 import React from 'react';
-import { Montant, chf, dateCH, pctTexte, pluriel, st as ui, tauxTexte } from './comptaUi.jsx';
+import { Precisions } from '../../components/ui/index.jsx';
+import { Montant, chf, dateCH, pctTexte, pluriel, tauxTexte } from './comptaUi.jsx';
 import { ecart } from './syntheseCompta.js';
 import { libellePeriode } from './periodesCompta.js';
 import { TAUX_VENTES } from './ventesCompta.js';
@@ -32,12 +33,12 @@ function Rang({ r, libellePrec, comparable }) {
   const avecEcart = !r.pct && !r.texte && !r.sansEcart && montrerB;
   const e = avecEcart ? ecart(r.a, r.b) : null;
   const prec = montrerB ? <Valeur v={r.b} pct={r.pct} />
-    : r.b == null ? <Valeur v={null} /> : <span style={{ fontSize: 'var(--t1)', color: 'var(--text2)' }}>incomplet</span>;
+    : r.b == null ? <Valeur v={null} /> : <span style={{ fontSize: 'var(--t2)', color: 'var(--text2)' }}>incomplet</span>;
   return (
     <div className={`compta-rang${r.fort ? ' compta-rang--fort' : ''}`} data-rang={r.id}>
       <div style={{ minWidth: 0 }}>
         <div style={{ fontSize: 'var(--t2)', color: 'var(--text)' }}>{r.label}</div>
-        {r.detail && <div style={{ ...ui.ligneDetail, fontWeight: 'var(--g1)', marginTop: 2 }}>{r.detail}</div>}
+        {r.detail && <div style={{ ...st.detail, marginTop: 2 }}>{r.detail}</div>}
       </div>
       <div style={{ textAlign: 'right' }}>
         {r.texte ? <span style={{ fontSize: 'var(--t2)', color: 'var(--text3)', fontWeight: 'var(--g1)' }}>{r.texte}</span> : <Valeur v={r.a} pct={r.pct} danger={r.danger} />}
@@ -49,7 +50,7 @@ function Rang({ r, libellePrec, comparable }) {
         {e && e !== 'n/a' ? e : null}
       </div>
       {!r.texte && libellePrec && (
-        <div className="compta-sous-prec" style={{ ...ui.ligneDetail, fontWeight: 'var(--g1)' }}>
+        <div className="compta-sous-prec" style={st.detail}>
           <span>{libellePrec}</span> : {prec}{e && e !== 'n/a' ? <>, <span>{e}</span></> : null}
         </div>
       )}
@@ -121,65 +122,64 @@ export default function EcranEnsemble({ s, p, periode, precedente, hebergement, 
   const tdfn = reglages?.methodeTva === 'tdfn';
 
   return (
-    <div style={ui.page}>
-      <div className="compta-tableau" data-ensemble="">
-        <div className="compta-rang compta-rang-tete" style={{ fontSize: 'var(--t1)', color: 'var(--text2)' }}>
-          <span />
-          <span style={{ textAlign: 'right' }}>{libelleCourant}</span>
-          <span style={{ textAlign: 'right' }}>{libellePrec}</span>
-          <span style={{ textAlign: 'right' }}>écart</span>
-        </div>
+    <div className="pile">
+      <div className="compta-rang compta-rang-tete" style={{ fontSize: 'var(--t2)', color: 'var(--text2)' }}>
+        <span />
+        <span style={{ textAlign: 'right' }}>{libelleCourant}</span>
+        <span style={{ textAlign: 'right' }}>{libellePrec}</span>
+        <span style={{ textAlign: 'right' }}>écart</span>
+      </div>
+      <div className="bandes" data-ensemble="">
         {rangs.map(r => <Rang key={r.id} r={r} libellePrec={libellePrec} comparable={comparable} />)}
       </div>
       {precedente && !comparable && p?.ventes?.attendus > 0 && (
-        <p style={st.source} data-incomparable="">
+        <p className="phrase" data-incomparable="">
           <span>{libellePrec}</span> : <span>chiffre d'affaires connu</span> <span>{p.ventes.avec}</span> <span>{pluriel(p.ventes.avec, 'jour sur', 'jours sur')}</span> <span>{p.ventes.attendus}</span> ;{' '}
-          <span>pas de comparaison pour ce qui dépend du chiffre d'affaires (marge, résultat, ratios, TVA).</span>
+          <span>marge, résultat, ratios et TVA non comparés.</span>
         </p>
       )}
 
-      <section style={ui.section} data-sources="">
-        <div style={ui.sectionTitre}>D'où viennent ces chiffres</div>
-        <p style={st.source}>
+      <Precisions data-sources="">
+        <p>
           <span>Chiffre d'affaires : saisi à la main</span> <span>{v.jours.manuel}</span> <span>{pluriel(v.jours.manuel, 'jour,', 'jours,')}</span>{' '}
           <span>caisse</span> <span>{v.jours.pos}</span> <span>{pluriel(v.jours.pos, 'jour', 'jours')}</span>
           {(hebergement || v.notesTtc) ? <>, <span>notes de séjour</span> <span>CHF</span> <span>{chf(v.notesTtc)}</span></> : null}.
-          {v.jours.pos > 0 && <> <span>La caisse ne distingue pas la vente à l'emporter : ses montants sont comptés à 8,1 %.</span></>}
+          {v.jours.pos > 0 && <> <span>Ventes de la caisse comptées à 8,1 %, vente à emporter comprise.</span></>}
         </p>
-        <p style={st.source}>
+        <p>
           <span>Coût matière : factures d'achat hors TVA de la période ;</span>{' '}
           {s.matiere.sansHt > 0 && <><span>{s.matiere.sansHt}</span> <span>{pluriel(s.matiere.sansHt, 'comptée TVA comprise faute de montant hors TVA ;', 'comptées TVA comprise faute de montant hors TVA ;')}</span>{' '}</>}
           <span>les bons de livraison ne sont pas additionnés.</span>
         </p>
         {periode.type === 'inventaire' && stock.valeur != null && (
-          <p style={st.source}>
+          <p>
             <span>Variation de stock : inventaires validés du</span> <span>{dateCH(stock.dateDebut)}</span> <span>et du</span> <span>{dateCH(stock.dateFin)}</span>.
           </p>
         )}
         {pd && (
-          <p style={st.source} data-source-personnel="">
+          <p data-source-personnel="">
             <span>Personnel :</span> <span>{pd.parSource.mensuel + pd.parSource.horaire}</span>{' '}
             <span>{pluriel(pd.parSource.mensuel + pd.parSource.horaire, 'salaire saisi,', 'salaires saisis,')}</span>{' '}
             <span>{pd.parSource.moyen}</span> <span>au coût moyen, charges sociales de</span> <span>{pd.chargesPct}</span> <span>%.</span>
           </p>
         )}
         {s.chargesDetail && (
-          <p style={st.source}>
+          <p>
             <span>Charges fixes :</span> <span>{nCharges}</span> <span>{pluriel(nCharges, 'charge répartie par mois.', 'charges réparties par mois.')}</span>
           </p>
         )}
-        <p style={st.source} data-source-tva="">
-          {!tdfn ? <span>TVA : ventes moins TVA des achats et des charges fixes, méthode effective.</span>
+        <p data-source-tva="">
+          {!tdfn ? <span>TVA, méthode effective : TVA des ventes moins TVA des achats et des charges fixes.</span>
             : reglages?.tauxTdfn != null
-              ? <><span>TVA : chiffre d'affaires TVA comprise fois votre taux de la dette fiscale nette de</span> <span>{tauxTexte(reglages.tauxTdfn)}</span>.</>
+              ? <><span>TVA : chiffre d&apos;affaires, TVA comprise, multiplié par votre taux de la dette fiscale nette de</span> <span>{tauxTexte(reglages.tauxTdfn)}</span>.</>
               : <span>TVA : saisissez votre taux de la dette fiscale nette dans les Réglages.</span>}
         </p>
-      </section>
+      </Precisions>
     </div>
   );
 }
 
 const st = {
   reserve: { color: 'var(--warning-text)' },
-  source: { margin: 0, fontSize: 'var(--t2)', color: 'var(--text2)', lineHeight: 1.55 },
+  detail: { fontSize: 'var(--t2)', fontWeight: 'var(--g1)', color: 'var(--text2)', lineHeight: 1.4 },
 };

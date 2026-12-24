@@ -1,6 +1,6 @@
 import React from 'react';
 import { Fenetre } from '../../components/ui/Fenetres.jsx';
-import { Btn } from '../../components/ui/index.jsx';
+import { Btn, Rangee } from '../../components/ui/index.jsx';
 import { dateCH } from './inventaireLignes.js';
 import { controleValidation } from './controleValidation.js';
 import { ecrireNombre } from './unitesInventaire.js';
@@ -28,17 +28,14 @@ function ListeProduits({ produits, detail, onToucher, affiches = 5 }) {
   const [tout, setTout] = React.useState(false);
   const vus = tout ? produits : produits.slice(0, affiches);
   return (
-    <div style={st.liste}>
+    <div>
       {vus.map(p => (
-        <button key={p.id} type="button" style={st.produit} onClick={() => onToucher(p.id)}>
-          <span data-no-translate style={st.nom}>{p.produit}</span>
-          {detail && <span style={st.detail}>{detail(p)}</span>}
-        </button>
+        <Rangee key={p.id} brut titre={p.produit} detail={detail ? detail(p) : null} onClick={() => onToucher(p.id)} />
       ))}
       {!tout && produits.length > affiches && (
-        <button type="button" style={st.voirTout} onClick={() => setTout(true)}>
-          <span>{affiches ? 'Voir tout' : 'Voir les produits'}</span> (<N>{produits.length}</N>)
-        </button>
+        <Btn onClick={() => setTout(true)} style={{ marginLeft: -8 }}>
+          <span><span>{affiches ? 'Voir tout' : 'Voir les produits'}</span> <N>({produits.length})</N></span>
+        </Btn>
       )}
     </div>
   );
@@ -57,7 +54,7 @@ export default function FenetreAvantValider({ inventaire, perimetre, reference, 
   return (
     <Fenetre
       id="inventaire-avant-valider"
-      titre="Avant de valider"
+      titre="Vérifications"
       sousTitre={<><span>Périmètre</span> <N>{perimetre}</N>, <span>inventaire du</span> <N>{dateCH(inventaire.date)}</N></>}
       onClose={onClose}
       largeur={560}
@@ -81,11 +78,11 @@ export default function FenetreAvantValider({ inventaire, perimetre, reference, 
             </p>
             <p style={{ ...st.phrase, ...(totalSignale ? st.alerte : null) }}>
               <span>Écart</span> : <N>{montantSigne(ecart)}{ecartPct != null ? ` (${pourCent(ecartPct)})` : ''}</N>.
-              {totalSignale && <> <span>C'est plus de</span> <N>30{' '}%</N> : <span>vérifiez les quantités et les unités.</span></>}
+              {totalSignale && <> <span>Plus de</span> <N>30{' '}%</N> : <span>vérifiez les quantités et les unités.</span></>}
             </p>
           </>
         ) : (
-          <p style={st.phrase}>Premier inventaire validé de ce périmètre : il n'y a pas de comparaison.</p>
+          <p style={st.phrase}>Premier inventaire de ce périmètre, sans comparaison.</p>
         )}
       </section>
 
@@ -93,8 +90,8 @@ export default function FenetreAvantValider({ inventaire, perimetre, reference, 
         <section style={st.bloc}>
           <p style={{ ...st.phrase, ...st.alerte }}>
             {signalees.length > 1
-              ? <><N>{signalees.length}</N> <span>lignes ont une valeur inhabituelle. Vérifiez la quantité et l'unité.</span></>
-              : <span>1 ligne a une valeur inhabituelle. Vérifiez la quantité et l'unité.</span>}
+              ? <><N>{signalees.length}</N> <span>valeurs inhabituelles. Vérifiez la quantité et l&apos;unité.</span></>
+              : <span>1 valeur inhabituelle. Vérifiez la quantité et l&apos;unité.</span>}
           </p>
           <ListeProduits
             produits={signalees}
@@ -119,8 +116,8 @@ export default function FenetreAvantValider({ inventaire, perimetre, reference, 
         <section style={st.bloc}>
           <p style={st.phrase}>
             {sansPrix.length > 1
-              ? <><N>{sansPrix.length}</N> <span>produits comptés n'ont pas de prix. Ils comptent pour CHF 0 dans le total.</span></>
-              : <span>1 produit compté n'a pas de prix. Il compte pour CHF 0 dans le total.</span>}
+              ? <><N>{sansPrix.length}</N> <span>produits comptés sans prix. Ils valent CHF 0 dans le total.</span></>
+              : <span>1 produit compté sans prix. Il vaut CHF 0 dans le total.</span>}
           </p>
           <ListeProduits produits={sansPrix} affiches={0} detail={p => <N>{ecrireNombre(p.quantite)} {p.unite}</N>} onToucher={onRevenir} />
         </section>
@@ -136,16 +133,4 @@ const st = {
   totalLigne: { display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 12, marginBottom: 6 },
   libelle: { fontSize: 'var(--t2)', color: 'var(--text3)' },
   chiffre: { fontFamily: 'var(--font-num)', fontWeight: 'var(--g-chiffre)', fontSize: 'var(--t5)', color: 'var(--text)', whiteSpace: 'nowrap' },
-  liste: { display: 'flex', flexDirection: 'column' },
-  produit: {
-    display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, width: '100%', minHeight: 44,
-    padding: '8px 0', background: 'none', borderWidth: '1px 0 0', borderStyle: 'solid', borderColor: 'var(--rule-soft)',
-    borderRadius: 0, color: 'var(--text)', fontFamily: 'var(--font)', fontSize: 'var(--t2)', textAlign: 'left', cursor: 'pointer',
-  },
-  nom: { minWidth: 0, overflowWrap: 'anywhere' },
-  detail: { flexShrink: 0, color: 'var(--text2)', fontSize: 'var(--t1)', textAlign: 'right' },
-  voirTout: {
-    alignSelf: 'flex-start', minHeight: 44, padding: '0 4px', background: 'none', borderWidth: 0, borderStyle: 'none',
-    color: 'var(--lien)', fontFamily: 'var(--font)', fontSize: 'var(--t2)', fontWeight: 'var(--g2)', textDecoration: 'underline', cursor: 'pointer',
-  },
 };

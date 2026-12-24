@@ -1,9 +1,10 @@
 import React from 'react';
-import { Btn } from '../../components/ui/index.jsx';
-import { Fenetre, st } from '../../components/ui/Fenetres.jsx';
+import { Trash2 } from 'lucide-react';
+import { Btn, Rangee } from '../../components/ui/index.jsx';
+import { Fenetre } from '../../components/ui/Fenetres.jsx';
 import { notify } from '../../components/toast/index.js';
 import { zurichToday } from '../../utils/zurichTime.js';
-import { Champ, h } from './hotelUi.jsx';
+import { Champ, DuAu, h } from './hotelUi.jsx';
 import { verifierReportsSejour } from '../../services/noteChambreService.js';
 import { ligneDeLaCaisse } from '../caisse/noteChambre.js';
 import {
@@ -15,7 +16,10 @@ import {
 // gestes de la réception : calculer nuitées et taxes, ajouter un extra ou une
 // remise, encaisser, imprimer la note. Le montant d'une ligne est calculé en
 // base (quantité fois prix) ; la suppression d'une ligne est réservée à la
-// direction, une correction passe par une remise ou un extra.
+// direction et se confirme sur la ligne, une correction passe par une remise
+// ou un extra. Un geste ouvert (ajouter une ligne, encaisser) prend la place
+// de la note et le pied de la fenêtre : « Revenir » à gauche, son action à
+// droite.
 // ─────────────────────────────────────────────────────────────────────────────
 
 const MOYENS = ['Carte', 'Espèces', 'Twint', 'Virement', 'Facture'];
@@ -27,6 +31,7 @@ export default function SejourNote({ sejour: s, chambre, tarif, reglages, occupa
   const [f, setF] = React.useState({ type: 'extra', libelle: '', quantite: 1, prix: '', jour: zurichToday(), moyen: 'Carte', montant: '' });
   const [erreur, setErreur] = React.useState('');
   const [enCours, setEnCours] = React.useState(false);
+  const [aSupprimer, setASupprimer] = React.useState(null); // id de la ligne à confirmer
   const champ = (k) => (ev) => setF((p) => ({ ...p, [k]: ev.target.value }));
   const dejaCalcule = mesLignes.some((l) => TYPES_AUTOMATIQUES.includes(l.type));
   const nuits = nuitsDe(s);
@@ -63,7 +68,7 @@ export default function SejourNote({ sejour: s, chambre, tarif, reglages, occupa
       }
     }
     const auto = lignesAutomatiques(s, tarif, reglages, occupants);
-    if (!auto.length) return { error: 'Rien à calculer : choisis un tarif ou un prix par nuit sur le séjour, et des taxes dans les réglages.' };
+    if (!auto.length) return { error: 'Rien à calculer : choisissez un tarif ou un prix par nuit sur le séjour, et des taxes dans les réglages.' };
     for (const l of auto) {
       const r = await lignes.inserer({ sejour_id: s.id, ...l });
       if (r.error) return r;
@@ -100,7 +105,7 @@ export default function SejourNote({ sejour: s, chambre, tarif, reglages, occupa
 
   const supprimer = (l) => lancer(async () => {
     const r = await lignes.supprimer(l.id);
-    if (!r.error) notify('Ligne supprimée.', 'success');
+    if (!r.error) { notify('Ligne supprimée.', 'success'); setASupprimer(null); }
     return r;
   });
 
@@ -120,102 +125,128 @@ export default function SejourNote({ sejour: s, chambre, tarif, reglages, occupa
     }
   };
 
+  const ouvrirGeste = (quoi) => { setErreur(''); setASupprimer(null); setMode(quoi); };
+  const revenir = <Btn onClick={() => ouvrirGeste(null)} style={{ marginRight: 'auto' }}>Revenir</Btn>;
+  // Une note vide attend d'abord ses nuitées : c'est alors la seule action pleine.
+  const aCalculer = peutGerer && !dejaCalcule;
+  const pied = {
+    note: (
+      <>
+        {mesLignes.length > 0 && <Btn onClick={imprimer} disabled={enCours} style={{ marginRight: 'auto' }}>Imprimer</Btn>}
+        {peutGerer && <Btn onClick={() => ouvrirGeste('ligne')} disabled={enCours}>Ajouter une ligne</Btn>}
+        {peutGerer && <Btn variant={aCalculer ? 'ghost' : 'primary'} onClick={() => ouvrirGeste('encaisser')} disabled={enCours}>Encaisser</Btn>}
+      </>
+    ),
+    ligne: <>{revenir}<Btn variant="primary" onClick={ajouterLigne} disabled={enCours}>Ajouter la ligne</Btn></>,
+    encaisser: <>{revenir}<Btn variant="primary" onClick={encaisser} disabled={enCours}>Enregistrer l'encaissement</Btn></>,
+  };
+  // Le type d'une ligne ne se lit que s'il n'est pas déjà dans son libellé.
+  const typeUtile = (l) => {
+    const type = libelleDe(TYPES_LIGNE, l.type);
+    return !String(l.libelle || '').toLowerCase().startsWith(type.toLowerCase());
+  };
+
   return (
     <Fenetre
       id="sejour-note"
       titre="Note de séjour"
-      sousTitre={<><span data-no-translate>{s.nomHote}</span>, <span data-no-translate>{dateCourte(s.arrivee)} - {dateCourte(s.depart)}</span>{chambre ? <>, <span>chambre</span> <span data-no-translate>{chambre.numero}</span></> : null}</>}
-      onClose={onClose}
-      largeur={680}
-      pied={(
+      sousTitre={(
         <>
-          <button type="button" style={st.secondaire} onClick={imprimer} disabled={enCours}>Imprimer la note</button>
-          {peutGerer && <button type="button" style={st.secondaire} onClick={() => { setMode(mode === 'ligne' ? null : 'ligne'); setErreur(''); }} disabled={enCours}>Ajouter une ligne</button>}
-          {peutGerer && <button type="button" style={st.primaire} onClick={() => { setMode(mode === 'encaisser' ? null : 'encaisser'); setErreur(''); }} disabled={enCours}>Encaisser</button>}
+          <span data-no-translate>{s.nomHote}</span>
+          {chambre ? <>, <span>chambre</span> <span data-no-translate>{chambre.numero}</span></> : null}
+          , <DuAu du={s.arrivee} au={s.depart} />
         </>
       )}
+      onClose={onClose}
+      largeur={620}
+      pied={pied[mode || 'note']}
     >
-      {peutGerer && (!dejaCalcule || peutSupprimer) && (
-        <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-          <button type="button" style={st.secondaire} onClick={calculer} disabled={enCours}>{dejaCalcule ? 'Recalculer nuitées et taxes' : 'Calculer nuitées et taxes'}</button>
-          <span style={h.detail}>
-            {tarif ? <><span>Tarif</span> <span data-no-translate>{tarif.nom}</span></> : s.prixNuit != null ? <span>Prix convenu</span> : <span>Aucun tarif choisi sur le séjour</span>}
-            {s.prixNuit != null || tarif ? <>, <span data-no-translate>CHF {chf(s.prixNuit != null ? s.prixNuit : tarif.prixNuit)}</span> <span>par nuit</span></> : null}
-          </span>
-        </div>
-      )}
-      {peutGerer && dejaCalcule && !peutSupprimer && <div style={h.detail}>Nuitées et taxes déjà calculées. Un recalcul se demande à la direction ; une correction passe par une remise ou un extra.</div>}
-
-      {mesLignes.length === 0 && <div style={h.vide}>Aucune ligne sur cette note.</div>}
-      {mesLignes.length > 0 && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-          {mesLignes.map((l) => (
-            <div key={l.id} style={n.ligne}>
-              <span style={{ ...h.detail, flex: '0 0 72px' }} data-no-translate>{dateCourte(l.jour)}</span>
-              <span style={{ flex: '1 1 160px', minWidth: 0 }}>
-                <span data-no-translate>{l.libelle}</span>
-                {ligneDeLaCaisse(l) && <span style={n.origine} data-ligne-caisse="">Caisse</span>}
-                <span style={h.detail}> <span>{libelleDe(TYPES_LIGNE, l.type)}</span>{l.quantite !== 1 && <> <span data-no-translate>{l.quantite} x {chf(l.prixUnitaire)}</span></>}</span>
-              </span>
-              <span style={n.montant} data-no-translate>{chf(l.montant)}</span>
-              {peutSupprimer && <Btn small onClick={() => supprimer(l)} disabled={enCours}>Supprimer</Btn>}
+      {!mode && (
+        <>
+          {peutGerer && (aCalculer || peutSupprimer) && (
+            <div className="hotel-note-tarif">
+              <p className="phrase">
+                {tarif ? <><span>Tarif</span> <span data-no-translate>{tarif.nom}</span></> : s.prixNuit != null ? <span>Prix convenu</span> : <span>Aucun tarif choisi sur le séjour</span>}
+                {s.prixNuit != null || tarif ? <>, <span data-no-translate>CHF {chf(s.prixNuit != null ? s.prixNuit : tarif.prixNuit)}</span> <span>par nuit</span></> : null}
+              </p>
+              <Btn variant={aCalculer ? 'primary' : 'ghost'} onClick={calculer} disabled={enCours} ariaLabel={dejaCalcule ? 'Recalculer nuitées et taxes' : undefined}>
+                {dejaCalcule ? 'Recalculer' : 'Calculer nuitées et taxes'}
+              </Btn>
             </div>
-          ))}
-        </div>
+          )}
+          {peutGerer && dejaCalcule && !peutSupprimer && <p className="phrase">Nuitées et taxes calculées. Pour corriger, ajoutez une remise ou un extra, ou demandez un recalcul à la direction.</p>}
+          {mesLignes.length === 0 && <p className="phrase">Aucune ligne sur cette note.</p>}
+          {mesLignes.length > 0 && (
+            <div className="fenetre-bandes">
+              <div className="bandes">
+                {mesLignes.map((l) => (
+                  <Rangee
+                    key={l.id} brut titre={l.libelle} data-ligne-note={l.id}
+                    detail={(
+                      <>
+                        <span data-no-translate>{dateCourte(l.jour)}</span>
+                        {typeUtile(l) && <>, <span>{libelleDe(TYPES_LIGNE, l.type)}</span></>}
+                        {l.quantite !== 1 && <>, <span data-no-translate>{l.quantite} x {chf(l.prixUnitaire)}</span></>}
+                        {ligneDeLaCaisse(l) && <>, <span data-ligne-caisse="">caisse</span></>}
+                      </>
+                    )}
+                    droite={aSupprimer === l.id ? null : <span data-no-translate>{chf(l.montant)}</span>}
+                    geste={!peutSupprimer ? null : aSupprimer === l.id ? (
+                      <span className="rangee-gestes">
+                        <Btn onClick={() => setASupprimer(null)} disabled={enCours}>Annuler</Btn>
+                        <Btn variant="danger" onClick={() => supprimer(l)} disabled={enCours}>Supprimer</Btn>
+                      </span>
+                    ) : (
+                      <button type="button" className="picto picto--danger" onClick={() => { setErreur(''); setASupprimer(l.id); }} disabled={enCours} aria-label="Supprimer la ligne" title="Supprimer la ligne">
+                        <Trash2 size={18} strokeWidth={1.75} aria-hidden="true" />
+                      </button>
+                    )}
+                  />
+                ))}
+              </div>
+            </div>
+          )}
+          <dl className="hotel-note-totaux">
+            <div><dt>Total de la note</dt><dd data-no-translate>CHF {chf(totaux.total)}</dd></div>
+            <div><dt>Encaissé</dt><dd data-no-translate>CHF {chf(totaux.encaisse)}</dd></div>
+            <div data-solde=""><dt>Solde dû</dt><dd data-no-translate>CHF {chf(totaux.solde)}</dd></div>
+          </dl>
+          {totaux.tva > 0 && <p className="phrase"><span>dont TVA</span> <span data-no-translate>{String(reglages?.tvaTaux ?? '').replace('.', ',')} %</span> <span>sur l'hébergement :</span> <span data-no-translate>CHF {chf(totaux.tva)}</span></p>}
+        </>
       )}
-      <div style={n.totaux}>
-        <div style={n.totalLigne}><span>Total de la note</span><span data-no-translate>CHF {chf(totaux.total)}</span></div>
-        <div style={n.totalLigne}><span>Encaissé</span><span data-no-translate>CHF {chf(totaux.encaisse)}</span></div>
-        <div style={{ ...n.totalLigne, fontWeight: 'var(--g3)', fontSize: 'var(--t3)' }}><span>Solde dû</span><span data-no-translate>CHF {chf(totaux.solde)}</span></div>
-        {totaux.tva > 0 && <div style={h.detail}><span>dont TVA</span> <span data-no-translate>{String(reglages?.tvaTaux ?? '').replace('.', ',')} %</span> <span>sur l'hébergement :</span> <span data-no-translate>CHF {chf(totaux.tva)}</span></div>}
-      </div>
 
       {mode === 'ligne' && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-          <div style={h.grille}>
-            <Champ label="Type">
-              <select style={h.saisie} value={f.type} onChange={champ('type')}>
-                {TYPES_LIGNE.filter((t) => t.id !== 'paiement').map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
-              </select>
-            </Champ>
-            <Champ label="Jour"><input type="date" style={h.saisie} value={f.jour} onChange={champ('jour')} /></Champ>
-            <Champ label="Libellé" large><input style={h.saisie} value={f.libelle} onChange={champ('libelle')} placeholder="Minibar, parking, massage…" autoFocus /></Champ>
-            <Champ label="Quantité"><input type="number" min="0.01" step="0.01" inputMode="decimal" style={h.saisie} value={f.quantite} onChange={champ('quantite')} /></Champ>
-            <Champ label="Prix unitaire (CHF)"><input type="number" step="0.05" inputMode="decimal" style={h.saisie} value={f.prix} onChange={champ('prix')} /></Champ>
-          </div>
-          <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
-            <button type="button" style={st.secondaire} onClick={() => setMode(null)}>Annuler</button>
-            <button type="button" style={st.primaire} onClick={ajouterLigne} disabled={enCours}>Ajouter</button>
-          </div>
+        <div style={h.grille}>
+          <Champ label="Type">
+            <select style={h.saisie} value={f.type} onChange={champ('type')}>
+              {TYPES_LIGNE.filter((t) => t.id !== 'paiement').map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
+            </select>
+          </Champ>
+          <Champ label="Jour"><input type="date" style={h.saisie} value={f.jour} onChange={champ('jour')} /></Champ>
+          <Champ label="Libellé" large><input style={h.saisie} value={f.libelle} onChange={champ('libelle')} placeholder="Minibar, parking, massage…" autoFocus /></Champ>
+          <Champ label="Quantité"><input type="number" min="0.01" step="0.01" inputMode="decimal" style={h.saisie} value={f.quantite} onChange={champ('quantite')} /></Champ>
+          <Champ label="Prix unitaire (CHF)"><input type="number" step="0.05" inputMode="decimal" style={h.saisie} value={f.prix} onChange={champ('prix')} /></Champ>
         </div>
       )}
       {mode === 'encaisser' && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+        <>
+          <div className="hotel-note-tarif">
+            <p className="phrase"><span>Solde dû</span> <span data-no-translate>CHF {chf(totaux.solde)}</span></p>
+            {totaux.solde > 0 && <Btn onClick={() => setF((p) => ({ ...p, montant: String(totaux.solde) }))}>Tout le solde</Btn>}
+          </div>
           <div style={h.grille}>
             <Champ label="Montant encaissé (CHF)"><input type="number" step="0.05" min="0" inputMode="decimal" style={h.saisie} value={f.montant} onChange={champ('montant')} autoFocus /></Champ>
-            <Champ label="Moyen">
-              <select style={h.saisie} value={f.moyen} onChange={champ('moyen')}>
-                {MOYENS.map((m) => <option key={m} value={m}>{m}</option>)}
-              </select>
-            </Champ>
             <Champ label="Jour"><input type="date" style={h.saisie} value={f.jour} onChange={champ('jour')} /></Champ>
           </div>
-          <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', alignItems: 'center' }}>
-            {totaux.solde > 0 && <Btn onClick={() => setF((p) => ({ ...p, montant: String(totaux.solde) }))}><span>Tout le solde</span> <span data-no-translate>({chf(totaux.solde)})</span></Btn>}
-            <button type="button" style={st.secondaire} onClick={() => setMode(null)}>Annuler</button>
-            <button type="button" style={st.primaire} onClick={encaisser} disabled={enCours}>Enregistrer l'encaissement</button>
+          <div role="group" aria-label="Moyen">
+            <p style={{ ...h.champLabel, margin: 0 }}>Moyen</p>
+            <div className="touches touches--libres" style={{ '--case': '104px', marginTop: 6 }}>
+              {MOYENS.map((m) => <button key={m} type="button" aria-pressed={f.moyen === m} onClick={() => setF((p) => ({ ...p, moyen: m }))}>{m}</button>)}
+            </div>
           </div>
-        </div>
+        </>
       )}
-      {erreur && <div style={h.erreur} role="alert">{erreur}</div>}
+      {erreur && <p className="phrase" data-ton="danger" role="alert">{erreur}</p>}
     </Fenetre>
   );
 }
-
-const n = {
-  ligne: { display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', padding: '6px 0', borderBottomWidth: 1, borderBottomStyle: 'solid', borderBottomColor: 'var(--border)', fontSize: 14, color: 'var(--text)' },
-  origine: { marginLeft: 8, padding: '1px 8px', borderRadius: 'var(--r-full)', background: 'var(--piste)', fontSize: 'var(--t1)', color: 'var(--text2)', whiteSpace: 'nowrap' },
-  montant: { flex: '0 0 90px', textAlign: 'right', fontFamily: 'var(--font-num)', fontVariantNumeric: 'tabular-nums' },
-  totaux: { display: 'flex', flexDirection: 'column', gap: 4, padding: '10px 12px', background: 'var(--surface2)', borderRadius: 'var(--r)' },
-  totalLigne: { display: 'flex', justifyContent: 'space-between', gap: 12, fontSize: 14, color: 'var(--text)', fontVariantNumeric: 'tabular-nums' },
-};

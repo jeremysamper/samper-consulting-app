@@ -6,14 +6,17 @@ import { getPendingReleveCount, subscribePendingReleves } from '../services/offl
 import { getPendingGesteCount, subscribePendingGestes } from '../services/offline/etagesSync.js';
 import { libelleBandeau } from '../modules/etages/statutsHorsLigne.js';
 import { getPendingEncaissementCount, subscribePendingEncaissements } from '../services/offline/caisseSync.js';
+import { getPendingDemandeCount, subscribePendingDemandes } from '../services/offline/demandesGroupesSync.js';
 import { installerVersion, lireVersion, suivreVersion } from '../pwa/registerPwa.js';
+import BandeCoque from './BandeCoque.jsx';
+import { Btn } from './ui/index.jsx';
 
 /**
  * OfflineBanner
  *
- * Bandeau d'état global, décliné du pattern PosTokenAlertBanner (J6a) :
- * bande fine, visible mais non bloquante, intégrée sous le header mobile
- * et au-dessus du header desktop. Trois états, par priorité :
+ * Bandeau d'état global (BandeCoque) : visible mais non bloquant, intégré
+ * sous le header mobile et au-dessus du header desktop. Trois états, par
+ * priorité :
  *
  *   1. hors-ligne          -> tokens warning + nombre de punches en attente
  *   2. punches en attente  -> tokens info (réseau revenu, sync en cours) ;
@@ -35,12 +38,14 @@ export default function OfflineBanner() {
   const relevesHaccp = useSyncExternalStore(subscribePendingReleves, getPendingReleveCount, () => 0);
   const gestesEtages = useSyncExternalStore(subscribePendingGestes, getPendingGesteCount, () => 0);
   const ventes = useSyncExternalStore(subscribePendingEncaissements, getPendingEncaissementCount, () => 0);
+  const demandes = useSyncExternalStore(subscribePendingDemandes, getPendingDemandeCount, () => 0);
   const version = useSyncExternalStore(suivreVersion, lireVersion, lireVersion);
 
   const punchLabel = `${pending} pointage${pending > 1 ? 's' : ''} en attente de synchronisation`;
   const saisieLabel = `${saisies} quantité${saisies > 1 ? 's' : ''} d'inventaire en attente de synchronisation`;
   const releveLabel = `${relevesHaccp} relevé${relevesHaccp > 1 ? 's' : ''} HACCP en attente de synchronisation`;
   const venteLabel = `${ventes} vente${ventes > 1 ? 's' : ''} en espèces en attente d'envoi`;
+  const demandeLabel = `${demandes} demande${demandes > 1 ? 's' : ''} de groupe en attente d'envoi`;
   // Les files coexistent : on annonce ce qui attend réellement plutôt
   // qu'un compteur agrégé, qui ne dirait pas à qui s'adresser en cas de blocage.
   const enAttente = [
@@ -49,81 +54,27 @@ export default function OfflineBanner() {
     relevesHaccp > 0 ? releveLabel : null,
     gestesEtages > 0 ? libelleBandeau(gestesEtages) : null,
     ventes > 0 ? venteLabel : null,
+    demandes > 0 ? demandeLabel : null,
   ].filter(Boolean).join(', ');
 
   if (!online) {
     return (
-      <Band
-        kind="warning"
-        text={enAttente
+      <BandeCoque ton="warning">
+        {enAttente
           ? `Hors ligne : ${enAttente}`
-          : 'Hors ligne : pointages, comptages d\'inventaire, relevés HACCP et fiches déjà chargées restent disponibles'}
-      />
+          : 'Hors ligne. Pointage, inventaire, relevés HACCP et fiches déjà chargées restent disponibles.'}
+      </BandeCoque>
     );
   }
   if (enAttente) {
-    return <Band kind="info" text={`${enAttente}...`} />;
+    return <BandeCoque ton="info">{`${enAttente}…`}</BandeCoque>;
   }
   if (version.urgence && version.prete) {
     return (
-      <Band
-        kind="info"
-        text="Correction importante prête. Elle s'installe dès que l'écran est inutilisé."
-        action={{ label: 'Installer maintenant', onClick: installerVersion }}
-      />
+      <BandeCoque gestes={<Btn onClick={installerVersion}>Installer maintenant</Btn>}>
+        Correction importante prête. Elle s&apos;installe dès que l&apos;écran est inutilisé.
+      </BandeCoque>
     );
   }
   return null;
-}
-
-function Band({ kind, text, action }) {
-  return (
-    <div
-      role="status"
-      style={{
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        gap: 12,
-        padding: '7px 16px',
-        background: `var(--${kind}-bg-soft, var(--${kind}-bg))`,
-        borderBottom: `1.5px solid var(--${kind}-bd, var(--${kind}-text))`,
-        flexShrink: 0,
-      }}
-    >
-      <span
-        style={{
-          fontSize: 12,
-          fontWeight: 500,
-          color: `var(--${kind}-text)`,
-          fontFamily: 'var(--font)',
-          lineHeight: 1.4,
-          textAlign: 'center',
-        }}
-      >
-        {text}
-      </span>
-      {action && (
-        <button
-          type="button"
-          onClick={action.onClick}
-          style={{
-            padding: '4px 12px',
-            borderRadius: 6,
-            border: `1.5px solid var(--${kind}-text)`,
-            background: 'transparent',
-            color: `var(--${kind}-text)`,
-            fontSize: 12,
-            fontWeight: 700,
-            cursor: 'pointer',
-            fontFamily: 'var(--font)',
-            flexShrink: 0,
-            whiteSpace: 'nowrap',
-          }}
-        >
-          {action.label}
-        </button>
-      )}
-    </div>
-  );
 }

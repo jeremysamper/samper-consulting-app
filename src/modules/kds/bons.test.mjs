@@ -9,7 +9,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  construireBons, rangerBons, lignesALire, cleDuBon, RANG_TENU,
+  construireBons, rangerBons, lignesALire, cleDuBon, ticketsALire, idTicketDuBon, RANG_TENU,
   POSTE_TOUS, postesEnService, posteParPlat, filtrerParPoste, recapitulatif,
 } from './bons.js';
 
@@ -252,4 +252,18 @@ test('onglet de poste : seulement ses plats, et l\'état du bon recalculé sur e
   assert.deepEqual(file.map((b) => b.tableNo), ['T4']);
   assert.deepEqual(fin.map((b) => b.tableNo), ['T12']);
   assert.deepEqual(recapitulatif(chaud).direct.map((x) => [x.nom, x.qte]), [['Entrecôte', 2]]);
+});
+
+test('allergies : seuls les tickets de caisse encore au passe sont lus, une fois chacun', () => {
+  const T2 = '22222222-2222-4222-8222-222222222222';
+  const orders = [
+    bonCaisse('A', 1, '2026-11-11T11:00:00Z', [plat(1, 'Tartare')]),
+    bonCaisse('B', 2, '2026-11-11T11:20:00Z', [plat(3, 'Entrecôte')]),
+    { ...bonCaisse('C', 1, '2026-11-11T10:00:00Z', [plat(4, 'Moelleux')]), lsCheckUuid: `caisse:${T2}:1:abcdef`, completedAt: '2026-11-11T10:30:00Z' },
+    { id: 'Z', lsCheckUuid: 'ls-check-9', status: 'open', completedAt: null, items: [] },
+  ];
+  assert.deepEqual(ticketsALire(orders), [T1]);
+  assert.equal(idTicketDuBon(cleDuBon(orders[0]).cle), T1);
+  assert.equal(idTicketDuBon(cleDuBon(orders[3]).cle), null);
+  assert.deepEqual(ticketsALire(null), []);
 });

@@ -65,7 +65,7 @@ export default function FenetreSalaire({ etabId, personne, mode, salaire, debutP
     <Fenetre
       id="compta-salaire"
       titre={<><span>Salaire de</span> <span data-no-translate>{personne.nom}</span></>}
-      sousTitre={mode === 'changer' ? 'Le salaire actuel s\'arrête la veille du nouveau ; il reste compté pour les mois passés.' : null}
+      sousTitre={mode === 'changer' ? 'L\'ancien salaire reste compté jusqu\'à la veille.' : null}
       onClose={onClose}
       largeur={500}
       pied={(
@@ -89,7 +89,7 @@ export default function FenetreSalaire({ etabId, personne, mode, salaire, debutP
       <div style={st.bloc}>
         <label htmlFor="compta-salaire-montant" style={fs.label}>Montant brut (CHF)</label>
         <input id="compta-salaire-montant" style={{ ...fs.champ, fontFamily: 'var(--font-num)' }} inputMode="decimal" autoComplete="off" value={f.montant} onChange={e => set('montant', e.target.value)} />
-        <span style={fs.remarque}>Salaire brut, tel que sur le contrat. Pour un salaire horaire : vacances et jours fériés compris.</span>
+        <span style={fs.remarque}>Salaire brut du contrat. À l&apos;heure : vacances et jours fériés compris.</span>
       </div>
       {f.mode === 'mensuel' && (
         <label style={st.case}>
@@ -116,7 +116,7 @@ export default function FenetreSalaire({ etabId, personne, mode, salaire, debutP
       {!valide && f.montant !== '' && (
         <div style={{ ...fs.remarque, color: 'var(--danger-text)' }}>
           {apresAncien
-            ? 'Un montant positif et une date de début ; la fin après le début.'
+            ? 'À vérifier : montant et dates.'
             : 'Le nouveau salaire commence après le début du salaire actuel.'}
         </div>
       )}

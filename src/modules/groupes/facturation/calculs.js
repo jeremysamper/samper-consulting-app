@@ -560,6 +560,21 @@ export function reperesFacturation({ devis, factures, paiements }, aujourdhui) {
   };
 }
 
+// Les encaissements des derniers mois, du plus ancien au mois en cours :
+// [{ mois: 'AAAA-MM', montant }].
+export function encaisseParMois(paiements, aujourdhui, combien = 6) {
+  const [annee, mois] = String(aujourdhui || '').slice(0, 7).split('-').map(Number);
+  if (!annee || !mois) return [];
+  return Array.from({ length: combien }, (_, i) => {
+    const rang = annee * 12 + (mois - 1) - (combien - 1 - i);
+    const cle = `${Math.floor(rang / 12)}-${String((rang % 12) + 1).padStart(2, '0')}`;
+    const total = (paiements || [])
+      .filter((p) => String(p.datePaiement || '').startsWith(cle))
+      .reduce((s, p) => s + centimes(p.montant), 0);
+    return { mois: cle, montant: francs(total) };
+  });
+}
+
 // ── Dates ──────────────────────────────────────────────────────────────────
 export function ajouterJours(dateISO, n) {
   if (!dateISO) return '';

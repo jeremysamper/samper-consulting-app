@@ -1,103 +1,115 @@
+import { useState } from 'react';
+import { X } from 'lucide-react';
+import { Btn, Rangee } from '../../components/ui/index.jsx';
+import { Fenetre, st as fst } from '../../components/ui/Fenetres.jsx';
 import { LIMITES, erreurQuestion } from '../../reservation/questionsEnLigne.js';
+import { LigneInterrupteur } from '../roles/Interrupteur.jsx';
+import { Ligne } from '../compte/sections/reglagesUi.jsx';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Réglage « Questions au client » de la réservation en ligne (lot 18), dans
 // la section des réglages (ReglagesTableEnLigne.jsx). Patron et consultant :
 // la règle d'écriture de reservation_en_ligne_parametres le garde en base.
 //
-// Une ou deux questions à choix, posées au visiteur avant l'envoi. La
-// réponse arrive comme une étiquette de la réservation. L'enregistrement
-// reste le bouton « Enregistrer les réglages » de la section.
+// Une ou deux questions à choix, posées au visiteur avant l'envoi. La réponse
+// arrive comme une étiquette de la réservation. Une question se lit sur une
+// ligne et s'écrit dans sa fenêtre ; rien ne part en base avant le bouton
+// « Enregistrer » de la section.
 // ─────────────────────────────────────────────────────────────────────────────
 
 // Identifiant donné à la création, jamais recalculé ensuite.
 const nouvelId = () => `q${Date.now().toString(36)}${Math.floor(Math.random() * 36 * 36).toString(36)}`.slice(0, 24);
 
-export default function QuestionsEnLigneReglage({ questions = [], onChange, styles: s }) {
+export default function QuestionsEnLigneReglage({ questions = [], onChange }) {
   const liste = Array.isArray(questions) ? questions : [];
-  const majQuestion = (i, champs) => onChange(liste.map((q, j) => (j === i ? { ...q, ...champs } : q)));
-  const majChoix = (i, k, valeur) => majQuestion(i, { choix: liste[i].choix.map((c, j) => (j === k ? valeur : c)) });
-  const retirerChoix = (i, k) => majQuestion(i, { choix: liste[i].choix.filter((_, j) => j !== k) });
-  const ajouterChoix = (i) => majQuestion(i, { choix: [...liste[i].choix, ''] });
-  const retirerQuestion = (i) => onChange(liste.filter((_, j) => j !== i));
-  const ajouterQuestion = () => onChange([...liste, { id: nouvelId(), libelle: '', choix: ['', ''], obligatoire: false }]);
+  const [edition, setEdition] = useState(null); // { rang, question }, rang -1 : une question neuve
+  const fermer = () => setEdition(null);
+  const garder = (question) => {
+    onChange(edition.rang < 0 ? [...liste, question] : liste.map((q, i) => (i === edition.rang ? question : q)));
+    fermer();
+  };
+  const retirer = () => { onChange(liste.filter((_, i) => i !== edition.rang)); fermer(); };
 
   return (
-    <div style={s.carte}>
-      <div style={s.titre}>Questions au client</div>
-      <div style={{ ...s.aide, marginTop: 0, marginBottom: 10 }}>
-        Une ou deux questions à choix, posées avant l'envoi de la réservation. La réponse s'affiche comme une étiquette sur la réservation.
-      </div>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-        {liste.map((q, i) => {
-          const erreur = erreurQuestion(q);
-          const idChamp = `question-en-ligne-${q.id}`;
-          return (
-            <div key={q.id} style={styleQuestion}>
-              <label htmlFor={idChamp} style={styleLabel}>Question</label>
-              <input
-                id={idChamp}
-                style={s.champ}
-                value={q.libelle}
-                maxLength={LIMITES.longueur}
-                placeholder="Formule"
-                onChange={(e) => majQuestion(i, { libelle: e.target.value })}
-              />
-              <div style={{ ...styleLabel, marginTop: 10 }}>Choix proposés</div>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                {q.choix.map((c, k) => (
-                  // Les choix n'ont pas d'identifiant : la place sert de clé
-                  // (un choix retiré décale les suivants, sans perte de saisie).
-                  <div key={k} style={{ display: 'flex', gap: 8, alignItems: 'center', minWidth: 0 }}>
-                    <input
-                      aria-label="Choix proposé"
-                      style={{ ...s.champ, flex: '1 1 auto', minWidth: 0 }}
-                      value={c}
-                      maxLength={LIMITES.longueur}
-                      placeholder={k === 0 ? 'Menu du marché' : k === 1 ? 'À la carte' : ''}
-                      onChange={(e) => majChoix(i, k, e.target.value)}
-                    />
-                    <button type="button" onClick={() => retirerChoix(i, k)} style={{ ...s.secondaire, minHeight: 44, flexShrink: 0 }}>
-                      Retirer
-                    </button>
-                  </div>
-                ))}
-              </div>
-              {q.choix.length < LIMITES.choixMax && (
-                <button type="button" onClick={() => ajouterChoix(i)} style={{ ...s.secondaire, minHeight: 44, marginTop: 8 }}>
-                  Ajouter un choix
-                </button>
-              )}
-              <label style={{ ...s.option, minHeight: 44, alignItems: 'center', marginTop: 4 }}>
-                <input
-                  type="checkbox"
-                  checked={q.obligatoire === true}
-                  onChange={(e) => majQuestion(i, { obligatoire: e.target.checked })}
-                  style={{ width: 18, height: 18, margin: 0, flexShrink: 0 }}
-                />
-                <span style={{ fontSize: 'var(--t2)', color: 'var(--text)' }}>Réponse obligatoire</span>
-              </label>
-              {erreur && <div role="alert" style={{ ...s.erreur, fontSize: 'var(--t1)', marginTop: 4 }}>{erreur}</div>}
-              <div style={{ marginTop: 8 }}>
-                <button type="button" onClick={() => retirerQuestion(i)} style={{ ...s.secondaire, minHeight: 44 }}>
-                  Retirer la question
-                </button>
-              </div>
-            </div>
-          );
-        })}
+    <Ligne
+      colonne titre="Questions au client"
+      aide="Une ou deux questions à choix. La réponse devient une étiquette sur la réservation."
+    >
+      <div className="resl-questions">
+        {liste.map((q, i) => (
+          <Rangee
+            key={q.id} brut titre={q.libelle}
+            detail={(
+              <>
+                <span data-no-translate="">{q.choix.join(', ')}</span>
+                {q.obligatoire && <>. <span>Réponse obligatoire</span></>}
+              </>
+            )}
+            droite={<span className="regl-action">Modifier</span>}
+            onClick={() => setEdition({ rang: i, question: q })}
+          />
+        ))}
       </div>
       {liste.length < LIMITES.questions && (
-        <button type="button" onClick={ajouterQuestion} style={{ ...s.secondaire, minHeight: 44, marginTop: liste.length ? 12 : 0 }}>
-          Ajouter une question
-        </button>
+        <div className="regl-gestes">
+          <Btn onClick={() => setEdition({ rang: -1, question: { id: nouvelId(), libelle: '', choix: ['', ''], obligatoire: false } })}>Ajouter une question</Btn>
+        </div>
       )}
-    </div>
+      {edition && (
+        <FenetreQuestion
+          key={edition.question.id} depart={edition.question} neuve={edition.rang < 0}
+          onGarder={garder} onRetirer={retirer} onClose={fermer}
+        />
+      )}
+    </Ligne>
   );
 }
 
-const styleQuestion = {
-  padding: '12px 14px', borderRadius: 'var(--r)', background: 'var(--surface)', minWidth: 0,
-  borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--border)',
-};
-const styleLabel = { display: 'block', fontSize: 'var(--t1)', color: 'var(--text2)', marginBottom: 4 };
+function FenetreQuestion({ depart, neuve, onGarder, onRetirer, onClose }) {
+  const [question, setQuestion] = useState(depart);
+  const maj = (champs) => setQuestion((q) => ({ ...q, ...champs }));
+  const erreur = erreurQuestion(question);
+  const commencee = Boolean(question.libelle.trim() || question.choix.some((c) => c.trim()));
+  return (
+    <Fenetre
+      id="resa-question" titre={neuve ? 'Nouvelle question' : 'Question au client'} onClose={onClose}
+      pied={(
+        <>
+          {!neuve && <Btn variant="danger" onClick={onRetirer} style={{ marginRight: 'auto' }}>Retirer</Btn>}
+          <Btn onClick={onClose}>Annuler</Btn>
+          <Btn variant="primary" disabled={Boolean(erreur)} onClick={() => onGarder(question)}>{neuve ? 'Ajouter la question' : 'Appliquer'}</Btn>
+        </>
+      )}
+    >
+      <label style={fst.section}>
+        <span style={fst.label}>Question</span>
+        <input type="text" value={question.libelle} maxLength={LIMITES.longueur} placeholder="Formule" onChange={(e) => maj({ libelle: e.target.value })} style={fst.champ} />
+      </label>
+      <div style={fst.section} role="group" aria-label="Choix proposés">
+        <span style={fst.label}>Choix proposés</span>
+        {question.choix.map((c, k) => (
+          // Les choix n'ont pas d'identifiant : la place sert de clé (un choix
+          // retiré décale les suivants, sans perte de saisie).
+          <div key={k} style={{ display: 'flex', alignItems: 'center', gap: 4, minWidth: 0 }}>
+            <input
+              type="text" aria-label="Choix proposé" value={c} maxLength={LIMITES.longueur}
+              placeholder={k === 0 ? 'Menu du marché' : k === 1 ? 'À la carte' : ''}
+              onChange={(e) => maj({ choix: question.choix.map((x, j) => (j === k ? e.target.value : x)) })}
+              style={{ ...fst.champ, flex: '1 1 auto', width: 'auto', minWidth: 0 }}
+            />
+            {question.choix.length > LIMITES.choixMin && (
+              <button type="button" className="picto" aria-label="Retirer ce choix" onClick={() => maj({ choix: question.choix.filter((_, j) => j !== k) })}>
+                <X size={18} strokeWidth={1.75} aria-hidden="true" />
+              </button>
+            )}
+          </div>
+        ))}
+        {question.choix.length < LIMITES.choixMax && (
+          <div className="regl-gestes"><Btn onClick={() => maj({ choix: [...question.choix, ''] })}>Ajouter un choix</Btn></div>
+        )}
+      </div>
+      <LigneInterrupteur checked={question.obligatoire === true} onChange={() => maj({ obligatoire: question.obligatoire !== true })} label="Réponse obligatoire">Réponse obligatoire</LigneInterrupteur>
+      {erreur && commencee && <p className="phrase" data-ton="warning" role="status" style={{ padding: 0 }}>{erreur}</p>}
+    </Fenetre>
+  );
+}

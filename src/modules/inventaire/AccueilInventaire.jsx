@@ -1,7 +1,8 @@
 import React from 'react';
-import { Banknote, CalendarClock, ChartColumn, ClipboardList, Receipt, TrendingUp, Truck } from 'lucide-react';
+import { Banknote, CalendarClock, ChartColumn, ClipboardList, Layers, Receipt, TrendingUp, Truck } from 'lucide-react';
 import { Btn } from '../../components/ui/index.jsx';
 import { Choix, Fenetre } from '../../components/ui/Fenetres.jsx';
+import GestesTete from '../../components/ui/GestesTete.jsx';
 import AccueilModule from '../../components/parcours/AccueilModule.jsx';
 import ReperesInventaire, { CarteInventaire } from './ReperesInventaire.jsx';
 import ReperesAchats, { CartesAchats } from '../factures-achats/ReperesAchats.jsx';
@@ -38,7 +39,7 @@ const plusRecent = (docs) => docs.slice().sort((a, b) => String(b.dateDocument |
 
 export default function AccueilInventaire({
   vue = 'inventaire', perimetreActif, perimetres, pilesParPerimetre, inv, docs,
-  canRegler, haussesAVoir = null,
+  canRegler, haussesAVoir = null, gestes = [], regler = null,
   onJeCompte, onImport, onCompleter, onReglement, onEcheances, onHausses, onVerifierDates, onEcarts, onChoisirPerimetre, onNouveauPerimetre,
 }) {
   const [fenetre, setFenetre] = React.useState(null); // 'perimetre' | null
@@ -70,7 +71,7 @@ export default function AccueilInventaire({
 
   const tuiles = [
     {
-      id: 'compte', Icone: ClipboardList, libelle: 'Je compte', onClick: onJeCompte,
+      id: 'compte', Icone: ClipboardList, libelle: 'Compter le stock', onClick: onJeCompte,
       // Les zones comptées rapportent à la validation de l'inventaire.
       pastille: <PastillePoints n={pastilles.pastille('comptage_zone', { perimetre: perimetreActif })} aide="versés à la validation" />,
       etat: !dernier
@@ -94,7 +95,7 @@ export default function AccueilInventaire({
         : derniereFacture?.dateDocument ? <>dernière facture le <span>{dateCH(derniereFacture.dateDocument)}</span></> : <>aucune facture</>,
     },
     {
-      id: 'reglement', Icone: Banknote, libelle: 'Je règle les factures', onClick: onReglement, visible: canRegler,
+      id: 'reglement', Icone: Banknote, libelle: 'Régler les factures', onClick: onReglement, visible: canRegler,
       etat: !totaux ? null : totaux.aRegler.n
         ? <>
           <span>{totaux.aRegler.n}</span> {totaux.aRegler.n > 1 ? 'factures à régler' : 'facture à régler'}
@@ -130,13 +131,18 @@ export default function AccueilInventaire({
   // d'inventaire.css. Achats : repères, échéances et cartes pastel de
   // ReperesAchats.jsx, grille d'achats.css.
   const page = (
-    <div className={achatsVue ? 'ach-grille' : 'inv-grille'}>
-      <div style={st.enTete} className={achatsVue ? undefined : 'inv-entete'}>
-        <div style={{ minWidth: 0 }}>
-          <div style={st.surTitre}>Périmètre</div>
-          <div style={st.perimetre} data-no-translate>{perimetreActif}</div>
-        </div>
-        {perimetres.length > 1 && <Btn variant="ghost" onClick={() => setFenetre('perimetre')} style={{ minHeight: 44 }}>Changer de périmètre</Btn>}
+    <div className={achatsVue ? 'pile ach-pile' : 'pile inv-pile'}>
+      <div className="pile-tete">
+        <h2 className="groupe-titre"><span>Périmètre</span> <span data-no-translate="">{perimetreActif}</span></h2>
+        {(regler || gestes.length > 0 || perimetres.length > 1) && (
+          <div className="module-actions no-print">
+            <GestesTete id="inventaire-gestes" titre={achatsVue ? 'Factures & achats' : 'Inventaire'} gestes={[
+              perimetres.length > 1 && { titre: 'Changer de périmètre', Icone: Layers, onClick: () => setFenetre('perimetre') },
+              ...gestes,
+            ]} />
+            {regler}
+          </div>
+        )}
       </div>
       {!achatsVue && <ReperesInventaire dernier={dernier} perimetreActif={perimetreActif} perimetres={perimetres} pilesParPerimetre={pilesParPerimetre} />}
       {!achatsVue && <CarteInventaire dernier={dernier} perimetreActif={perimetreActif} />}
@@ -144,27 +150,27 @@ export default function AccueilInventaire({
       {achatsVue && <CartesAchats docs={docs} aujourdhui={aujourdhui} canRegler={canRegler} onEcheances={onEcheances} onSaisirFacture={() => onImport('facture')} />}
 
       {achatsVue && aCompleter > 0 && (
-        <div style={st.bandeau} data-bandeau-a-completer="">
-          <span style={{ flex: '1 1 240px', minWidth: 0 }}>
-            <span>{aCompleter}</span> {aCompleter > 1 ? 'documents à compléter' : 'document à compléter'} : la lecture n’a pas tout trouvé (fournisseur, date ou montant TTC).
+        <div className="bandeau-alerte" data-bandeau-a-completer="">
+          <span>
+            <span>{aCompleter}</span> {aCompleter > 1 ? 'documents à compléter' : 'document à compléter'} (fournisseur, date ou montant TTC).
           </span>
-          <Btn small variant="ghost" onClick={() => (onCompleter ? onCompleter() : onImport(facturesACompleter ? 'facture' : 'bon_livraison'))}>Compléter</Btn>
+          <Btn onClick={() => (onCompleter ? onCompleter() : onImport(facturesACompleter ? 'facture' : 'bon_livraison'))}>Compléter</Btn>
         </div>
       )}
 
       {aVerifier.length > 0 && (
-        <div style={st.bandeau} data-bandeau-dates="">
-          <span style={{ flex: '1 1 240px', minWidth: 0 }}>
-            <span>{aVerifier.length}</span> <span>{aVerifier.length > 1 ? 'dates à vérifier' : 'date à vérifier'}</span>. <span>Date de facture antérieure de plus d'un an à son enregistrement : l'année a peut-être été mal lue. Rien n'est corrigé d'office.</span>
+        <div className="bandeau-alerte" data-bandeau-dates="">
+          <span>
+            <span>{aVerifier.length}</span> <span>{aVerifier.length > 1 ? 'dates à vérifier' : 'date à vérifier'}</span>. <span>Factures datées de plus d&apos;un an avant leur enregistrement : vérifiez l&apos;année.</span>
           </span>
-          <Btn small variant="ghost" onClick={() => onVerifierDates(aVerifier.map(d => d.id))}>Vérifier ces dates</Btn>
+          <Btn onClick={() => onVerifierDates(aVerifier.map(d => d.id))}>Vérifier ces dates</Btn>
         </div>
       )}
 
       <AccueilModule tuiles={tuiles.filter(t => TUILES_PAR_VUE[vue].includes(t.id))} />
 
       {fenetre === 'perimetre' && (
-        <Fenetre id="inventaire-perimetre" titre="Changer de périmètre" sousTitre="Chaque périmètre a sa propre pile d'inventaires et ses propres documents." onClose={fermer}>
+        <Fenetre id="inventaire-perimetre" titre="Changer de périmètre" sousTitre="Chaque périmètre a ses inventaires et ses documents." onClose={fermer}>
           <div style={st.choix}>
             {perimetres.map((nom) => {
               const d = (pilesParPerimetre.get(nom) || [])[0];
@@ -192,11 +198,5 @@ export default function AccueilInventaire({
 }
 
 const st = {
-  enTete: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' },
-  surTitre: { fontSize: 'var(--t1)', color: 'var(--text2)' },
-  perimetre: { fontFamily: 'var(--font)', fontWeight: 'var(--g3)', fontSize: 'var(--t4)', lineHeight: 1.15, color: 'var(--text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
-  bandeau: { display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', fontSize: 'var(--t1)', lineHeight: 1.5, padding: '10px 14px', borderRadius: 'var(--r)', background: 'var(--warning-bg)', color: 'var(--warning-text)', borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--warning-bd)' },
   choix: { display: 'flex', flexDirection: 'column', gap: 6 },
-  section: { display: 'flex', flexDirection: 'column', gap: 6, flexShrink: 0 },
-  sectionTitre: { fontSize: 'var(--t1)', fontWeight: 'var(--g2)', color: 'var(--text2)', marginTop: 2 },
 };

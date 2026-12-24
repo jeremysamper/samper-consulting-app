@@ -1,7 +1,9 @@
 import React from 'react';
 import { ArrowLeft, ArrowUpDown, Building2, CornerDownLeft, Keyboard, Moon, PanelLeft, Search, Sun } from 'lucide-react';
 import { useBackLayer } from '../../hooks/useBackLayer.js';
+import { fen } from '../ui/fenetreStyles.js';
 import { libelleCategorie } from '../../modules/moduleConfig.js';
+import { getModuleIcon } from '../../modules/moduleIcons.js';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Raccourcis clavier PC + palette de commandes (Ctrl/⌘+K).
@@ -226,7 +228,7 @@ export function CommandPalette({ open, onClose, entries }) {
                   onMouseMove={() => { if (index !== active) setActive(index); }}
                   onClick={() => run(entry)}
                 >
-                  {Icon ? <Icon size={16} aria-hidden="true" className="cmdk-icon" /> : <span className="cmdk-icon cmdk-dot" aria-hidden="true" />}
+                  <Icon size={18} strokeWidth={1.75} aria-hidden="true" className="cmdk-icon" />
                   <span className="cmdk-label">{entry.label}</span>
                   {entry.badge && <span className="cmdk-badge">{entry.badge}</span>}
                   {entry.hint && <span className="cmdk-hint" data-no-translate>{entry.hint}</span>}
@@ -285,11 +287,8 @@ export function ShortcutsHelp({ open, onClose, touch }) {
         onMouseDown={(e) => e.stopPropagation()}
       >
         <div className="shortcuts-head">
-          <Keyboard size={18} aria-hidden="true" />
           <h2 id="shortcuts-title">Raccourcis clavier</h2>
-          <button ref={closeRef} type="button" className="shortcuts-close" onClick={onClose} aria-label="Fermer">
-            <Kbd>Échap</Kbd>
-          </button>
+          <button ref={closeRef} type="button" className="ui-fermer" onClick={onClose} aria-label="Fermer" style={{ ...fen.fermer, marginTop: 0 }}>×</button>
         </div>
         <dl className="shortcuts-list">
           {rows.map((row) => (
@@ -301,8 +300,7 @@ export function ShortcutsHelp({ open, onClose, touch }) {
         </dl>
         {touch && (
           <p className="shortcuts-note">
-            Sur iPad et iPhone : glissez depuis le bord gauche de l'écran pour revenir en arrière.
-            Au premier niveau, le même geste ouvre le menu.
+            Sur iPad et iPhone, glissez depuis le bord gauche pour revenir ou ouvrir le menu.
           </p>
         )}
       </div>
@@ -319,6 +317,7 @@ export function buildPaletteEntries({ navItems, getLabel, currentPage, onNavigat
     group: 'Modules',
     label: getLabel(item.id, item.label),
     keywords: `${item.label} ${item.mobileLabel || ''} ${libelleCategorie(item.categorie)}`,
+    icon: getModuleIcon(item.id),
     badge: item.id === currentPage ? 'Actuel' : null,
     hint: rang(item) > -1 && rang(item) < 9 ? `${ALT_LABEL} ${rang(item) + 1}` : null,
     run: () => onNavigate(item.id),

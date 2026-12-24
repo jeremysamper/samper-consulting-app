@@ -1,6 +1,7 @@
 import React from 'react';
 import { Camera } from 'lucide-react';
 import { Btn, Input } from '../../../components/ui/index.jsx';
+import { st as fst } from '../../../components/ui/Fenetres.jsx';
 import { normaliserCode, saisieDuCode } from './codeBon.js';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -128,12 +129,12 @@ export default function LecteurBon({ onCode, enCours = false }) {
           <p style={st.aide}>{camera === 'refusee'
             ? "La caméra n'est pas permise sur cet appareil. Prenez le bon en photo, ou tapez son code."
             : "Pas de caméra disponible. Prenez le bon en photo, ou tapez son code."}</p>
-          <label style={st.photo}>
+          <label className="caisse-photo-bon">
             <Camera size={18} strokeWidth={1.75} aria-hidden="true" />
             <span>Prendre le bon en photo</span>
             <input type="file" accept="image/*" capture="environment" style={st.masque} onChange={(e) => lirePhoto(e.target.files?.[0])} />
           </label>
-          {photoIllisible && <p style={st.alerte}>Le QR ne se lit pas sur cette photo. Rapprochez-vous, ou tapez le code.</p>}
+          {photoIllisible && <p style={{ ...st.aide, color: 'var(--warning-text)' }} role="alert">Le QR ne se lit pas sur cette photo. Rapprochez-vous, ou tapez le code.</p>}
         </div>
       )}
       <form
@@ -141,7 +142,7 @@ export default function LecteurBon({ onCode, enCours = false }) {
         onSubmit={(e) => { e.preventDefault(); if (codeTape && !enCours) onCode(codeTape); }}
       >
         <label style={st.champLabel}>
-          <span style={st.sousTitre}>Ou tapez le code</span>
+          <span style={fst.label}>Ou tapez le code</span>
           <Input
             value={saisie}
             onChange={(e) => setSaisie(saisieDuCode(e.target.value))}
@@ -153,7 +154,7 @@ export default function LecteurBon({ onCode, enCours = false }) {
             style={st.champCode}
           />
         </label>
-        <Btn type="submit" variant="primary" disabled={!codeTape || enCours} style={st.btn44}>Chercher</Btn>
+        <Btn type="submit" variant="primary" disabled={!codeTape || enCours}>Chercher</Btn>
       </form>
     </div>
   );
@@ -166,13 +167,9 @@ const st = {
   surVideo: { position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text2)', fontSize: 'var(--t2)' },
   viseur: { position: 'absolute', left: '22%', right: '22%', top: '16%', bottom: '16%', borderWidth: 2, borderStyle: 'solid', borderColor: 'var(--surface)', borderRadius: 'var(--r)' },
   aide: { margin: 0, fontSize: 'var(--t2)', color: 'var(--text2)', lineHeight: 1.45 },
-  alerte: { margin: 0, fontSize: 'var(--t2)', color: 'var(--warning-text)', lineHeight: 1.45 },
   repli: { display: 'flex', flexDirection: 'column', gap: 10 },
-  photo: { position: 'relative', display: 'inline-flex', alignItems: 'center', gap: 8, alignSelf: 'flex-start', minHeight: 44, padding: '0 18px', borderRadius: 'var(--r-full)', borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--btn-bord)', background: 'var(--btn-fond)', color: 'var(--btn-texte)', fontSize: 'var(--t2)', cursor: 'pointer', fontFamily: 'var(--font)' },
   masque: { position: 'absolute', width: 1, height: 1, opacity: 0, pointerEvents: 'none' },
   rang: { display: 'flex', gap: 8, alignItems: 'flex-end', flexWrap: 'wrap' },
-  champLabel: { display: 'flex', flexDirection: 'column', gap: 4, flex: '1 1 180px', minWidth: 0 },
-  sousTitre: { fontSize: 'var(--t1)', fontWeight: 'var(--g2)', color: 'var(--text2)' },
+  champLabel: { ...fst.section, flex: '1 1 180px', minWidth: 0 },
   champCode: { fontFamily: 'var(--font-num)', letterSpacing: '0.08em', fontSize: 'var(--t3)' },
-  btn44: { minHeight: 44 },
 };

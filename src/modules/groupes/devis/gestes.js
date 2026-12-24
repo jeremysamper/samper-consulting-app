@@ -584,11 +584,11 @@ export function convertirMode(contenu, vers, ctx) {
   const sans = lignesSansTaux(base).length;
   if (sans) {
     return { erreur: sans > 1
-      ? `${sans} lignes sont sans taux de TVA : choisissez leur taux avant de changer de mode.`
-      : 'Une ligne est sans taux de TVA : choisissez son taux avant de changer de mode.' };
+      ? `${sans} lignes sans taux de TVA. Choisissez leur taux avant de changer de mode.`
+      : 'Une ligne sans taux de TVA. Choisissez son taux avant de changer de mode.' };
   }
   if (base.blocs.some((b) => b.type === 'forfait' && !etatForfait(b, base.convives).complet)) {
-    return { erreur: 'Un forfait est incomplet : la somme de ses parts doit égaler son prix avant de changer de mode.' };
+    return { erreur: 'Forfait incomplet : la somme des parts doit être égale au prix.' };
   }
   let n = 0;
   const conv = (prix, t) => {
@@ -789,7 +789,7 @@ export function raisonErreurs(erreurs) {
 export function preparerEnregistrement({ form, contenu, taux, date }) {
   if (!String(form?.clientNom || '').trim()) return { erreur: 'Le nom du client est obligatoire.' };
   const calcul = calculer(contenu, { taux, date });
-  if (!calcul) return { erreur: 'Les taux de TVA ne sont pas lus : le devis ne peut pas être calculé.' };
+  if (!calcul) return { erreur: 'Taux de TVA non lus. Calcul du devis impossible.' };
   if (calcul.erreurs.length) return { erreur: raisonErreurs(calcul.erreurs) };
   // Chaque variante doit se calculer : elle peut être retenue à l'acceptation.
   const enErreur = varianteEnErreur(contenu, { taux, date });

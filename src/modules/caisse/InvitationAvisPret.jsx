@@ -33,11 +33,11 @@ function Ligne({ user, etablissement, onPlusTard }) {
   if (!quoi) return null;
 
   return (
-    <div style={st.ligne} data-cadre="" data-caisse-avis-pret={quoi} role="region" aria-label="Être prévenu quand c'est prêt">
+    <div className="caisse-avis" data-caisse-avis-pret={quoi} role="region" aria-label="Être prévenu quand c'est prêt">
       <div style={st.texte}>
         <span style={st.titre}>Être prévenu quand c&apos;est prêt</span>
         {quoi === 'activer'
-          ? <span style={st.detail}>Cet appareil reçoit une notification quand la cuisine a préparé les plats que vous avez envoyés.</span>
+          ? <span style={st.detail}>Une notification arrive ici quand vos plats sont prêts.</span>
           : <span style={st.detail}>{MESSAGE_IOS}</span>}
       </div>
       <span style={st.actions}>
@@ -50,15 +50,8 @@ function Ligne({ user, etablissement, onPlusTard }) {
   );
 }
 
-// Même pied que les propositions de l'accueil de la caisse (vider les tests,
-// caisse non clôturée) : un bloc à sa mesure, texte à gauche, gestes à droite,
-// qui passe sur deux rangs quand la largeur manque.
 const st = {
-  ligne: {
-    display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 10, padding: '12px 14px', marginBottom: 12, minWidth: 0,
-    borderRadius: 'var(--r-lg)', background: 'var(--surface2)', color: 'var(--text)',
-  },
-  texte: { display: 'flex', flexDirection: 'column', gap: 2, flex: '1 1 260px', minWidth: 0 },
+  texte: { display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 },
   titre: { fontSize: 'var(--t2)', fontWeight: 'var(--g3)', lineHeight: 1.4 },
   detail: { fontSize: 'var(--t2)', lineHeight: 1.4, color: 'var(--text2)' },
   actions: { display: 'flex', gap: 8, flexWrap: 'wrap' },

@@ -24,7 +24,7 @@ import MenuAffichage from '../components/nav/MenuAffichage.jsx';
 import ChangePasswordModal from '../modules/auth/ChangePasswordModal.jsx';
 import EdgeSwipeBack, { isEdgeSwipeEnabled } from '../components/EdgeSwipeBack.jsx';
 import { CommandPalette, ShortcutsHelp, MOD_LABEL, buildPaletteEntries, useGlobalShortcuts } from '../components/shortcuts/KeyboardShortcuts.jsx';
-import { Bell, House, Moon, PanelLeftClose, PanelLeftOpen, Pencil, Search, Settings, Sun } from 'lucide-react';
+import { Bell, Eye, House, Moon, PanelLeftClose, PanelLeftOpen, Pencil, Search, Settings, Sun, X } from 'lucide-react';
 import { useCanGoBack } from '../hooks/useBackLayer.js';
 import { goBack, goHome as goHomeHistory } from '../services/historyNav.js';
 import EtabSwitcher from '../components/nav/EtabSwitcher.jsx';
@@ -37,9 +37,10 @@ import CarteAlertes from '../components/CarteAlertes.jsx';
 import { ShellProvider } from './ShellContext.js';
 import CoqueEspaces from './CoqueEspaces.jsx';
 import { getModuleIcon } from '../modules/moduleIcons.js';
+import { ouvrirVueRole } from '../services/vueRole.js';
 import { espaceDeLaPage, idPageEspace, libelleEspace } from '../utils/espaces.js';
 import { navigateToPage, ouvrirCompte as ouvrirSection, ouvrirFilEquipe } from '../services/navigationService.js';
-import { Btn } from '../components/ui/index.jsx';
+import { Btn, Compte, Etat } from '../components/ui/index.jsx';
 import { confirmLegacy, notifyLegacy, readLegacyStorage, writeLegacyStorage } from '../legacy/legacyApi.js';
 import { readJson, readText, removeStorageKeys, writeText } from '../utils/storage.js';
 import MenuCategories, { stylesBarre } from '../components/nav/MenuCategories.jsx';
@@ -49,20 +50,29 @@ import { messageErreur } from '../utils/messageErreur.js';
 
 // Marge de page : le jeton --marge (app.css), 32 px dès 768 px de large. Les
 // pages de cette liste gardent en coque tactile la marge serrée d'avant, à
-// toute largeur. Mesure du banc, 12.11.2026, à 32 px à la tablette : le
-// dernier contrôle du Spa coûtait un défilement de plus, et la grille des
-// produits de la caisse passait de quatre colonnes à trois. Un écran ne perd
-// jamais un geste pour une marge.
-const PAGES_MARGE_SERREE = new Set(['spa', 'caisse']);
+// toute largeur : à 32 px à la tablette, la grille des produits de la caisse
+// passait de quatre colonnes à trois. Un écran ne perd jamais un geste pour une
+// marge.
+const PAGES_MARGE_SERREE = new Set(['caisse']);
 
 // Ordinateur : les modules tiennent dans une colonne centrée de LARGEUR_CONTENU
-// au plus. Au-delà, la marge de côté de <main> grandit (le pourcentage d'un
-// padding se lit sur la largeur du parent, égale à celle de <main>) : aucune
-// enveloppe ajoutée, un module qui prend 100 % de la hauteur la lit toujours
-// sur <main>. La caisse et le KDS gardent toute la largeur : une colonne
-// bornée leur retirerait des produits ou des bons par écran.
-const LARGEUR_CONTENU = 1440;
+// au plus : un écran de 1920 px est rempli bord à bord, comme l'iPad. Au-delà,
+// la marge de côté de <main> grandit : aucune enveloppe ajoutée, un module qui
+// prend 100 % de la hauteur la lit toujours sur <main>. La caisse et le KDS
+// gardent toute la largeur : une colonne bornée leur retirerait des produits ou
+// des bons par écran.
+const LARGEUR_CONTENU = 1780;
 const PAGES_PLEINE_LARGEUR = new Set(['caisse', 'kds']);
+
+// Pages en bandeaux (22.12.2026, à la demande de Jérémy) : <main> n'a plus de
+// marge de côté, chaque bandeau va d'un bord à l'autre de l'écran, à
+// l'ordinateur, à la tablette et au téléphone. La marge devient --bord-page,
+// lue par les bandeaux seuls : leur contenu reste aligné sur la marge des
+// autres pages, et tient dans la même colonne de LARGEUR_CONTENU.
+// Cartes & Recettes et Fiches salle en font autant : une bande nuit contre la
+// barre du haut, puis des colonnes qui se touchent. --bord-haut et --bord-bas
+// leur donnent les retraits de <main> à reprendre.
+const PAGES_BORD_A_BORD = new Set(['dashboard', 'cartes', 'fiches_salle']);
 
 // Barre latérale de la tablette, dans les deux orientations (26.11.2026, à la
 // demande de Jérémy : plus de grille de modules sur la tablette) : tous les
@@ -86,7 +96,7 @@ const MODULES_BARRE_HAUT = ['kds', 'caisse'];
 // Pages hors navItems : réservées au consultant (ouvertes depuis le compte),
 // la mise en route (widget du tableau de bord) et la page d'accueil de la
 // coque tactile.
-const PAGES_HORS_MENU = { factures: 'Factures', parametres: 'Paramètres', roles: 'Rôles et accès', compte: 'Réglages', accueil: 'Accueil', demarrage: 'Mise en route', briefing: 'Briefing du service' };
+const PAGES_HORS_MENU = { factures: 'Factures', parametres: 'Paramètres', roles: 'Rôles et accès', compte: 'Réglages', accueil: 'Accueil', demarrage: 'Mise en route', briefing: 'Briefing du service', pointage: 'Planning & Pointage', faq: 'Aide' };
 
 /** Temps relatif lisible depuis une date ISO (ex: "il y a 3 min") */
 function formatRelativeTime(isoString) {
@@ -136,6 +146,17 @@ export default function AppLayout({
   // module reste monté au même endroit de l'arbre : rien ne se recharge.
   const [pleinEcranPage, setPleinEcranPage] = React.useState(null);
   const pleinEcran = pleinEcranPage != null && pleinEcranPage === pageAffichee;
+  // Téléphone, coque des espaces : la tête et le pied prêtés au module ouvert
+  // (BordsTelephone.jsx).
+  const [teteModule, setTeteModule] = React.useState(false);
+  const [hotePied, setHotePied] = React.useState(null);
+  // Au téléphone, ce que le module ouvert range dans le « … » de la barre du
+  // haut : ses gestes rares, puis ses réglages (gestesCoque.js).
+  const [gestesModule, setGestesModule] = React.useState({});
+  const poserGestes = React.useCallback((place, demande) => {
+    setGestesModule((vus) => ({ ...vus, [place]: demande }));
+    return () => setGestesModule((vus) => (vus[place] === demande ? { ...vus, [place]: null } : vus));
+  }, []);
   const avecRaccourcis = shellMode === 'tablette' && !pleinEcran && !PAGES_SANS_RACCOURCIS.has(pageAffichee);
   const { isDark, toggleTheme } = useTheme();
   const legacySB = dbService.getBridge();
@@ -325,7 +346,7 @@ export default function AppLayout({
   // gardée montée et masquée ailleurs pour ne pas relire à chaque retour.
   const voitReservations = visibleNav.some((item) => item.id === 'previsions');
   const carteAlertes = (
-    <CarteAlertes user={user} etablissement={etablissement} voitReservations={voitReservations} bas={shellMode === 'telephone' ? 0 : 16} />
+    <CarteAlertes user={user} etablissement={etablissement} voitReservations={voitReservations} bas={shellMode === 'telephone' && !espaces.actif ? 0 : 16} />
   );
   const surAccueilOrdinateur = espaces.actif
     ? pageAffichee === 'dashboard' || Boolean(espaceDeLaPage(pageAffichee))
@@ -416,6 +437,8 @@ export default function AppLayout({
     carteAlertes: shellMode === 'telephone' ? carteAlertes : null,
     pleinEcran, setPleinEcran: setPleinEcranPage,
     espaces: espaces.actif ? espaces : null,
+    setTeteModule, hotePied,
+    poserGestes: espaces.actif && shellMode === 'telephone' && !pleinEcran && !teteModule ? poserGestes : null,
   };
 
   // ── Raccourcis clavier, palette Ctrl/⌘+K, Échap ───────────────
@@ -690,7 +713,8 @@ export default function AppLayout({
   // et mêmes limites) : le clic sur le logo de la barre y mène.
 
   // ─── Panel d'alertes - rendu partagé desktop + mobile ────────────
-  // panelStyle / headerStyle / itemStyle viennent de ls ou mls selon le contexte.
+  // panelStyle vient de ls ou mls selon le contexte : la place du panneau ; le
+  // reste est dans app.css (.cloche).
   const handleAlertClick = async (alert) => {
     await dismissAlert(alert.id);
     setNotifOpen(false);
@@ -706,70 +730,36 @@ export default function AppLayout({
     ouvrirFilEquipe({ canal: 'cuisine', texte: [alert.title, alert.message].filter(Boolean).join(' : ') });
   };
 
-  const renderAlertPanel = (panelStyle, headerStyle, itemStyle) => {
-    const severityColor = (sev) => {
-      if (sev === 'critical') return 'var(--danger-strong)';
-      if (sev === 'info') return 'var(--info-strong)';
-      return 'var(--warning-strong)'; // warning (défaut)
-    };
-    return (
-      <div style={panelStyle}>
-        {/* En-tête */}
-        <div style={{ ...headerStyle, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <span>Alertes{alerts.length > 0 ? ` (${alerts.length})` : ''}</span>
-          {alerts.length > 0 && (
-            <button
-              style={{ background: 'none', border: 'none', fontSize: 'var(--t1)', color: 'var(--text2)', cursor: 'pointer', fontFamily: 'var(--font)', padding: '2px 6px' }}
-              onClick={dismissAllAlerts}
-            >Tout effacer</button>
+  // Une alerte par ligne, un ton sur deux. Le point dit la gravité, la croix
+  // efface l'alerte sans ouvrir son module.
+  const TON_ALERTE = { critical: 'danger', info: 'info' };
+  const renderAlertPanel = (panelStyle) => (
+    <div className="cloche" style={panelStyle}>
+      <div className="cloche-tete">
+        <h2 className="groupe-titre"><Compte titre="Alertes" n={alerts.length || null} /></h2>
+        {alerts.length > 0 && <Btn onClick={dismissAllAlerts}>Tout effacer</Btn>}
+      </div>
+      {alertsLoading && <p className="phrase">Chargement…</p>}
+      {!alertsLoading && alerts.length === 0 && <p className="phrase">Aucune alerte active</p>}
+      {alerts.map((alert) => (
+        <div key={alert.id} className="cloche-ligne">
+          <button type="button" className="cloche-ouvrir" onClick={() => handleAlertClick(alert)}>
+            <Etat ton={TON_ALERTE[alert.severity] || 'warning'}>{alert.title}</Etat>
+            <span className="cloche-texte">{alert.message}</span>
+            <span className="cloche-texte">{formatRelativeTime(alert.created_at)}</span>
+          </button>
+          <button type="button" className="picto" onClick={() => dismissAlert(alert.id)} aria-label="Effacer cette alerte" title="Effacer cette alerte">
+            <X size={18} strokeWidth={2} aria-hidden="true" />
+          </button>
+          {alertePourCuisine(alert) && (
+            <div className="cloche-geste" data-prevenir-equipe="">
+              <Btn onClick={() => prevenirEquipe(alert)}>Prévenir l&apos;équipe</Btn>
+            </div>
           )}
         </div>
-        {/* Chargement */}
-        {alertsLoading && (
-          <div style={{ padding: '16px', fontSize: 13, color: 'var(--text2)', textAlign: 'center' }}>Chargement…</div>
-        )}
-        {/* État vide */}
-        {!alertsLoading && alerts.length === 0 && (
-          <div style={{ ...itemStyle, color: 'var(--text2)', fontStyle: 'italic', borderLeft: '2px solid var(--success-bd)' }}>
-            Aucune alerte active
-          </div>
-        )}
-        {/* Liste des alertes */}
-        {alerts.map((alert) => (
-          <div
-            key={alert.id}
-            style={{ ...itemStyle, borderLeft: `2px solid ${severityColor(alert.severity)}`, cursor: 'pointer', display: 'flex', gap: 8, alignItems: 'flex-start' }}
-            className="mini"
-            role="button"
-            tabIndex={0}
-            onClick={() => handleAlertClick(alert)}
-            onKeyDown={(e) => {
-              if (e.target !== e.currentTarget) return;
-              if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); handleAlertClick(alert); }
-            }}
-          >
-            <div style={{ flex: 1 }}>
-              <div style={{ fontWeight: 'var(--g3)', fontSize: 13, color: 'var(--text)' }}>{alert.title}</div>
-              <div style={{ fontSize: 12, color: 'var(--text2)', marginTop: 2, lineHeight: 1.4 }}>{alert.message}</div>
-              <div style={{ fontSize: 'var(--t1)', color: 'var(--text3)', marginTop: 4 }}>{formatRelativeTime(alert.created_at)}</div>
-              {alertePourCuisine(alert) && (
-                <div style={{ marginTop: 8 }} data-prevenir-equipe="">
-                  <Btn variant="ghost" style={{ minHeight: 'var(--controle)' }} onClick={(e) => { e.stopPropagation(); prevenirEquipe(alert); }}>
-                    Prévenir l&apos;équipe
-                  </Btn>
-                </div>
-              )}
-            </div>
-            <button
-              style={{ background: 'none', border: 'none', fontSize: 18, color: 'var(--text2)', cursor: 'pointer', padding: '0 2px', lineHeight: 1, flexShrink: 0 }}
-              onClick={(e) => { e.stopPropagation(); dismissAlert(alert.id); }}
-              aria-label="Fermer"
-            >×</button>
-          </div>
-        ))}
-      </div>
-    );
-  };
+      ))}
+    </div>
+  );
 
   // ════════════════════════════════
   // COQUE DES QUATRE ESPACES (établissement qui l'a allumée)
@@ -801,6 +791,11 @@ export default function AppLayout({
                 </button>
               );
             })}
+            {isConsultant && (
+              <button type="button" className="app-bar-btn" style={bouton.iconBtn} onClick={(e) => { e.stopPropagation(); ouvrirVueRole(); }} aria-label="Voir l'app en tant que" title="Voir l'app en tant que">
+                <Eye size={taille} strokeWidth={2} aria-hidden="true" />
+              </button>
+            )}
             <LanguageToggle compact etablissementId={etablissement?.id || null} />
             <button type="button" className="app-bar-btn" style={bouton.iconBtn} onClick={(e) => { e.stopPropagation(); toggleTheme(); }} aria-label={isDark ? 'Mode clair' : 'Mode sombre'} title={isDark ? 'Mode clair' : 'Mode sombre'}>
               {isDark ? <Sun size={taille} strokeWidth={2} aria-hidden="true" /> : <Moon size={taille} strokeWidth={2} aria-hidden="true" />}
@@ -812,14 +807,16 @@ export default function AppLayout({
           <Bell size={taille} strokeWidth={2} aria-hidden="true" />
           {unreadCount > 0 && <div style={bouton.notifDot}>{unreadCount}</div>}
         </button>
-        {notifOpen && renderAlertPanel(mls.notifPanel, mls.notifHeader, mls.notifItem)}
+        {notifOpen && renderAlertPanel(mls.notifPanel)}
         {telephone ? (
           <MenuAffichage
             etablissementId={etablissement?.id || null}
             isDark={isDark}
             onToggleTheme={toggleTheme}
             style={bouton.iconBtn}
-            entrees={[recherche, ...globaux.map((item) => ({ id: item.id, label: getLabelForModule(item.id, item.label), Icone: getModuleIcon(item.id), onClick: () => handleSetPage(item.id) }))]}
+            page={pageAffichee}
+            lireGestes={() => [gestesModule.gestes, gestesModule.regler].flatMap((d) => d?.lire() || [])}
+            entrees={[recherche, ...globaux.map((item) => ({ id: item.id, label: getLabelForModule(item.id, item.label), Icone: getModuleIcon(item.id), onClick: () => handleSetPage(item.id) })), ...(isConsultant ? [{ id: 'vue-role', label: "Voir l'app en tant que", Icone: Eye, onClick: ouvrirVueRole }] : [])]}
           />
         ) : null}
         <ChangerDePersonne compact={telephone} style={{ marginLeft: 6 }} />
@@ -841,6 +838,10 @@ export default function AppLayout({
         beta={currentPage === 'caisse'}
         surtitre={<EtabSwitcher variant="mobile" title={titrePage} beta={currentPage === 'caisse'} etabs={etabs} current={etablissement} onSelect={setEtablissement} />}
         tactile={tactile}
+        telephone={telephone}
+        teteModule={teteModule}
+        onHotePied={setHotePied}
+        aLire={unreadCount > 0 || badges.messages > 0}
         pleinEcran={pleinEcran}
         outils={outils}
         barre={{
@@ -860,11 +861,11 @@ export default function AppLayout({
         onFond={tactile ? undefined : fermerPanneaux}
         mainRef={mainRef}
         mainProps={tactile
-          ? { style: mls.content, className: 'mobile-module-content', 'data-marge': PAGES_MARGE_SERREE.has(pageAffichee) ? 'serree' : undefined, onClick: fermerPanneaux }
-          : { style: PAGES_PLEINE_LARGEUR.has(pageAffichee) ? ls.content : ls.contentCentre }}
+          ? { style: PAGES_BORD_A_BORD.has(pageAffichee) ? mls.contentBord : mls.content, className: 'mobile-module-content', 'data-marge': PAGES_MARGE_SERREE.has(pageAffichee) ? 'serree' : undefined, onClick: fermerPanneaux }
+          : { style: styleContenu(pageAffichee) }}
         apres={<>{passwordModal}{shortcutsLayer}</>}
       >
-        <div hidden={!surAccueilOrdinateur}>{carteAlertes}</div>
+        <div hidden={!surAccueilOrdinateur} style={PAGES_BORD_A_BORD.has(pageAffichee) ? ls.dansLaMarge : undefined}>{carteAlertes}</div>
         {children}
       </CoqueEspaces>
       <PopupPoints actif={points.actif && points.participant} />
@@ -1004,14 +1005,14 @@ export default function AppLayout({
                 <Bell size={20} strokeWidth={2} aria-hidden="true" />
                 {unreadCount > 0 && <div style={mls.notifDot}>{unreadCount}</div>}
               </button>
-              {notifOpen && renderAlertPanel(mls.notifPanel, mls.notifHeader, mls.notifItem)}
+              {notifOpen && renderAlertPanel(mls.notifPanel)}
               {/* Tablette partagée seulement (rien ailleurs). */}
               <ChangerDePersonne compact={shellMode === 'telephone'} style={{ marginLeft: 6 }} />
             </div>
           </header>
 
-          <main ref={mainRef} style={mls.content} className="mobile-module-content" data-marge={PAGES_MARGE_SERREE.has(pageAffichee) ? 'serree' : undefined} onClick={fermerPanneaux}>
-            {shellMode === 'tablette' ? <div hidden={!surAccueilOrdinateur}>{carteAlertes}</div> : null}
+          <main ref={mainRef} style={PAGES_BORD_A_BORD.has(pageAffichee) ? mls.contentBord : mls.content} className="mobile-module-content" data-marge={PAGES_MARGE_SERREE.has(pageAffichee) ? 'serree' : undefined} onClick={fermerPanneaux}>
+            {shellMode === 'tablette' ? <div hidden={!surAccueilOrdinateur} style={PAGES_BORD_A_BORD.has(pageAffichee) ? ls.dansLaMarge : undefined}>{carteAlertes}</div> : null}
             {children}
           </main>
         </div>
@@ -1166,7 +1167,7 @@ export default function AppLayout({
                   <Bell size={18} strokeWidth={2} aria-hidden="true" />
                   {unreadCount > 0 && <div style={ls.notifDot}>{unreadCount}</div>}
                 </button>
-                {notifOpen && renderAlertPanel(ls.notifPanel, ls.notifHeader, ls.notifItem)}
+                {notifOpen && renderAlertPanel(ls.notifPanel)}
               </div>
               <span className="app-bar-sep" aria-hidden="true" />
               {/* Tablette partagée seulement (rien ailleurs). */}
@@ -1175,8 +1176,8 @@ export default function AppLayout({
             </div>
           </header>
 
-          <main ref={mainRef} style={PAGES_PLEINE_LARGEUR.has(pageAffichee) ? ls.content : ls.contentCentre}>
-            <div hidden={!surAccueilOrdinateur}>{carteAlertes}</div>
+          <main ref={mainRef} style={styleContenu(pageAffichee)}>
+            <div hidden={!surAccueilOrdinateur} style={PAGES_BORD_A_BORD.has(pageAffichee) ? ls.dansLaMarge : undefined}>{carteAlertes}</div>
             {children}
           </main>
         </div>
@@ -1201,7 +1202,9 @@ const ls = {
   // height 100% et non 100vh : #root porte déjà les zones de sécurité iOS, une
   // coque en 100vh dépasse par le bas de la hauteur de l'indicateur d'accueil et
   // fait sortir de l'écran le bas de la zone de contenu (barres d'action posées).
-  root: { display: 'flex', height: '100%', fontFamily: 'var(--font)', background: 'transparent', overflow: 'hidden' },
+  // isolation : le fond des bandeaux (z-index -1) se peint au-dessus de celui
+  // de la coque, jamais dessous.
+  root: { display: 'flex', height: '100%', fontFamily: 'var(--font)', background: 'transparent', overflow: 'hidden', isolation: 'isolate' },
   // minWidth 0 + overflow hidden : la barre peut s'animer jusqu'à width 0 sans
   // être bloquée par la taille min-content de ses enfants flex.
   // Largeur : --mvt-menu (app.css, 210 ms), que les animations réduites
@@ -1230,19 +1233,17 @@ const ls = {
   topbarRight: { display: 'flex', alignItems: 'center', gap: 4, flexShrink: 0 },
   // Bouton de repli : la même cible de 44 px que les autres, son cercle de
   // 40 px peint par .app-bar-btn ; les marges gardent le titre à sa place.
-  sidebarToggle: { width: 44, height: 44, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, marginLeft: -10, marginRight: -2, background: 'none', border: 'none', borderRadius: '50%', color: 'var(--text2)', cursor: 'pointer', padding: 0 },
+  sidebarToggle: { width: 44, height: 44, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, marginLeft: -10, marginRight: -2, background: 'none', border: 'none', borderRadius: 'var(--r-full)', color: 'var(--text2)', cursor: 'pointer', padding: 0 },
   // Les boutons du header : même cible de 44 px, le picto dans un cercle de
   // 40 px à la couleur des cartes (fond, retrait et survol : .app-bar-btn dans
   // app.css), comme le sélecteur de langue compact.
-  iconBtn: { width: 44, height: 44, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, background: 'none', border: 'none', borderRadius: '50%', color: 'var(--text2)', cursor: 'pointer', position: 'relative', padding: 0 },
+  iconBtn: { width: 44, height: 44, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, background: 'none', border: 'none', borderRadius: 'var(--r-full)', color: 'var(--text2)', cursor: 'pointer', position: 'relative', padding: 0 },
   // Compteur d'alertes : une seule forme, ordinateur et téléphone (pilule qui
   // s'élargit au-delà de 9).
   notifDot: { position: 'absolute', top: 4, right: 4, background: 'var(--danger-fill)', color: 'var(--on-danger)', fontSize: 'var(--t1)', fontWeight: 'var(--g3)', minWidth: 16, height: 16, padding: '0 4px', boxSizing: 'border-box', borderRadius: 8, display: 'flex', alignItems: 'center', justifyContent: 'center', lineHeight: 1 },
   // Hauteur bornée : une longue liste d'alertes sortait du bas de la zone
   // (overflow hidden) sans pouvoir défiler.
-  notifPanel: { position: 'absolute', right: 0, top: 46, width: 300, maxHeight: 'calc(100vh - 120px)', overflowY: 'auto', background: 'var(--surface)', border: '1px solid var(--rule-soft)', borderRadius: 'var(--r-lg)', boxShadow: 'var(--sh-lg)', zIndex: 200 },
-  notifHeader: { padding: '12px 16px', borderBottom: '1px solid var(--border)', fontSize: 'var(--t1)', fontWeight: 'var(--g3)', color: 'var(--text2)' },
-  notifItem: { padding: '10px 14px', fontSize: 13, color: 'var(--text)', borderBottom: '1px solid var(--border)', lineHeight: 1.4 },
+  notifPanel: { position: 'absolute', right: 0, top: 46, maxHeight: 'calc(100vh - 120px)', zIndex: 200 },
   // minHeight 0 : sans lui <main> prend la hauteur de son contenu et ne défile pas.
   // La marge de page est le jeton --marge (app.css), lu ici et par la coque
   // tactile seulement, jamais par un module. Le haut démarre sous le header
@@ -1255,7 +1256,7 @@ const ls = {
   // à côté d'un paddingLeft retiré au changement de page perdrait le côté).
   content: {
     flex: 1, minHeight: 0, overflowY: 'auto', overflowX: 'hidden', maxWidth: '100%',
-    paddingTop: 'calc(var(--app-header-h) + var(--marge))', paddingBottom: 'var(--marge)',
+    paddingTop: 'calc(var(--app-header-h) + var(--marge))', '--haut-page': 'var(--marge)', paddingBottom: 'var(--marge)', '--bas-page': 'var(--marge)',
     paddingLeft: 'var(--marge)', paddingRight: 'var(--marge)',
     scrollPaddingTop: 'var(--app-header-h)',
   },
@@ -1263,11 +1264,25 @@ const ls = {
 // Plein écran : ni barre du haut ni menu, <main> remonte.
 ls.stagePlein = { ...ls.stage, '--app-header-h': '0px' };
 ls.topbarPlein = { ...ls.topbar, display: 'none' };
+// --bord-page : la marge de la page, en vw, la même valeur quel que soit
+// l'élément qui la lit ; --largeur-menu est posée par la coque.
+// --debord : ce qu'un bandeau déborde de son contenu pour toucher les deux
+// bords de l'écran (app.css, « Bandeaux »). Toujours la marge, jamais plus : une
+// case de grille en fait son retrait, et une marge qui grandit avec l'écran lui
+// mangeait son texte. Au-delà de 1920 px, les bandeaux gardent donc la largeur
+// de la colonne, centrée.
+const BORD_CENTRE = `max(var(--marge), calc((100vw - var(--largeur-menu, 0px) - ${LARGEUR_CONTENU}px) / 2))`;
 ls.contentCentre = {
   ...ls.content,
-  paddingLeft: `max(var(--marge), calc((100% - ${LARGEUR_CONTENU}px) / 2))`,
-  paddingRight: `max(var(--marge), calc((100% - ${LARGEUR_CONTENU}px) / 2))`,
+  '--bord-page': BORD_CENTRE, '--debord': 'var(--marge)', '--pan-haut': '22px',
+  paddingLeft: 'var(--bord-page)', paddingRight: 'var(--bord-page)',
 };
+ls.contentPlein = { ...ls.content, '--bord-page': 'var(--marge)', '--debord': 'var(--bord-page)', '--pan-haut': '22px' };
+// Bord à bord : ces pages posent elles-mêmes leurs bandeaux, <main> n'a plus de
+// marge de côté.
+ls.contentBord = { ...ls.content, paddingLeft: 0, paddingRight: 0, '--bord-page': BORD_CENTRE, '--debord': '0px', '--pan-haut': '22px', '--bord-haut': 'var(--marge)', '--bord-bas': 'var(--marge)' };
+ls.dansLaMarge = { '--debord': 'var(--bord-page)', paddingLeft: 'var(--bord-page)', paddingRight: 'var(--bord-page)' };
+const styleContenu = (page) => (PAGES_BORD_A_BORD.has(page) ? ls.contentBord : PAGES_PLEINE_LARGEUR.has(page) ? ls.contentPlein : ls.contentCentre);
 
 // ═══════════════════════════════════════════════════════════════
 // COQUE TACTILE (tablette et téléphone) : styles
@@ -1281,7 +1296,7 @@ const mls = {
   // repartaient donc tout en bas de la page au lieu de rester sous la main.
   // height 100% et non 100vh : #root est déjà borné aux zones de sécurité iOS,
   // 100vh déborderait par le bas de la hauteur de l'indicateur d'accueil.
-  root: { height: '100%', overflow: 'hidden', display: 'flex', flexDirection: 'column', background: 'transparent', fontFamily: 'var(--font)' },
+  root: { height: '100%', overflow: 'hidden', display: 'flex', flexDirection: 'column', background: 'transparent', fontFamily: 'var(--font)', isolation: 'isolate' },
 
   // Rangée de la barre de raccourcis et de la scène. Sans barre, la scène y
   // est seule et garde toute la largeur.
@@ -1320,7 +1335,7 @@ const mls = {
     display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 4,
     padding: '0 8px',
   },
-  iconBtn: { width: 44, height: 44, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, background: 'none', border: 'none', borderRadius: '50%', color: 'var(--text)', cursor: 'pointer', position: 'relative', padding: 0 },
+  iconBtn: { width: 44, height: 44, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, background: 'none', border: 'none', borderRadius: 'var(--r-full)', color: 'var(--text)', cursor: 'pointer', position: 'relative', padding: 0 },
   // Accueil et pilules des modules du service (tablette).
   barreGauche: { display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 },
   moduleBarre: {
@@ -1331,9 +1346,7 @@ const mls = {
     transition: 'background-color var(--mvt-2) var(--courbe), color var(--mvt-2) var(--courbe), scale var(--mvt-1) var(--courbe-ressort)',
   },
   notifDot: { position: 'absolute', top: 6, right: 6, background: 'var(--danger-fill)', color: 'var(--on-danger)', fontSize: 'var(--t1)', fontWeight: 'var(--g3)', minWidth: 16, height: 16, padding: '0 4px', boxSizing: 'border-box', borderRadius: 8, display: 'flex', alignItems: 'center', justifyContent: 'center', lineHeight: 1 },
-  notifPanel: { position: 'absolute', right: 0, top: 44, width: 300, background: 'var(--surface)', border: '1px solid var(--rule-soft)', borderRadius: 'var(--r-lg)', boxShadow: 'var(--sh-lg)', zIndex: 100, maxHeight: 360, overflowY: 'auto' },
-  notifHeader: { padding: '10px 14px', borderBottom: '1px solid var(--border)', fontSize: 'var(--t1)', fontWeight: 'var(--g3)', color: 'var(--text2)' },
-  notifItem: { padding: '10px 14px', fontSize: 13, color: 'var(--text)', borderBottom: '1px solid var(--border)', lineHeight: 1.4 },
+  notifPanel: { position: 'absolute', right: 0, top: 44, maxHeight: 'min(70vh, 560px)', zIndex: 100 },
 
   // minHeight 0 : sans lui, la taille minimale automatique d'un élément flex
   // vaut la hauteur de son contenu, <main> déborde la coque et ne défile pas.
@@ -1342,11 +1355,15 @@ const mls = {
   // pages de PAGES_MARGE_SERREE (.mobile-module-content, app.css) ; le haut
   // et le bas gardent alors leurs 16 et 24 px d'avant.
   content: {
-    flex: 1, minHeight: 0, padding: 'var(--marge)', paddingBottom: 'max(24px, var(--marge))', paddingTop: 'calc(var(--app-header-h) + max(16px, var(--marge)))',
+    flex: 1, minHeight: 0,
+    paddingTop: 'calc(var(--app-header-h) + max(16px, var(--marge)))', '--haut-page': 'max(16px, var(--marge))', paddingBottom: 'max(24px, var(--marge))', '--bas-page': 'max(24px, var(--marge))',
+    '--bord-page': 'var(--marge)', '--debord': 'var(--bord-page)', '--pan-haut': '18px',
+    paddingLeft: 'var(--marge)', paddingRight: 'var(--marge)',
     overflowY: 'auto', overflowX: 'hidden', maxWidth: '100%',
     scrollPaddingTop: 'var(--app-header-h)',
   },
 };
+mls.contentBord = { ...mls.content, paddingLeft: 0, paddingRight: 0, '--debord': '0px', '--bord-haut': 'max(16px, var(--marge))', '--bord-bas': 'max(24px, var(--marge))' };
 // Module ouvert : la pilule prend l'aplat sombre.
 mls.moduleBarreActif = { ...mls.moduleBarre, background: 'var(--accent)', color: 'var(--on-accent)', borderColor: 'var(--accent)' };
 // Plein écran (pleinEcran) : la barre du haut part, <main> remonte (son

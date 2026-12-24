@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { Send } from 'lucide-react';
+import { Btn } from '../../components/ui/index.jsx';
 import { notify } from '../../components/toast/index.js';
 import { zurichToday } from '../../utils/zurichTime.js';
 import BonCarte from './BonCarte.jsx';
-import { Champ, Modale, decalerJour, nomClient, st } from './spaUi.jsx';
+import { Champ, Encart, Modale, decalerJour, nomClient, st } from './spaUi.jsx';
 import { appelerMailer } from './spaData.js';
 
 // Offrir un bon cadeau à un client, tout de suite, par e-mail. Le bon se
@@ -16,7 +17,7 @@ export default function BonForm({ client, etablissementId, valeurDefaut, validit
   const aujourdhui = zurichToday();
 
   async function envoyer() {
-    if (!form.valeur.trim()) { notify('Indique ce que le bon offre.', 'error'); return; }
+    if (!form.valeur.trim()) { notify('Indiquez ce que le bon offre.', 'error'); return; }
     setEnCours(true);
     try {
       const { data, error } = await appelerMailer('bon', {
@@ -33,29 +34,27 @@ export default function BonForm({ client, etablissementId, valeurDefaut, validit
   }
 
   const apercu = {
-    code: '••••-••••', motif: 'cadeau', valeur: form.valeur || 'Ce que le bon offre',
+    code: 'XXXX-XXXX', motif: 'cadeau', valeur: form.valeur || 'Valeur du bon',
     message: form.message, valableJusqu: decalerJour(aujourdhui, Math.max(1, Number(form.validiteJours) || 60)),
   };
 
   return (
     <Modale
-      surTitre="Offrir un bon cadeau"
-      titre={nomClient(client)}
-      titreBrut
-      sousTitre={client.email || 'Pas d\'adresse e-mail'}
+      titre="Offrir un bon cadeau"
+      sousTitre={<><span data-no-translate>{nomClient(client)}</span><span>, </span>{client.email ? <span data-no-translate>{client.email}</span> : <span>pas d'adresse e-mail</span>}</>}
       onClose={onClose}
       largeur={520}
       pied={(
         <>
-          <button type="button" onClick={onClose} style={st.discret}>Fermer</button>
-          <button type="button" onClick={envoyer} disabled={enCours || !client.email} style={{ ...st.principal, opacity: enCours || !client.email ? 0.6 : 1 }}>
-            <Send size={16} strokeWidth={1.8} aria-hidden="true" /> {enCours ? 'Envoi…' : 'Envoyer le bon'}
-          </button>
+          <Btn onClick={onClose}>Fermer</Btn>
+          <Btn variant="primary" onClick={envoyer} disabled={enCours || !client.email}>
+            <Send size={17} strokeWidth={1.75} aria-hidden="true" /> <span>{enCours ? 'Envoi…' : 'Envoyer le bon'}</span>
+          </Btn>
         </>
       )}
     >
-      {!client.email && <div style={st.encartAttention}>Ajoute d'abord l'adresse e-mail du client sur sa fiche.</div>}
-      <BonCarte bon={apercu} aujourdhui={aujourdhui} />
+      {!client.email && <Encart ton="alerte">Ajoutez d'abord l'adresse e-mail du client sur sa fiche.</Encart>}
+      <div className="spa-apercu"><BonCarte bon={apercu} aujourdhui={aujourdhui} /></div>
       <Champ label="Le bon offre" htmlFor="bon-valeur">
         <input id="bon-valeur" style={st.champ} value={form.valeur} onChange={(e) => set('valeur', e.target.value)} placeholder="Ex. un massage de 30 minutes" />
       </Champ>

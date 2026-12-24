@@ -2,10 +2,11 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { ChevronDown } from 'lucide-react';
 import EcranTache from '../../../components/parcours/EcranTache.jsx';
 import { usePageActive } from '../../../components/parcours/pageActive.js';
-import { Panneau, SegmentedTabs } from '../../../components/ui/index.jsx';
+import { Panneau, Rangee, SegmentedTabs } from '../../../components/ui/index.jsx';
 import { BoutonActions, Choix, Fenetre, st } from '../../../components/ui/Fenetres.jsx';
 import { notify } from '../../../components/toast/index.js';
 import { useBackLayer } from '../../../hooks/useBackLayer.js';
+import { fenetreOuverte } from '../../../components/ui/fenetreOuverte.js';
 import { lireVersionsDevis } from '../../../hooks/useFacturationGroupes.js';
 import { apresDepart, jouer } from '../../../utils/mouvement.js';
 import { readJson, removeStorageKeys, writeJson } from '../../../utils/storage.js';
@@ -15,6 +16,7 @@ import {
 } from '../facturation/calculs.js';
 import { objetDocument } from '../facturation/documents.js';
 import { ouvrirBrouillon, pdfDevis } from '../facturation/actions.js';
+import { Montant } from '../facturation/FacturationGroupes.jsx';
 import { Champ, Pastille, TON_DEVIS, TON_FACTURE, sf } from '../facturation/ui.jsx';
 import DegustationFenetre from '../DegustationFenetre.jsx';
 import { sourceDepuisDevis } from '../degustation.js';
@@ -60,16 +62,12 @@ import './devis.css';
 // Deux colonnes seulement si le tableau garde sa rangée unique (700 px, le
 // palier de devis.css) à côté d'un récapitulatif d'au moins 280 px ; sinon le
 // récapitulatif passe dans la barre du bas. Le seuil se déduit de cette règle :
-// tableau + retrait de sa carte (marge intérieure et filets) + gouttière +
-// récapitulatif. Aucune largeur de fenêtre n'est écrite.
+// tableau + gouttière + récapitulatif. Aucune largeur de fenêtre n'est écrite.
 const TABLEAU_UNE_RANGEE = 700;
 const RECAP_MIN = 280;
 const RECAP_MAX = 320;
 const GOUTTIERE = 24;
-const RETRAIT_SECTION = 18; // marge intérieure d'une section (--dv-retrait)
-const FILET_CARTE = 1; // filet du Panneau, de chaque côté
-const RETRAIT_TABLEAU = 2 * (RETRAIT_SECTION + FILET_CARTE);
-const LARGEUR_DEUX_COLONNES = TABLEAU_UNE_RANGEE + RETRAIT_TABLEAU + GOUTTIERE + RECAP_MIN;
+const LARGEUR_DEUX_COLONNES = TABLEAU_UNE_RANGEE + GOUTTIERE + RECAP_MIN;
 const ATTENTE_BROUILLON_MS = 500;
 // Sous cette largeur d'écran, le champ « Ajouter » prend une invite courte :
 // la longue (44 signes) ne tient pas à côté de « Ajouter un bloc ».
@@ -129,9 +127,12 @@ export default function DevisEcran({ devis, ctx, onFermer, onRouvrir, onFacturer
   const fige = enBase?.statut === 'accepte';
   const suivi = enBase ? suiviDevis(enBase, facturation.factures, facturation.paiements) : null;
 
-  const [form, setForm] = useState(() => formDe(devis, reglages, aujourdhui));
-  const [contenu, setContenu] = useState(() => G.contenuALOuverture(devis));
-  const [change, setChange] = useState(false);
+  // `devis.reprise` : le groupe a changé de date, d'heure ou de nombre. Le devis
+  // s'ouvre à jour, il reste à l'enregistrer ; accepté, il se rouvre d'abord.
+  const reprise = devis?.reprise || null;
+  const [form, setForm] = useState(() => formDe({ ...devis, ...reprise }, reglages, aujourdhui));
+  const [contenu, setContenu] = useState(() => (reprise ? G.majConvives(G.contenuALOuverture(devis), reprise.convives) : G.contenuALOuverture(devis)));
+  const [change, setChange] = useState(Boolean(reprise));
   const [enCours, setEnCours] = useState(false);
   const [accepter, setAccepter] = useState(false);
   const [modeleForm, setModeleForm] = useState(null); // { nom, typeGroupe } : « Enregistrer comme modèle »
@@ -239,7 +240,7 @@ export default function DevisEcran({ devis, ctx, onFermer, onRouvrir, onFacturer
   const deuxColonnes = largeur >= LARGEUR_DEUX_COLONNES;
   // Le récapitulatif prend jusqu'à 320 px, sans jamais rendre au tableau
   // moins que sa rangée unique.
-  const largeurRecap = Math.min(RECAP_MAX, largeur - GOUTTIERE - RETRAIT_TABLEAU - TABLEAU_UNE_RANGEE);
+  const largeurRecap = Math.min(RECAP_MAX, largeur - GOUTTIERE - TABLEAU_UNE_RANGEE);
   // La barre du bas colle au bord de la zone qui défile ; une position
   // collante s'arrête à la marge intérieure de cette zone : on la compense.
   const [retraitBas, setRetraitBas] = useState(0);
@@ -371,7 +372,7 @@ export default function DevisEcran({ devis, ctx, onFermer, onRouvrir, onFacturer
   const modePrix = contenu.prixMode === 'ht' ? 'ht' : 'ttc';
   const changerMode = (vers) => {
     if (lecture || vers === modePrix) return;
-    if (statutTaux !== 'pret') { notify('Les taux de TVA ne sont pas lus : le mode de prix ne peut pas changer.', 'warning'); return; }
+    if (statutTaux !== 'pret') { notify('Taux de TVA non lus. Changement impossible.', 'warning'); return; }
     const r = G.convertirMode(contenu, vers, contexteTaux);
     if (r.erreur) {
       notify(r.erreur, 'warning');
@@ -475,7 +476,7 @@ export default function DevisEcran({ devis, ctx, onFermer, onRouvrir, onFacturer
 
   // Ce qui refuse enregistrement, PDF, envoi et acceptation, avec la raison.
   const raisonRefus = () => {
-    if (statutTaux !== 'pret') return 'Les taux de TVA ne sont pas lus : le devis ne peut pas être calculé.';
+    if (statutTaux !== 'pret') return 'Taux de TVA non lus. Calcul du devis impossible.';
     if (calcul?.erreurs.length) return G.raisonErreurs(calcul.erreurs);
     if (autreEnErreur) {
       const r = G.raisonErreurs(autreEnErreur.erreurs);
@@ -633,7 +634,7 @@ export default function DevisEcran({ devis, ctx, onFermer, onRouvrir, onFacturer
     if (!pageActive) return undefined;
     const echap = (e) => {
       if (e.key !== 'Escape' || e.defaultPrevented) return;
-      if (document.querySelector('[data-fenetre], [role="dialog"]')) return;
+      if (fenetreOuverte()) return;
       if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target?.tagName || '')) return;
       e.preventDefault();
       demanderRef.current();
@@ -656,7 +657,7 @@ export default function DevisEcran({ devis, ctx, onFermer, onRouvrir, onFacturer
     texteVersion = <span>Version {nb(numeroVersion)}</span>;
   }
   const etat = (
-    <span style={{ display: 'inline-flex', flexWrap: 'wrap', alignItems: 'center', gap: 6 }}>
+    <span style={{ display: 'inline-flex', flexWrap: 'wrap', alignItems: 'baseline', gap: '2px 14px' }}>
       {existant && <Pastille ton={TON_DEVIS[statut]}>{STATUTS_DEVIS[statut]?.label}</Pastille>}
       {texteVersion}
       {existant
@@ -668,10 +669,10 @@ export default function DevisEcran({ devis, ctx, onFermer, onRouvrir, onFacturer
   );
   const enregistrable = !existant || change || !enBase?.contenu;
   const titreFenetres = existant ? `Devis ${enBase?.numero || ''}` : 'Nouveau devis';
-  const itemModele = { titre: 'Enregistrer comme modèle', detail: 'Blocs et prix de la variante affichée, sans client, sans dates ni notes', onClick: ouvrirEnregistrerModele };
-  const itemVersions = existant ? { titre: 'Versions', detail: 'Les versions envoyées et acceptées', onClick: ouvrirVersions } : null;
+  const itemModele = { titre: 'Enregistrer comme modèle', detail: 'Blocs et prix, sans client, dates ni notes', onClick: ouvrirEnregistrerModele };
+  const itemVersions = existant ? { titre: 'Versions', detail: 'Envoyées et acceptées', onClick: ouvrirVersions } : null;
   const itemDegustation = existant && mariage && ctx.peutReserverDegustation
-    ? { titre: 'Réserver la dégustation', detail: 'Une table dans Réservations pour faire goûter le menu de ce devis', onClick: () => setDegustation(true) }
+    ? { titre: 'Réserver la dégustation', detail: 'Table dans Réservations pour goûter le menu', onClick: () => setDegustation(true) }
     : null;
   // PDF : avec deux variantes ou plus, celle affichée ou le comparatif.
   const plusieursPdf = plusieurs && (versionVue ? versionVue.contenu?.v === 2 : enBase?.contenu?.v === 2);
@@ -688,7 +689,7 @@ export default function DevisEcran({ devis, ctx, onFermer, onRouvrir, onFacturer
     <button type="button" style={st.secondaire} onClick={() => lancerPdf(false)} disabled={enCours}>{versionVue ? 'PDF de cette version' : 'PDF'}</button>
   );
   const sectionVariantes = { titre: 'Variantes', items: [
-    { titre: 'Ajouter une variante', detail: 'Elle reprend les blocs de la variante affichée', onClick: ajouterUneVariante },
+    { titre: 'Ajouter une variante', detail: 'Copie des blocs de la variante affichée', onClick: ajouterUneVariante },
     plusieurs ? { titre: 'Renommer cette variante', onClick: () => setNommer({ id: vidEdition, nom: nomVariante }) } : null,
     plusieurs ? { titre: 'Supprimer cette variante', danger: true, onClick: supprimerLaVariante } : null,
   ] };
@@ -696,34 +697,33 @@ export default function DevisEcran({ devis, ctx, onFermer, onRouvrir, onFacturer
   if (versionVue) {
     actions = (
       <>
-        <button type="button" style={st.primaire} onClick={revenirAuDevis}>Revenir au devis</button>
         {boutonPdf}
+        <button type="button" style={st.primaire} onClick={revenirAuDevis}>Revenir au devis</button>
       </>
     );
   } else if (fige) {
     actions = (
       <>
-        {suivi && suivi.resteAFacturer > 0.004 && (
-          <button type="button" style={st.primaire} onClick={() => onFacturer(enBase)} disabled={enCours}>Facturer</button>
-        )}
         {boutonPdf}
         <BoutonActions
           id="devis-plus" label="Plus" style={st.secondaire} titre={titreFenetres}
           sections={[{ items: [
             groupeRelie ? { titre: 'Ouvrir le groupe', detail: libelleGroupe(groupeRelie.typeGroupe, groupeRelie.menuNumero), onClick: () => ctx.ouvrirGroupe(groupeRelie) } : null,
-            !groupeRelie ? { titre: 'Relier à un groupe', detail: 'Créer le groupe au calendrier ou le relier à un groupe existant', onClick: ouvrirAcceptation } : null,
+            !groupeRelie ? { titre: 'Relier à un groupe', detail: 'Nouveau groupe ou groupe existant', onClick: ouvrirAcceptation } : null,
             itemDegustation,
-            !suivi?.factures.length ? { titre: 'Rouvrir le devis', detail: 'Il repasse en envoyé et redevient modifiable', onClick: () => statutVers('envoye') } : null,
+            !suivi?.factures.length ? { titre: 'Rouvrir le devis', detail: 'Retour au statut « envoyé », modifiable', onClick: () => statutVers('envoye') } : null,
             itemVersions,
             itemModele,
           ] }]}
         />
+        {suivi && suivi.resteAFacturer > 0.004 && (
+          <button type="button" style={st.primaire} onClick={() => onFacturer(enBase)} disabled={enCours}>Facturer</button>
+        )}
       </>
     );
   } else {
     actions = (
       <>
-        <button type="button" style={st.primaire} onClick={enregistrer} disabled={enCours || !enregistrable}>Enregistrer</button>
         {existant && boutonPdf}
         <BoutonActions
           id="devis-plus" label="Plus" style={st.secondaire} titre={titreFenetres}
@@ -741,6 +741,7 @@ export default function DevisEcran({ devis, ctx, onFermer, onRouvrir, onFacturer
             { items: [{ titre: 'Supprimer le devis', danger: true, onClick: supprimer }] },
           ] : [sectionVariantes, { items: [itemModele] }]}
         />
+        <button type="button" style={st.primaire} onClick={enregistrer} disabled={enCours || !enregistrable}>Enregistrer</button>
       </>
     );
   }
@@ -790,10 +791,10 @@ export default function DevisEcran({ devis, ctx, onFermer, onRouvrir, onFacturer
 
   return (
     <EcranTache titre={titre} etat={etat} onRetour={demanderFermeture} actions={actions}>
-      <div ref={setPage} className="dv-page" data-brouillon={change && !fige ? '' : undefined} style={{ '--dv-retrait': `${RETRAIT_SECTION}px` }}>
+      <div ref={setPage} className="dv-page" data-brouillon={change && !fige ? '' : undefined}>
         {brouillon && (
           <div className="dv-bandeau" style={sf.encart('info')}>
-            <span style={{ flex: '1 1 240px' }}>Des changements de ce devis n&apos;ont pas été enregistrés sur cet appareil.</span>
+            <span style={{ flex: '1 1 240px' }}>Modifications non enregistrées sur cet appareil.</span>
             <button type="button" style={{ ...st.secondaire, minHeight: 40, padding: '6px 14px' }} onClick={reprendreBrouillon}>
               Reprendre le brouillon du <span data-no-translate>{momentFr(brouillon.ts)}</span>
             </button>
@@ -812,7 +813,7 @@ export default function DevisEcran({ devis, ctx, onFermer, onRouvrir, onFacturer
           className={`dv-grille${deuxColonnes ? ' dv-grille--deux' : ''}`}
           style={deuxColonnes ? { gridTemplateColumns: `minmax(0, 1fr) ${largeurRecap}px`, gap: GOUTTIERE } : undefined}
         >
-          <fieldset className="dv-principal" disabled={enCours}>
+          <fieldset className="dv-principal bandeaux" disabled={enCours}>
             {accepter && enBase && !versionVue && (
               <Section
                 id="acceptation" titre={fige ? 'Relier à un groupe' : 'Acceptation'}
@@ -843,7 +844,7 @@ export default function DevisEcran({ devis, ctx, onFermer, onRouvrir, onFacturer
                 <Champ label="Téléphone">
                   <input style={champ} type="tel" value={formVu.clientTelephone || ''} disabled={lecture} onChange={(e) => set('clientTelephone', e.target.value)} />
                 </Champ>
-                <Champ label="Adresse (rue et numéro, puis NPA et localité), reprise sur la facture et sa QR-facture" style={{ gridColumn: '1 / -1' }}>
+                <Champ label="Adresse de facturation : rue et numéro, puis NPA et localité" style={{ gridColumn: '1 / -1' }}>
                   <textarea style={zone} rows={2} value={formVu.clientAdresse || ''} disabled={lecture} onChange={(e) => set('clientAdresse', e.target.value)} />
                 </Champ>
                 <Champ label="Type">
@@ -858,11 +859,11 @@ export default function DevisEcran({ devis, ctx, onFermer, onRouvrir, onFacturer
                   </select>
                 </Champ>
                 <Champ label="Menu">
-                  <select data-no-translate style={champ} value={formVu.menuNumero || ''} disabled={lecture} onChange={(e) => set('menuNumero', e.target.value ? Number(e.target.value) : null)}>
+                  <select style={champ} value={formVu.menuNumero || ''} disabled={lecture} onChange={(e) => set('menuNumero', e.target.value ? Number(e.target.value) : null)}>
                     <option value="">À définir</option>
                     {numeros.map((n) => {
                       const m = ctx.menuDe(formVu.typeGroupe, n);
-                      return <option key={n} value={n}>{`n°${n}${m?.nom ? `, ${m.nom}` : ''}${m?.prixPax != null ? `, ${chf(m.prixPax)} par personne` : ''}`}</option>;
+                      return <option data-no-translate="" key={n} value={n}>{`n°${n}${m?.nom ? `, ${m.nom}` : ''}${m?.prixPax != null ? `, ${chf(m.prixPax)} par personne` : ''}`}</option>;
                     })}
                   </select>
                 </Champ>
@@ -898,17 +899,17 @@ export default function DevisEcran({ devis, ctx, onFermer, onRouvrir, onFacturer
                 {CONVIVES.map((c) => (
                   <Champ key={c.id} label={c.label}>
                     <input
-                      style={{ ...sf.nombre, minHeight: 44 }} inputMode="numeric" value={convives[c.id] ?? ''} disabled={lecture}
+                      style={lecture ? sf.champFige : { ...sf.nombre, minHeight: 44 }} inputMode="numeric" value={lecture ? (convives[c.id] || 0) : (convives[c.id] ?? '')} disabled={lecture}
                       aria-label={c.label} onChange={(e) => geste((x) => G.majConvives(x, { [c.id]: e.target.value }))}
                     />
                   </Champ>
                 ))}
               </div>
-              <p style={{ ...sf.remarque, margin: 0 }}>Les quantités liées suivent ces nombres. Le devis compte adultes et enfants comme nombre de personnes.</p>
+              <p style={{ ...sf.remarque, margin: 0 }}>Les quantités liées suivent ces nombres, enfants compris.</p>
             </Section>
 
             <Section
-              id="devis" titre="Le devis" ouverte={ouvertes.devis} onBascule={() => basculer('devis')}
+              id="devis" titre="Contenu du devis" ouverte={ouvertes.devis} onBascule={() => basculer('devis')}
               resume={<><span data-no-translate>{nbLignes}</span> {pluriel(nbLignes, 'lignes')} en <span data-no-translate>{nbBlocs}</span> {pluriel(nbBlocs, 'blocs')}</>}
             >
               {/* Remonté au gel : un devis accepté dans l'écran ouvert gardait ses
@@ -921,7 +922,7 @@ export default function DevisEcran({ devis, ctx, onFermer, onRouvrir, onFacturer
                       tabs={variantesVues.map((v) => ({ id: v.id, label: v.nom || 'Variante sans nom' }))}
                       active={vid} onChange={setVid} titre="Variante affichée" intitule="Variante"
                     />
-                  ) : <span className="dv-variantes-seule">Une proposition</span>}
+                  ) : <span className="dv-variantes-seule">Proposition unique</span>}
                   {mariage && !lecture && (
                     <button type="button" style={{ ...st.secondaire, minHeight: 40, padding: '6px 14px', flex: '0 0 auto' }} onClick={ajouterUneVariante} data-ajouter-proposition="">
                       Ajouter une proposition
@@ -938,7 +939,7 @@ export default function DevisEcran({ devis, ctx, onFermer, onRouvrir, onFacturer
               {departVisible && (
                 <div className="dv-depart-modeles" data-depart-modeles="">
                   <span className="dv-depart-modeles-titre">Partir d&apos;un modèle</span>
-                  <p className="dv-depart-modeles-aide">Le modèle remplit le devis : blocs, lignes et prix, à ajuster ensuite.</p>
+                  <p className="dv-depart-modeles-aide">Blocs, lignes et prix déjà remplis, à ajuster ensuite.</p>
                   {mariage && (
                     <Choix
                       key={ID_MODELE_MARIAGE} titre="Mariage, un bloc par moment" onClick={appliquerMariage}
@@ -988,7 +989,7 @@ export default function DevisEcran({ devis, ctx, onFermer, onRouvrir, onFacturer
                 <Champ label="Valable jusqu'au">
                   <input style={champ} type="date" value={formVu.valideJusqu || ''} disabled={lecture} onChange={(e) => set('valideJusqu', e.target.value)} />
                 </Champ>
-                <Champ label="Conditions (acompte, annulation, nombre définitif de personnes)" style={{ gridColumn: '1 / -1' }}>
+                <Champ label="Conditions : acompte, annulation, nombre définitif" style={{ gridColumn: '1 / -1' }}>
                   <textarea
                     style={zone} rows={3} value={formVu.conditions || ''} disabled={lecture}
                     placeholder={reglages.conditions || 'Conditions générales de Réglages, Groupes : devis et factures'}
@@ -1017,7 +1018,7 @@ export default function DevisEcran({ devis, ctx, onFermer, onRouvrir, onFacturer
             {avecDocument && (
               <Section
                 id="document" titre="Document client" ouverte={ouvertes.document} onBascule={() => basculer('document')}
-                resume={resumeDocument.length ? resumeDocument : 'Le total seul'}
+                resume={resumeDocument.length ? resumeDocument : 'Total seul'}
               >
                 <div className="dv-document" data-document-client="">
                   {V.REGLAGES_AFFICHAGE.map((r) => (
@@ -1031,7 +1032,7 @@ export default function DevisEcran({ devis, ctx, onFermer, onRouvrir, onFacturer
                     </label>
                   ))}
                 </div>
-                <p style={{ ...sf.remarque, margin: 0 }}>Ce qui paraît sur le PDF remis au client. Les notes internes n&apos;y sont jamais.</p>
+                <p style={{ ...sf.remarque, margin: 0 }}>Contenu du PDF remis au client, sans les notes internes.</p>
               </Section>
             )}
 
@@ -1050,16 +1051,16 @@ export default function DevisEcran({ devis, ctx, onFermer, onRouvrir, onFacturer
                   {suivi.factures.slice().sort((a, b) => a.ordre - b.ordre).map((f) => {
                     const e = etatFacture(f, facturation.paiements, aujourdhui);
                     return (
-                      <button key={f.id} type="button" style={{ ...sf.boutonLigne, borderBottomWidth: 1, borderBottomStyle: 'solid', borderBottomColor: 'var(--rule-soft)' }} onClick={() => onOuvrirFacture(f)}>
-                        <span style={{ flex: '1 1 auto', minWidth: 0 }}>
-                          <span style={{ display: 'block', fontSize: 'var(--t2)', fontWeight: 'var(--g2)' }}>
-                            <span data-no-translate>{f.numero || ''}</span>{f.numero ? ', ' : ''}{f.libelle || 'Facture'}
-                          </span>
-                          {f.echeance && <span style={{ display: 'block', fontSize: 'var(--t1)', color: 'var(--text2)' }}>Échéance <span data-no-translate>{dateFr(f.echeance)}</span></span>}
-                        </span>
-                        <span style={{ ...sf.chiffre, fontSize: 'var(--t2)' }} data-no-translate>{chf(f.montant)}</span>
-                        <Pastille ton={TON_FACTURE[e.etat]}>{ETATS_FACTURE[e.etat].label}</Pastille>
-                      </button>
+                      <Rangee
+                        key={f.id} titre={f.libelle || 'Facture'} onClick={() => onOuvrirFacture(f)}
+                        detail={(
+                          <>
+                            {f.numero && <span data-no-translate>{f.numero}</span>}{f.numero && f.echeance ? ', ' : ''}
+                            {f.echeance && <><span>échéance</span> <span data-no-translate>{dateFr(f.echeance)}</span></>}
+                          </>
+                        )}
+                        droite={<Montant valeur={f.montant}><Pastille ton={TON_FACTURE[e.etat]}>{ETATS_FACTURE[e.etat].label}</Pastille></Montant>}
+                      />
                     );
                   })}
                 </div>
@@ -1069,7 +1070,7 @@ export default function DevisEcran({ devis, ctx, onFermer, onRouvrir, onFacturer
 
           {deuxColonnes && (
             <aside className="dv-cote" aria-label="Récapitulatif">
-              <Panneau style={{ padding: '18px 18px 20px' }}>{recap}</Panneau>
+              <Panneau className="ton-ciel">{recap}</Panneau>
             </aside>
           )}
         </div>
@@ -1096,7 +1097,7 @@ export default function DevisEcran({ devis, ctx, onFermer, onRouvrir, onFacturer
         >
           {versions.etat === 'erreur' ? (
             <div style={{ ...sf.encart('danger'), display: 'flex', flexDirection: 'column', gap: 8 }} data-versions-erreur="">
-              <span>Les versions n&apos;ont pas pu être lues : {versions.erreur}</span>
+              <span>Les versions n&apos;ont pas pu être lues&nbsp;: {versions.erreur}</span>
               <span><button type="button" style={st.secondaire} onClick={relireVersions}>Réessayer</button></span>
             </div>
           ) : versions.etat !== 'pret' ? (
@@ -1129,7 +1130,7 @@ export default function DevisEcran({ devis, ctx, onFermer, onRouvrir, onFacturer
       {nommer && (
         <Fenetre
           id="devis-variante-nom" titre="Nom de la variante"
-          sousTitre="Il paraît sur les pilules, dans le récapitulatif et sur le PDF."
+          sousTitre="Affiché dans le devis et sur le PDF."
           onClose={() => setNommer(null)}
           pied={(
             <>
@@ -1151,7 +1152,7 @@ export default function DevisEcran({ devis, ctx, onFermer, onRouvrir, onFacturer
         <Fenetre
           id="devis-modele"
           titre="Enregistrer comme modèle"
-          sousTitre="Les blocs, les lignes et les prix sont gardés ; ni le client, ni les dates, ni les notes."
+          sousTitre="Blocs, lignes et prix, sans client, dates ni notes."
           onClose={() => setModeleForm(null)}
           pied={(
             <>
@@ -1192,7 +1193,7 @@ export default function DevisEcran({ devis, ctx, onFermer, onRouvrir, onFacturer
           )}
         >
           <p style={{ margin: 0, fontSize: 'var(--t2)', lineHeight: 1.5, color: 'var(--text2)' }}>
-            Vos changements restent dans le brouillon de cet appareil : le devis vous proposera de les reprendre.
+            Vos changements restent en brouillon sur cet appareil. Vous pourrez les reprendre.
           </p>
         </Fenetre>
       )}

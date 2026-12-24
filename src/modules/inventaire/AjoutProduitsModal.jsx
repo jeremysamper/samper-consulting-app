@@ -1,10 +1,15 @@
 import React from 'react';
+import { ChevronDown } from 'lucide-react';
 import { makeSearchMatcher } from '../../utils/searchText.js';
 import { cleProduit } from './inventaireLignes.js';
 import ChoixZone from './ChoixZone.jsx';
-import { Fenetre } from '../../components/ui/Fenetres.jsx';
+import { Btn } from '../../components/ui/index.jsx';
+import { Fenetre, st as stF } from '../../components/ui/Fenetres.jsx';
 import SegmentedTabs from '../../components/ui/SegmentedTabs.jsx';
 import { nomMaison } from './produitsMaison.js';
+import './inventaire.css';
+
+const N = ({ children }) => <span data-no-translate="">{children}</span>;
 
 // Ajout de produits à l'inventaire, en masse, depuis le catalogue.
 //
@@ -140,23 +145,21 @@ export default function AjoutProduitsModal({ catalogue, lignesExistantes, onAjou
       id="inventaire-ajout-produits"
       titre="Ajouter des produits"
       sousTitre={source === 'fiches'
-        ? 'Cochez les préparations maison à compter : leur prix est le coût matière de la fiche.'
-        : 'Cochez une catégorie entière ou quelques produits : unité et prix viennent du catalogue.'}
+        ? 'Cochez les préparations à compter. Leur prix vient de la fiche.'
+        : 'Cochez une catégorie ou des produits. Unité et prix viennent du catalogue.'}
       onClose={onClose}
       largeur={640}
       pied={(
         <>
-          <label style={st.zone}>
-            Ranger dans
-            <ChoixZone value={zone} onChange={setZone} lignes={lignesExistantes} style={st.zoneSelect} ariaLabel="Zone des produits ajoutés" videLabel="D'après le nom" />
+          <label className="ajout-zone">
+            <span style={stF.label}>Ranger dans</span>
+            <ChoixZone value={zone} onChange={setZone} lignes={lignesExistantes} style={{ ...stF.champ, width: 'auto', minWidth: 180 }} ariaLabel="Zone des produits ajoutés" videLabel="D'après le nom" />
           </label>
-          <span style={{ fontSize: 'var(--t1)', color: 'var(--text2)', flex: '1 1 160px', minWidth: 0 }}>
-            {nbCoches === 0 ? 'Aucun produit coché.' : <><strong style={{ color: 'var(--text)' }}>{nbCoches}</strong> produit{nbCoches > 1 ? 's' : ''} à ajouter</>}
-          </span>
-          <button type="button" onClick={onClose} style={st.btnSecondaire} disabled={busy}>Annuler</button>
-          <button type="button" onClick={() => valider()} style={{ ...st.btnPrimaire, opacity: nbCoches ? 1 : 0.5 }} disabled={!nbCoches || busy}>
-            {busy ? 'Ajout…' : `Ajouter ${nbCoches || ''}`}
-          </button>
+          <span style={{ flex: '1 1 0' }} />
+          <Btn onClick={onClose} disabled={busy}>Annuler</Btn>
+          <Btn variant="primary" onClick={() => valider()} disabled={!nbCoches || busy}>
+            {busy ? 'Ajout…' : nbCoches ? <span><span>Ajouter</span> <N>{nbCoches}</N> <span>{nbCoches > 1 ? 'produits' : 'produit'}</span></span> : 'Ajouter'}
+          </Btn>
         </>
       )}
     >
@@ -182,67 +185,61 @@ export default function AjoutProduitsModal({ catalogue, lignesExistantes, onAjou
             onKeyDown={e => {
               if (e.key === 'Enter' && !nomLibreConnu && nbCoches === 0) { e.preventDefault(); valider([nomLibre]); }
             }}
-            placeholder={source === 'fiches' ? `Rechercher parmi ${actifs.length} fiches recettes…` : `Rechercher parmi ${actifs.length} produits du catalogue…`}
-            style={st.recherche}
+            placeholder={source === 'fiches' ? 'Rechercher une fiche recette' : 'Rechercher un produit du catalogue'}
+            aria-label="Rechercher"
+            style={stF.champ}
           />
           {!nomLibreConnu && (
-            <button type="button" style={st.libre} onClick={() => valider([nomLibre])} disabled={busy}>
-              Ajouter « {nomLibre} » hors catalogue
-            </button>
+            <Btn onClick={() => valider([nomLibre])} disabled={busy} style={{ marginLeft: -8 }}>
+              <span><span>Ajouter hors catalogue :</span> <N>{nomLibre}</N></span>
+            </Btn>
           )}
         </div>
 
-        <div style={st.liste}>
+        <div className="ajout-liste">
           {actifs.length === 0 && source === 'catalogue' && (
-            <div style={st.vide}>
-              Le catalogue de cet établissement est vide. Tapez un nom ci-dessus pour ajouter un produit hors catalogue,
-              ou déposez vos factures depuis « Facture reçue ».
-            </div>
+            <p className="phrase">
+              Catalogue vide. Tapez un nom ci-dessus ou déposez vos factures avec « Facture reçue ».
+            </p>
           )}
           {source === 'fiches' && (
-            <div style={st.noteFiches}>
-              Chaque fiche devient un produit maison compté au kilo (ou à la portion), valorisé au coût matière de la fiche.
-            </div>
+            <p className="phrase">
+              Chaque fiche devient un produit maison, au kilo ou à la portion.
+            </p>
           )}
           {actifs.length > 0 && parCategorie.length === 0 && (
-            <div style={st.vide}>Aucun produit ne correspond.</div>
+            <p className="phrase">Aucun produit ne correspond.</p>
           )}
           {parCategorie.map(([cat, produits]) => {
             const dispo = produits.filter(selectionnable);
             const nbCat = dispo.filter(p => coches.has(p.id)).length;
             const toutCoche = dispo.length > 0 && nbCat === dispo.length;
             return (
-              <div key={cat} style={st.categorie}>
-                <div style={st.catHeader}>
-                  <button type="button" style={st.catToggle} onClick={() => basculerOuverture(cat)}>
-                    <span style={{ width: 14, display: 'inline-block' }}>{estOuverte(cat) ? '▾' : '▸'}</span>
-                    <span style={{ fontWeight: 'var(--g3)' }}>{cat}</span>
-                    <span style={st.catCompte}>
-                      {nbCat > 0 ? `${nbCat} coché${nbCat > 1 ? 's' : ''}, ` : ''}
-                      {dispo.length} à ajouter{produits.length > dispo.length ? `, ${produits.length - dispo.length} déjà présent${produits.length - dispo.length > 1 ? 's' : ''}` : ''}
+              <div key={cat}>
+                <div className="ach-periode">
+                  <button type="button" className="ach-periode-tete" onClick={() => basculerOuverture(cat)} aria-expanded={estOuverte(cat)}>
+                    <span className="ajout-cat">
+                      <span className="rangee-titre">{cat}</span>{' '}
+                      <span className="rangee-detail">
+                        {nbCat > 0 && <><N>{nbCat}</N> <span>{nbCat > 1 ? 'cochés' : 'coché'}</span>, </>}
+                        {dispo.length ? <><N>{dispo.length}</N> <span>à ajouter</span></> : <span>déjà dans la liste</span>}
+                      </span>
                     </span>
+                    <ChevronDown size={18} strokeWidth={2} aria-hidden="true" className="ach-chevron" />
                   </button>
-                  {dispo.length > 0 && (
-                    <button type="button" style={st.toutCocher} onClick={() => basculerCategorie(produits)}>
-                      {toutCoche ? 'Tout décocher' : 'Tout cocher'}
-                    </button>
-                  )}
+                  {dispo.length > 0 && <Btn onClick={() => basculerCategorie(produits)}>{toutCoche ? 'Tout décocher' : 'Tout cocher'}</Btn>}
                 </div>
                 {estOuverte(cat) && produits.map(p => {
                   const present = !selectionnable(p);
                   const coche = coches.has(p.id);
                   return (
-                    <label key={p.id} style={{ ...st.produit, ...(present ? st.produitPresent : {}), ...(coche ? st.produitCoche : {}) }}>
-                      <input
-                        type="checkbox"
-                        checked={present || coche}
-                        disabled={present}
-                        onChange={() => basculer(p.id)}
-                        style={{ width: 20, height: 20, flexShrink: 0, cursor: present ? 'default' : 'pointer' }}
-                      />
-                      <span style={{ flex: 1, minWidth: 0 }}>
-                        <span data-no-translate style={{ display: 'block', fontSize: 'var(--t2)', fontWeight: 'var(--g2)', color: 'var(--text)', wordBreak: 'break-word' }}>{p.nom}</span>
-                        <span style={{ display: 'block', fontSize: 'var(--t1)', color: 'var(--text2)', marginTop: 1 }}>
+                    <label key={p.id} className="ajout-produit" data-present={present ? '' : undefined}>
+                      <span className="ach-case">
+                        <input type="checkbox" checked={present || coche} disabled={present} onChange={() => basculer(p.id)} />
+                      </span>
+                      <span className="rangee-corps">
+                        <span data-no-translate>{p.nom}</span>
+                        <span className="rangee-detail">
                           {present ? 'déjà dans l\'inventaire' : (p.info || [p.uniteRef, p.fournisseurNom].filter(Boolean).join(', '))}
                         </span>
                       </span>
@@ -256,24 +253,3 @@ export default function AjoutProduitsModal({ catalogue, lignesExistantes, onAjou
     </Fenetre>
   );
 }
-
-const st = {
-  recherche: { width: '100%', padding: '11px 14px', borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--champ-bord)', borderRadius: 'var(--r)', fontSize: 'var(--t2)', color: 'var(--text)', background: 'var(--surface)', fontFamily: 'var(--font)', boxSizing: 'border-box' },
-  libre: { marginTop: 8, padding: '9px 14px', borderRadius: 'var(--r)', border: '1px dashed var(--btn-bord)', background: 'var(--surface)', color: 'var(--lien)', fontSize: 'var(--t2)', fontWeight: 'var(--g2)', cursor: 'pointer', fontFamily: 'var(--font)', minHeight: 44, width: '100%', textAlign: 'left' },
-  // Hauteur bornée : la liste défile seule, le pied de la fenêtre reste visible.
-  liste: { overflowY: 'auto', maxHeight: '48vh', padding: '4px 0 12px', minHeight: 120 },
-  noteFiches: { fontSize: 'var(--t1)', color: 'var(--text2)', padding: '8px 10px', margin: '6px 0', background: 'var(--bg)', borderRadius: 'var(--r)', lineHeight: 1.45 },
-  vide: { padding: '30px 10px', textAlign: 'center', color: 'var(--text2)', fontSize: 'var(--t2)', lineHeight: 1.5 },
-  categorie: { borderBottom: '1px solid var(--border)', padding: '4px 0' },
-  catHeader: { display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 },
-  catToggle: { flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', background: 'none', border: 'none', padding: '10px 0', cursor: 'pointer', fontSize: 'var(--t2)', color: 'var(--text)', fontFamily: 'var(--font)', textAlign: 'left', minHeight: 44 },
-  catCompte: { fontSize: 'var(--t1)', color: 'var(--text2)', fontWeight: 'var(--g1)' },
-  toutCocher: { flexShrink: 0, padding: '6px 12px', borderRadius: 'var(--r)', border: '1px solid var(--border)', background: 'var(--surface)', color: 'var(--text2)', fontSize: 'var(--t1)', cursor: 'pointer', fontFamily: 'var(--font)', minHeight: 36 },
-  produit: { display: 'flex', alignItems: 'center', gap: 12, padding: '8px 10px', margin: '2px 0 2px 14px', borderRadius: 'var(--r)', cursor: 'pointer', minHeight: 44 },
-  produitPresent: { opacity: 0.5, cursor: 'default' },
-  produitCoche: { background: 'var(--bg)' },
-  zone: { display: 'flex', alignItems: 'center', gap: 8, fontSize: 'var(--t1)', color: 'var(--text2)', flexBasis: '100%' },
-  zoneSelect: { padding: '8px 10px', border: '1px solid var(--border)', borderRadius: 'var(--r)', background: 'var(--surface)', color: 'var(--text)', fontSize: 'var(--t2)', fontFamily: 'var(--font)' },
-  btnSecondaire: { padding: '10px 16px', borderRadius: 'var(--r)', borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--btn-bord)', background: 'var(--btn-fond)', color: 'var(--btn-texte)', fontWeight: 'var(--g2)', fontSize: 'var(--t2)', cursor: 'pointer', fontFamily: 'var(--font)', minHeight: 44 },
-  btnPrimaire: { padding: '10px 18px', borderRadius: 'var(--r)', border: 'none', background: 'var(--accent)', color: 'var(--on-accent)', fontSize: 'var(--t2)', fontWeight: 'var(--g3)', cursor: 'pointer', fontFamily: 'var(--font)', minHeight: 44 },
-};

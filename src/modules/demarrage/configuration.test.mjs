@@ -4,12 +4,17 @@ import { TYPES_ETABLISSEMENT, defaultEtabModuleKeys, defaultPermissions, roles }
 import { construireEspaces, configEspacesDepuisEdition } from '../../utils/espaces.js';
 import { modulesVisibles } from '../../utils/modulesVisibles.js';
 import {
-  accorderGroupes, activation, allerA, basculerEspace, brouillonNeuf, changements, dependancesManquantes, empreinte, espacesDe, IDS_PRIORITES,
-  lireBrouillon, modulesRetenus, MODULES_A_RANGER, nomFiable, plusRecent, poserPays, questionsUtiles, recommander, stylesProposes, suggererPriorites,
+  accorderGroupes, activation, allerA, brouillonNeuf, changements, dependancesManquantes, DESCRIPTION_MODULE, empreinte, espacesDe, IDS_PRIORITES,
+  lireBrouillon, modulesParEspace, modulesRetenus, MODULES_A_RANGER, nomFiable, plusRecent, poserPays, PRIORITES, PRIORITES_PAR_ESPACE, questionsUtiles, recommander, stylesProposes, suggererPriorites,
 } from './configuration.js';
 import { apercuTaxes, changerVolet, garderProposes, lignesTaux, nombreSaisi, reportHotel, taxeNeuve, volet } from './fiscalite.js';
 import { TVA_TAUX } from '../../demo/donnees/tvaTaux.js';
 import { tauxDepuisLigne } from '../../services/tva.js';
+import { UI_GLOSSARY } from '../../i18n/glossary.js';
+import { UI_GLOSSARY_ES } from '../../i18n/glossaryEs.js';
+import { UI_GLOSSARY_DE } from '../../i18n/glossaryDe.js';
+import { UI_GLOSSARY_IT } from '../../i18n/glossaryIt.js';
+import { UI_GLOSSARY_PT } from '../../i18n/glossaryPt.js';
 
 const LISTE = TVA_TAUX.map(tauxDepuisLigne);
 const JOUR = '2026-12-22';
@@ -27,12 +32,40 @@ test('chaque type propose des styles et trois priorités connues', () => {
   assert.ok(!suggererPriorites('Restaurant', 'Demi-pension').includes('sejours'));
 });
 
-test('chaque recommandation a un motif ou un module qui en a besoin', () => {
+test('chaque recommandation a un motif', () => {
   IDS_PRIORITES.forEach((p) => recommander({ type: 'Restaurant', priorites: [p] }).forEach((r) => {
-    assert.ok(r.motif || r.pourModule, `${p} : ${r.id}`);
+    assert.ok(r.motif, `${p} : ${r.id}`);
     assert.ok(MODULES_A_RANGER.some((i) => i.id === r.id));
   }));
   assert.ok(ids(recommander({ type: 'Restaurant', priorites: ['achats'] })).includes('cartes'), 'la commande amène les fiches');
+});
+
+test('chaque priorité et chaque module se décrit, dans les cinq langues', () => {
+  const textes = [...PRIORITES.flatMap((p) => [p.description, ...Object.values(p.motifs || {})]), ...MODULES_A_RANGER.map((i) => DESCRIPTION_MODULE[i.id])];
+  textes.forEach((t, i) => {
+    assert.ok(t, `texte ${i}`);
+    [UI_GLOSSARY, UI_GLOSSARY_ES, UI_GLOSSARY_DE, UI_GLOSSARY_IT, UI_GLOSSARY_PT].forEach((g) => assert.ok(g[t], t));
+  });
+  PRIORITES.forEach((p) => Object.keys(p.motifs || {}).forEach((id) => assert.ok(p.modules.includes(id), `${p.id} : ${id}`)));
+});
+
+test('chaque priorité se range sous une seule catégorie, et aucune catégorie ne reste vide', () => {
+  const vues = PRIORITES_PAR_ESPACE.flatMap((e) => e.priorites.map((p) => p.id));
+  assert.deepEqual([...vues].sort(), [...IDS_PRIORITES].sort());
+  PRIORITES_PAR_ESPACE.forEach((e) => assert.ok(e.label && e.priorites.length, e.id));
+});
+
+test('un module se range sous un seul espace, celui où il se trouve vraiment', () => {
+  const tous = accorderGroupes(null, MODULES_A_RANGER.map((i) => i.id));
+  const vus = modulesParEspace(MODULES_A_RANGER, tous).flatMap((e) => e.modules.map((i) => i.id));
+  assert.equal(new Set(vus).size, vus.length);
+  assert.equal(vus.length, MODULES_A_RANGER.length);
+  const sous = (groupes, id) => modulesParEspace(MODULES_A_RANGER, groupes).find((e) => e.modules.some((i) => i.id === id)).id;
+  assert.equal(sous(tous, 'commande'), 'cuisine');
+  const deplacee = tous.map((e) => (e.id === 'cuisine' ? { ...e, ids: e.ids.filter((m) => m !== 'commande') } : e));
+  assert.equal(sous(deplacee, 'commande'), 'salle');
+  assert.equal(sous(tous.map((e) => ({ ...e, ids: [] })), 'commande'), 'cuisine', 'décoché : son espace d\'origine');
+  assert.deepEqual(modulesParEspace([], tous), []);
 });
 
 test('une caisse externe gardée ne propose ni caisse ni KDS, sans dépendance forcée', () => {
@@ -63,7 +96,7 @@ test('le choix fait à la main survit à un changement de priorités', () => {
 test('le rangement fait à la main reste quand la liste des modules change', () => {
   let g = accorderGroupes(null, ['cartes', 'planning', 'mep']);
   assert.deepEqual(espacesDe(g, 'planning'), ['cuisine', 'salle', 'chambres', 'administratif']);
-  g = basculerEspace(g, 'planning', 'salle');
+  g = g.map((e) => (e.id === 'salle' ? { ...e, ids: e.ids.filter((m) => m !== 'planning') } : e));
   const suite = accorderGroupes(g, ['cartes', 'planning', 'caisse']);
   assert.deepEqual(espacesDe(suite, 'planning'), ['cuisine', 'chambres', 'administratif']);
   assert.deepEqual(espacesDe(suite, 'caisse'), ['salle']);

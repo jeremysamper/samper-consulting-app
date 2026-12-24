@@ -2,7 +2,7 @@
 // Appels des tables (lot 3 de la carte par QR) : règles pures pour l'accueil
 // de la caisse. Un appel vient de la carte d'une table (carte_appeler) :
 // « Appeler le serveur » (serveur) ou « Demander l'addition » (addition). Il
-// reste ouvert jusqu'à « C'est fait » (caisse_appel_traiter), 30 minutes au
+// reste ouvert jusqu'à « Fait » (caisse_appel_traiter), 30 minutes au
 // plus. Aucune lecture ni écriture ici.
 // ─────────────────────────────────────────────────────────────────────────────
 

@@ -69,7 +69,7 @@ export default function TicketsAPorter({ etabId, tickets, onPorte }) {
 
   return (
     <>
-      <p style={{ ...h.detail, margin: 0 }}>Ces tickets sont payés sur la chambre et ne sont sur aucune note. Ils restent ici 14 jours.</p>
+      <p style={{ ...h.detail, margin: 0 }}>Tickets payés sur la chambre, absents de la note. Affichés 14 jours.</p>
       <Liste>
         {rows.map((t) => (
           <div key={t.ticket_id} style={{ ...h.ligne, cursor: 'default' }} data-ticket-a-porter={t.ticket_id}>

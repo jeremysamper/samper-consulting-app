@@ -71,6 +71,20 @@ export function lignesALire(orders) {
   return [...ids];
 }
 
+// Le ticket de caisse d'un bon, d'après sa clé ; null pour un bon Lightspeed.
+export const idTicketDuBon = (cle) => (String(cle || '').startsWith('caisse:') ? String(cle).slice(7) : null);
+
+// Les tickets de caisse qui ont encore un bon au passe : ce sont eux dont on
+// lit les allergies.
+export function ticketsALire(orders) {
+  const ids = new Set();
+  (orders || []).forEach((o) => {
+    const id = estVivant(o) ? idTicketDuBon(cleDuBon(o).cle) : null;
+    if (id) ids.add(id);
+  });
+  return [...ids];
+}
+
 function etatDuPlat(item, vivant) {
   if (!item.active) return 'annule';
   if (!vivant) return 'fait';

@@ -77,10 +77,10 @@ export default function FenetreReleve({ etabId, releve, nomFichier, lignesExista
       {!nouvelles && <p style={{ ...fs.remarque, color: 'var(--warning-text)' }}>Toutes les lignes de ce relevé sont déjà importées.</p>}
       {semblables > 0 && (
         <p style={{ ...fs.remarque, color: 'var(--warning-text)' }} data-semblables="">
-          <span>{semblables}</span> <span>{pluriel(semblables, 'ligne a la même date et le même montant qu\'une ligne déjà importée : le même relevé, sous un autre format ? Importé deux fois, il compterait deux fois.', 'lignes ont la même date et le même montant qu\'une ligne déjà importée : le même relevé, sous un autre format ? Importé deux fois, il compterait deux fois.')}</span>
+          <span>{semblables}</span> <span>{pluriel(semblables, 'ligne semble déjà importée (même date, même montant). Vérifiez avant l\'import.', 'lignes semblent déjà importées (même date, même montant). Vérifiez avant l\'import.')}</span>
         </p>
       )}
-      <p style={fs.remarque}>Rien n'est rapproché ni réglé à l'import : l'app propose ensuite la facture de chaque paiement, vous validez.</p>
+      <p style={fs.remarque}>L&apos;import ne règle aucune facture. Vous validez ensuite chaque rapprochement.</p>
     </Fenetre>
   );
 }

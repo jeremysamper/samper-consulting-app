@@ -1,5 +1,5 @@
 import React from 'react';
-import { Folder, FileText, Image as ImageIcon, File as FileIcon, MoreVertical, ChevronRight } from 'lucide-react';
+import { Folder, FolderPlus, FileText, Image as ImageIcon, File as FileIcon, ListChecks, MoreVertical, ChevronRight } from 'lucide-react';
 import { canManageModule, getPermissionsForRole } from '../../data/demoData.js';
 import { confirmLegacy, getBrowserWindow, notifyLegacy } from '../../legacy/legacyApi.js';
 import { readText, removeStorageKeys } from '../../utils/storage.js';
@@ -8,12 +8,12 @@ import { useSelection } from '../../hooks/useSelection.js';
 import { useResumeRefresh } from '../../hooks/useResumeRefresh.js';
 import { SelectionToolbar } from '../../components/ui/SelectionToolbar.jsx';
 import SearchToggle from '../../components/ui/SearchToggle.jsx';
+import GestesTete from '../../components/ui/GestesTete.jsx';
 import { makeSearchMatcher } from '../../utils/searchText.js';
 import { messageErreur } from '../../utils/messageErreur.js';
 import { envoyerDocument, lireEtatEnvoi } from '../../services/envoiDocumentsService.js';
-import { BoutonActions, Fenetre } from '../../components/ui/Fenetres.jsx';
+import { Fenetre } from '../../components/ui/Fenetres.jsx';
 import { useBackLayer } from '../../hooks/useBackLayer.js';
-import { pictoCercleStyle } from '../../components/ui/index.jsx';
 import './documents.css';
 import { roles as ROLES } from '../moduleConfig.js';
 import { UI_STORAGE_KEYS } from '../../utils/storage.js';
@@ -534,8 +534,8 @@ const Documents = ({ user, etablissement }) => {
     const nature = natureDe(doc);
     const Comp = nature === 'folder' ? Folder : nature === 'pdf' ? FileText : nature === 'image' ? ImageIcon : FileIcon;
     return (
-      <span style={{ ...pictoCercleStyle(40), ...(nature === 'folder' ? ds.iconeDossier : null) }} aria-hidden="true">
-        <Comp size={20} strokeWidth={1.8} />
+      <span style={ds.icone} aria-hidden="true">
+        <Comp size={24} strokeWidth={1.6} />
       </span>
     );
   };
@@ -549,36 +549,33 @@ const Documents = ({ user, etablissement }) => {
         key={doc.id}
         role="button"
         tabIndex={0}
-        data-cadre=""
         className="docs-dossier"
         style={{ ...ds.dossier, ...(selectionne ? ds.dossierSel : null) }}
         onClick={() => (sel.active ? sel.toggle(doc.id) : ouvrir(doc))}
         onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); sel.active ? sel.toggle(doc.id) : ouvrir(doc); } }}
         aria-label={`Ouvrir le dossier ${doc.nom}`}
       >
-        <div style={ds.dossierHaut}>
-          {sel.active && (
-            <label style={ds.caseCible} onClick={e => e.stopPropagation()}>
-              <input type="checkbox" checked={selectionne} onChange={() => sel.toggle(doc.id)} style={ds.case} aria-label={`Sélectionner ${doc.nom}`} />
-            </label>
-          )}
-          {icone(doc)}
-          {!sel.active && aDesActions(doc) && (
-            <button
-              type="button"
-              style={{ ...ds.menuBtn, marginLeft: 'auto' }}
-              aria-label={`Actions pour ${doc.nom}`}
-              onClick={(e) => { e.stopPropagation(); setActions(doc); }}
-              onKeyDown={e => e.stopPropagation()}
-            >
-              <MoreVertical size={18} />
-            </button>
-          )}
-        </div>
-        <div style={ds.ligneInfo}>
+        {sel.active && (
+          <label style={ds.caseCible} onClick={e => e.stopPropagation()}>
+            <input type="checkbox" checked={selectionne} onChange={() => sel.toggle(doc.id)} style={ds.case} aria-label={`Sélectionner ${doc.nom}`} />
+          </label>
+        )}
+        {icone(doc)}
+        <div className="docs-dossier-info">
           <div style={ds.ligneNom}>{doc.nom}</div>
           <div style={ds.ligneMeta}>{metaDe(doc)}</div>
         </div>
+        {!sel.active && aDesActions(doc) && (
+          <button
+            type="button"
+            style={{ ...ds.menuBtn, margin: '-10px -12px -10px -8px' }}
+            aria-label={`Actions pour ${doc.nom}`}
+            onClick={(e) => { e.stopPropagation(); setActions(doc); }}
+            onKeyDown={e => e.stopPropagation()}
+          >
+            <MoreVertical size={18} />
+          </button>
+        )}
       </div>
     );
   };
@@ -635,9 +632,7 @@ const Documents = ({ user, etablissement }) => {
         <nav style={ds.fil} aria-label="Emplacement">
           {/* L'emplacement ouvert se lit, il ne se touche pas : y revenir ne
               faisait rien. Les dossiers au-dessus restent des boutons. */}
-          {currentFolder
-            ? <button type="button" style={ds.filBtn} onClick={() => setCurrentFolder(null)}>Documents</button>
-            : <span style={{ ...ds.filBtn, ...ds.filBtnActif }} aria-current="location">Documents</span>}
+          {currentFolder && <button type="button" style={ds.filBtn} onClick={() => setCurrentFolder(null)}>Documents</button>}
           {filAriane.map((f, i) => (
             <React.Fragment key={f.id}>
               <span style={ds.filSep} aria-hidden="true">/</span>
@@ -654,22 +649,13 @@ const Documents = ({ user, etablissement }) => {
           ))}
         </nav>
         <div className="module-actions">
-          <SearchToggle value={search} onChange={setSearch} placeholder="Je cherche un document…" />
-          {canWrite && !sel.active && liste.length > 0 && (
-            <button type="button" style={ds.btnGhost} onClick={sel.enter}>Sélectionner</button>
-          )}
+          <SearchToggle value={search} onChange={setSearch} placeholder="Chercher un document…" />
           {canWrite && (
             <>
-              {/* En-tête : l'action principale et deux secondaires (la loupe,
-                  « Sélectionner ») ; le reste dans un seul menu. La rangée
-                  tient au téléphone sans couper « Ajouter ». */}
-              <BoutonActions
-                id="documents-gerer"
-                label="Gérer"
-                style={ds.btnGhost}
-                titre="Documents"
-                sections={[{ items: [{ titre: 'Nouveau dossier', onClick: () => setNouveauDossier('') }] }]}
-              />
+              <GestesTete id="documents-gerer" titre="Documents" gestes={[
+                !sel.active && liste.length > 0 && { titre: 'Sélectionner', Icone: ListChecks, onClick: sel.enter },
+                { titre: 'Nouveau dossier', Icone: FolderPlus, onClick: () => setNouveauDossier('') },
+              ]} />
               {/* Un vrai bouton (clavier, lecteur d'écran) ; le champ fichier
                   reste masqué et s'ouvre par lui. Les actions restent dans
                   l'en-tête : une rangée de gros boutons repoussait le dernier
@@ -700,7 +686,7 @@ const Documents = ({ user, etablissement }) => {
       {status === 'error' && (
         <div style={ds.banniere}>
           <span style={{ flex: 1, minWidth: 0 }}>
-            <strong>Documents indisponibles pour le moment.</strong> La dernière lecture a échoué (réseau ou session expirée) ; nouvel essai automatique en cours.
+            <strong>Documents indisponibles pour le moment.</strong> Nouvel essai en cours.
           </span>
           <button type="button" style={ds.btnGhost} onClick={recharger}>Réessayer</button>
         </div>
@@ -739,17 +725,9 @@ const Documents = ({ user, etablissement }) => {
         </div>
       ) : (
         <>
-          {dossiers.length > 0 && (
-            <div className="docs-dossiers-zone">
-              <div className="docs-dossiers">{dossiers.map(carteDossier)}</div>
-            </div>
-          )}
-          {fichiers.length > 0 && (
-            <div style={ds.liste} data-cadre="">
-              {recherche && <div style={ds.listeTitre}>{pluriel(liste.length, 'résultat')} dans tous les dossiers</div>}
-              {fichiers.map(ligne)}
-            </div>
-          )}
+          {recherche && <div style={ds.listeTitre}>{pluriel(liste.length, 'résultat')} dans tous les dossiers</div>}
+          {dossiers.length > 0 && <div className="grille">{dossiers.map(carteDossier)}</div>}
+          {fichiers.length > 0 && <div className="bandes">{fichiers.map(ligne)}</div>}
         </>
       )}
 
@@ -758,7 +736,7 @@ const Documents = ({ user, etablissement }) => {
           geste retour ; une fenêtre ouverte depuis ce menu reste ouverte. */}
       {actions && (
         <Fenetre id="documents-actions" titre={actions.nom} onClose={() => setActions(null)} largeur={420}>
-            <div style={ds.menuListe}>
+            <div className="bandes">
               {actions.type === 'file' && (
                 <button type="button" style={ds.menuItem} onClick={() => { const d = actions; setActions(null); telecharger(d); }}>Télécharger</button>
               )}
@@ -770,7 +748,7 @@ const Documents = ({ user, etablissement }) => {
                   <button type="button" style={ds.menuItem} onClick={() => { const d = actions; setActions(null); setRenommage({ doc: d, nom: d.nom }); }}>Renommer</button>
                   <button type="button" style={ds.menuItem} onClick={() => { const d = actions; setActions(null); setDeplacement(d); }}>Déplacer</button>
                   {actions.type === 'folder' && peutReglerVisibilite(user.role) && (
-                    <button type="button" style={ds.menuItem} onClick={() => { const d = actions; setActions(null); setVisibilite({ doc: d, roles: d.rolesVisibles }); }}>Qui voit ce dossier</button>
+                    <button type="button" style={ds.menuItem} onClick={() => { const d = actions; setActions(null); setVisibilite({ doc: d, roles: d.rolesVisibles }); }}>Accès au dossier</button>
                   )}
                   <button type="button" style={{ ...ds.menuItem, color: 'var(--danger-strong)' }} onClick={() => { const d = actions; setActions(null); supprimer([d]); }}>Supprimer</button>
                 </>
@@ -779,11 +757,11 @@ const Documents = ({ user, etablissement }) => {
         </Fenetre>
       )}
 
-      {/* ── Qui voit ce dossier (plan 15, lot 5) ── */}
+      {/* ── Accès au dossier (plan 15, lot 5) ── */}
       {visibilite && (
         <Fenetre
           id="documents-visibilite"
-          titre="Qui voit ce dossier"
+          titre="Accès au dossier"
           sousTitre={visibilite.doc.nom}
           onClose={() => setVisibilite(null)}
           largeur={460}
@@ -806,7 +784,7 @@ const Documents = ({ user, etablissement }) => {
             </label>
             <label style={ds.choixLigne}>
               <input type="radio" name="documents-visibilite" checked={Boolean(visibilite.roles)} onChange={() => setVisibilite(v => ({ ...v, roles: v.roles || [] }))} />
-              <span>La direction, et seulement ces rôles</span>
+              <span>Direction et rôles choisis</span>
             </label>
             {visibilite.roles && (
               <div style={ds.rolesGrille}>
@@ -822,7 +800,7 @@ const Documents = ({ user, etablissement }) => {
                 ))}
               </div>
             )}
-            <div style={ds.aide}>Le consultant et le patron voient toujours tous les dossiers. Sans rôle coché, le dossier est réservé à la direction. Les sous-dossiers suivent la même règle.</div>
+            <div style={ds.aide}>Le consultant et le patron voient tous les dossiers. Sans rôle coché, eux seuls y ont accès. Même règle pour les sous-dossiers.</div>
           </div>
         </Fenetre>
       )}
@@ -934,7 +912,7 @@ const Documents = ({ user, etablissement }) => {
       {/* ── Déplacer ── */}
       {deplacement && (
         <Fenetre id="documents-deplacer" titre="Déplacer" sousTitre={deplacement.nom} onClose={() => setDeplacement(null)} largeur={480}>
-            <div style={{ ...ds.fenetreCorps, maxHeight: '60vh', overflowY: 'auto' }}>
+            <div className="bandes" style={{ maxHeight: '60vh', overflowY: 'auto' }}>
               {[{ dossier: null, niveau: 0 }, ...destinations].map(({ dossier, niveau }) => {
                 const id = dossier ? dossier.id : null;
                 const actuel = (deplacement.parentId || null) === id;
@@ -943,10 +921,10 @@ const Documents = ({ user, etablissement }) => {
                     key={id || 'racine'}
                     type="button"
                     disabled={actuel || busy}
-                    style={{ ...ds.destBtn, paddingLeft: 14 + niveau * 18, ...(actuel ? ds.destActuel : null) }}
+                    style={{ ...ds.destBtn, ...(actuel ? ds.destActuel : null) }}
                     onClick={() => deplacer(id)}
                   >
-                    <span style={{ flex: 1, minWidth: 0 }}>{dossier ? dossier.nom : 'Documents (racine)'}</span>
+                    <span style={{ flex: 1, minWidth: 0, paddingLeft: niveau * 18 }}>{dossier ? dossier.nom : 'Documents (racine)'}</span>
                     {actuel && <span style={ds.destNote}>Emplacement actuel</span>}
                   </button>
                 );
@@ -994,52 +972,41 @@ const ds = {
   btnPrimaire: { padding: '8px 16px', background: 'var(--accent)', color: 'var(--on-accent)', border: 'none', borderRadius: 'var(--r-full)', fontSize: 'var(--t2)', fontWeight: 'var(--g2)', cursor: 'pointer', fontFamily: 'var(--font)' },
   btnGhost: { padding: '8px 14px', background: 'var(--btn-fond)', color: 'var(--btn-texte)', borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--btn-bord)', borderRadius: 'var(--r-full)', fontSize: 'var(--t2)', fontWeight: 'var(--g2)', cursor: 'pointer', fontFamily: 'var(--font)', flexShrink: 0 },
 
-  banniere: { display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', padding: '11px 0 11px 12px',  borderLeft: '2px solid var(--warning-bd)',  color: 'var(--warning-text)', fontSize: 'var(--t1)', lineHeight: 1.5 },
+  banniere: { display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', color: 'var(--warning-text)', fontSize: 'var(--t2)', lineHeight: 1.5 },
   depot: { padding: '18px 16px', textAlign: 'center', fontSize: 'var(--t2)', fontWeight: 'var(--g2)', color: 'var(--lien)', background: 'var(--bg)', border: '2px dashed var(--accent)', borderRadius: 'var(--r-lg)' },
 
-  // Fichiers : une carte blanche (fond --zone, filet --rule-soft, rayon
-  // --r-lg, ombre --sh), lignes séparées par un filet doux.
-  liste: { background: 'var(--zone)', borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--rule-soft)', borderRadius: 'var(--r-lg)', boxShadow: 'var(--sh)', overflow: 'hidden' },
-  listeTitre: { padding: '12px 16px', fontSize: 'var(--t2)', fontWeight: 'var(--g3)', color: 'var(--text)', borderBottom: '1px solid var(--rule-soft)' },
-  // Dossiers : une carte chacun, le picto dans son cercle, le menu à droite,
-  // le nom et le contenu dessous (grille : documents.css).
-  dossier: {
-    display: 'flex', flexDirection: 'column', gap: 10, padding: '12px 12px 14px 14px', minWidth: 0, boxSizing: 'border-box', cursor: 'pointer',
-    background: 'var(--zone)', borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--rule-soft)', borderRadius: 'var(--r-lg)', boxShadow: 'var(--sh)',
-  },
-  dossierSel: { background: 'var(--selection)', borderColor: 'var(--accent)' },
-  dossierHaut: { display: 'flex', alignItems: 'center', gap: 8, minHeight: 44, minWidth: 0 },
-  // Base de bordure en borderWidth/Style/Color : la sélection ne surcharge
-  // que borderColor (cf. npm run lint:borders).
-  ligne: { display: 'flex', alignItems: 'center', gap: 12, padding: '10px 10px 10px 14px', minHeight: 60, cursor: 'pointer', borderWidth: '0 0 1px 0', borderStyle: 'solid', borderColor: 'var(--rule-soft)', background: 'transparent', outline: 'none' },
-  ligneSel: { background: 'var(--selection)', borderColor: 'var(--accent)' },
-  iconeDossier: { color: 'var(--lien)' },
+  listeTitre: { fontSize: 'var(--t2)', color: 'var(--text2)' },
+  // Dossiers (.grille) : le picto, le nom et son contenu, puis son menu, à la
+  // suite. Le choisi se cerne d'un trait plein.
+  dossier: { display: 'flex', alignItems: 'flex-start', gap: 14, boxSizing: 'border-box', cursor: 'pointer' },
+  dossierSel: { outline: '3px solid var(--accent-encre)', outlineOffset: -3 },
+  ligne: { display: 'flex', alignItems: 'center', gap: 14, padding: '8px 0', minHeight: 60, boxSizing: 'border-box', cursor: 'pointer' },
+  ligneSel: { outline: '3px solid var(--accent-encre)', outlineOffset: -3 },
+  icone: { display: 'inline-flex', flexShrink: 0, color: 'var(--icone)' },
   ligneInfo: { flex: 1, minWidth: 0 },
-  ligneNom: { fontSize: 'var(--t2)', fontWeight: 'var(--g2)', color: 'var(--text)', lineHeight: 1.3, overflowWrap: 'anywhere', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' },
-  ligneMeta: { fontSize: 'var(--t1)', color: 'var(--text2)', marginTop: 3, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
+  ligneNom: { fontSize: 'var(--t3)', fontWeight: 'var(--g3)', color: 'var(--text)', lineHeight: 1.3, overflowWrap: 'anywhere', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' },
+  ligneMeta: { fontSize: 'var(--t2)', color: 'var(--text2)', marginTop: 3, lineHeight: 1.35, overflowWrap: 'anywhere' },
   // 44 × 44 : cible tactile pleine, flexShrink 0 contre le min-height global.
-  menuBtn: { width: 44, height: 44, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'none', border: 'none', borderRadius: 'var(--r)', color: 'var(--text2)', cursor: 'pointer', padding: 0 },
+  menuBtn: { width: 44, height: 44, margin: '-6px -12px -6px 0', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'none', border: 'none', borderRadius: 'var(--r)', color: 'var(--text2)', cursor: 'pointer', padding: 0 },
   caseCible: { display: 'flex', alignItems: 'center', justifyContent: 'center', width: 44, height: 44, margin: '-4px -6px -4px -8px', flexShrink: 0 },
   case: { width: 20, height: 20, margin: 0, accentColor: 'var(--accent)' },
 
-  // Vide et chargement : dans une carte, texte en --text3 (M11).
-  vide: { padding: '48px 20px', textAlign: 'center', background: 'var(--zone)', borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--rule-soft)', borderRadius: 'var(--r-lg)', boxShadow: 'var(--sh)' },
+  vide: { padding: '48px 0', textAlign: 'center' },
   videTitre: { fontSize: 'var(--t2)', fontWeight: 'var(--g2)', color: 'var(--text)' },
-  videTexte: { fontSize: 'var(--t2)', color: 'var(--text3)', marginTop: 6 },
+  videTexte: { fontSize: 'var(--t2)', color: 'var(--text2)', marginTop: 6 },
 
   // Corps des fenêtres : Fenetre porte le cadre, le titre et le rembourrage.
   fenetreCorps: { display: 'flex', flexDirection: 'column', gap: 10 },
   // Choix dans sa cible de 44 px (case ou bouton radio et son texte).
   choixLigne: { display: 'flex', alignItems: 'center', gap: 10, minHeight: 44, cursor: 'pointer', fontSize: 'var(--t2)', color: 'var(--text)' },
   rolesGrille: { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 180px), 1fr))', gap: '0 12px', paddingLeft: 12 },
-  menuListe: { display: 'flex', flexDirection: 'column', padding: 6 },
   menuItem: { minHeight: 48, flexShrink: 0, padding: '0 16px', textAlign: 'left', background: 'none', border: 'none', borderRadius: 'var(--r)', fontSize: 'var(--t2)', fontWeight: 'var(--g2)', color: 'var(--text)', cursor: 'pointer', fontFamily: 'var(--font)' },
   champLabel: { display: 'block', fontSize: 'var(--t1)', fontWeight: 'var(--g2)', color: 'var(--text2)', marginBottom: 6 },
   // 16 px : en dessous, Safari iOS zoome la page au focus.
   champ: { width: '100%', padding: '11px 12px', borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--champ-bord)', borderRadius: 'var(--r)', fontSize: 'var(--t3)', color: 'var(--text)', background: 'var(--surface)', fontFamily: 'var(--font)', boxSizing: 'border-box', outline: 'none' },
   aide: { fontSize: 'var(--t1)', color: 'var(--text2)', marginTop: 6 },
-  destBtn: { display: 'flex', alignItems: 'center', gap: 8, width: '100%', minHeight: 44, flexShrink: 0, textAlign: 'left', padding: '8px 14px', margin: '3px 0', background: 'var(--bg)', borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--border)', borderRadius: 'var(--r)', cursor: 'pointer', fontFamily: 'var(--font)', fontSize: 'var(--t2)', color: 'var(--text)' },
-  destActuel: { cursor: 'default', opacity: 0.6, borderColor: 'var(--accent)' },
+  destBtn: { display: 'flex', alignItems: 'center', gap: 8, width: '100%', minHeight: 48, flexShrink: 0, textAlign: 'left', padding: '8px 0', borderWidth: 0, fontFamily: 'var(--font)', fontSize: 'var(--t2)', fontWeight: 'var(--g2)', color: 'var(--text)', cursor: 'pointer' },
+  destActuel: { cursor: 'default', color: 'var(--text2)' },
   destNote: { fontSize: 'var(--t1)', color: 'var(--text2)', flexShrink: 0 },
 
   apercuFond: { position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.85)', display: 'flex', flexDirection: 'column', zIndex: 1000 },

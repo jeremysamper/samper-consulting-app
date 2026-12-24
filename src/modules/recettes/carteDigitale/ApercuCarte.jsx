@@ -19,7 +19,7 @@ export function ApercuTelephone({ vue }) {
   return (
     <div style={sa.telephone} data-apercu-carte="">
       <div style={sa.tete} data-no-translate="">{vue.titre}</div>
-      {rien && <div style={sa.vide}>Rien à montrer ce jour-là : tout est masqué ou hors de ses dates.</div>}
+      {rien && <div style={sa.vide}>Aucun article visible ce jour-là.</div>}
       {vue.suggestions.length > 0 && (
         <section style={sa.suggestions}>
           <div style={sa.rubrique}>Suggestions du moment</div>
@@ -102,7 +102,7 @@ export default function ApercuCarte({ etabId, version, etats, disponibilites, su
     [version, etats, disponibilites, suggestions, allergenes, jour],
   );
   return (
-    <Fenetre id="carte-digitale-apercu" titre="Aperçu de la carte" sousTitre="Ce que le client voit sur son téléphone, tel jour." largeur={460} onClose={onClose}>
+    <Fenetre id="carte-digitale-apercu" titre="Aperçu de la carte" sousTitre="Carte vue par le client, à la date choisie." largeur={460} onClose={onClose}>
       <label style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
         <span style={fst.label}>Jour de l'aperçu</span>
         <input type="date" data-saisie-libre="" value={jour} onChange={(e) => e.target.value && setJour(e.target.value)} style={fst.champ} />

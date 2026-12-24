@@ -9,13 +9,13 @@ export default function EnTeteSection({ etat = null, actions = null }) {
   if (!etat && !actions) return null;
   return (
     <div style={st.enTete} className="no-print">
-      {etat ? <div style={st.etat}>{etat}</div> : <span />}
+      {etat ? <div className="phrase" style={st.etat}>{etat}</div> : <span />}
       {actions && <div className="module-actions">{actions}</div>}
     </div>
   );
 }
 
 const st = {
-  enTete: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', minWidth: 0 },
-  etat: { fontSize: 12, color: 'var(--text2)', lineHeight: 1.4, flex: '1 1 260px', minWidth: 0 },
+  enTete: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, minWidth: 0 },
+  etat: { flex: '1 1 auto', minWidth: 0 },
 };

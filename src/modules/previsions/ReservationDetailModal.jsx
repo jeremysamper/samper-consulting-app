@@ -1,12 +1,36 @@
 import { useState, useRef, useEffect } from 'react';
+import { BookUser } from 'lucide-react';
 import { notify } from '../../components/toast/index.js';
+import { Btn } from '../../components/ui/index.jsx';
+import { Fenetre } from '../../components/ui/Fenetres.jsx';
 import { useReservations } from '../../hooks/useReservations.js';
 import { ouvrirGroupe } from '../../services/navigationService.js';
 import { formatDateLongue } from '../../utils/dateHelpers.js';
+import { libelleTagAllergene } from '../../utils/allergenes.js';
+import { LigneInterrupteur } from '../roles/Interrupteur.jsx';
 import { STATUTS, metaStatut } from './statutsReservation.js';
 import ClientFiche from './ClientFiche.jsx';
-import { couleursTag } from './couleursTags.js';
 import { supabase } from '../../services/supabase.js';
+import './reservations.css';
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Une réservation ouverte : quand et combien sous le nom, puis où elle en est
+// (d'un toucher), puis ce que l'équipe doit savoir. Les allergies viennent
+// avant tout le reste.
+// ─────────────────────────────────────────────────────────────────────────────
+
+const N = ({ children }) => <span data-no-translate="">{children}</span>;
+const SERVICES = { midi: 'midi', soir: 'soir', brunch: 'brunch' };
+const LIBELLES_TAG = { vegetarien: 'végétarien', menu_fixe: 'menu fixe', fruits_de_mer: 'fruits de mer' };
+const RUBRIQUES = [
+  ['allergene', 'Allergies'], ['regime', 'Régime'], ['occasion', 'Occasion'], ['autre', 'Précisions'],
+];
+
+// Une ligne de la fiche : ce qu'elle dit, puis sa valeur. Vide, elle ne se rend pas.
+function Ligne({ libelle, ton, children }) {
+  if (!children && children !== 0) return null;
+  return <><dt>{libelle}</dt><dd data-ton={ton}>{children}</dd></>;
+}
 
 export default function ReservationDetailModal({
   resa, onClose, onResaUpdated, onEdit, onStatut, onTraiter, canEdit = true,
@@ -48,31 +72,10 @@ export default function ReservationDetailModal({
     onResaUpdated?.();
   }
 
-  // brut : valeur personnelle (nom, note libre), jamais envoyée à la traduction.
-  function LigneDetail({ label, valeur, brut }) {
-    if (!valeur && valeur !== 0) return null;
-    return (
-      <div style={{
-        display: 'flex', gap: 12, padding: '7px 0',
-        borderBottom: '1px solid var(--border)',
-      }}>
-        <div style={{
-          fontSize: 'var(--t1)', color: 'var(--text3)', minWidth: 110,
-          fontWeight: 'var(--g2)', flexShrink: 0,
-        }}>
-          {label}
-        </div>
-        <div style={{ fontSize: 'var(--t2)', color: 'var(--text)' }} data-no-translate={brut ? '' : undefined}>
-          {valeur}
-        </div>
-      </div>
-    );
-  }
-
-  // Faux dès que la modale est fermée. On peut la fermer pendant l'annulation
+  // Faux dès que la fenêtre est fermée. On peut la fermer pendant l'annulation
   // (le fetch est borné, mais 25 s au doigt c'est long) : l'écriture va quand
   // même à son terme et son résultat s'affiche en toast, mais elle ne pilote
-  // plus l'interface - elle refermerait la modale ouverte entre-temps.
+  // plus l'interface - elle refermerait la fenêtre ouverte entre-temps.
   const ouverteRef = useRef(true);
   useEffect(() => {
     ouverteRef.current = true;
@@ -98,346 +101,122 @@ export default function ReservationDetailModal({
     if (ouverteRef.current) onClose();
   }
 
+  const heure = (resa.heure_arrivee || '').slice(0, 5);
+  const couverts = Number(resa.nb_couverts) || 0;
+  const quand = (
+    <>
+      {resa.date_service && <><span>{formatDateLongue(resa.date_service)}</span>, </>}
+      {resa.service && <><span>{SERVICES[resa.service] || resa.service}</span>, </>}
+      {heure && <><N>{heure}</N>, </>}
+      <N>{couverts}</N> <span>{couverts > 1 ? 'couverts' : 'couvert'}</span>
+    </>
+  );
+
+  let pied = null;
+  if (showConfirm) {
+    pied = (
+      <>
+        <p className="phrase resa-pied-phrase" data-ton="danger" role="alert">
+          <span>Annuler la réservation de</span> <N>{resa.nom}</N> ? <span>Retirée du planning et du plan de salle.</span>
+        </p>
+        {/* Jamais désactivé. Une fois l'annulation partie, revenir en arrière ne
+            l'arrêterait pas : le bouton devient « Fermer » et le toast donnera
+            l'issue. */}
+        <Btn onClick={deleting ? onClose : () => setShowConfirm(false)}>{deleting ? 'Fermer' : 'Garder la réservation'}</Btn>
+        <Btn variant="danger" disabled={deleting} onClick={handleDelete}>{deleting ? 'Annulation…' : 'Annuler la réservation'}</Btn>
+      </>
+    );
+  } else if (canEdit && groupeLie) {
+    pied = <Btn variant="primary" onClick={() => { onClose?.(); ouvrirGroupe(resa.groupe_evenement_id, resa.date_service); }}>Modifier dans Groupes</Btn>;
+  } else if (canEdit) {
+    // « Annuler » et non « Supprimer » : l'action passe le statut à 'annule', la
+    // ligne reste en base pour l'historique et le prévisionnel se recalcule.
+    pied = (
+      <>
+        <Btn variant="danger" style={{ marginRight: 'auto' }} onClick={() => setShowConfirm(true)}>Annuler la réservation</Btn>
+        <Btn variant={demande ? 'ghost' : 'primary'} onClick={() => onEdit?.(resa)}>Modifier</Btn>
+      </>
+    );
+  }
+
   return (
-    <div
-      className="modal-sheet-overlay"
-      style={{
-        position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.45)',
-        display: 'flex', alignItems: 'center', justifyContent: 'center',
-        zIndex: 1000, padding: 16,
-      }}
-      onClick={onClose}
-    >
-      <div
-        className="modal-sheet"
-        style={{
-          background: 'var(--surface)', borderRadius: 'var(--r)',
-          width: 400, maxWidth: '100%', maxHeight: '85vh',
-          display: 'flex', flexDirection: 'column',
-          boxShadow: '0 20px 60px rgba(0,0,0,0.2)',
-        }}
-        onClick={(e) => e.stopPropagation()}
-      >
-        {/* Header */}
-        <div style={{
-          display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-          padding: '14px 18px', borderBottom: '1px solid var(--border)',
-        }}>
-          <div style={{
-            fontWeight: 'var(--g3)', fontSize: 'var(--t2)', color: 'var(--text)',
-            fontFamily: 'var(--font)',
-          }} data-no-translate>
-            {resa.nom}
+    <>
+      <Fenetre id="reservation-detail" brut titre={resa.nom} sousTitre={quand} largeur={500} onClose={onClose} pied={pied}>
+        {/* Demande venue du site : on y répond avant tout suivi de service. */}
+        {demande && (
+          <div className="resa-demande">
+            <p className="phrase" data-ton="warning">Demande faite en ligne : le client attend votre réponse.</p>
+            {canEdit && onTraiter && (
+              <div className="module-actions">
+                <Btn onClick={() => onTraiter(resa, 'refus')}>Refuser</Btn>
+                <Btn variant="primary" onClick={() => onTraiter(resa, 'confirmation')}>Confirmer</Btn>
+              </div>
+            )}
           </div>
-          <button
-            type="button" onClick={onClose} className="ui-fermer" aria-label="Fermer"
-            style={{
-              background: 'none', border: 'none', fontSize: 'var(--t4)',
-              cursor: 'pointer', color: 'var(--text2)', padding: 4, lineHeight: 1,
-            }}
-          >
-            ×
-          </button>
-        </div>
+        )}
 
-        {/* Corps scrollable */}
-        <div style={{ flex: 1, overflowY: 'auto', padding: '12px 18px' }}>
-          {/* Suivi du service. Ces états existaient en base depuis l'origine
-              sans qu'aucun écran ne les expose : on ne pouvait pas savoir qui
-              était déjà à table. */}
-          {/* Demande venue du site : on y répond avant tout suivi de service. */}
-          {demande && (
-            <div style={{
-              padding: '10px 0 10px 12px', marginBottom: 10,   borderLeft: '2px solid var(--warning-bd)',
-            }}>
-              <div style={{ fontSize: 'var(--t2)', fontWeight: 'var(--g3)', color: 'var(--warning-text)', marginBottom: canEdit && onTraiter ? 8 : 0 }}>
-                Demande en ligne à confirmer
-              </div>
-              {canEdit && onTraiter && (
-                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                  <button
-                    type="button" onClick={() => onTraiter(resa, 'confirmation')}
-                    style={{
-                      padding: '8px 14px', borderRadius: 'var(--r)', minHeight: 40, cursor: 'pointer',
-                      borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--success-bd)',
-                      background: 'var(--success-bg-soft)', color: 'var(--success-text)',
-                      fontSize: 'var(--t1)', fontWeight: 'var(--g3)', fontFamily: 'var(--font)',
-                    }}>
-                    Confirmer
-                  </button>
-                  <button
-                    type="button" onClick={() => onTraiter(resa, 'refus')}
-                    style={{
-                      padding: '8px 14px', borderRadius: 'var(--r)', minHeight: 40, cursor: 'pointer',
-                      borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--btn-bord)',
-                      background: 'var(--btn-fond)', color: 'var(--btn-texte)',
-                      fontSize: 'var(--t1)', fontWeight: 'var(--g2)', fontFamily: 'var(--font)',
-                    }}>
-                    Refuser
-                  </button>
-                </div>
-              )}
-            </div>
-          )}
+        {/* Suivi du service : où en est la tablée. */}
+        {canEdit && onStatut && !demande && (
+          <div className="touches resa-cases resa-statuts" style={{ '--n': STATUTS.length }} role="group" aria-label="Statut">
+            {STATUTS.map((s) => (
+              <button key={s} type="button" aria-pressed={(resa.statut || 'confirme') === s} onClick={() => onStatut(resa, s)}>
+                {metaStatut(s).label}
+              </button>
+            ))}
+          </div>
+        )}
 
-          {canEdit && onStatut && !demande && (
-            <div style={{ paddingBottom: 12, marginBottom: 4 }}>
-              <div style={{ fontSize: 'var(--t1)', color: 'var(--text3)', fontWeight: 'var(--g2)', marginBottom: 6 }}>
-                Statut
-              </div>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-                {STATUTS.map((s) => {
-                  const m     = metaStatut(s);
-                  const actif = (resa.statut || 'confirme') === s;
-                  return (
-                    <button
-                      key={s} type="button"
-                      onClick={() => onStatut(resa, s)}
-                      style={{
-                        padding: '8px 13px', borderRadius: 'var(--r)', minHeight: 40,
-                        borderWidth: 1, borderStyle: 'solid',
-                        borderColor: actif ? m.bordure : 'var(--border)',
-                        background:  actif ? m.bg : 'var(--surface)',
-                        color:       actif ? m.texte : 'var(--text2)',
-                        fontSize: 'var(--t1)', fontWeight: 'var(--g3)', fontFamily: 'var(--font)',
-                        cursor: 'pointer',
-                      }}>
-                      {m.label}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-
-          {/* Passeport gourmand : encadre la réservation en vert dans
-              l'agenda. Un tap, enregistré aussitôt. */}
-          {canEdit ? (
-            <button
-              type="button"
-              aria-pressed={passeport}
-              onClick={basculerPasseport}
-              style={{
-                minHeight: 44, padding: '8px 16px', borderRadius: 'var(--r)', marginBottom: 10,
-                borderWidth: 2, borderStyle: 'solid',
-                borderColor: passeport ? 'var(--success-text)' : 'var(--btn-bord)',
-                background: passeport ? 'var(--success-bg-soft)' : 'var(--surface)',
-                color: passeport ? 'var(--success-text)' : 'var(--text2)',
-                fontSize: 'var(--t2)', fontWeight: 'var(--g2)', fontFamily: 'var(--font)', cursor: 'pointer',
-              }}
-            >
-              Passeport gourmand
-            </button>
-          ) : (
-            passeport && <LigneDetail label="Offre" valeur="Passeport gourmand" />
-          )}
-
-          <LigneDetail label="Date"      valeur={resa.date_service && formatDateLongue(resa.date_service)} />
-          <LigneDetail label="Service"   valeur={resa.service && (resa.service.charAt(0).toUpperCase() + resa.service.slice(1))} />
-          <LigneDetail label="Heure"     valeur={(resa.heure_arrivee || '').slice(0, 5)} />
-          <LigneDetail label="Couverts"  valeur={`${resa.nb_couverts} pax`} />
-          {/* Numéro appelable : quand un groupe n'est pas arrivé à 20h30, on
-              le rappelle depuis l'iPad, on ne recopie pas le numéro. */}
-          <LigneDetail
-            label="Téléphone"
-            valeur={resa.telephone && (
-              <a href={`tel:${String(resa.telephone).replace(/\s/g, '')}`}
-                 style={{ color: 'var(--lien)', fontWeight: 'var(--g2)', textDecoration: 'none' }}>
-                {resa.telephone}
-              </a>
-            )}
-          />
-          <LigneDetail
-            label="E-mail"
-            valeur={resa.email && (
-              <a href={`mailto:${resa.email}`} style={{ color: 'var(--lien)', fontWeight: 'var(--g2)', textDecoration: 'none', overflowWrap: 'anywhere' }}>
-                {resa.email}
-              </a>
-            )}
-          />
-          {resa.origine === 'en_ligne' && <LigneDetail label="Origine" valeur="Réservée en ligne" />}
+        <dl className="resa-fiche">
+          {RUBRIQUES.map(([type, libelle]) => {
+            const valeurs = tags.filter((t) => t.type_tag === type && t.valeur)
+              .map((t) => (type === 'allergene' ? libelleTagAllergene(t.valeur) : LIBELLES_TAG[t.valeur] || t.valeur));
+            return valeurs.length > 0 && (
+              <Ligne key={type} libelle={libelle} ton={type === 'allergene' ? 'danger' : undefined}>{valeurs.join(', ')}</Ligne>
+            );
+          })}
+          <Ligne libelle="Notes">{resa.notes_libres && <N>{resa.notes_libres.replace(/\n{2,}/g, '\n')}</N>}</Ligne>
+          {/* Numéro appelable : quand un groupe n'est pas arrivé à 20h30, on le
+              rappelle depuis l'iPad, on ne recopie pas le numéro. */}
+          <Ligne libelle="Téléphone">{resa.telephone && <a href={`tel:${String(resa.telephone).replace(/\s/g, '')}`}>{resa.telephone}</a>}</Ligne>
+          <Ligne libelle="E-mail">{resa.email && <a href={`mailto:${resa.email}`}>{resa.email}</a>}</Ligne>
           {tableDemandee && (
-            <LigneDetail
-              label="Table demandée"
-              valeur={<>{/^\d+[a-z]?$/i.test(tableDemandee) ? 'Table ' : ''}<span data-no-translate>{tableDemandee}</span>, choisie par le client. Vous pouvez la changer sur le plan de salle.</>}
-            />
+            <Ligne libelle="Table demandée">
+              {/^\d+[a-z]?$/i.test(tableDemandee) ? 'Table ' : ''}<N>{tableDemandee}</N>, <span>choisie par le client, modifiable sur le plan de salle.</span>
+            </Ligne>
           )}
-          {resa.origine === 'passage' && <LigneDetail label="Origine" valeur="Client de passage" />}
-          {resa.est_groupe && <LigneDetail label="Type" valeur={groupeLie ? 'Groupe, saisi dans Groupes' : 'Groupe'} />}
-          <LigneDetail label="Notes"     valeur={resa.notes_libres} brut />
-          {tags.length > 0 && (
-            <div style={{
-              display: 'flex', gap: 12, padding: '7px 0',
-              borderBottom: '1px solid var(--border)',
-            }}>
-              <div style={{
-                fontSize: 'var(--t1)', color: 'var(--text3)', minWidth: 110,
-                fontWeight: 'var(--g2)', flexShrink: 0,
-              }}>
-                Tags
-              </div>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5 }}>
-                {tags.map((t) => {
-                  // Couleur par type : l'allergène reste rouge, une réponse à
-                  // une question de la maison (« autre ») est neutre.
-                  const c = couleursTag(t.type_tag);
-                  return (
-                    <span
-                      key={`${t.type_tag}-${t.valeur}`}
-                      data-tag-type={t.type_tag}
-                      style={{
-                        padding: '2px 8px', borderRadius: 'var(--r-full)', fontSize: 'var(--t1)', fontWeight: 'var(--g2)',
-                        background: c.bg, color: c.color,
-                        borderWidth: 1, borderStyle: 'solid', borderColor: c.border,
-                        fontFamily: 'var(--font)',
-                      }}
-                    >
-                      {t.valeur}
-                    </span>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-          {/* Fiche du client : rattachée en base dès que la réservation porte
-              un e-mail ou un téléphone. Historique des tables, préférences,
-              accord pour les actualités. */}
-          {resa.client_id && (
-            <button
-              type="button"
-              onClick={() => setFicheClient(true)}
-              style={{
-                marginTop: 10, width: '100%', minHeight: 44, padding: '8px 12px', borderRadius: 'var(--r)',
-                borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--btn-bord)',
-                background: 'var(--btn-fond)', color: 'var(--btn-texte)',
-                fontFamily: 'var(--font)', fontSize: 'var(--t2)', fontWeight: 'var(--g2)', cursor: 'pointer',
-                display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-              }}
-            >
-              <span>Fiche client et historique</span>
-              <span aria-hidden="true">›</span>
-            </button>
-          )}
-        </div>
+          {resa.origine === 'en_ligne' && <Ligne libelle="Origine">Réservée en ligne</Ligne>}
+          {resa.origine === 'passage' && <Ligne libelle="Origine">Client de passage</Ligne>}
+          {resa.est_groupe && <Ligne libelle="Groupe">{groupeLie ? 'Oui, saisi dans Groupes' : 'Oui'}</Ligne>}
+          {!canEdit && passeport && <Ligne libelle="Offre">Passeport gourmand</Ligne>}
+        </dl>
 
-        {ficheClient && resa.client_id && (
-          <ClientFiche
-            etablissementId={resa.etablissement_id}
-            clientId={resa.client_id}
-            canEdit={canEdit}
-            onClose={() => setFicheClient(false)}
-          />
+        {/* Un toucher, enregistré aussitôt : le nom passe en vert dans le
+            planning. */}
+        {canEdit && (
+          <LigneInterrupteur checked={passeport} onChange={basculerPasseport} label="Passeport gourmand">Passeport gourmand</LigneInterrupteur>
         )}
 
-        {/* Footer - état normal */}
-        {!showConfirm && (
-          <div style={{
-            padding: '12px 18px', borderTop: '1px solid var(--border)',
-            display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8,
-          }}>
-            {canEdit && groupeLie && (
-              <button
-                type="button" onClick={() => { onClose?.(); ouvrirGroupe(resa.groupe_evenement_id, resa.date_service); }}
-                style={{
-                  padding: '9px 18px', borderRadius: 'var(--r)',
-                  borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--btn-bord)', background: 'var(--btn-fond)',
-                  color: 'var(--btn-texte)', cursor: 'pointer',
-                  fontFamily: 'var(--font)', fontSize: 'var(--t2)', fontWeight: 'var(--g2)',
-                }}
-              >
-                Modifier dans Groupes
-              </button>
-            )}
-            {canEdit && !groupeLie && (
-              <div style={{ display: 'flex', gap: 8 }}>
-                <button
-                  type="button" onClick={() => onEdit?.(resa)}
-                  style={{
-                    padding: '9px 18px', borderRadius: 'var(--r)',
-                    borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--btn-bord)', background: 'var(--btn-fond)',
-                    color: 'var(--btn-texte)', cursor: 'pointer',
-                    fontFamily: 'var(--font)', fontSize: 'var(--t2)', fontWeight: 'var(--g2)',
-                  }}
-                >
-                  Modifier
-                </button>
-                {/* « Annuler » et non « Supprimer » : l'action passe le
-                    statut à 'annule', la ligne reste en base pour l'historique
-                    et le prévisionnel se recalcule. Le libellé disait le
-                    contraire de ce que fait le bouton. */}
-                <button
-                  type="button" onClick={() => setShowConfirm(true)}
-                  style={{
-                    padding: '9px 18px', borderRadius: 'var(--r)',
-                    borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--danger-bd)',
-                    background: 'var(--danger-bg-soft)',
-                    color: 'var(--danger-text)', cursor: 'pointer',
-                    fontFamily: 'var(--font)', fontSize: 'var(--t2)', fontWeight: 'var(--g2)',
-                  }}
-                >
-                  Annuler la résa
-                </button>
-              </div>
-            )}
-            <button
-              type="button" onClick={onClose}
-              style={{
-                padding: '9px 18px', borderRadius: 'var(--r)',
-                borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--btn-bord)', background: 'var(--btn-fond)',
-                color: 'var(--btn-texte)', cursor: 'pointer',
-                fontFamily: 'var(--font)', fontSize: 'var(--t2)', fontWeight: 'var(--g2)',
-                marginLeft: canEdit ? 0 : 'auto',
-              }}
-            >
-              Fermer
-            </button>
+        {/* Fiche du client : rattachée en base dès que la réservation porte un
+            e-mail ou un téléphone. Historique des tables, préférences, accord
+            pour les actualités. */}
+        {resa.client_id && (
+          <div>
+            <Btn onClick={() => setFicheClient(true)}>
+              <BookUser size={18} strokeWidth={1.75} aria-hidden="true" />
+              <span>Voir la fiche du client</span>
+            </Btn>
           </div>
         )}
+      </Fenetre>
 
-        {/* Footer - état confirmation */}
-        {showConfirm && (
-          <div style={{
-            padding: '14px 18px', borderTop: '1px solid var(--danger-bd)',
-            background: 'var(--danger-bg-soft)', display: 'flex', flexDirection: 'column', gap: 10,
-            borderRadius: '0 0 14px 14px',
-          }}>
-            <div style={{ fontSize: 'var(--t2)', color: 'var(--danger-text)', fontWeight: 'var(--g2)', lineHeight: 1.4 }}>
-              Annuler la réservation de <span data-no-translate>{resa.nom}</span>
-              {resa.date_service ? ` du ${formatDateLongue(resa.date_service).toLowerCase()}` : ''}
-              {resa.heure_arrivee ? ` à ${(resa.heure_arrivee).slice(0, 5)}` : ''} ?
-            </div>
-            <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
-              {/* Jamais désactivé. Une fois l'annulation partie, revenir en
-                  arrière ne l'arrêterait pas : le bouton devient « Fermer »
-                  et le toast donnera l'issue. */}
-              <button
-                type="button" onClick={deleting ? onClose : () => setShowConfirm(false)}
-                style={{
-                  padding: '8px 16px', borderRadius: 'var(--r)',
-                  borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--btn-bord)', background: 'var(--btn-fond)',
-                  color: 'var(--btn-texte)', cursor: 'pointer',
-                  fontFamily: 'var(--font)', fontSize: 'var(--t2)', fontWeight: 'var(--g2)',
-                }}
-              >
-                {deleting ? 'Fermer' : 'Annuler'}
-              </button>
-              <button
-                type="button" onClick={handleDelete} disabled={deleting}
-                style={{
-                  padding: '8px 16px', borderRadius: 'var(--r)',
-                  border: '1px solid transparent',
-                  background: deleting ? 'var(--danger-bd)' : 'var(--danger-fill)',
-                  color: deleting ? 'var(--danger-text)' : 'var(--on-danger)', cursor: deleting ? 'not-allowed' : 'pointer',
-                  fontFamily: 'var(--font)', fontSize: 'var(--t2)', fontWeight: 'var(--g2)',
-                  opacity: deleting ? 0.7 : 1,
-                }}
-              >
-                {deleting ? 'Annulation…' : "Confirmer l'annulation"}
-              </button>
-            </div>
-          </div>
-        )}
-      </div>
-    </div>
+      {ficheClient && resa.client_id && (
+        <ClientFiche
+          etablissementId={resa.etablissement_id}
+          clientId={resa.client_id}
+          canEdit={canEdit}
+          onClose={() => setFicheClient(false)}
+        />
+      )}
+    </>
   );
 }

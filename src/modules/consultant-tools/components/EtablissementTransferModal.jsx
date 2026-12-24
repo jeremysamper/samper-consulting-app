@@ -1,10 +1,11 @@
 import React from 'react';
+import { Btn, encadreStyle, Precisions } from '../../../components/ui/index.jsx';
+import { Fenetre, st } from '../../../components/ui/Fenetres.jsx';
 import { normalizeSearch } from '../../../utils/searchText.js';
-import { cts } from '../ConsultantTools.styles.js';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // EtablissementTransferModal - envoi groupé de recettes vers un autre
-// établissement, depuis le mode sélection du Chiffrage (Outils consultant).
+// établissement, depuis le mode sélection du Chiffrage.
 //
 // Deux modes :
 //   copie       - les recettes sont dupliquées ; l'établissement de départ ne
@@ -20,17 +21,20 @@ import { cts } from '../ConsultantTools.styles.js';
 // pas - transférer deux fois la même sélection ne doit pas créer de doublons
 // silencieux dans la bibliothèque de la brigade.
 //
-// La modale ne fait AUCUNE écriture : elle renvoie le choix final au parent.
+// La fenêtre ne fait AUCUNE écriture : elle renvoie le choix final au parent.
+// Elle se ferme à tout moment, le transfert commencé continue.
 //
 // Props :
 //   recettes         : recettes sélectionnées (objets)
 //   etablissements   : cibles possibles (déjà filtrées : accessibles, hors source)
 //   sourceNom        : nom de l'établissement de départ (affichage)
 //   loadRecettesCible: (etabId) => Promise<recettes[]> - détection des doublons
-//   busy             : verrouille la modale pendant l'écriture
+//   busy             : verrouille les choix pendant l'écriture
 //   onConfirm        : ({ etablissementId, mode, ignorerDoublons, doublonsIds }) => void
 //   onClose          : () => void
 // ─────────────────────────────────────────────────────────────────────────────
+
+const N = ({ children }) => <span data-no-translate="">{children}</span>;
 
 export default function EtablissementTransferModal({
   recettes = [],
@@ -82,149 +86,87 @@ export default function EtablissementTransferModal({
   const nbDoublons = doublonsIds.length;
   const nbTransferes = ignorerDoublons ? aTransferer.length - nbDoublons : aTransferer.length;
   const peutValider = !!cibleId && nbTransferes > 0 && !busy;
-
-  const verbe = mode === 'copie' ? 'Copier' : 'Déplacer';
+  const mots = (n) => (n > 1 ? 'recettes' : 'recette');
 
   return (
-    <div className="modal-full-overlay" style={cts.overlay} onClick={() => { if (!busy) onClose?.(); }}>
-      <div
-        className="modal-full"
-        style={{ ...cts.modal, width: 520, maxWidth: '94vw', maxHeight: '84vh', display: 'flex', flexDirection: 'column' }}
-        onClick={e => e.stopPropagation()}
-      >
-        <div style={ts.header}>
-          <div style={{ minWidth: 0 }}>
-            <div style={ts.title}>Transférer vers un autre établissement</div>
-            <div style={ts.subtitle}>
-              {aTransferer.length} recette{aTransferer.length > 1 ? 's' : ''} sélectionnée{aTransferer.length > 1 ? 's' : ''}
-              {sourceNom ? ` depuis « ${sourceNom} »` : ''}.
-            </div>
-          </div>
-          <button type="button" className="ui-fermer" aria-label="Fermer" style={ts.closeBtn} onClick={() => onClose?.()} disabled={busy} title="Fermer">×</button>
-        </div>
-
-        <div style={ts.body}>
-          {etablissements.length === 0 ? (
-            <div style={ts.empty}>
-              Aucun autre établissement accessible avec ce compte. Rattachez-vous à l'établissement
-              de destination depuis « Rôles &amp; accès » pour pouvoir y transférer des recettes.
-            </div>
-          ) : (
-            <>
-              <div style={ts.sectionLabel}>Établissement de destination</div>
+    <Fenetre
+      id="transfert-recettes"
+      titre="Transférer vers un autre établissement"
+      sousTitre={<><N>{aTransferer.length}</N> <span>{mots(aTransferer.length)}</span>{sourceNom && <>, <span>de</span> <N>{sourceNom}</N></>}</>}
+      onClose={onClose}
+      largeur={540}
+      pied={(
+        <>
+          <Btn onClick={onClose}>{busy ? 'Fermer' : 'Annuler'}</Btn>
+          <Btn variant="primary" disabled={!peutValider} onClick={() => onConfirm?.({ etablissementId: cibleId, mode, ignorerDoublons, doublonsIds })}>
+            {busy ? 'Transfert…' : <span><span>{mode === 'copie' ? 'Copier' : 'Déplacer'}</span> <N>{nbTransferes}</N> <span>{mots(nbTransferes)}</span></span>}
+          </Btn>
+        </>
+      )}
+    >
+      {etablissements.length === 0 ? (
+        <p className="phrase">Aucun autre établissement sur votre compte. Ajoutez-le dans Rôles et accès.</p>
+      ) : (
+        <>
+          <div role="radiogroup" aria-label="Établissement de destination">
+            <p style={st.label}>Établissement de destination</p>
+            <div className="cases cases--une">
               {etablissements.map(e => (
-                <label
-                  key={e.id}
-                  style={{ ...ts.row, background: cibleId === e.id ? 'var(--selection)' : 'transparent', cursor: busy ? 'default' : 'pointer' }}
-                >
-                  <input
-                    type="radio"
-                    name="transfert-etab"
-                    checked={cibleId === e.id}
-                    disabled={busy}
-                    onChange={() => setCibleId(e.id)}
-                    style={{ width: 16, height: 16, flexShrink: 0 }}
-                  />
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={ts.rowNom}>{e.nom}</div>
-                    {(e.type || e.adresse) && (
-                      <div style={ts.rowMeta}>{[e.type, e.adresse].filter(Boolean).join(', ')}</div>
-                    )}
-                  </div>
+                <label key={e.id}>
+                  <input type="radio" name="transfert-etab" checked={cibleId === e.id} disabled={busy} onChange={() => setCibleId(e.id)} />
+                  <span>
+                    <strong style={{ fontWeight: 'var(--g3)' }} data-no-translate="">{e.nom}</strong>
+                    {(e.type || e.adresse) && <span className="cases-aide" data-no-translate="">{[e.type, e.adresse].filter(Boolean).join(', ')}</span>}
+                  </span>
                 </label>
               ))}
+            </div>
+          </div>
 
-              <div style={ts.sectionLabel}>Que devient l'original ?</div>
-              <label style={{ ...ts.row, background: mode === 'copie' ? 'var(--selection)' : 'transparent', cursor: busy ? 'default' : 'pointer' }}>
-                <input
-                  type="radio" name="transfert-mode" checked={mode === 'copie'} disabled={busy}
-                  onChange={() => setMode('copie')} style={{ width: 16, height: 16, flexShrink: 0 }}
-                />
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={ts.rowNom}>Copier : l'original reste ici</div>
-                  <div style={ts.rowMeta}>Les plats et cartes de cet établissement ne sont pas touchés.</div>
-                </div>
+          <div role="radiogroup" aria-label="Recettes de cet établissement">
+            <p style={st.label}>Recettes de cet établissement</p>
+            <div className="cases cases--une">
+              <label>
+                <input type="radio" name="transfert-mode" checked={mode === 'copie'} disabled={busy} onChange={() => setMode('copie')} />
+                <span>
+                  <strong style={{ fontWeight: 'var(--g3)' }}>Elles restent</strong>
+                  <span className="cases-aide">Envoie une copie. Vos plats et vos cartes ne changent pas.</span>
+                </span>
               </label>
-              <label style={{ ...ts.row, background: mode === 'deplacement' ? 'var(--warning-bg)' : 'transparent', cursor: busy ? 'default' : 'pointer' }}>
-                <input
-                  type="radio" name="transfert-mode" checked={mode === 'deplacement'} disabled={busy}
-                  onChange={() => setMode('deplacement')} style={{ width: 16, height: 16, flexShrink: 0 }}
-                />
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={ts.rowNom}>Déplacer : l'original part</div>
-                  <div style={ts.rowMeta}>Les recettes quittent la bibliothèque d'ici et sont retirées des plats qui les utilisent.</div>
-                </div>
+              <label>
+                <input type="radio" name="transfert-mode" checked={mode === 'deplacement'} disabled={busy} onChange={() => setMode('deplacement')} />
+                <span>
+                  <strong style={{ fontWeight: 'var(--g3)' }}>Elles partent</strong>
+                  <span className="cases-aide">Elles quittent cet établissement et les plats qui les utilisent.</span>
+                </span>
               </label>
+            </div>
+          </div>
 
-              {cible && statutDoublons === 'loading' && (
-                <div style={ts.info}>Vérification des recettes déjà présentes chez « {cible.nom} »…</div>
-              )}
-              {cible && statutDoublons === 'error' && (
-                <div style={{ ...ts.info, color: 'var(--warning-text)', background: 'var(--warning-bg)', borderColor: 'var(--warning-bd)' }}>
-                  Impossible de lire les recettes de « {cible.nom} » : les doublons ne peuvent pas être détectés.
-                </div>
-              )}
-              {cible && statutDoublons === 'ready' && nbDoublons > 0 && (
-                <label style={{ ...ts.row, ...ts.doublonRow, cursor: busy ? 'default' : 'pointer' }}>
-                  <input
-                    type="checkbox" checked={ignorerDoublons} disabled={busy}
-                    onChange={() => setIgnorerDoublons(v => !v)}
-                    style={{ width: 16, height: 16, flexShrink: 0 }}
-                  />
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={ts.rowNom}>
-                      {nbDoublons > 1
-                        ? `Ignorer les ${nbDoublons} recettes déjà présentes là-bas`
-                        : 'Ignorer la recette déjà présente là-bas'}
-                    </div>
-                    <div style={ts.rowMeta}>Même nom chez « {cible.nom} ». Décochez pour créer un second exemplaire.</div>
-                  </div>
-                </label>
-              )}
-
-              <div style={ts.note}>
-                Les ingrédients sont recopiés tels quels. Quand un produit du même nom existe au catalogue
-                de l'établissement de destination, le lien et le prix de ce catalogue sont repris ; sinon
-                le prix de départ est conservé, sans lien produit. Photo, étapes, allergènes et durées de
-                vie suivent la recette.
-              </div>
-            </>
+          {cible && statutDoublons === 'loading' && <p className="phrase" role="status">Recherche des recettes déjà présentes là-bas…</p>}
+          {cible && statutDoublons === 'error' && (
+            <p style={encadreStyle('alerte')} role="alert">Recettes de cet établissement non lues. Les doublons ne peuvent pas être repérés.</p>
           )}
-        </div>
+          {cible && statutDoublons === 'ready' && nbDoublons > 0 && (
+            <div className="cases cases--une">
+              <label>
+                <input type="checkbox" checked={ignorerDoublons} disabled={busy} onChange={() => setIgnorerDoublons(v => !v)} />
+                <span>
+                  <strong style={{ fontWeight: 'var(--g3)' }}>
+                    <span>Laisser de côté celles qui existent déjà là-bas :</span> <N>{nbDoublons}</N>
+                  </strong>
+                  <span className="cases-aide">Une recette porte déjà ce nom. Décochez pour en créer une deuxième.</span>
+                </span>
+              </label>
+            </div>
+          )}
 
-        <div style={ts.footer}>
-          <div style={{ flex: 1 }} />
-          <button style={cts.ghostBtn} onClick={() => onClose?.()} disabled={busy}>Annuler</button>
-          <button
-            style={{ ...cts.newBtn, padding: '8px 16px', opacity: peutValider ? 1 : 0.5, cursor: peutValider ? 'pointer' : 'default' }}
-            onClick={() => onConfirm?.({ etablissementId: cibleId, mode, ignorerDoublons, doublonsIds })}
-            disabled={!peutValider}
-          >
-            {busy
-              ? 'Transfert…'
-              : `${verbe} ${nbTransferes} recette${nbTransferes > 1 ? 's' : ''}`}
-          </button>
-        </div>
-      </div>
-    </div>
+          <Precisions titre="Contenu transféré">
+            <p>Photo, étapes, allergènes et durées de conservation compris.</p>
+            <p>Les ingrédients présents au catalogue de destination prennent son prix. Les autres arrivent sans prix.</p>
+          </Precisions>
+        </>
+      )}
+    </Fenetre>
   );
 }
-
-const ts = {
-  header: { padding: '16px 20px', borderBottom: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10 },
-  title: { fontWeight: 'var(--g3)', fontSize: 'var(--t3)', fontFamily: 'var(--font)', color: 'var(--text)' },
-  subtitle: { fontSize: 'var(--t1)', color: 'var(--text2)', marginTop: 2, lineHeight: 1.4 },
-  closeBtn: { background: 'none', border: 'none', fontSize: 'var(--t4)', cursor: 'pointer', color: 'var(--text2)', flexShrink: 0, lineHeight: 1 },
-  body: { flex: 1, overflowY: 'auto', minHeight: 120, padding: '4px 20px 16px' },
-  empty: { padding: 30, textAlign: 'center', color: 'var(--text2)', fontSize: 'var(--t2)', lineHeight: 1.5 },
-  sectionLabel: { fontSize: 'var(--t1)', fontWeight: 'var(--g3)', color: 'var(--text3)', margin: '14px 0 6px' },
-  // flexShrink 0 : sans lui les lignes se superposent sur mobile (min-height
-  // global 44px sur les contrôles vs hauteur calculée par flex).
-  row: { display: 'flex', alignItems: 'center', gap: 10, padding: '9px 10px', border: '1px solid var(--border)', borderRadius: 'var(--r)', marginBottom: 6, flexShrink: 0 },
-  rowNom: { fontSize: 'var(--t2)', fontWeight: 'var(--g2)', color: 'var(--text)' },
-  rowMeta: { fontSize: 'var(--t1)', color: 'var(--text2)', marginTop: 1, lineHeight: 1.4 },
-  doublonRow: { marginTop: 10, background: 'var(--selection)' },
-  info: { marginTop: 10, padding: '8px 10px', border: '1px solid var(--border)', borderRadius: 'var(--r)', fontSize: 'var(--t1)', color: 'var(--text2)', lineHeight: 1.4 },
-  note: { marginTop: 14, fontSize: 'var(--t1)', color: 'var(--text3)', lineHeight: 1.5 },
-  footer: { padding: '12px 20px', borderTop: '1px solid var(--border)', display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' },
-};

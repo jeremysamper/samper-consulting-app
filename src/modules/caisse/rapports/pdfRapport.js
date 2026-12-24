@@ -129,8 +129,8 @@ export async function construireSynthese({ rapport, etablissement, reglages, com
     p.texte(t, { taille: 9, gras: true });
     lignes.forEach((l) => paire(`${qte(l.qte)} x ${l.libelle} (midi ${qte(l.midi.qte)}, soir ${qte(l.soir.qte)})`, chf(l.ttc)));
   };
-  liste('Les cinq meilleurs', pl.meilleurs);
-  liste('Les cinq moins vendus', pl.moinsVendus);
+  liste('Cinq meilleures ventes', pl.meilleurs);
+  liste('Cinq moins vendus', pl.moinsVendus);
 
   if (direction && rapport.journal) {
     const j = rapport.journal;

@@ -1,0 +1,351 @@
+/* ─────────────────────────────────────────────────────────────
+   Les fiches en colonnes (Cartes & Recettes, Fiches salle), 22.12.2026.
+
+   La page va d'un bord à l'autre de l'écran : une tête qui porte les
+   commandes, sur le même gris que la barre du haut (les deux ne font qu'une
+   zone), puis des colonnes qui se touchent. Ni ombre, ni contour, ni filet :
+   deux colonnes voisines n'ont jamais le même fond, et l'espace sépare deux
+   fiches. L'accent ne dit que deux choses : l'action principale et le choix
+   en cours. Il ne remplit jamais une zone.
+
+   --cf-bord : la marge de la page, à gauche et à droite de tout ce qui n'est
+   pas une photo. C'est celle du titre de la barre du haut : le nom de la carte
+   et la première fiche commencent sous lui, quelle que soit la largeur.
+   --bord-haut et --bord-bas viennent de la coque (AppLayout.jsx) : la tête
+   remonte contre la barre du haut, la dernière colonne descend jusqu'en bas.
+   ───────────────────────────────────────────────────────────── */
+.cf-page {
+  --cf-bord: var(--marge);
+  container: cf / inline-size;
+  display: flex;
+  flex-direction: column;
+  flex: 1 0 auto;
+  min-width: 0;
+  background: var(--bg);
+  margin: calc(-1 * var(--bord-haut, 0px)) 0 calc(-1 * var(--bord-bas, 0px));
+}
+.cf-page p, .cf-page ul { margin: 0; padding: 0; }
+.cf-page ul { list-style: none; }
+.cf-marge { padding: 20px var(--cf-bord); display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+
+/* ── La tête ───────────────────────────────────────────────── */
+.cf-tete {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  padding: 14px var(--cf-bord) 22px;
+  color: var(--text);
+}
+.cf-tete-nom { flex: 0 1 auto; min-width: 0; margin-right: auto; }
+.cf-tete-nom .pilule-deroulante {
+  min-height: 0;
+  padding: 0;
+  gap: 10px;
+  border-width: 0;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--text);
+  font-size: var(--t6);
+  line-height: 1.2;
+}
+.cf-tete-nom .pilule-deroulante:is(:hover, [aria-expanded="true"]) { background: transparent; }
+.cf-tete .pilule-deroulante-valeur { color: inherit; }
+.cf-tete .pilule-deroulante-chevron { color: var(--text2); }
+.cf-tete-nom .pilule-deroulante-chevron { width: 22px; height: 22px; }
+.cf-tete-sous { margin-top: 4px !important; font-size: var(--t2); line-height: 1.4; color: var(--text2); }
+.cf-tete :is(button, input):focus-visible { outline: 2px solid var(--accent-encre); outline-offset: 2px; }
+
+/* Les gestes s'écrivent à même la page ; un seul est plein, le principal. */
+.cf-bouton, .cf-tete .cf-filtre {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  flex: 0 0 auto;
+  min-height: 44px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--r);
+  background: transparent;
+  color: var(--lien);
+  font-family: var(--font);
+  font-size: var(--t2);
+  font-weight: var(--g3);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.cf-tete .cf-filtre { flex: 0 1 auto; }
+.cf-bouton--fort { padding: 0 18px; background: var(--accent); color: var(--on-accent); }
+.cf-bouton--oui { color: var(--success-text); }
+.cf-bouton--non { color: var(--danger-text); }
+.cf-bouton[aria-pressed="true"] { border-radius: 0; color: var(--text); box-shadow: inset 0 -3px 0 var(--accent-encre); }
+@media (hover: hover) {
+  :is(.cf-bouton, .cf-tete .cf-filtre):not(.cf-bouton--fort, [aria-pressed="true"]):hover { background: var(--selection); }
+}
+
+/* Un choix écrit à même la page (RangeeChoix.jsx) : les catégories d'une
+   carte, les sous-recettes d'un plat. Ni fond ni cadre : l'encre pleine et un
+   trait court disent le choix en cours, comme pour les espaces de la barre du
+   haut. */
+.rg { --rg-bord: 12px; position: relative; display: flex; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.rg::-webkit-scrollbar { display: none; }
+.rg[data-lignes] { flex-wrap: wrap; overflow: visible; }
+.rg-choix {
+  position: relative;
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 7px;
+  min-height: 44px;
+  padding: 11px var(--rg-bord);
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--text2);
+  font-family: var(--font);
+  font-size: var(--t3);
+  font-weight: var(--g2);
+  line-height: 1.25;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color var(--mvt-2) var(--courbe), scale var(--mvt-1) var(--courbe-ressort);
+}
+.rg[data-lignes] .rg-choix { flex-shrink: 1; white-space: normal; }
+.rg-choix[aria-pressed="true"] { color: var(--text); }
+.rg-nombre { font-size: var(--t2); font-weight: var(--g1); }
+.rg .mvt-pilule { background: none; }
+.rg .mvt-pilule::after,
+.rg:not([data-pilule]) .rg-choix[aria-pressed="true"]::after {
+  content: '';
+  position: absolute;
+  inset: auto var(--rg-bord) 3px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--accent-encre);
+}
+@media (hover: hover) {
+  .rg-choix:hover { color: var(--text); }
+}
+.rg-choix:focus-visible { outline: 2px solid var(--accent-encre); outline-offset: -3px; border-radius: var(--r); }
+/* Dans la tête d'une carte : sa propre rangée, à son pied, tant que la page
+   n'a pas la place de tout tenir sur une. */
+.cf-tete > .rg { order: 9; flex: 1 0 100%; margin: 0 -12px -12px; }
+.cf-tete:has(> .rg) { flex-wrap: wrap; padding-block: 12px 14px; }
+@container cf (min-width: 1500px) {
+  .cf-tete > .rg { order: 0; flex: 0 1 auto; margin: 0 12px 0 0; }
+  .cf-tete:has(> .rg) { flex-wrap: nowrap; }
+}
+
+/* Le champ, blanc sur le gris de la tête (feuille recettes.css pour sa forme) ;
+   son contour revient avec le contraste renforcé. */
+.cf-tete .rc-recherche { flex: 0 1 300px; border-color: transparent; background: var(--btn-fond); }
+html[data-contraste="renforce"] .cf-tete .rc-recherche { border-color: var(--champ-bord); }
+.cf-tete .rc-recherche:focus-within { border-color: var(--accent-encre); box-shadow: none; }
+.cf-tete .rc-recherche .rc-recherche-champ { outline: none; }
+.cf-tete .rc-recherche .rc-recherche-champ::placeholder { color: var(--text2); opacity: 1; text-overflow: ellipsis; }
+
+/* ── Les colonnes ──────────────────────────────────────────── */
+.cf-colonnes { display: flex; flex: 1 0 auto; min-width: 0; }
+.cf-panneau {
+  --cf-survol: var(--selection);
+  flex: var(--cf-k, 1) 1 0;
+  box-sizing: content-box;
+  min-width: 0;
+  padding: 26px 28px 36px;
+  background: var(--zone);
+}
+.cf-panneau:first-child { padding-left: var(--cf-bord); }
+.cf-panneau:last-child { padding-right: var(--cf-bord); }
+.cf-panneau:nth-child(even) { background: var(--zone-demi); }
+.cf-groupe + .cf-groupe { margin-top: 34px; }
+.cf-groupe-titre { display: flex; align-items: baseline; gap: 10px; margin: 0 0 12px; font-family: var(--font); font-size: var(--t5); font-weight: var(--g2); line-height: 1.25; color: var(--text); }
+.cf-groupe-nombre { font-size: var(--t3); font-weight: var(--g1); color: var(--text3); }
+.cf-pistes { display: grid; grid-template-columns: repeat(var(--cf-k, 1), minmax(0, 1fr)); column-gap: 48px; }
+.cf-liste { min-width: 0; margin: 0 -12px !important; }
+
+/* Trop de fiches pour des colonnes : une catégorie par bandeau, ses fiches de
+   gauche à droite. */
+.cf-colonnes[data-mode="bandeaux"] { flex-direction: column; }
+.cf-colonnes[data-mode="bandeaux"] .cf-panneau { flex: 0 0 auto; padding-left: var(--cf-bord); padding-right: var(--cf-bord); }
+.cf-colonnes[data-mode="bandeaux"] .cf-pistes { grid-template-columns: minmax(0, 1fr); }
+.cf-colonnes[data-mode="bandeaux"] .cf-liste { display: grid; grid-template-columns: repeat(var(--cf-k, 1), minmax(0, 1fr)); column-gap: 24px; align-items: start; }
+
+.cf-bandeau { --cf-survol: var(--zone); padding: 26px var(--cf-bord) 30px; background: var(--bg); }
+.cf-bandeau + .cf-bandeau { padding-top: 0; }
+.cf-bandeau .cf-liste { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 270px), 1fr)); column-gap: 24px; align-items: start; }
+.cf-replier { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; cursor: pointer; }
+
+/* ── Une fiche ─────────────────────────────────────────────── */
+.cf-fiche { position: relative; min-width: 0; }
+.cf-fiche:has(> .cf-sous) { padding-bottom: 16px; }
+.cf-tete-fiche {
+  display: grid;
+  gap: 2px;
+  align-content: center;
+  width: 100%;
+  min-height: 0;
+  box-sizing: border-box;
+  padding: 7px 12px;
+  border: 0;
+  border-radius: var(--r);
+  background: transparent;
+  color: var(--text);
+  font-family: var(--font);
+  text-align: left;
+}
+button.cf-tete-fiche, .cf-cochable, .cf-lien { cursor: pointer; }
+.cf-nom { font-size: var(--t3); font-weight: var(--g3); line-height: 1.28; text-wrap: balance; overflow-wrap: anywhere; }
+.cf-detail { font-size: var(--t1); font-weight: var(--g1); line-height: 1.4; color: var(--text2); overflow-wrap: anywhere; }
+/* En allemand, un nom garde sa majuscule. */
+:root:not(:lang(de)) .cf-allergenes > span + span { text-transform: lowercase; }
+.cf-detail--texte { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.cf-marque { font-weight: var(--g3); color: var(--warning-text); }
+.cf-fiche[data-attenuee] { opacity: 0.75; }
+
+.cf-lien {
+  display: block;
+  width: 100%;
+  min-height: 0;
+  box-sizing: border-box;
+  padding: 6px 12px;
+  border: 0;
+  border-radius: var(--r);
+  background: transparent;
+  color: var(--lien);
+  font-family: var(--font);
+  font-size: var(--t2);
+  font-weight: var(--g2);
+  line-height: 1.3;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+@media (hover: hover) {
+  button.cf-tete-fiche:hover, .cf-cochable:hover, .cf-lien:hover { background: var(--cf-survol); }
+}
+.cf-page :is(.cf-tete-fiche, .cf-lien, .cf-action, .cf-replier):focus-visible { outline: 2px solid var(--accent-encre); outline-offset: -2px; }
+
+/* La fiche lue dans le volet : sa ligne prend le gris de la fiche, son nom est
+   souligné. */
+.cf-tete-fiche[aria-current="true"], .cf-tete-fiche[aria-current="true"]:hover { position: relative; z-index: 2; background: var(--bg); }
+.cf-tete-fiche[aria-current="true"] > .cf-nom { text-decoration: underline 3px var(--accent-encre); text-underline-offset: 4px; text-decoration-skip-ink: none; }
+
+/* Une sélection en cours : la case, puis la ligne entière qui coche. */
+.cf-cochable { grid-template-columns: 20px minmax(0, 1fr); column-gap: 12px; align-items: start; }
+.cf-cochable input { width: 20px; height: 20px; margin: 1px 0 0; accent-color: var(--accent-encre); }
+.cf-cochable > span { display: grid; gap: 2px; }
+.cf-fiche[data-coche] .cf-cochable { background: var(--cf-survol); }
+
+/* Le picto au bout d'une ligne : au survol, au clavier, ou montré partout
+   (« Modifier les plats »). Au doigt il n'apparaît que montré partout. */
+.cf-action {
+  position: absolute;
+  top: 2px;
+  right: 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r);
+  background: var(--cf-survol);
+  color: var(--text);
+  opacity: 0;
+  pointer-events: none;
+  cursor: pointer;
+}
+.cf-action:focus-visible, [data-crayons] .cf-action { opacity: 1; pointer-events: auto; }
+[data-crayons] .cf-fiche:has(> .cf-action) .cf-tete-fiche { padding-right: 60px; }
+@media (hover: hover) {
+  .cf-fiche:hover > .cf-action { opacity: 1; pointer-events: auto; }
+}
+
+/* Une ligne qui porte un vrai bouton (plats à compléter). */
+.cf-ligne { display: flex; align-items: center; gap: 12px; padding: 6px 12px; min-width: 0; }
+.cf-ligne > span { flex: 1 1 0; min-width: 0; display: grid; gap: 2px; }
+.cf-ligne:has(> .cf-lien) { padding-left: 0; }
+.cf-ligne > .cf-lien { flex: 1 1 0; }
+.cf-ligne .cf-nom { font-size: var(--t2); }
+.cf-ligne-bouton { flex: 0 0 auto; min-height: 40px; padding: 0 10px; border: 0; border-radius: var(--r); background: transparent; color: var(--lien); font-family: var(--font); font-size: var(--t2); font-weight: var(--g3); cursor: pointer; }
+@media (hover: hover) { .cf-ligne-bouton:hover { background: var(--selection); } }
+
+.cf-vide { padding: 40px var(--cf-bord); text-align: center; font-size: var(--t2); line-height: 1.5; color: var(--text2); }
+
+/* Au doigt : 44 px pour tout ce qui se touche ; les sous-recettes se rangent
+   à deux de front dès que la colonne le permet. */
+@media (pointer: coarse) {
+  .cf-tete-fiche { min-height: 44px; }
+  .cf-tete-fiche:not(.cf-cochable) { align-content: start; padding-block: 10px 7px; }
+  .cf-lien { min-height: 44px; text-wrap: balance; }
+  .cf-sous { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+  .cf-tete-nom .pilule-deroulante { min-height: 44px; margin-block: -7px; }
+  .cf-tete .rc-recherche-effacer { width: 44px; height: 42px; margin-right: -6px; }
+  .cf-action { width: 44px; height: 44px; }
+  .cf-ligne-bouton { min-height: 44px; }
+}
+
+/* ── Place moyenne et étroite : la tête passe sur deux puis trois rangées ── */
+@container cf (max-width: 1079px) {
+  .cf-tete { flex-wrap: wrap; padding-block: 12px 18px; }
+  .cf-tete-nom { flex: 1 1 260px; }
+  .cf-tete-nom .pilule-deroulante { font-size: var(--t5); }
+  .cf-tete .rc-recherche { flex: 1 1 220px; max-width: none; }
+  .cf-tete .rc-recherche { flex: 6 1 150px; }
+  .cf-panneau { padding-inline: 24px; }
+}
+@container cf (max-width: 619px) {
+  .cf-panneau { padding: 20px var(--cf-bord) 26px; }
+  .cf-groupe + .cf-groupe { margin-top: 28px; }
+}
+
+/* ── Téléphone : la tête du module tient lieu de barre du haut ─────
+   Première rangée : le nom, la loupe et un seul menu. Deuxième : ce que
+   montre la carte. Au défilement, la première s'en va, la deuxième reste.
+   La loupe est le champ lui-même, replié : un toucher l'ouvre sur toute la
+   rangée, le clavier avec. */
+/* Un élément collant se cale sous la marge haute de la page : --cf-colle la
+   retire, il touche le bord de l'écran. */
+.cf-page[data-telephone] { --cf-colle: calc(-1 * var(--bord-haut, 0px)); }
+[data-telephone] > .cf-tete { position: sticky; top: var(--cf-colle); z-index: 5; flex-wrap: wrap; gap: 0; min-height: 54px; padding: 0 4px 0 var(--cf-bord); background: var(--bg); }
+[data-telephone] > .cf-tete:has(> .rg) { top: calc(var(--cf-colle) - 54px); padding: 0 4px 0 var(--cf-bord); }
+[data-telephone] .cf-tete-nom { flex: 1 1 0; margin: 0; }
+[data-telephone] .cf-tete-nom .pilule-deroulante { min-height: 44px; margin-block: 5px; font-size: var(--t5); }
+[data-telephone] .cf-tete:has(> .cf-bouton:not(.cf-bouton--points)) .pilule-deroulante { gap: 6px; font-size: var(--t4); }
+@container cf (max-width: 389px) {
+  [data-telephone] .cf-tete:has(> .cf-bouton + .cf-bouton--points) .pilule-deroulante { font-size: var(--t3); }
+}
+[data-telephone] .cf-tete-sous { margin: -6px 0 8px !important; }
+[data-telephone] .cf-tete > .cf-bouton { order: 2; padding: 0 14px; margin: 5px calc(var(--cf-bord) - 4px) 5px 0; }
+[data-telephone] .cf-tete > .cf-bouton:has(+ .cf-bouton--points) { margin-right: 0; }
+.cf-page .cf-bouton--points { width: 44px; padding: 0 !important; margin: 5px 0 !important; background: transparent; color: var(--text); }
+
+[data-telephone] .cf-tete > .rg { order: 3; flex: 0 0 auto; box-sizing: border-box; width: calc(100% + var(--cf-bord) + 4px); margin: 0 -4px 0 calc(-1 * var(--cf-bord)); padding-inline: calc(var(--cf-bord) - var(--rg-bord)); }
+[data-telephone] .rg { --rg-bord: 10px; }
+[data-telephone] .rg-choix { min-height: 46px; align-items: center; padding: 0 var(--rg-bord); font-size: calc(var(--t3) - 1px); }
+[data-telephone] .cf-tete .cf-filtre { order: 4; margin: 8px 0 10px; }
+
+[data-telephone] .cf-tete .rc-recherche { position: relative; order: 1; flex: 0 0 44px; justify-content: center; gap: 0; margin: 5px 0; padding: 0; border: 0; background: transparent; color: var(--text); }
+[data-telephone] .rc-recherche > svg { width: 22px; height: 22px; }
+[data-telephone] .rc-recherche .rc-recherche-champ { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+[data-telephone] .rc-recherche-effacer { display: none; }
+[data-telephone] .rc-recherche:is(:focus-within, :has(:not(:placeholder-shown).rc-recherche-champ)) { flex: 1 1 100%; justify-content: flex-start; gap: 10px; margin-right: calc(var(--cf-bord) - 4px); padding: 0 6px 0 12px; background: var(--btn-fond); }
+[data-telephone] .rc-recherche:is(:focus-within, :has(:not(:placeholder-shown).rc-recherche-champ)) .rc-recherche-champ { position: static; opacity: 1; cursor: text; }
+[data-telephone] .rc-recherche:is(:focus-within, :has(:not(:placeholder-shown).rc-recherche-champ)) .rc-recherche-effacer { display: inline-flex; }
+[data-telephone] .cf-tete:has(.rc-recherche:focus-within, .rc-recherche-champ:not(:placeholder-shown)) > :is(.cf-tete-nom, .cf-bouton) { display: none; }
+
+[data-telephone] .cf-panneau:has(> .cf-groupe:first-child > .cf-pistes:first-child) { padding-top: 6px; }
+[data-telephone] .cf-nom { font-size: calc(var(--t3) + 1px); }
+[data-telephone] .cf-detail { font-size: var(--t2); }
+
+/* ── Impression : la carte seule, à l'encre sur le papier ──── */
+.cf-imprime { display: none; }
+@media print {
+  .cf-tete { padding-block: 0 12px; }
+  .cf-tete > :not(.cf-tete-nom), .cf-action { display: none; }
+  .cf-imprime { display: block; font-size: var(--t5); font-weight: var(--g2); }
+  .cf-panneau, .cf-bandeau { background: none; }
+}

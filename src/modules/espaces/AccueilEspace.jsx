@@ -29,16 +29,22 @@ export default function AccueilEspace({ espace, user, etablissement, setPage }) 
   const permissions = getPermissionsForRole(user?.role);
   const active = (page) => isPageActiveForEtab(etablissement, page);
   const peut = (page) => active(page) && peutOuvrirPage(page, user, permissions);
+  // La tête : le titre, puis les choix et le geste principal de l'accueil.
+  const tete = (gestes = null) => (
+    <>
+      <header className="esp-tete">
+        <h2 className="esp-titre">{ACCUEIL_ESPACE[espace]}</h2>
+        {gestes}
+      </header>
+      <CarteDemarrage etat={miseEnRoute} onContinuer={() => setPage('demarrage')} />
+    </>
+  );
   return (
     <div className="esp-page">
-      <div className="esp-grille">
-        <h2 className="esp-titre">{ACCUEIL_ESPACE[espace]}</h2>
-        <CarteDemarrage etat={miseEnRoute} onContinuer={() => setPage('demarrage')} />
-        <React.Suspense fallback={<p className="esp-muet" role="status">Chargement…</p>}>
-          <Contenu key={etablissement.id} user={user} etablissement={etablissement} peut={peut} active={active} />
-        </React.Suspense>
-        <OutilsEspace espace={ici} />
-      </div>
+      <React.Suspense fallback={tete(<p className="esp-muet" role="status">Chargement…</p>)}>
+        <Contenu key={etablissement.id} user={user} etablissement={etablissement} peut={peut} active={active} tete={tete} />
+      </React.Suspense>
+      <OutilsEspace espace={ici} />
     </div>
   );
 }

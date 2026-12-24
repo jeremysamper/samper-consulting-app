@@ -1,5 +1,5 @@
 import React from 'react';
-import { Btn, Panneau, ligneStyle } from '../../components/ui/index.jsx';
+import { Btn, Compte, GroupeListe, Precisions, Rangee } from '../../components/ui/index.jsx';
 import { resumerEffet } from '../catalogue/effetsHausseFiches.js';
 import { dateCH } from '../inventaire/inventaireLignes.js';
 import { useEffetsHausses } from './haussesTableau.js';
@@ -51,13 +51,13 @@ function EcartFiche({ f }) {
 function FichesTouchees({ effet }) {
   const r = resumerEffet(effet, FICHES_PAR_HAUSSE);
   if (!r) return null;
-  if (r.cas === 'non-relie') return <span style={st.detail}>Cet article n'est pas relié au catalogue. L'effet sur les fiches n'est pas calculé.</span>;
+  if (r.cas === 'non-relie') return <span style={st.detail}>Article non relié au catalogue. Effet sur les fiches non calculé.</span>;
   if (r.cas === 'aucune') return <span style={st.detail}>Aucune fiche n'utilise ce produit.</span>;
   if (r.cas === 'autre-prix') {
     return (
       <span style={st.detail}>
         <span style={st.chiffre}>{r.nb}</span> <span>{r.nb > 1 ? 'fiches utilisent ce produit.' : 'fiche utilise ce produit.'}</span>
-        {' '}<span>Le catalogue retient un autre prix pour ce produit : l'effet sur les fiches n'est pas calculé.</span>
+        {' '}<span>Le catalogue garde un autre prix. Effet sur les fiches non calculé.</span>
       </span>
     );
   }
@@ -79,34 +79,32 @@ function FichesTouchees({ effet }) {
   );
 }
 
-function Ligne({ h, derniere, action, fiches }) {
+function Ligne({ h, action, fiches }) {
   return (
-    <div style={{ ...ligneStyle({ derniere }), ...st.ligne }} data-hausse="">
-      <div style={st.texte}>
-        <span style={st.nom}>{h.nom}</span>
-        <span style={st.detail}>
-          <span data-no-translate>{h.fournisseur}</span>, <span>{PIECE[h.typeDocument] || 'facture du'}</span> <span>{dateCH(h.date)}</span>
-          {h.numero ? <> <span style={st.numero} data-no-translate>{`n° ${h.numero}`}</span></> : null}
-        </span>
-        <span style={st.detail}>
-          <span style={st.chiffre}>{prixTexte(h.prixAvant)}</span> <span aria-hidden="true">→</span> <span style={st.chiffre}>{prixTexte(h.prix)}</span> <Unite u={h.unite} />
-          <span>, prix d'avant du</span> <span>{dateCH(h.dateAvant)}</span>
-        </span>
-        <span style={st.detail}>
-          <span style={st.chiffre}>{`+${prixTexte(h.ecartUnite)}`}</span> <Unite u={h.unite} />
-          <span>, soit</span> <span style={st.chiffre}>{nf(h.surcout, 2, 2)}</span> <span>CHF de plus sur ce document</span>
-        </span>
-        {fiches}
-        {h.doute && <span style={st.doute}>Lecture à vérifier : le montant n'a pas été retrouvé sur la ligne imprimée.</span>}
-        {h.vu && (
-          <span style={st.vu}><span>vue le</span> <span>{dateCH(String(h.vu.vuLe || '').slice(0, 10))}</span></span>
-        )}
-      </div>
-      <div style={st.droite}>
-        <span style={st.ecart}>{`+${nf(h.ecartPct, 1, 1)} %`}</span>
-        {action}
-      </div>
-    </div>
+    <Rangee
+      brut titre={h.nom} data-hausse=""
+      detail={(
+        <>
+          <span style={st.detail}>
+            <span data-no-translate>{h.fournisseur}</span>, <span>{PIECE[h.typeDocument] || 'facture du'}</span> <span>{dateCH(h.date)}</span>
+            {h.numero ? <> <span data-no-translate>{`n° ${h.numero}`}</span></> : null}
+          </span>
+          <span style={st.detail}>
+            <span>de</span> <span style={st.chiffre}>{prixTexte(h.prixAvant)}</span> <span>à</span> <span style={st.chiffre}>{prixTexte(h.prix)}</span> <Unite u={h.unite} />
+            <span>, prix d'avant du</span> <span>{dateCH(h.dateAvant)}</span>
+          </span>
+          <span style={st.detail}>
+            <span style={st.chiffre}>{`+${prixTexte(h.ecartUnite)}`}</span> <Unite u={h.unite} />
+            <span>, soit</span> <span style={st.chiffre}>{nf(h.surcout, 2, 2)}</span> <span>CHF de plus sur ce document</span>
+          </span>
+          {fiches}
+          {h.doute && <span style={st.doute}>À vérifier : montant introuvable sur la ligne imprimée.</span>}
+          {h.vu && <span style={st.detail}><span>vue le</span> <span>{dateCH(String(h.vu.vuLe || '').slice(0, 10))}</span></span>}
+        </>
+      )}
+      droite={<span style={st.ecart} data-no-translate="">{`+${nf(h.ecartPct, 1, 1)} %`}</span>}
+      geste={<span className="rangee-gestes">{action}</span>}
+    />
   );
 }
 
@@ -118,75 +116,45 @@ export default function HaussesPrix({ hausses, etabId = null, voitFiches = false
   const lecture = useEffetsHausses({ etabId, hausses: toutes, enabled: Boolean(voitFiches) });
   const fiches = (h) => (voitFiches ? <FichesTouchees effet={lecture.effets.get(h.cle)} /> : null);
 
-  if (etat === 'loading') return <p style={st.attente}>Chargement…</p>;
-  if (etat === 'absente') return <p style={st.attente}>Les hausses de prix ne sont pas encore activées sur la base de données.</p>;
-  if (etat === 'error') return <p style={st.attente}>Les hausses de prix n'ont pas pu être lues. Réessayez dans un instant.</p>;
+  if (etat === 'loading') return <p className="phrase">Chargement…</p>;
+  if (etat === 'absente') return <p className="phrase">Les hausses de prix ne sont pas encore activées sur la base de données.</p>;
+  if (etat === 'error') return <p className="phrase" data-ton="danger" role="alert">Les hausses de prix n'ont pas pu être lues. Réessayez dans un instant.</p>;
 
   return (
-    <div style={st.page}>
-      <p style={st.intro}>
-        <span>Prix à l'unité (kilo, litre ou pièce) comparé au prix précédent du même article chez le même fournisseur, sur les factures et les bons de livraison des</span>
-        {' '}<span>{fenetreJours}</span> <span>derniers jours.</span>
-        {' '}<span>Alerte dès</span> <span>{`+${nf(seuil, 0, 1)} %`}</span><span>.</span>
-        {' '}<span>Le seuil se règle dans les réglages de Factures & achats.</span>
-      </p>
+    <div className="pile">
       {voitFiches && lecture.etat === 'erreur' && (
-        <p style={st.attente}>Les fiches touchées n'ont pas pu être lues. Réessayez dans un instant.</p>
+        <p className="phrase" data-ton="danger" role="alert">Les fiches touchées n'ont pas pu être lues. Réessayez dans un instant.</p>
       )}
-
-      <Panneau style={st.carte}>
-        <div style={st.titre}>
-          <span>À voir</span>
-          {aVoir.length > 0 && <span style={st.compte}>{aVoir.length}</span>}
-        </div>
-        {aVoir.length === 0
-          ? <p style={st.vide}>Aucune hausse à voir.</p>
-          : (
-            <div style={st.liste}>
-              {aVoir.map((h, i) => (
-                <Ligne key={h.cle} h={h} derniere={i === aVoir.length - 1} fiches={fiches(h)}
-                  action={<Btn small variant="ghost" onClick={() => marquerVue(h.cle)}>Marquer comme vu</Btn>} />
-              ))}
-            </div>
-          )}
-      </Panneau>
-
+      <GroupeListe titre={<Compte titre="À voir" n={aVoir.length} />}>
+        {aVoir.length === 0 && <p>Aucune hausse à voir.</p>}
+        {aVoir.map((h) => (
+          <Ligne key={h.cle} h={h} fiches={fiches(h)} action={<Btn onClick={() => marquerVue(h.cle)}>Marquer comme vu</Btn>} />
+        ))}
+      </GroupeListe>
       {dejaVues.length > 0 && (
-        <Panneau style={st.carte}>
-          <div style={st.titre}><span>Déjà vues</span></div>
-          <div style={st.liste}>
-            {dejaVues.map((h, i) => (
-              <Ligne key={h.cle} h={h} derniere={i === dejaVues.length - 1} fiches={fiches(h)}
-                action={<Btn small variant="ghost" onClick={() => remettreAVoir(h.cle)}>Remettre à voir</Btn>} />
-            ))}
-          </div>
-        </Panneau>
+        <GroupeListe titre={<Compte titre="Déjà vues" n={dejaVues.length} />}>
+          {dejaVues.map((h) => (
+            <Ligne key={h.cle} h={h} fiches={fiches(h)} action={<Btn onClick={() => remettreAVoir(h.cle)}>Remettre à voir</Btn>} />
+          ))}
+        </GroupeListe>
       )}
+      <Precisions titre="Calcul des hausses">
+        <p>
+          <span>Prix à l&apos;unité comparé au prix précédent du même article, chez le même fournisseur. Factures et bons de livraison des</span>
+          {' '}<span data-no-translate="">{fenetreJours}</span> <span>derniers jours.</span>
+        </p>
+        <p>
+          <span>L'alerte part dès</span> <span data-no-translate="">{`+${nf(seuil, 0, 1)} %`}</span><span>.</span>
+        </p>
+      </Precisions>
     </div>
   );
 }
-
-// Direction Galet : le texte posé sur la page, chaque liste dans une carte
-// blanche (Panneau), lignes séparées par le filet doux de ligneStyle.
 const st = {
-  page: { display: 'flex', flexDirection: 'column', gap: 16, minWidth: 0 },
-  intro: { margin: 0, fontSize: 'var(--t2)', color: 'var(--text2)', lineHeight: 1.5 },
-  attente: { margin: 0, fontSize: 'var(--t2)', color: 'var(--text2)' },
-  carte: { display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0 },
-  titre: { display: 'flex', alignItems: 'center', gap: 8, fontFamily: 'var(--font)', fontSize: 'var(--t3)', fontWeight: 'var(--g3)', color: 'var(--text)', lineHeight: 1.25 },
-  compte: { fontFamily: 'var(--font-num)', fontWeight: 'var(--g1)', fontSize: 'var(--t2)', color: 'var(--text2)' },
-  vide: { margin: 0, padding: '8px 0', fontSize: 'var(--t2)', color: 'var(--text2)' },
-  liste: { display: 'flex', flexDirection: 'column', minWidth: 0 },
-  ligne: { alignItems: 'flex-start', padding: '10px 0', boxSizing: 'border-box' },
-  texte: { display: 'flex', flexDirection: 'column', gap: 2, flex: '1 1 auto', minWidth: 0 },
-  nom: { fontWeight: 'var(--g2)', color: 'var(--text)', overflowWrap: 'anywhere' },
-  detail: { fontSize: 'var(--t1)', color: 'var(--text2)', lineHeight: 1.5 },
-  numero: { color: 'var(--text3)' },
+  detail: { display: 'block', fontSize: 'var(--t2)', color: 'var(--text2)', lineHeight: 1.5 },
   chiffre: { fontFamily: 'var(--font-num)', color: 'var(--text)' },
-  fichesTitre: { marginTop: 4, fontSize: 'var(--t1)', fontWeight: 'var(--g2)', color: 'var(--text)', lineHeight: 1.5 },
+  fichesTitre: { display: 'block', marginTop: 6, fontSize: 'var(--t2)', fontWeight: 'var(--g2)', color: 'var(--text)', lineHeight: 1.5 },
   ficheNom: { color: 'var(--text)', overflowWrap: 'anywhere' },
-  doute: { fontSize: 'var(--t1)', color: 'var(--warning-text)', lineHeight: 1.5 },
-  vu: { fontSize: 'var(--t1)', color: 'var(--text3)' },
-  droite: { display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 6, flexShrink: 0 },
+  doute: { display: 'block', fontSize: 'var(--t2)', color: 'var(--warning-text)', lineHeight: 1.5 },
   ecart: { fontFamily: 'var(--font-num)', fontWeight: 'var(--g-chiffre)', fontSize: 'var(--t4)', color: 'var(--warning-text)', whiteSpace: 'nowrap' },
 };

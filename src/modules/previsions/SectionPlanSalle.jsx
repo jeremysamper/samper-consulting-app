@@ -10,7 +10,7 @@ import { marquerAjoutFait, useDemandeDessin } from './planSalleDessin.js';
 //
 // Ouverte par « Dessiner la salle » (revenir existe) : la salle, le jour, le
 // service et les clients placés sont ceux du service qu'on vient de quitter,
-// et « J'ai fini » y ramène. Ouverte par la liste : le plan de base seul.
+// et « Terminé » y ramène. Ouverte par la liste : le plan de base seul.
 const AUCUNE = [];
 
 export default function SectionPlanSalle({ user, etablissement, revenir }) {

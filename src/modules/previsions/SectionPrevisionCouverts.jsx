@@ -34,10 +34,10 @@ export default function SectionPrevisionCouverts({ etablissement }) {
 
   return (
     <div style={ui.liste} data-section-reglages="previsions">
-      <Ligne colonne derniere titre="Sources de la prévision">
+      <Ligne colonne titre="Sources de la prévision">
         <CaseReglage
           libelle="Compter les hôtes en pension"
-          aide="Les hôtes en demi-pension ou en pension complète comptent au dîner, et au déjeuner pour la pension complète. Allumez ce réglage si vous ne saisissez pas une réservation pour chaque hôte, ou si vous la reliez à son séjour."
+          aide="Dîner en demi-pension, déjeuner et dîner en pension complète. À éteindre si vous saisissez déjà une réservation par hôte sans la relier au séjour."
           coche={reglages.sources.pension}
           desactive={enCours}
           onChange={ecrire}

@@ -1,48 +1,54 @@
 import React from 'react';
-import { Fenetre, st as fst } from '../../../components/ui/Fenetres.jsx';
+import { Btn, Compte, Rangee } from '../../../components/ui/index.jsx';
+import { Fenetre, st } from '../../../components/ui/Fenetres.jsx';
 import { fmtQte } from '../../../utils/echelleRecette.js';
 import { lireListe } from './collerListe.js';
 
-// ─────────────────────────────────────────────────────────────────────────────
 // « Coller une liste » : une ligne par ingrédient, lue en direct. Rien n'est
 // écrit dans la fiche avant « Ajouter » ; Annuler ne laisse aucune ligne.
-// ─────────────────────────────────────────────────────────────────────────────
 
 export default function ColleListe({ onAjouter, onClose }) {
   const [texte, setTexte] = React.useState('');
   const lignes = lireListe(texte);
-  const pied = (
-    <>
-      <button type="button" style={fst.secondaire} onClick={onClose}>Annuler</button>
-      <button
-        type="button"
-        style={{ ...fst.primaire, opacity: lignes.length ? 1 : 0.5 }}
-        disabled={!lignes.length}
-        onClick={() => onAjouter(lignes)}
-      >Ajouter{lignes.length ? ` (${lignes.length})` : ''}</button>
-    </>
-  );
   return (
-    <Fenetre id="fiche-coller" titre="Coller une liste" sousTitre="Une ligne par ingrédient, la quantité devant ou derrière le nom." onClose={onClose} largeur={560} pied={pied}>
+    <Fenetre
+      id="fiche-coller"
+      titre="Coller une liste"
+      sousTitre="Un ingrédient par ligne, avec sa quantité."
+      onClose={onClose}
+      largeur={520}
+      pied={(
+        <>
+          <Btn onClick={onClose}>Annuler</Btn>
+          <Btn variant="primary" disabled={!lignes.length} onClick={() => onAjouter(lignes)}>
+            {lignes.length > 1 ? <span>Ajouter <span data-no-translate="">{lignes.length}</span> ingrédients</span> : 'Ajouter'}
+          </Btn>
+        </>
+      )}
+    >
       <textarea
         autoFocus
         value={texte}
-        onChange={e => setTexte(e.target.value)}
+        onChange={(e) => setTexte(e.target.value)}
         rows={7}
         placeholder={'200 g farine\n3 œufs\nlait 25 cl\nsel'}
         aria-label="Liste d'ingrédients"
-        style={{ ...fst.champ, minHeight: 150, resize: 'vertical', fontFamily: 'var(--font)' }}
+        style={{ ...st.champ, minHeight: 150, resize: 'vertical' }}
       />
       {lignes.length > 0 && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-          {lignes.map((l, i) => (
-            <div key={i} style={{ display: 'flex', gap: 10, fontSize: 'var(--t2)', color: 'var(--text)', padding: '4px 0', borderBottom: '1px solid var(--border)' }}>
-              <span style={{ flex: 1, minWidth: 0 }}>{l.nom}</span>
-              <span style={{ color: 'var(--text2)', whiteSpace: 'nowrap' }}>
-                {l.quantite > 0 ? <><span data-no-translate>{fmtQte(l.quantite)}</span> {l.unite}</> : <>quantité à saisir</>}
-              </span>
-            </div>
-          ))}
+        <div className="fenetre-bandes">
+          <h3 className="groupe-titre" style={{ paddingBlock: '6px 4px' }}><Compte titre="Lignes lues" n={lignes.length} /></h3>
+          <div className="bandes">
+            {lignes.map((l, i) => (
+              <Rangee
+                key={i}
+                titre={l.nom}
+                droite={l.quantite > 0
+                  ? <span style={{ color: 'var(--text2)' }}><span data-no-translate="">{fmtQte(l.quantite)}</span> <span>{l.unite}</span></span>
+                  : <span style={{ color: 'var(--text2)' }}>quantité à saisir</span>}
+              />
+            ))}
+          </div>
         </div>
       )}
     </Fenetre>

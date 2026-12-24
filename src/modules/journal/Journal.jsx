@@ -1,12 +1,14 @@
 import React from 'react';
-import { ChevronDown, ChevronLeft, ChevronRight, Download } from 'lucide-react';
+import { ChevronDown, Download } from 'lucide-react';
 import { supabase } from '../../services/supabase.js';
 import { roles } from '../moduleConfig.js';
 import { zurichAjouterJours, zurichDateHeure, zurichLundi, zurichMinuitIso } from '../../utils/zurichTime.js';
-import { Btn, ChoixFiltre, Panneau, SectionHeader } from '../../components/ui/index.jsx';
+import { Btn, ChoixFiltre, GroupeListe, NavPeriode, Rangee } from '../../components/ui/index.jsx';
 import SearchToggle from '../../components/ui/SearchToggle.jsx';
 import BoutonRegler from '../../components/ui/BoutonRegler.jsx';
+import GestesTete from '../../components/ui/GestesTete.jsx';
 import { notify } from '../../components/toast/index.js';
+import { useIsMobile } from '../../hooks/useIsMobile.js';
 import { useReglagesModule } from '../../hooks/useReglagesModule.js';
 import { useUserSettings } from '../../hooks/useUserSettings.js';
 import { MODULES_JOURNAL, OPERATIONS_JOURNAL } from './serieJournal.js';
@@ -19,9 +21,9 @@ import {
 // produits, pertes et inventaires d'un établissement, semaine par semaine.
 // Alimenté par le déclencheur journal_activite_log (migration 20261015) ;
 // lecture réservée au consultant et au patron par la RLS.
-// La semaine en cours d'office ; semaine précédente, suivante et « Exporter »
-// en gros boutons ; l'établissement se change par la coque, comme partout
-// (le sélecteur de la barre du haut), le journal le suit.
+// La semaine en cours d'office ; l'établissement se change par la coque, comme
+// partout, le journal le suit. Une seule barre : la semaine, la recherche, les
+// trois filtres, « Exporter ». Une liste par jour, une bande par ligne.
 //
 // Plan 15, lot 5 : une recherche par mots et trois filtres (personne, module,
 // action), gardés pour chaque personne (user_settings, journal_filtres) ; les
@@ -30,7 +32,7 @@ import {
 // par ligne) et le format de l'export se règlent dans Réglages > Journal.
 
 const ACTIONS = OPERATIONS_JOURNAL;
-const COULEUR_ACTION = { INSERT: 'var(--success-text)', UPDATE: 'var(--accent)', DELETE: 'var(--danger-text)' };
+const COULEUR_ACTION = { INSERT: 'var(--success-text)', UPDATE: 'var(--text)', DELETE: 'var(--danger-text)' };
 // caisse : corrections d'une réservation par le service (RPC
 // caisse_corriger_reservation, migration 20261110_caisse_v5).
 const MODULES = MODULES_JOURNAL;
@@ -47,11 +49,12 @@ function libelleJour(jour) {
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
 
-function libelleSemaine(lundi) {
+function bornesSemaine(lundi) {
   const [y1, m1, d1] = lundi.split('-');
   const [y2, m2, d2] = zurichAjouterJours(lundi, 6).split('-');
-  return `Semaine du ${d1}.${m1}${y1 !== y2 ? `.${y1}` : ''} au ${d2}.${m2}.${y2}`;
+  return [`${d1}.${m1}${y1 !== y2 ? `.${y1}` : ''}`, `${d2}.${m2}.${y2}`];
 }
+const libelleSemaine = (lundi) => `Semaine du ${bornesSemaine(lundi).join(' au ')}`;
 
 // Toute la semaine, par pages de 1000. La semaine en cours passe par la vue
 // journal_activite_semaine ; les autres par la table, bornées du lundi minuit
@@ -126,9 +129,6 @@ async function exporterXlsx(lignes, nomFichier, titre) {
 const slug = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '')
   .toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
-// Gros boutons : 48 px au doigt, texte lisible ; des pilules (Btn).
-const gros = { minHeight: 48, padding: '10px 16px', fontSize: 'var(--t2)' };
-
 // Le filtre de chaque personne : lu une fois de user_settings, puis écrit à
 // chaque changement (une demi-seconde après le dernier geste). Une écriture
 // en échec ne bloque rien : le filtre reste à l'écran.
@@ -200,6 +200,7 @@ export default function Journal({ etablissement, user }) {
   const filtre = filtresPoses(filtres) || recherche.trim() !== '';
 
   const nomEtab = etablissement?.nom || etabId;
+  const [debutSemaine, finSemaine] = bornesSemaine(lundi);
 
   // L'export reprend la semaine entière, ou les lignes filtrées quand un
   // filtre est posé, dans le format réglé par la maison.
@@ -229,8 +230,8 @@ export default function Journal({ etablissement, user }) {
     return s;
   });
 
-  // « nom et prix de vente changés » : chaque mot dans son nœud, pour que le
-  // glossaire le traduise (les noms de champs sont une liste fermée).
+  // « nom et prix de vente » : chaque mot dans son nœud, pour que le glossaire
+  // le traduise (les noms de champs sont une liste fermée).
   const motsChanges = (operation, lot) => {
     if (operation !== 'UPDATE') return null;
     const mots = champsChanges(lot);
@@ -243,7 +244,6 @@ export default function Journal({ etablissement, user }) {
             <span>{m}</span>
           </React.Fragment>
         ))}
-        {' '}<span>{mots.length > 1 ? 'changés' : 'changé'}</span>
       </>
     );
   };
@@ -262,162 +262,100 @@ export default function Journal({ etablissement, user }) {
     );
   };
 
+  const telephone = useIsMobile();
+  const geste = (
+    <GestesTete
+      id="journal-gestes" titre="Journal d'activité"
+      gestes={[{ titre: enExport ? 'Export en cours…' : 'Exporter', Icone: Download, picto: true, onClick: exporter, disabled: enExport || etat !== 'pret' }]}
+    />
+  );
+
   return (
     <section style={js.page}>
-      <SectionHeader
-        sub="Créations, modifications et suppressions dans les recettes, produits, pertes et inventaires, et corrections de réservation faites depuis la caisse."
-        style={{ marginBottom: 0 }}
-      />
-
-      {/* Direction Galet : la semaine et l'établissement en pilules posées sur
-          la page, « Exporter » en pilule sombre à droite ; le registre dans
-          une carte. Une seule rangée qui passe à la ligne : la liste commence
-          à la même hauteur qu'avant, aucun défilement de plus. */}
-      <div style={js.rangee}>
-        <span style={js.contexte} data-no-translate>{nomEtab}</span>
-        <span style={{ ...js.contexte, fontFamily: 'var(--font-num)' }}>{libelleSemaine(lundi)}</span>
-        <Btn onClick={() => setLundi(zurichAjouterJours(lundi, -7))} ariaLabel="Semaine précédente" style={gros}>
-          <ChevronLeft size={18} strokeWidth={1.75} aria-hidden="true" />
-          <span>Semaine précédente</span>
-        </Btn>
-        {!estCourante && (
-          <Btn onClick={() => setLundi(zurichAjouterJours(lundi, 7))} ariaLabel="Semaine suivante" style={gros}>
-            <span>Semaine suivante</span>
-            <ChevronRight size={18} strokeWidth={1.75} aria-hidden="true" />
-          </Btn>
-        )}
-        {!estCourante && <Btn onClick={() => setLundi(lundiCourant)} style={gros}>Cette semaine</Btn>}
-        <div style={{ marginLeft: 'auto' }}>
-          <Btn variant="primary" onClick={exporter} disabled={enExport || etat !== 'pret'} style={gros}>
-            <Download size={18} strokeWidth={1.75} aria-hidden="true" />
-            <span>{enExport ? 'Export en cours…' : 'Exporter'}</span>
-          </Btn>
-        </div>
-      </div>
-
-      {/* Trouver une ligne : la recherche par mots et trois filtres, une liste
-          par dimension (S5). Le filtre est gardé pour la personne. */}
-      <div style={js.rangee} data-journal-filtres="">
-        <SearchToggle value={recherche} onChange={setRecherche} placeholder="Rechercher une ligne…" style={{ minWidth: 44, minHeight: 44 }} />
-        <ChoixFiltre libelle="Personne" valeur={filtres.personne} defaut={TOUS} options={optionsPersonnes} onChange={(personne) => changerFiltres({ personne })} />
-        <ChoixFiltre libelle="Module" valeur={filtres.module} defaut={TOUS} options={optionsModules} onChange={(module) => changerFiltres({ module })} />
-        <ChoixFiltre libelle="Action" valeur={filtres.action} defaut={TOUS} options={optionsActions} onChange={(action) => changerFiltres({ action })} />
-        {filtresPoses(filtres) && (
-          <Btn variant="ghost" onClick={() => changerFiltres(FILTRES_VIDES)} style={{ minHeight: 44 }}>Effacer les filtres</Btn>
-        )}
-        <div style={{ marginLeft: 'auto' }}>
-          <BoutonRegler section="journal" user={user} etablissement={etablissement} />
-        </div>
-      </div>
-
-      {etat === 'chargement' && <Panneau><div style={js.note}>Chargement…</div></Panneau>}
-
-      {etat === 'erreur' && (
-        <Panneau>
-          <div className="form-alert error" style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-            Le journal n'a pas pu être chargé.
-            <Btn small onClick={() => setEssai((n) => n + 1)}>Réessayer</Btn>
+      <div className="pile">
+        <div className="pile-tete" data-journal-filtres="">
+          <NavPeriode
+            titre={<><span>{telephone ? 'Du' : 'Semaine du'}</span> <span data-no-translate="">{debutSemaine}</span> <span>au</span> <span data-no-translate="">{lundi.slice(0, 4) === lundiCourant.slice(0, 4) ? finSemaine.slice(0, 5) : finSemaine}</span></>}
+            precedent="Semaine précédente" suivant="Semaine suivante"
+            onPrecedent={() => setLundi(zurichAjouterJours(lundi, -7))}
+            onSuivant={() => setLundi(zurichAjouterJours(lundi, 7))} peutSuivant={!estCourante}
+            onAujourdhui={estCourante ? null : () => setLundi(lundiCourant)} aujourdhui="Cette semaine"
+          />
+          {telephone && geste}
+          <div style={js.outils}>
+            <SearchToggle value={recherche} onChange={setRecherche} placeholder="Rechercher une ligne…" />
+            <ChoixFiltre court libelle="Personne" valeur={filtres.personne} defaut={TOUS} options={optionsPersonnes} onChange={(personne) => changerFiltres({ personne })} />
+            <ChoixFiltre court libelle="Module" valeur={filtres.module} defaut={TOUS} options={optionsModules} onChange={(module) => changerFiltres({ module })} />
+            <ChoixFiltre court libelle="Action" valeur={filtres.action} defaut={TOUS} options={optionsActions} onChange={(action) => changerFiltres({ action })} />
+            {filtresPoses(filtres) && <Btn onClick={() => changerFiltres(FILTRES_VIDES)}>Effacer les filtres</Btn>}
+            {!telephone && geste}
+            <BoutonRegler section="journal" user={user} etablissement={etablissement} />
           </div>
-        </Panneau>
-      )}
+        </div>
 
-      {etat === 'pret' && lignes.length === 0 && (
-        <Panneau><div style={js.note}>Aucune activité enregistrée cette semaine.</div></Panneau>
-      )}
+        {etat === 'chargement' && <p className="phrase">Chargement…</p>}
 
-      {etat === 'pret' && lignes.length > 0 && visibles.length === 0 && (
-        <Panneau><div style={js.note}>Aucune ligne pour ces filtres cette semaine.</div></Panneau>
-      )}
+        {etat === 'erreur' && (
+          <div className="bandeau-alerte" role="alert">
+            <span>Le journal n'a pas pu être chargé.</span>
+            <Btn onClick={() => setEssai((n) => n + 1)}>Réessayer</Btn>
+          </div>
+        )}
 
-      {etat === 'pret' && filtre && visibles.length > 0 && (
-        <p style={js.compte}>
-          <span data-no-translate>{visibles.length}</span>{' '}<span>{visibles.length > 1 ? 'lignes' : 'ligne'}</span>{' '}
-          <span>sur</span>{' '}<span data-no-translate>{lignes.length}</span>{' '}<span>cette semaine</span>
-        </p>
-      )}
+        {etat === 'pret' && lignes.length === 0 && <p className="phrase">Aucune activité enregistrée cette semaine.</p>}
 
-      {etat === 'pret' && jours.length > 0 && (
-        <Panneau style={js.registre}>
-          {jours.map((g, i) => (
-            <div key={g.jour} style={js.jour}>
-              <div style={{ ...js.jourTitre, ...(i === 0 ? { paddingTop: 4 } : null) }}>
-                {libelleJour(g.jour)}
-              </div>
-              {g.entrees.map((e, j) => {
-                const l = e.lignes[0];
-                const derniere = i === jours.length - 1 && j === g.entrees.length - 1;
-                const ouvert = e.n > 1 && ouverts.has(e.id);
-                const corps = (
-                  <>
-                    <div style={js.heure}>{e.n > 1 ? <>{e.heureDebut}<br />{e.heureFin}</> : e.heureFin}</div>
-                    <div style={{ minWidth: 0, flex: 1 }}>
-                      <div style={js.titreLigne}>
-                        <span style={{ fontWeight: 'var(--g2)' }} data-no-translate>{l.libelle || 'Sans nom'}</span>
-                        <span style={js.module}>{MODULES[l.module] || l.module}</span>
-                      </div>
-                      <div style={js.detail}>{detailLigne(l, e.n, e.lignes)}</div>
+        {etat === 'pret' && lignes.length > 0 && visibles.length === 0 && <p className="phrase">Aucune ligne pour ces filtres cette semaine.</p>}
+
+        {etat === 'pret' && filtre && visibles.length > 0 && (
+          <p className="phrase" style={{ paddingBlock: 0 }}>
+            <span data-no-translate>{visibles.length}</span>{' '}<span>{visibles.length > 1 ? 'lignes' : 'ligne'}</span>{' '}
+            <span>sur</span>{' '}<span data-no-translate>{lignes.length}</span>{' '}<span>cette semaine</span>
+          </p>
+        )}
+
+        {etat === 'pret' && jours.map((g, i) => (
+          <GroupeListe key={g.jour} titre={libelleJour(g.jour)} style={i === 0 ? { paddingTop: 0 } : undefined} data-journal-jour={g.jour}>
+            {g.entrees.map((e) => {
+              const l = e.lignes[0];
+              const plusieurs = e.n > 1;
+              const ouvert = plusieurs && ouverts.has(e.id);
+              return (
+                <React.Fragment key={e.id}>
+                  <Rangee
+                    brut titre={l.libelle ? <span data-no-translate="">{l.libelle}</span> : 'Sans nom'} detail={detailLigne(l, e.n, e.lignes)}
+                    avant={<span style={js.heure} data-no-translate="">{plusieurs ? <>{e.heureDebut}<br />{e.heureFin}</> : e.heureFin}</span>}
+                    droite={(
+                      <span style={js.module}>
+                        <span>{MODULES[l.module] || l.module}</span>
+                        {plusieurs && <ChevronDown size={18} strokeWidth={1.75} aria-hidden="true" style={{ flexShrink: 0, transform: ouvert ? 'rotate(180deg)' : undefined }} />}
+                      </span>
+                    )}
+                    onClick={plusieurs ? () => basculer(e.id) : null} aria-expanded={plusieurs ? ouvert : undefined}
+                  />
+                  {ouvert && (
+                    <div style={js.sousListe}>
+                      {e.lignes.map((x) => (
+                        <div key={x.id} style={js.sousLigne}>
+                          <span style={js.heure} data-no-translate="">{x.heure}</span>
+                          <span style={{ minWidth: 0 }}>{motsChanges(x.operation, [x]) || <span>{ACTIONS[x.operation] || x.operation}</span>}</span>
+                        </div>
+                      ))}
                     </div>
-                    {e.n > 1 && (
-                      <ChevronDown size={18} strokeWidth={1.75} aria-hidden="true"
-                        style={{ flexShrink: 0, color: 'var(--text2)', transform: ouvert ? 'rotate(180deg)' : undefined }} />
-                    )}
-                  </>
-                );
-                return (
-                  <div key={e.id} style={{ ...js.entree, ...(derniere ? js.derniere : null) }}>
-                    {e.n > 1 ? (
-                      <button type="button" style={{ ...js.ligne, ...js.ligneBouton }} aria-expanded={ouvert} onClick={() => basculer(e.id)}>
-                        {corps}
-                      </button>
-                    ) : <div style={js.ligne}>{corps}</div>}
-                    {ouvert && (
-                      <div style={js.sousListe}>
-                        {e.lignes.map((x) => (
-                          <div key={x.id} style={js.sousLigne}>
-                            <span style={js.heure}>{x.heure}</span>
-                            <span style={{ minWidth: 0 }}>{motsChanges(x.operation, [x]) || <span>{ACTIONS[x.operation] || x.operation}</span>}</span>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          ))}
-        </Panneau>
-      )}
+                  )}
+                </React.Fragment>
+              );
+            })}
+          </GroupeListe>
+        ))}
+      </div>
     </section>
   );
 }
-
-// Direction Galet : le registre est une carte blanche (Panneau), un titre par
-// jour en --g3, les lignes séparées par un filet --rule-soft ; le module de
-// chaque ligne en étiquette sur la piste.
 const js = {
-  page: { display: 'flex', flexDirection: 'column', gap: 16, minWidth: 0, maxWidth: '100%' },
-  rangee: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10, minWidth: 0 },
-  contexte: { fontSize: 'var(--t2)', fontWeight: 'var(--g2)', color: 'var(--text)' },
-  note: { fontSize: 'var(--t2)', color: 'var(--text3)' },
-  compte: { margin: 0, fontSize: 'var(--t2)', color: 'var(--text2)' },
-  registre: { padding: '8px 20px 4px' },
-  jour: { display: 'flex', flexDirection: 'column', minWidth: 0 },
-  jourTitre: { fontSize: 'var(--t2)', fontWeight: 'var(--g3)', color: 'var(--text)', padding: '16px 0 6px' },
-  entree: {
-    display: 'flex', flexDirection: 'column', minWidth: 0,
-    borderBottomWidth: 1, borderBottomStyle: 'solid', borderBottomColor: 'var(--rule-soft)',
-  },
-  ligne: { display: 'flex', alignItems: 'center', gap: 12, padding: '10px 0', minWidth: 0, minHeight: 44 },
-  // Une ligne regroupée se déplie : bouton transparent, sans rayon, pleine largeur.
-  ligneBouton: {
-    width: '100%', textAlign: 'left', background: 'transparent', borderWidth: 0, borderRadius: 0,
-    fontFamily: 'var(--font)', color: 'inherit', cursor: 'pointer',
-  },
-  derniere: { borderBottomWidth: 0 },
-  heure: { fontFamily: 'var(--font-num)', fontSize: 'var(--t2)', color: 'var(--text2)', flexShrink: 0, width: 48, lineHeight: 1.35 },
-  titreLigne: { display: 'flex', alignItems: 'baseline', flexWrap: 'wrap', gap: '4px 8px', fontSize: 'var(--t2)', color: 'var(--text)', overflowWrap: 'anywhere' },
-  module: { fontSize: 'var(--t1)', color: 'var(--text2)', background: 'var(--piste)', borderRadius: 'var(--r-full)', padding: '2px 10px', whiteSpace: 'nowrap' },
-  detail: { fontSize: 'var(--t1)', color: 'var(--text2)', marginTop: 4, overflowWrap: 'anywhere', lineHeight: 1.45 },
-  sousListe: { display: 'flex', flexDirection: 'column', gap: 6, padding: '0 0 12px 60px', minWidth: 0 },
-  sousLigne: { display: 'flex', gap: 12, fontSize: 'var(--t1)', color: 'var(--text2)', minWidth: 0, overflowWrap: 'anywhere' },
+  page: { containerType: 'inline-size', minWidth: 0 },
+  outils: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0 18px', minWidth: 0 },
+  heure: { flex: 'none', width: 44, fontFamily: 'var(--font-num)', fontVariantNumeric: 'tabular-nums', color: 'var(--text2)' },
+  module: { display: 'inline-flex', alignItems: 'center', gap: 8, color: 'var(--text2)' },
+  sousListe: { display: 'grid', gap: 8, paddingBlock: 12 },
+  sousLigne: { display: 'flex', gap: 20, minWidth: 0, color: 'var(--text2)', fontSize: 'var(--t2)', overflowWrap: 'anywhere' },
 };

@@ -25,7 +25,7 @@ export const familleBons = {
     {
       id: 'bons.vendus', libelle: 'Bons cadeaux vendus', unite: 'chf', nature: 'flux',
       valeur: (p) => flux(p, (b) => b.vendus.montant),
-      phrase: "Valeur des bons vendus, au jour de la vente. Hors chiffre d'affaires : la caisse de la maison compte le repas qu'un bon paie.",
+      phrase: "Valeur des bons vendus, au jour de la vente. Hors chiffre d'affaires.",
     },
     {
       id: 'bons.vendus_nombre', libelle: 'Nombre de bons cadeaux vendus', unite: 'nombre', nature: 'flux',
@@ -35,17 +35,17 @@ export const familleBons = {
     {
       id: 'bons.debites', libelle: 'Bons cadeaux débités', unite: 'chf', nature: 'flux',
       valeur: (p) => flux(p, (b) => b.depenses),
-      phrase: 'Montants débités des bons pour payer des repas, moins les débits annulés depuis.',
+      phrase: 'Montants payés avec des bons, annulations déduites.',
     },
     {
       id: 'bons.rembourses', libelle: 'Bons cadeaux remboursés', unite: 'chf', nature: 'flux',
       valeur: (p) => flux(p, (b) => b.rendus.montant),
-      phrase: "Bons annulés avant tout usage, l'argent rendu au client, au jour du remboursement.",
+      phrase: "Bons remboursés avant usage, au jour du remboursement.",
     },
     {
       id: 'bons.circulation', libelle: 'Bons cadeaux en circulation', unite: 'chf', nature: 'stock',
       valeur: (p) => (p.bons ? p.bons.circulation : null),
-      phrase: 'Somme des soldes des bons à la fin de chaque pas : ce que la maison doit encore en repas.',
+      phrase: 'Total restant à dépenser sur les bons, à la fin de la période.',
     },
   ],
 };

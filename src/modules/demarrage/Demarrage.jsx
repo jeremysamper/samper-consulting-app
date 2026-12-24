@@ -125,14 +125,14 @@ export default function Demarrage({ user, etablissement, setPage }) {
       <header>
         <div style={s.numero} data-no-translate>{etablissement?.nom || ''}</div>
         <h2 style={s.titre}>Mise en route</h2>
-        <p style={s.intro}>Cinq étapes pour que l'équipe trouve l'app prête. Chacune se fait en un ou deux gestes.</p>
+        <p style={s.intro}>Cinq étapes, un ou deux gestes chacune.</p>
       </header>
 
       {lu && (
         <section style={s.configuration} aria-labelledby="demarrage-configuration">
           <div style={{ minWidth: 0, flex: '1 1 280px' }}>
             <h3 id="demarrage-configuration" style={s.etapeTitre}>Configurer l'établissement</h3>
-            <p style={s.texte}>{configuree ? 'La configuration est faite. Vous pouvez la revoir à tout moment.' : "Vos priorités, vos modules et l'espace de chaque métier, en moins de cinq minutes. Vous pouvez vous arrêter et reprendre."}</p>
+            <p style={s.texte}>{configuree ? 'Configuration faite, modifiable à tout moment.' : "Priorités, modules et espaces, en moins de cinq minutes. Vous pouvez reprendre plus tard."}</p>
           </div>
           <Btn variant={configuree ? undefined : 'primary'} onClick={() => setParcours(true)}>{configuree ? 'Revoir' : 'Commencer ou reprendre'}</Btn>
         </section>
@@ -166,27 +166,27 @@ export default function Demarrage({ user, etablissement, setPage }) {
             </p>
             {!consultant && <p style={s.texte}>Réglé par votre consultant.</p>}
             <div style={s.actions}>
-              {consultant && <Btn onClick={() => ouvrirCompte('parametres')}>Ouvrir les paramètres</Btn>}
+              {consultant && <Btn onClick={() => ouvrirCompte('parametres')}>Ouvrir les réglages</Btn>}
               {!faites.has('etablissement') && (
                 <Btn variant={principale === 'etablissement' ? 'primary' : undefined} disabled={enCours === 'etablissement'} onClick={() => agir('etablissement', () => marquerEtapes(etabId, ['etablissement']))}>
-                  C'est bon
+                  Valider
                 </Btn>
               )}
             </div>
           </Etape>
 
           <Etape numero={2} titre="Recettes" fait={faites.has('recettes')}>
-            <p style={s.texte}>Photographiez vos fiches, ou importez-les depuis un fichier Excel ou PDF. L'app les lit, puis vous relisez avant d'enregistrer.</p>
+            <p style={s.texte}>Photographiez vos fiches ou importez un fichier Excel ou PDF. Vous relisez avant d&apos;enregistrer.</p>
             <p style={s.texte}>Une fiche suffit pour cocher l'étape.</p>
             <div style={s.actions}>
-              <Btn variant={principale === 'recettes' ? 'primary' : undefined} onClick={() => setImportOuvert(true)}>Importer vos fiches</Btn>
+              <Btn variant={principale === 'recettes' ? 'primary' : undefined} onClick={() => setImportOuvert(true)}>Importer des fiches</Btn>
               {peutOuvrir('cartes') && <Btn onClick={() => setPage('cartes')}>Ouvrir Cartes & Recettes</Btn>}
               <Btn onClick={() => modele('modele-recettes.xlsx')}>Modèle Excel des recettes</Btn>
             </div>
           </Etape>
 
           <Etape numero={3} titre="Catalogue" fait={faites.has('catalogue')}>
-            <p style={s.texte}>Un produit suffit. Dans le catalogue : Importer, puis Fichier Excel, une ligne par produit.</p>
+            <p style={s.texte}>Un produit suffit. Dans le catalogue : Importer, puis Fichier Excel.</p>
             <div style={s.actions}>
               {peutOuvrir('catalogue')
                 ? <Btn variant={principale === 'catalogue' ? 'primary' : undefined} onClick={() => setPage('catalogue')}>Ouvrir le catalogue</Btn>
@@ -205,7 +205,7 @@ export default function Demarrage({ user, etablissement, setPage }) {
           </Etape>
 
           <Etape numero={5} titre="Données d'exemple" fait={faites.has('exemple')} dernier>
-            <p style={s.texte}>Douze recettes de bistrot, une carte et trente produits, pour voir l'app remplie. Un geste les efface, sans toucher à ce que vous avez saisi.</p>
+            <p style={s.texte}>Douze recettes, une carte et trente produits. Vous pouvez les effacer sans toucher à vos données.</p>
             <div style={s.actions}>
               {etat.registre?.length
                 ? <Btn variant="danger" disabled={enCours === 'exemple'} onClick={effacer}>Effacer l'exemple</Btn>
@@ -219,7 +219,7 @@ export default function Demarrage({ user, etablissement, setPage }) {
       {pret && !etat.termine && (
         <footer style={s.pied}>
           <Btn disabled={enCours === 'termine'} onClick={terminer}>Terminer la mise en route</Btn>
-          <span style={s.texte}>La carte du tableau de bord disparaît. Elle disparaît aussi d'elle-même quand les étapes 1 à 4 sont faites.</span>
+          <span style={s.texte}>Retire « Mise en route » du tableau de bord.</span>
         </footer>
       )}
 

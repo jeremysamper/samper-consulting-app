@@ -53,7 +53,7 @@ export default function ZoneVocale({ enregistreur, destinataire, cible }) {
   } else if (etat === 'refus') {
     etatTexte = (
       <span style={sm.vocalTexte}>
-        Micro refusé. Autorisez le micro pour cette app dans les réglages du navigateur, puis réessayez.
+        Micro refusé. Autorisez-le dans les réglages du navigateur.
       </span>
     );
     actions = <Btn variant="ghost" onClick={abandonner} style={bouton}>Fermer</Btn>;

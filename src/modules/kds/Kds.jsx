@@ -1,27 +1,27 @@
 import React from 'react';
 import { createPortal } from 'react-dom';
+import { Check, ChevronRight, Maximize2, Minimize2, TriangleAlert } from 'lucide-react';
 import { dbService } from '../../services/dbService.js';
 import {
-  getReglages, listSuitesLignes, listCategories, listBoutons, listCategoriesPlats,
+  getReglages, listSuitesLignes, listSignalementsTickets, listCategories, listBoutons, listCategoriesPlats,
 } from '../../services/caisseService.js';
 import { useReglageModifie } from '../../services/reglagesSignal.js';
 import { notify } from '../../components/toast/index.js';
 import { ouvrirCompte } from '../../services/navigationService.js';
 import { useReglagesModule } from '../../hooks/useReglagesModule.js';
 import BoutonRegler from '../../components/ui/BoutonRegler.jsx';
+import SegmentedTabs from '../../components/ui/SegmentedTabs.jsx';
+import { Btn, Etat } from '../../components/ui/index.jsx';
 import { useBackLayer } from '../../hooks/useBackLayer.js';
 import { useOrdreLectures } from '../../hooks/useOrdreLectures.js';
-import { useIsMobile } from '../../hooks/useIsMobile.js';
 import { readText, writeText } from '../../utils/storage.js';
 import { pollKdsOrders } from '../pos/lib/posApi.js';
 import { fusionnerReglages, libelleMode } from '../caisse/reglages.js';
 import {
-  construireBons, rangerBons, lignesALire, estVivant, RANG_TENU,
+  construireBons, rangerBons, lignesALire, ticketsALire, idTicketDuBon, estVivant, RANG_TENU,
   POSTE_TOUS, postesEnService, posteParPlat, filtrerParPoste, recapitulatif,
 } from './bons.js';
-import {
-  s, bonStyle, enteteStyle, chronoStyle, sectionStyle, platStyle, marqueStyle, qteStyle, nomStyle,
-} from './Kds.styles.js';
+import './kds.css';
 
 // KDS - Passe cuisine, couplé à la caisse de la maison.
 //
@@ -57,6 +57,10 @@ import {
 //     un plat sans poste ne se voit que dans « Tous ». Les gestes qui valent
 //     pour toute la table (lancer une suite, terminer le bon) restent dans
 //     « Tous ». Le poste choisi est gardé sur l'appareil.
+// Allergies (22.12.2026) : le bon d'une table dont la réservation ou la fiche
+// client porte une allergie le dit en bandeau sous son en-tête, à tous les
+// postes, les régimes dessous. Relu avec les bons. Une lecture en échec se dit
+// aussi sur le bon : le silence se lirait « aucune allergie ».
 // Pensé pour le rush : actions optimistes (aucune attente réseau), une seule
 // confirmation, quand on termine un bon dont des suites sont encore tenues.
 // L'écran reste allumé (wake lock) tant que le KDS est ouvert.
@@ -66,6 +70,9 @@ const POLL_MS = 15000;
 // Filet de relecture : le temps réel peut se taire (veille, réseau du passe).
 const RELECTURE_MS = 30000;
 const RELECTURE_ECHEC_MS = 5000;
+// Un bon neuf attend ses allergies ce temps-là au plus, pour paraître avec
+// elles ; au-delà il paraît sans, et dit qu'elles ne sont pas lues.
+const ATTENTE_ALLERGIES_MS = 1200;
 // Âge d'un bon : alerte et retard, en minutes. Réglables par la maison
 // (Réglages > KDS, reglages_modules 'kds') ; sans réglage, 7 et 12.
 const AGE_WARN_MIN = 7;
@@ -171,6 +178,9 @@ const Kds = ({ user, etablissement, isActive = true }) => {
   const [orders, setOrders] = React.useState([]);
   // lignes : suite et ordre de saisie des lignes de caisse (id -> { suite, ordre }).
   const [lignes, setLignes] = React.useState(() => new Map());
+  // signalements : allergies et régimes des tickets lus (id -> { allergies,
+  // regimes }). Un ticket absent de la Map n'a pas été lu.
+  const [signalements, setSignalements] = React.useState(() => new Map());
   const [reglages, setReglages] = React.useState(null);
   const [loading, setLoading] = React.useState(true);
   // lecture : 'echec' quand la dernière lecture du passe n'a pas abouti.
@@ -195,10 +205,13 @@ const Kds = ({ user, etablissement, isActive = true }) => {
   const [cuisine, setCuisine] = React.useState({ categories: [], boutons: {} });
   // platsCat : catégorie de carte des plats déjà lus (id -> plats.categorie).
   const [platsCat, setPlatsCat] = React.useState(() => new Map());
-  const telephone = useIsMobile(600);
 
   const lectures = useOrdreLectures();
+  const lecturesAllergies = useOrdreLectures();
   const ecritures = React.useRef(0);
+  // Gestes faits au passe. Une lecture partie avant un geste ne s'applique plus.
+  const gestes = React.useRef(0);
+  const ticketsLus = React.useRef(new Set()); // tickets dont les allergies sont connues
   const bonsRef = React.useRef([]);
   const minuteries = React.useRef(new Map());
   const railRef = React.useRef(null);
@@ -214,12 +227,25 @@ const Kds = ({ user, etablissement, isActive = true }) => {
   const reload = React.useCallback(async () => {
     if (!legacySB || !etabId) { setLoading(false); return; }
     if (ecritures.current > 0) return;
+    const gestesAvant = gestes.current;
     const essai = lectures.lancer(etabId);
     try {
       const rows = (await legacySB.db.listKdsOrders(etabId, { strict: true })) || [];
       const ids = lignesALire(rows);
+      const tickets = ticketsALire(rows);
+      const essaiAllergies = lecturesAllergies.lancer(etabId);
+      const allergies = tickets.length
+        ? listSignalementsTickets(tickets).then(({ data }) => {
+          if (!data || !essaiAllergies.appliquer()) return;
+          data.forEach((_, id) => ticketsLus.current.add(id));
+          setSignalements((prev) => new Map([...prev, ...data]));
+        })
+          .catch((err) => console.error('[KDS allergies]', err))
+        : null;
       const lues = ids.length ? (await listSuitesLignes(ids)).data : null;
-      if (ecritures.current > 0 || !essai.appliquer()) return;
+      // Seul un bon dont on ne sait encore rien vaut l'attente.
+      if (allergies && tickets.some((id) => !ticketsLus.current.has(id))) await Promise.race([allergies, new Promise((r) => { setTimeout(r, ATTENTE_ALLERGIES_MS); })]);
+      if (ecritures.current > 0 || gestes.current !== gestesAvant || !essai.appliquer()) return;
       setOrders(rows);
       // Suites illisibles : on garde celles déjà connues, le rangement se replie.
       if (lues) setLignes(lues);
@@ -230,7 +256,7 @@ const Kds = ({ user, etablissement, isActive = true }) => {
     } finally {
       setLoading(false);
     }
-  }, [legacySB, etabId, lectures]);
+  }, [legacySB, etabId, lectures, lecturesAllergies]);
 
   React.useEffect(() => {
     let mounted = true;
@@ -506,7 +532,8 @@ const Kds = ({ user, etablissement, isActive = true }) => {
     noterGeste();
     const rail = railRef.current;
     const debutFin = rail?.querySelector('[data-kds-fin]');
-    if (rail && debutFin) rail.scrollTo({ left: Math.max(0, debutFin.offsetLeft - 12), behavior: 'smooth' });
+    // Le premier enfant du rail dit son retrait de gauche.
+    if (rail && debutFin) rail.scrollTo({ left: Math.max(0, debutFin.offsetLeft - rail.firstElementChild.offsetLeft), behavior: 'smooth' });
   };
   const avancer = () => {
     noterGeste();
@@ -556,6 +583,7 @@ const Kds = ({ user, etablissement, isActive = true }) => {
   const ecrire = async (fn, message, bon) => {
     const avant = new Map(bon.orders.map((o) => [o.id, o]));
     ecritures.current += 1;
+    gestes.current += 1;
     try {
       await fn();
     } catch (err) {
@@ -571,7 +599,9 @@ const Kds = ({ user, etablissement, isActive = true }) => {
   const terminerBon = (bon, { confirmer = true } = {}) => {
     const restants = bon.nbAFaire + bon.nbTenus;
     if (confirmer && restants > 0
-      && !window.confirm(`${restants} plat(s) pas encore parti(s) - terminer le bon quand même ?`)) return;
+      && !window.confirm(restants > 1
+        ? `${restants} plats ne sont pas encore partis. Terminer le bon quand même ?`
+        : 'Un plat n\'est pas encore parti. Terminer le bon quand même ?')) return;
     const vivants = bon.vivants;
     if (vivants.length === 0) return;
     patchOrders(new Set(vivants.map((o) => o.id)), { completedAt: new Date().toISOString() });
@@ -656,52 +686,34 @@ const Kds = ({ user, etablissement, isActive = true }) => {
   // ouverte au consultant et au patron comme CONNECT_ROLES.
   const ouvrirConnexions = () => ouvrirCompte('connexions');
 
-  // ── Onboarding : caisse pas encore connectée ──
+  // ── Accueil : caisse pas encore reliée ──
   const renderOnboarding = (reconnect) => (
-    <div style={s.onboard}>
-      <h3 style={s.onboardTitle}>{reconnect ? 'Reconnexion Lightspeed requise' : 'Connecter la caisse Lightspeed'}</h3>
-      <p style={s.onboardSub}>
+    <section className="bandeau">
+      <h2 className="groupe-titre">{reconnect ? 'Reliez Lightspeed de nouveau' : 'Reliez la caisse Lightspeed'}</h2>
+      <p className="phrase">
         {reconnect
-          ? 'Le KDS a besoin d’un nouveau droit (commandes en cours). Une reconnexion de 30 secondes suffit.'
-          : 'Le KDS affiche les commandes en direct de la caisse. Connexion en 4 étapes, une seule fois.'}
+          ? 'Une nouvelle autorisation est nécessaire pour lire les commandes.'
+          : 'Les commandes de la caisse s\'affichent ici dès leur envoi.'}
       </p>
-      <div style={s.onboardSteps}>
-        <div style={s.onboardStep}>
-          <span style={s.onboardNum}>1</span>
-          <div>
-            <div style={s.onboardText}>Ouvrir <strong>Connexions</strong> dans les Réglages</div>
-            <div style={s.onboardHint}>{canConnect ? 'Bouton ci-dessous : la caisse Lightspeed se relie dans la rubrique Connexions.' : 'Réservé au patron ou au consultant : demandez-leur de faire ces étapes.'}</div>
-          </div>
-        </div>
-        <div style={s.onboardStep}>
-          <span style={s.onboardNum}>2</span>
-          <div>
-            <div style={s.onboardText}>Cliquer « {reconnect ? 'Reconnecter' : 'Relier'} » sur la carte Lightspeed et valider l’accès</div>
-            <div style={s.onboardHint}>
-              {canConnect
-                ? 'Une fenêtre Lightspeed s’ouvre : accepter les droits ventes + commandes.'
-                : 'Réservé au patron ou au consultant - demandez-leur de valider cette étape.'}
-            </div>
-          </div>
-        </div>
-        <div style={s.onboardStep}>
-          <span style={s.onboardNum}>3</span>
-          <div>
-            <div style={s.onboardText}>Choisir le restaurant si le compte en a plusieurs</div>
-            <div style={s.onboardHint}>Sélecteur affiché automatiquement après l’autorisation.</div>
-          </div>
-        </div>
-        <div style={s.onboardStep}>
-          <span style={s.onboardNum}>4</span>
-          <div>
-            <div style={s.onboardText}>Revenir ici - détection automatique</div>
-            <div style={s.onboardHint}>Le KDS vérifie la connexion toutes les 15 secondes, rien d’autre à faire.</div>
-          </div>
-        </div>
-      </div>
-      {canConnect && <button style={s.onboardCta} onClick={ouvrirConnexions}>Ouvrir les connexions</button>}
-      {conn.error ? <div style={s.onboardNote}>Détail technique : {conn.error}</div> : null}
-    </div>
+      {canConnect ? (
+        <>
+          <ol className="kds-etapes">
+            <li>Ouvrez les connexions dans les Réglages.</li>
+            <li>
+              {reconnect
+                ? 'Sous Lightspeed, touchez « Reconnecter », puis acceptez les droits demandés.'
+                : 'Sous Lightspeed, touchez « Relier », puis acceptez les droits demandés.'}
+            </li>
+            <li>Choisissez votre restaurant si votre compte en gère plusieurs.</li>
+            <li>Revenez ici. Les commandes arrivent en quinze secondes.</li>
+          </ol>
+          <Btn variant="primary" onClick={ouvrirConnexions}>Ouvrir les connexions</Btn>
+        </>
+      ) : (
+        <p className="phrase">Demandez au patron ou au consultant de relier la caisse.</p>
+      )}
+      {conn.error ? <p className="phrase"><span>Réponse de Lightspeed :</span> <span data-no-translate>{conn.error}</span></p> : null}
+    </section>
   );
 
   // ── Rendu d'un bon ──
@@ -716,14 +728,14 @@ const Kds = ({ user, etablissement, isActive = true }) => {
   // Le nombre, le nom et chaque précision dans leur propre nœud : des chaînes
   // fixes pour la traduction, et les précisions (cuisson, « sans ») une par
   // ligne, dans une couleur à part.
-  const renderLibelle = (plat, genre) => (
-    <span style={s.texte}>
-      <span style={s.ligneNom}>
-        {plat.qty != null && <span style={qteStyle(genre)} data-no-translate>{plat.qty}×</span>}
-        <span style={nomStyle(genre)}>{plat.nom}</span>
+  const renderLibelle = (plat) => (
+    <span className="kds-libelle">
+      <span className="kds-ligne">
+        {plat.qty != null && <span className="kds-qte kds-n" data-no-translate>{plat.qty}×</span>}
+        <span className="kds-nom">{plat.nom}</span>
       </span>
       {plat.modifiers.map((m, k) => (
-        <span key={k} style={s.mods}>{m.quantity > 1 ? `${m.quantity}× ${m.name}` : m.name}</span>
+        <span key={k} className="kds-mod">{m.quantity > 1 ? `${m.quantity}× ${m.name}` : m.name}</span>
       ))}
     </span>
   );
@@ -731,12 +743,12 @@ const Kds = ({ user, etablissement, isActive = true }) => {
   const renderPlat = (bon, section, plat, grand) => {
     if (plat.etat === 'annule') {
       return (
-        <div key={plat.id} style={s.voidRow}>
-          <span style={s.voidText}>
+        <div key={plat.id} className="kds-plat" data-annule="">
+          <span>
             {plat.qty != null && <span data-no-translate>{plat.qty}× </span>}
             <span>{plat.nom}</span>
           </span>
-          <span style={s.voidTag}>annulé</span>
+          <span>annulé</span>
         </div>
       );
     }
@@ -746,27 +758,25 @@ const Kds = ({ user, etablissement, isActive = true }) => {
       // Lancer une suite vaut pour toute la table : dans « Tous » seulement.
       const unParUn = enTous && (!bon.caisse || section.etat !== 'attente');
       return (
-        <div key={plat.id} style={s.tenuRow} data-cadre="">
-          {renderLibelle(plat, 'tenu')}
-          {unParUn && <button style={s.relanceBtn} onClick={() => lancer(bon, [plat])}>Relancer</button>}
+        <div key={plat.id} className="kds-plat" data-tenu="">
+          {renderLibelle(plat)}
+          {unParUn && <Btn onClick={() => lancer(bon, [plat])}>Relancer</Btn>}
         </div>
       );
     }
     const fait = plat.etat === 'fait';
     const modifiable = bon.vivants.some((o) => o.id === plat.orderId) && !bon.sortant;
-    let genre = 'faire';
-    if (fait) genre = grand ? 'fait' : 'parti';
     return (
-      <div key={plat.id} style={platStyle(fait, grand)}>
-        <button style={s.mainBtn} disabled={!modifiable} onClick={() => toggleBump(bon, plat)}>
-          <span style={marqueStyle(fait, grand)} aria-hidden="true">{fait ? '✓' : ''}</span>
-          {renderLibelle(plat, genre)}
+      <div key={plat.id} className="kds-plat" data-fait={fait ? '' : undefined} data-petit={fait && !grand ? '' : undefined}>
+        <button type="button" className="kds-plat-geste" disabled={!modifiable} aria-pressed={fait} onClick={() => toggleBump(bon, plat)}>
+          <span className="kds-rond" aria-hidden="true">{fait && <Check size={grand ? 20 : 16} strokeWidth={3} />}</span>
+          {renderLibelle(plat)}
         </button>
         {/* Tenir un plat à la main : pour un bon sans suites (Lightspeed). Sur
             un bon de la caisse, c'est la salle qui range les suites : un plat
             tenu ici ne pourrait plus être réclamé depuis la caisse. */}
         {!fait && !bon.caisse && (
-          <button style={s.tenirBtn} onClick={() => holdItem(bon, plat)}>À suivre</button>
+          <Btn onClick={() => holdItem(bon, plat)}>À suivre</Btn>
         )}
       </div>
     );
@@ -781,13 +791,13 @@ const Kds = ({ user, etablissement, isActive = true }) => {
     if (section.etat === 'faire') etat = 'à faire';
     else if (section.etat === 'attente') etat = 'en attente';
     return (
-      <div key={section.rang} style={sectionStyle(section.etat)} data-kds-suite={section.suite ?? ''} data-kds-etat={section.etat}>
+      <div key={section.rang} className="kds-suite" data-kds-suite={section.suite ?? ''} data-kds-etat={section.etat}>
         {nom && (
-          <div style={s.sectionTete}>
-            <span style={s.sectionNom(section.etat)}>{nom}</span>
-            <span style={s.sectionEtat(section.etat)}>{etat}</span>
+          <div className="kds-suite-tete">
+            <span className="kds-suite-nom">{nom}</span>
+            <span className="kds-suite-etat">{etat}</span>
             {section.etat === 'attente' && enTous && (
-              <button style={s.lancerBtn} onClick={() => lancer(bon, section.plats)}>Lancer</button>
+              <Btn onClick={() => lancer(bon, section.plats)} style={{ marginLeft: 'auto' }}>Lancer</Btn>
             )}
           </div>
         )}
@@ -796,13 +806,39 @@ const Kds = ({ user, etablissement, isActive = true }) => {
     );
   };
 
-  const renderTable = (bon, style) => {
+  const renderTable = (bon, classe) => {
     const no = bon.tableNo ? String(bon.tableNo) : '';
-    if (!no) return <span style={style}>Sans table</span>;
+    if (!no) return <span className={classe}>Sans table</span>;
     // Un numéro seul se lit « Table 12 » ; un nom de table (« Terrasse 3 »,
     // « Direct ») se suffit.
-    if (/^\d+$/.test(no)) return <span style={style}><span>Table</span> <span data-no-translate>{no}</span></span>;
-    return <span style={style} data-no-translate>{no}</span>;
+    if (/^\d+$/.test(no)) return <span className={classe}><span>Table</span> <span data-no-translate>{no}</span></span>;
+    return <span className={classe} data-no-translate>{no}</span>;
+  };
+
+  // Allergies et régimes de la table. Un bon Lightspeed n'a pas de ticket de
+  // caisse : rien à lire, rien à dire.
+  const renderSignalements = (bon) => {
+    const ticketId = idTicketDuBon(bon.cle);
+    if (!ticketId) return null;
+    const lu = signalements.get(ticketId);
+    if (!lu) {
+      return <div className="kds-regimes" role="status" data-kds-allergies="non-lues">Allergies de la table non lues. Demandez à la salle.</div>;
+    }
+    return (
+      <>
+        {lu.allergies.length > 0 && (
+          <div className="kds-allergies" data-kds-allergies="oui">
+            <TriangleAlert size={24} strokeWidth={2.25} aria-hidden="true" />
+            <span><span>Allergies :</span> <span data-no-translate>{lu.allergies.join(', ')}</span></span>
+          </div>
+        )}
+        {lu.regimes.length > 0 && (
+          <div className="kds-regimes" data-kds-regimes="">
+            <span>Régimes :</span> <span data-no-translate>{lu.regimes.join(', ')}</span>
+          </div>
+        )}
+      </>
+    );
   };
 
   const renderBon = (bon, enFile) => {
@@ -810,41 +846,42 @@ const Kds = ({ user, etablissement, isActive = true }) => {
     const aFaire = bon.sections.filter((x) => x.etat === 'faire');
     const cible = aFaire.length === 1 ? nomSection(aFaire[0]) : '';
     return (
-      // data-cadre : le bon garde son cadre (la règle « Plus de carrés » d'app.css
-      // l'aplatirait). Au passe, le cadre est ce qui sépare une table de l'autre.
-      <div key={bon.cle} style={bonStyle(niveau, enFile)} data-cadre="" data-kds-zone={enFile ? 'file' : 'fin'} data-kds-bon={bon.sortant ? 'sortant' : bon.etat}>
-        <div style={enteteStyle(niveau)}>
-          {renderTable(bon, s.table)}
-          {bon.couverts != null && <span style={s.couv}><span data-no-translate>{bon.couverts}</span> <span>couv.</span></span>}
-          {enFile && !bon.sortant && bon.reclame && <span style={s.reclame}>Réclamé</span>}
-          <span style={s.enteteDroite}>
-            {enFile && !bon.sortant && <span style={chronoStyle(niveau)} data-no-translate>{elapsedLabel(bon.depuis)}</span>}
-            {bon.sortant && <span style={s.etatValide}>Validé</span>}
-            {!enFile && <span style={s.etatBon}>{bon.etat === 'attente' ? 'en attente' : 'tout est parti'}</span>}
-          </span>
+      <div key={bon.cle} className="kds-bon" data-age={niveau} data-kds-zone={enFile ? 'file' : 'fin'} data-kds-bon={bon.sortant ? 'sortant' : bon.etat}>
+        <div className="kds-bon-tete">
+          {renderTable(bon, 'kds-table')}
+          {enFile && !bon.sortant && <span className="kds-bon-etat kds-chrono kds-n" data-no-translate>{elapsedLabel(bon.depuis)}</span>}
+          {!enFile && <span className="kds-bon-etat">{bon.etat === 'attente' ? 'en attente' : 'tout est parti'}</span>}
+          {(bon.couverts != null || (enFile && !bon.sortant && bon.reclame)) && (
+            <span className="kds-bon-detail">
+              {bon.couverts != null && <span><span data-no-translate>{bon.couverts}</span> <span>{bon.couverts > 1 ? 'couverts' : 'couvert'}</span></span>}
+              {enFile && !bon.sortant && bon.reclame && <Etat ton="info">Réclamé</Etat>}
+            </span>
+          )}
         </div>
+
+        {renderSignalements(bon)}
 
         {bon.sections.map((section) => renderSection(bon, section))}
 
-        <div style={s.pied}>
+        <div className="kds-pied">
           {enFile && !bon.sortant && (
-            <button style={s.validerBtn} onClick={() => validerBon(bon)}>
+            <button type="button" className="kds-valider" onClick={() => validerBon(bon)}>
               <span>Valider</span>
               {cible && <span>{cible}</span>}
             </button>
           )}
-          {bon.sortant && <div style={s.valideInfo}>Validé</div>}
+          {bon.sortant && <div className="kds-valide"><Check size={24} strokeWidth={2.6} aria-hidden="true" /><span>Validé</span></div>}
           {!enFile && bon.etat === 'attente' && (
             <>
-              <div style={s.piedTexte}>La suite arrive à la réclamation</div>
-              {enTous && <button style={s.terminerDiscret} onClick={() => terminerBon(bon)}>Terminer le bon</button>}
+              <p className="kds-pied-texte">La suite part quand la salle la réclame.</p>
+              {enTous && <Btn onClick={() => terminerBon(bon)}>Terminer le bon</Btn>}
             </>
           )}
           {/* Terminer vaut pour toute la table : vu d'un poste, le bon dit
               seulement que le poste a tout envoyé. */}
           {!enFile && bon.etat === 'pret' && (enTous
-            ? <button style={s.terminerBtn} onClick={() => terminerBon(bon)}>Terminer le bon</button>
-            : <div style={s.piedTexte}>Tout est parti pour ce poste</div>)}
+            ? <button type="button" className="kds-valider kds-valider--doux" onClick={() => terminerBon(bon)}>Terminer le bon</button>
+            : <p className="kds-pied-texte">Tout est parti pour ce poste.</p>)}
         </div>
       </div>
     );
@@ -868,21 +905,21 @@ const Kds = ({ user, etablissement, isActive = true }) => {
   const renderRecapColonne = (titre, liste, genre) => {
     const total = liste.reduce((n, x) => n + x.qte, 0);
     return (
-      <div style={s.recapCol} data-cadre="" data-kds-recap={genre}>
-        <div style={s.recapTete}>
-          <span style={s.recapTitre(genre)}>{titre}</span>
-          <span style={s.recapTotal(genre)} data-no-translate>{total}</span>
-        </div>
+      <div className="kds-recap-col" data-kds-recap={genre}>
+        <h2 className="kds-recap-titre">
+          <span>{titre}</span>
+          <span className="kds-n" data-no-translate>{total}</span>
+        </h2>
         {/* Deux lignes de plats qui défilent en largeur (une au téléphone) :
             le récap ne prend jamais la hauteur des bons. */}
         {liste.length === 0
-          ? <div style={s.recapVide}>{genre === 'direct' ? 'Rien à faire' : 'Rien en attente'}</div>
+          ? <span className="kds-recap-vide">{genre === 'direct' ? 'Rien à faire' : 'Rien en attente'}</span>
           : (
-            <div style={s.recapListe(telephone)}>
+            <div className="kds-recap-plats">
               {liste.map((x) => (
-                <span key={x.nom} style={s.recapPlat}>
-                  <span style={s.recapQte} data-no-translate>{x.qte}</span>
-                  <span style={s.recapNom}>{x.nom}</span>
+                <span key={x.nom} className="kds-recap-plat">
+                  <span className="kds-n" data-no-translate>{x.qte}</span>
+                  <span>{x.nom}</span>
                 </span>
               ))}
             </div>
@@ -892,30 +929,30 @@ const Kds = ({ user, etablissement, isActive = true }) => {
   };
 
   const renderTerminees = () => (terminees.length === 0 ? (
-    <div style={s.empty}>
-      Aucun bon terminé pour l’instant.
-      <div style={s.emptySub}>Les derniers bons terminés restent ici, pour revue.</div>
+    <div className="kds-vide">
+      Aucun bon terminé pour l&apos;instant.
+      <p>Vous pourrez les revoir et les rouvrir ici.</p>
     </div>
   ) : (
-    <div style={s.doneGrid} onPointerDown={noterGeste} data-kds-terminees="">
+    <div className="grille" onPointerDown={noterGeste} data-kds-terminees="">
       {terminees.map((bon) => (
-        <div key={bon.cle} style={s.doneCard} data-cadre="">
-          <div style={s.doneCardHead}>
-            {renderTable(bon, s.doneTable)}
-            <span style={s.doneQuand}>
+        <div key={bon.cle} className="kds-termine">
+          <div className="kds-termine-tete">
+            {renderTable(bon)}
+            <span>
               {bon.fermeEnCaisse
                 ? 'fermée en caisse'
                 : <span><span>terminée</span> <span data-no-translate>{timeLabel(bon.termineLe)}</span></span>}
             </span>
           </div>
           {bon.sections.flatMap((x) => x.plats).map((plat) => (
-            <div key={plat.id} style={{ ...s.doneLine, ...(plat.active ? {} : { textDecoration: 'line-through' }) }}>
+            <div key={plat.id} data-annule={plat.active ? undefined : ''}>
               {plat.qty != null && <span data-no-translate>{plat.qty}× </span>}
               <span>{plat.nom}</span>
             </div>
           ))}
           {bon.orders.some((o) => o.status === 'open' && o.completedAt) && (
-            <button style={s.reopenBtn} onClick={() => rouvrirBon(bon)}>Rouvrir au passe</button>
+            <Btn onClick={() => rouvrirBon(bon)} style={{ marginLeft: -8 }}>Rouvrir au passe</Btn>
           )}
         </div>
       ))}
@@ -924,130 +961,126 @@ const Kds = ({ user, etablissement, isActive = true }) => {
 
   const contenu = (
     <div
-      style={immersif ? s.plein : s.root}
+      className="kds"
       data-kds-source={lightspeed === null ? 'inconnue' : (avecLightspeed ? 'lightspeed' : 'caisse')}
       data-kds-plein={immersif ? 'oui' : 'non'}
       data-kds-onglet={onglet}
     >
-      <div style={s.header}>
-        <h2 style={s.title}>KDS Cuisine</h2>
-        {enCours && (
-          <>
-            <button style={s.puce(true)} onClick={allerAuDebut}>
-              <span style={s.puceNum} data-no-translate>{nbAFaire}</span>
+      {/* Une seule barre : les bons en cours ou terminés, les repères du rail,
+          puis les outils. */}
+      <div className="kds-tete">
+        <SegmentedTabs
+          deroulant={false}
+          titre="Bons du passe"
+          active={onglet}
+          onChange={choisirOnglet}
+          tabs={[
+            { id: 'cours', label: <><span>En cours</span> <span className="kds-n" data-no-translate>{auPasse}</span></> },
+            { id: 'terminees', label: <><span>Terminés</span> <span className="kds-n" data-no-translate>{terminees.length}</span></> },
+          ]}
+        />
+        {enCours && auPasse > 0 && (
+          <div className="kds-reperes">
+            <button type="button" className="kds-repere" onClick={allerAuDebut}>
+              <span className="kds-n" data-no-translate>{nbAFaire}</span>
               <span>à faire</span>
             </button>
             {aDroite > 0 && (
-              <button style={s.puce(true)} onClick={avancer}>
-                <span style={s.puceNum} data-no-translate>+{aDroite}</span>
+              <button type="button" className="kds-repere" onClick={avancer}>
+                <span className="kds-n" data-no-translate>{aDroite}</span>
                 <span>à droite</span>
+                <ChevronRight size={18} aria-hidden="true" />
               </button>
             )}
             {fin.length > 0 && (
-              <button style={s.puce(false)} onClick={allerALaFin}>
-                <span style={s.puceNum} data-no-translate>{fin.length}</span>
+              <button type="button" className="kds-repere" onClick={allerALaFin}>
+                <span className="kds-n" data-no-translate>{fin.length}</span>
                 <span>en attente</span>
+                <ChevronRight size={18} aria-hidden="true" />
               </button>
             )}
-          </>
-        )}
-        <div style={s.headerDroite}>
-          {avecLightspeed && (
-            <div style={s.syncWrap}>
-              <span style={s.syncDot(conn.state === 'ok')} />
-              {conn.state === 'ok' && conn.lastOkAt
-                ? <span data-no-translate>sync {timeLabel(conn.lastOkAt)}</span>
-                : <span>hors synchro</span>}
-            </div>
-          )}
-          <span style={s.horloge} data-no-translate>{timeLabel(Date.now())}</span>
-          <BoutonRegler section="kds" user={user} etablissement={etablissement} />
-          <button style={s.pleinBtn} onClick={() => basculerPlein(!plein)}>
-            {plein ? 'Quitter le plein écran' : 'Plein écran'}
-          </button>
-        </div>
-      </div>
-
-      {/* Ce que l'écran montre : les bons en cours ou terminés, puis le
-          poste. Chaque poste ne voit que ses plats, le nombre dit ses bons à
-          faire. Un plat sans poste ne se voit que dans « Tous ». */}
-      <div style={s.vues(telephone)}>
-        <div style={s.onglets} role="tablist" aria-label="Bons du passe">
-          <button role="tab" aria-selected={enCours} style={s.onglet(enCours)} onClick={() => choisirOnglet('cours')}>
-            <span>En cours</span>
-            <span style={s.ongletNum} data-no-translate>{auPasse}</span>
-          </button>
-          <button role="tab" aria-selected={!enCours} style={s.onglet(!enCours)} onClick={() => choisirOnglet('terminees')}>
-            <span>Terminés</span>
-            <span style={s.ongletNum} data-no-translate>{terminees.length}</span>
-          </button>
-        </div>
-        {ongletsPoste.length > 0 && (
-          <div style={s.postes(telephone)} role="tablist" aria-label="Postes" data-kds-postes="">
-            {ongletsPoste.map((p) => {
-              const actif = p.id === posteVu;
-              return (
-                <button key={p.id} role="tab" aria-selected={actif} style={s.poste(actif)} onClick={() => choisirPoste(p.id)} data-kds-poste={p.id}>
-                  <span>{p.label}</span>
-                  <span style={s.posteNum} data-no-translate>{aFaireAuPoste(p.id)}</span>
-                </button>
-              );
-            })}
           </div>
         )}
+        <div className="kds-outils">
+          {/* Une liaison en panne se dit dans la bande dessous. */}
+          {avecLightspeed && conn.state === 'ok' && conn.lastOkAt && (
+            <Etat ton="success"><span>Lightspeed à jour,</span> <span data-no-translate>{timeLabel(conn.lastOkAt)}</span></Etat>
+          )}
+          <span className="kds-horloge kds-n" data-no-translate>{timeLabel(Date.now())}</span>
+          <BoutonRegler section="kds" user={user} etablissement={etablissement} />
+          <Btn onClick={() => basculerPlein(!plein)} ariaLabel={plein ? 'Quitter le plein écran' : 'Plein écran'}>
+            {plein ? <Minimize2 size={18} aria-hidden="true" /> : <Maximize2 size={18} aria-hidden="true" />}
+            <span className="kds-mot">{plein ? 'Quitter le plein écran' : 'Plein écran'}</span>
+          </Btn>
+        </div>
       </div>
 
+      {/* Les postes : chacun ne voit que ses plats, le nombre dit ses bons à
+          faire. Un plat sans poste ne se voit que dans « Tous ». */}
+      {ongletsPoste.length > 0 && (
+        <div className="kds-tete" data-kds-postes="">
+          <SegmentedTabs
+            titre="Postes"
+            active={posteVu}
+            onChange={choisirPoste}
+            tabs={ongletsPoste.map((p) => ({
+              id: p.id,
+              label: <><span>{p.label}</span> <span className="kds-n" data-no-translate>{aFaireAuPoste(p.id)}</span></>,
+            }))}
+          />
+        </div>
+      )}
+
       {lecture === 'echec' && (
-        <div style={s.banner}>
-          Connexion perdue - l’écran garde les derniers bons reçus et réessaie tout seul.
-          <button style={s.bannerBtn} onClick={reload}>Réessayer</button>
+        <div className="bandeau-alerte" role="status">
+          <span>Connexion perdue. Les derniers bons restent affichés, nouvel essai en cours.</span>
+          <Btn onClick={reload}>Réessayer</Btn>
         </div>
       )}
       {avecLightspeed && conn.state === 'error' && (
-        <div style={s.banner}>
-          Synchronisation Lightspeed en erreur - l’écran continue sur les dernières données.
-          <span style={{ fontSize: 13, opacity: 0.8 }}>{conn.error}</span>
+        <div className="bandeau-alerte" role="status">
+          <span><span>Lightspeed ne répond pas. Les dernières commandes restent affichées.</span> <span data-no-translate>{conn.error}</span></span>
         </div>
       )}
       {avecLightspeed && (conn.state === 'not_connected' || conn.state === 'needs_reconnect') && auPasse > 0 && (
-        <div style={s.banner}>
-          {conn.state === 'needs_reconnect' ? 'Reconnexion Lightspeed requise (droit commandes).' : 'Caisse Lightspeed non connectée.'}
-          {canConnect && <button style={s.bannerBtn} onClick={ouvrirConnexions}>Ouvrir les connexions</button>}
+        <div className="bandeau-alerte" role="status">
+          <span>{conn.state === 'needs_reconnect' ? 'Lightspeed demande une nouvelle autorisation pour lire les commandes.' : 'La caisse Lightspeed n\'est pas reliée.'}</span>
+          {canConnect && <Btn onClick={ouvrirConnexions}>Ouvrir les connexions</Btn>}
         </div>
       )}
 
       {loading ? (
-        <div style={s.empty}>Chargement du passe…</div>
+        <div className="kds-vide">Chargement du passe…</div>
       ) : showOnboarding ? (
         renderOnboarding(conn.state === 'needs_reconnect')
       ) : !enCours ? (
         renderTerminees()
       ) : auPasse === 0 ? (
         auPasseTous > 0 ? (
-          <div style={s.empty}>
+          <div className="kds-vide">
             Rien pour ce poste.
-            <div style={s.emptySub}>Les autres postes ont encore des bons.</div>
+            <p>Les autres postes ont encore des bons.</p>
           </div>
         ) : (
-          <div style={s.empty}>
+          <div className="kds-vide">
             Aucune commande en cours.
-            <div style={s.emptySub}>Les bons apparaissent automatiquement dès l’envoi en caisse.</div>
+            <p>Les bons arrivent ici dès que la salle les envoie.</p>
           </div>
         )
       ) : (
         <>
           {(recap.direct.length > 0 || recap.aSuivre.length > 0) && (
-            <div style={s.recap} data-kds-recap-bandeau="">
+            <section className="bandeau kds-recap" data-kds-recap-bandeau="">
               {renderRecapColonne('En direct', recap.direct, 'direct')}
               {renderRecapColonne('À suivre', recap.aSuivre, 'suivre')}
-            </div>
+            </section>
           )}
-          <div ref={railRef} style={s.rail} onScroll={surDefilement} onPointerDown={noterGeste} data-kds-rail="">
-            {file.length === 0 && <div style={s.rienAFaire}>Rien à faire pour l’instant</div>}
+          <div ref={railRef} className="kds-rail" onScroll={surDefilement} onPointerDown={noterGeste} data-kds-rail="">
+            {file.length === 0 && <div className="kds-rien">Rien à faire pour l&apos;instant</div>}
             {file.map((bon) => renderBon(bon, true))}
             {fin.length > 0 && (
-              <div style={s.separateur} data-kds-fin="">
-                <span style={s.separateurTexte}>En attente</span>
+              <div className="kds-fin" data-kds-fin="">
+                <span>En attente</span>
               </div>
             )}
             {fin.map((bon) => renderBon(bon, false))}

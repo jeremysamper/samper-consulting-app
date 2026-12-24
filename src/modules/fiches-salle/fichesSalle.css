@@ -1,0 +1,210 @@
+/* ─────────────────────────────────────────────────────────────
+   Fiches salle : la carte en colonnes à gauche (src/components/fiches/
+   colonnes.css), la fiche du plat choisi à droite dès que la page a 700 px
+   (FichesSalle.jsx, LARGEUR_VOLET). Rien n'est ouvert à l'arrivée : le damier
+   des allergènes tient la place. Les deux côtés défilent chacun pour soi.
+   ───────────────────────────────────────────────────────────── */
+.cf-page[data-volet] {
+  flex: none;
+  height: calc(100% + var(--bord-haut, 0px) + var(--bord-bas, 0px));
+}
+.fs-ecran { position: relative; isolation: isolate; display: flex; flex: 1 1 0; min-width: 0; min-height: 0; }
+.fs-liste { display: flex; flex-direction: column; flex: 1 1 0; min-width: 0; }
+.cf-page[data-volet] .fs-liste { overflow-y: auto; overscroll-behavior: contain; }
+.cf-page[data-volet] .fs-liste :is(.cf-panneau:last-child, .cf-colonnes[data-mode="bandeaux"] .cf-panneau, .cf-bandeau) { padding-right: 28px; }
+.fs-volet {
+  flex: 0 0 auto;
+  width: clamp(340px, 30cqw, 420px);
+  min-width: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  position: relative;
+  z-index: 2;
+}
+.fs-volet > .fs-fiche { min-height: 100%; }
+
+/* La place de la fiche tant qu'aucune n'est ouverte. */
+.fs-repos { padding: 14px 24px 32px; }
+.fs-repos-tete { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; }
+.fs-repos-tete > .cf-bouton { margin-right: -10px; }
+.fs-repos .al-case { min-height: 62px; background: var(--zone); }
+.fs-repos .al-case:is(:nth-child(4n + 2), :nth-child(4n + 3)) { background: var(--damier); }
+.fs-repos .al-case[aria-pressed="true"]:is(:nth-child(n)) { background: var(--accent); }
+.fs-repos--texte { margin: 0; color: var(--text2); font-size: var(--t3); line-height: 1.5; }
+
+/* La vague qui ouvre une fiche (ouvertureFiche.js) : la copie de ce qu'on
+   voyait part sous la fiche neuve ; refermée, elle part au-dessus. */
+.fs-scene { position: absolute; z-index: 1; overflow: hidden; pointer-events: none; }
+.fs-scene--dessus { z-index: 3; }
+.fs-copie, .fs-aplat { position: absolute; overflow: hidden; }
+.fs-copie > .cf-page { --cf-colle: 0px; }
+.cf-page[data-ouverture] { position: relative; z-index: 2; background: transparent; }
+
+.fs-fiche { min-width: 0; }
+.fs-fiche :is(h2, h3, p, ul, dl) { margin: 0; }
+/* La photo apparaît une fois lue, sa place gardée. */
+.fs-photo { display: block; width: 100%; height: 210px; object-fit: cover; filter: var(--filtre-photo); opacity: 0; transition: opacity var(--mvt-2) var(--courbe); }
+.fs-photo[data-lue] { opacity: 1; }
+.fs-retour {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 48px;
+  padding: 0 var(--cf-bord, 16px);
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--text);
+  font-family: var(--font);
+  font-size: var(--t2);
+  font-weight: var(--g2);
+  cursor: pointer;
+}
+/* Le nom, ce que le plat contient, puis les gestes, à même la fiche : ni
+   bande, ni cadre, ni picto. Les allergènes se lisent en gras. */
+.fs-nom { display: grid; gap: 8px; justify-items: start; padding: 22px 24px 0; }
+.fs-nom h2 { font-family: var(--font); font-size: var(--t6); font-weight: var(--g2); line-height: 1.15; color: var(--text); text-wrap: balance; overflow-wrap: anywhere; }
+.fs-allergenes { font-size: var(--t3); line-height: 1.4; color: var(--text2); }
+.fs-allergenes strong { font-weight: var(--g3); color: var(--text); }
+.fs-brouillon { font-size: var(--t2); font-weight: var(--g3); color: var(--warning-text); }
+.fs-gestes { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.fs-gestes .cf-bouton:first-child { margin-left: -10px; }
+.fs-gestes .cf-bouton:disabled { opacity: 0.65; cursor: default; }
+.fs-nom button:focus-visible { outline: 2px solid var(--accent-encre); outline-offset: 2px; }
+
+.fs-corps { display: grid; gap: 24px; padding: 22px 24px 32px; }
+.fs-corps section { display: grid; gap: 12px; min-width: 0; }
+.fs-corps :is(.fs-description, .fs-info) { font-size: var(--t3); line-height: 1.5; color: var(--text); text-wrap: pretty; overflow-wrap: anywhere; }
+.fs-info strong { font-weight: var(--g3); }
+/* Ni filet ni bord entre deux accords : le nom en gras ouvre chacun. */
+.fs-famille { display: grid; gap: 8px; }
+.fs-famille + .fs-famille { margin-top: 6px; }
+.fs-corps .fv-sous-titre { font-weight: var(--g2); color: var(--text3); }
+.fs-corps .fv-accords { gap: 14px; grid-template-columns: minmax(0, 1fr); }
+.fs-corps .fv-accord { padding: 0; border-bottom: 0; }
+.fs-pied { font-size: var(--t1); color: var(--text3); }
+
+/* La fiche seule à l'écran (téléphone) : sa marge est celle de la page, le
+   retour reste en haut. */
+[data-telephone] .fs-retour { position: sticky; top: var(--cf-colle); z-index: 3; min-height: 54px; background: var(--bg); font-size: calc(var(--t3) - 1px); }
+.cf-page > .fs-fiche :is(.fs-nom, .fs-corps) { padding-inline: var(--cf-bord); }
+
+@media print {
+  .cf-page[data-volet], .cf-page[data-volet] .fs-liste, .fs-volet { height: auto; overflow: visible; }
+}
+
+/* ── Allergènes : le damier, puis les plats triés ──────────────
+   (DamierAllergenes.jsx). Deux teintes en damier, la case choisie en aplat :
+   ni bord ni espace entre deux cases. */
+.al { container: al / inline-size; flex: 1 0 auto; padding: 22px var(--cf-bord) 30px; background: var(--zone); }
+/* Aucune case touchée : la carte reste dessous, telle qu'on la connaît. */
+.al:has(+ .cf-colonnes) { flex: none; padding-bottom: 8px; }
+.cf-page[data-volet] .al { padding-right: 28px; }
+.al :is(h2, h3, p) { margin: 0; }
+.al-titre { font-family: var(--font); font-size: var(--t6); font-weight: var(--g2); line-height: 1.2; color: var(--text); }
+.al-damier { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 14px; border-radius: var(--r); overflow: hidden; }
+.al-case {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  min-height: 52px;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 0;
+  background: var(--zone-demi);
+  color: var(--text);
+  font-family: var(--font);
+  font-size: var(--t2);
+  font-weight: var(--g2);
+  line-height: 1.2;
+  text-align: left;
+  cursor: pointer;
+}
+.al-case svg { flex: none; }
+.al-case:is(:nth-child(4n + 2), :nth-child(4n + 3)) { background: var(--damier); }
+.al-case[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); font-weight: var(--g3); }
+.al-case:focus-visible { outline: 3px solid var(--accent-encre); outline-offset: -5px; border-radius: var(--r); }
+.al-case[aria-pressed="true"]:focus-visible { outline-color: var(--on-accent); }
+@container al (min-width: 560px) {
+  .al-damier { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+  .al-case { flex-direction: column; justify-content: center; gap: 8px; min-height: 92px; padding: 8px 4px; text-align: center; }
+  .al-case:is(:nth-child(n)) { background: var(--zone-demi); }
+  .al-case:is(:nth-child(2n)) { background: var(--damier); }
+  .al-case[aria-pressed="true"]:is(:nth-child(n)) { background: var(--accent); }
+}
+
+.al-aide { margin-top: 16px !important; font-size: var(--t3); line-height: 1.45; color: var(--text2); }
+.al-groupe .al-aide { margin-top: 0 !important; }
+.al-listes { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px 32px; margin-top: 24px; }
+.al-groupe { display: grid; gap: 6px; align-content: start; min-width: 0; }
+.al-groupe h3 { font-family: var(--font); font-size: var(--t4); font-weight: var(--g2); line-height: 1.25; }
+:root:not(:lang(de)) .al-noms { text-transform: lowercase; }
+.al-groupe ul { margin: 0 -12px; }
+.al-groupe li button {
+  display: block;
+  width: 100%;
+  min-height: 40px;
+  padding: 7px 12px;
+  border: 0;
+  border-radius: var(--r);
+  background: transparent;
+  color: var(--text);
+  font-family: var(--font);
+  font-size: var(--t3);
+  font-weight: var(--g1);
+  line-height: 1.25;
+  text-align: left;
+  overflow-wrap: break-word;
+  cursor: pointer;
+}
+.al-groupe[data-tri="non"]:not([data-vide]) :is(h3, li button) { color: var(--danger-text); }
+.al-groupe[data-tri="non"]:not([data-vide]) .cf-groupe-nombre { color: inherit; }
+.al-groupe[data-tri="non"] li button { font-weight: var(--g3); }
+.al-groupe[data-tri="verifier"] :is(h3, li button) { color: var(--text2); }
+@media (hover: hover) {
+  .al-groupe li button:hover { background: var(--selection); }
+}
+.al-groupe button[aria-current] { background: var(--bg); text-decoration: underline 3px var(--accent-encre); text-underline-offset: 5px; text-decoration-skip-ink: none; }
+.al-groupe button:focus-visible { outline: 2px solid var(--accent-encre); outline-offset: -2px; }
+.al-note { margin-top: 22px !important; font-size: var(--t2); color: var(--text2); }
+@container al (min-width: 560px) {
+  .al-listes { grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr); }
+  .al-groupe[data-tri="verifier"] { grid-column: 1 / -1; }
+  .al-groupe[data-tri="verifier"] ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
+}
+@container al (min-width: 860px) {
+  .al-groupe[data-tri="sans"] ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+}
+
+/* Au téléphone, les groupes se déplient sous le damier, d'un bord à l'autre :
+   ce qui contient l'allergène est ouvert, les deux autres attendent. */
+.al[data-plis], .cf-page[data-volet] .al[data-plis] { padding: 0; background: var(--bg); }
+.al[data-plis] .al-damier { margin-top: 0; border-radius: 0; }
+.al[data-plis] .al-case { min-height: 48px; padding-block: 5px; }
+.al[data-plis] .al-case:nth-child(odd) { padding-left: var(--cf-bord); }
+.al[data-plis] .al-listes { display: block; margin-top: 0; }
+.al[data-plis] .al-groupe { gap: 0; background: var(--zone); }
+.al[data-plis] .al-groupe h3 { display: flex; align-items: center; gap: 10px; min-height: 60px; background: var(--zone-demi); color: var(--text); font-size: calc(var(--t4) + 1px); }
+.al[data-plis] .al-groupe[data-tri="verifier"] h3 { background: var(--damier); }
+.al[data-plis] .al-groupe[data-tri="non"]:not([data-vide]) h3 { background: var(--interdit); color: var(--sur-interdit); }
+.al[data-plis] h3:not(:has(> .al-pli)), .al-pli { padding: 10px var(--cf-bord); }
+.al-pli { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 60px; border: 0; border-radius: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.al-pli-titre { min-width: 0; overflow-wrap: break-word; }
+.al-pli svg { flex: none; margin-left: auto; transition: rotate var(--mvt-2) var(--courbe); }
+.al-pli[aria-expanded="true"] svg { rotate: 180deg; }
+.al-pli:focus-visible { outline: 2px solid currentColor; outline-offset: -4px; }
+.al[data-plis] .al-groupe ul { margin: 0; padding: 6px calc(var(--cf-bord) - 12px) 10px; }
+.al[data-plis] .al-groupe li button { min-height: 46px; }
+.al[data-plis] .al-note { margin: 0 !important; padding: 16px var(--cf-bord) 22px; }
+
+/* Le formulaire d'une fiche : le nom prend la place, ses deux voisins suivent. */
+.fs-form-tete, .fs-form-deux { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 14px 12px; min-width: 0; }
+.fs-form-tete > *, .fs-form-deux > * { flex: 1 1 150px; min-width: 0; }
+.fs-form-tete > :first-child { flex: 3 1 240px; }
+
+/* La fiche lue contient ce que le client ne peut pas manger : c'est la
+   première chose écrite, au-dessus de la photo. */
+.fs-fiche .fs-alerte { padding: 14px 24px; background: var(--interdit); color: var(--sur-interdit); font-size: var(--t4); font-weight: var(--g3); line-height: 1.3; }
+.cf-page > .fs-fiche .fs-alerte { padding-inline: var(--cf-bord); }

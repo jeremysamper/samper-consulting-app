@@ -47,8 +47,8 @@ export default function TaxesEditeur({ fiscalite, pays, taux, onChange, hotel = 
       </div>
       {v.statut !== 'non_assujetti' && (
         <>
-          {taux.status === 'error' && <p className="pc-aide" role="alert">Les taux n'ont pas pu être lus. Vous pouvez les saisir, ou y revenir plus tard.</p>}
-          {taux.status === 'ready' && !paysAvecReferentiel(pays) && <p className="pc-aide">L'app n'a pas de taux pour ce pays. Saisissez les vôtres avec leur date, ou revenez-y plus tard : un taux vide reste inconnu, il ne compte pas pour zéro.</p>}
+          {taux.status === 'error' && <p className="pc-aide" role="alert">Taux non lus. Saisissez-les ou revenez plus tard.</p>}
+          {taux.status === 'ready' && !paysAvecReferentiel(pays) && <p className="pc-aide">Aucun taux connu pour ce pays. Saisissez les vôtres avec leur date. Un taux vide ne vaut pas zéro.</p>}
           <ul className="pc-lignes">
             {lignes.map((l) => {
               const ex = apercuTva(20, l.taux);
@@ -123,7 +123,7 @@ export default function TaxesEditeur({ fiscalite, pays, taux, onChange, hotel = 
           </ul>
         </div>
       )}
-      <p className="pc-aide">Ces taux et ces taxes servent de référence. Vos ventes, vos devis et vos notes déjà faits ne changent pas. Faites-les vérifier par votre fiduciaire.</p>
+      <p className="pc-aide">Faites vérifier ces montants par votre fiduciaire. Ventes, devis et notes déjà faits ne changent pas.</p>
     </div>
   );
 }

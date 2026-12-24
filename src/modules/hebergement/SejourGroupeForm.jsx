@@ -20,6 +20,7 @@ import {
 // prise, et l'insertion échoue alors en entier.
 // ─────────────────────────────────────────────────────────────────────────────
 
+// titre-libre : « Une chambre » se choisit face à « Plusieurs chambres ».
 const MODES = [{ id: 'une', label: 'Une chambre' }, { id: 'plusieurs', label: 'Plusieurs chambres' }];
 
 export default function SejourGroupeForm({
@@ -137,9 +138,9 @@ export default function SejourGroupeForm({
           </select>
         </Champ>
         <Champ label="Tarif">
-          <select style={h.saisie} value={c.tarifId} onChange={choisirTarif} data-no-translate>
+          <select style={h.saisie} value={c.tarifId} onChange={choisirTarif}>
             <option value="">{tarifs.length ? 'Aucun tarif' : 'Aucun tarif défini'}</option>
-            {tarifsPossibles.map((t) => <option key={t.id} value={t.id}>{t.nom} (CHF {chf(t.prixNuit)})</option>)}
+            {tarifsPossibles.map((t) => <option data-no-translate="" key={t.id} value={t.id}>{t.nom} (CHF {chf(t.prixNuit)})</option>)}
           </select>
         </Champ>
         <Champ label="Prix par nuit convenu (CHF)">
@@ -150,9 +151,9 @@ export default function SejourGroupeForm({
         </Champ>
         {groupesPossibles.length > 0 && (
           <Champ label="Groupe à relier">
-            <select style={h.saisie} value={groupeId} onChange={champ('groupeId')} data-no-translate>
+            <select style={h.saisie} value={groupeId} onChange={champ('groupeId')}>
               <option value="">{'Aucun groupe'}</option>
-              {groupesPossibles.map((g) => <option key={g.id} value={g.id}>{libelleGroupe(g)}</option>)}
+              {groupesPossibles.map((g) => <option data-no-translate="" key={g.id} value={g.id}>{libelleGroupe(g)}</option>)}
             </select>
           </Champ>
         )}
@@ -220,10 +221,10 @@ export default function SejourGroupeForm({
             ? <span>Les chambres libres n'ont pas pu être lues. Affectez les chambres depuis chaque fiche.</span>
             : (
               <>
-                <span data-no-translate>{libres}</span> <span>{libres === 1 ? 'chambre libre sur ces nuits.' : 'chambres libres sur ces nuits.'}</span>
+                <span data-no-translate>{libres}</span> <span>{libres > 1 ? 'chambres libres sur ces nuits.' : 'chambre libre sur ces nuits.'}</span>
                 {manque > 0 && (
                   <>
-                    {' '}<span>Il manque</span> <span data-no-translate>{manque}</span> <span>{manque === 1 ? 'chambre : la ligne sans chambre s\'affectera depuis la fiche.' : 'chambres : les lignes sans chambre s\'affecteront depuis la fiche.'}</span>
+                    {' '}<span>Il manque</span> <span data-no-translate>{manque}</span> <span>{manque === 1 ? 'chambre. Affectez-la ensuite depuis la fiche.' : 'chambres. Affectez-les ensuite depuis la fiche.'}</span>
                   </>
                 )}
               </>

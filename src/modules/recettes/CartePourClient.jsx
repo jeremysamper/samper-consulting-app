@@ -31,7 +31,7 @@ const cs = {
   case: { width: 18, height: 18, flexShrink: 0, accentColor: 'var(--accent)', margin: 0 },
   libelle: { fontSize: 'var(--t2)', fontWeight: 'var(--g2)', color: 'var(--text)', flex: 1, minWidth: 0, overflowWrap: 'anywhere' },
   nombre: { fontSize: 'var(--t1)', color: 'var(--text2)', flexShrink: 0, fontFamily: 'var(--font-num)' },
-  bilan: { display: 'flex', flexDirection: 'column', gap: 8, padding: '12px 14px', borderRadius: 'var(--r)', background: 'var(--piste)' },
+  bilan: { display: 'flex', flexDirection: 'column', gap: 8 },
   ligne: { fontSize: 'var(--t2)', color: 'var(--text)', lineHeight: 1.45 },
   noms: { margin: 0, paddingLeft: 18, fontSize: 'var(--t1)', color: 'var(--text)', lineHeight: 1.5, overflowWrap: 'anywhere' },
   alerte: { fontSize: 'var(--t1)', color: 'var(--danger-strong)', lineHeight: 1.45 },
@@ -142,7 +142,7 @@ export default function CartePourClient({ carte, plats, recettesActives, etablis
 
       <div style={cs.bilan} aria-live="polite">
         {!pret ? (
-          <div style={cs.ligne}>Les plats ne sont pas encore chargés. Réessayez dans un instant.</div>
+          <div style={cs.ligne}>Plats en cours de chargement. Réessayez dans un instant.</div>
         ) : aucuneCategorie ? (
           <div style={cs.ligne}>Choisissez au moins une catégorie.</div>
         ) : (
@@ -152,7 +152,7 @@ export default function CartePourClient({ carte, plats, recettesActives, etablis
             </div>
             {bilan.sansFiche.length > 0 && (
               <div>
-                <div style={cs.ligne}>Ces plats n'ont pas de fiche. Leurs allergènes ne sont pas connus : le document le dira.</div>
+                <div style={cs.ligne}>Plats sans fiche. Le document indiquera que leurs allergènes sont inconnus.</div>
                 <ul style={cs.noms} data-no-translate="">
                   {bilan.sansFiche.map((nom, i) => <li key={`${nom}-${i}`}>{nom}</li>)}
                 </ul>
@@ -163,7 +163,7 @@ export default function CartePourClient({ carte, plats, recettesActives, etablis
                 <div style={cs.ligne}>
                   <span data-no-translate="">{bilan.sansPrix}</span> <span>{bilan.sansPrix > 1 ? 'plats sans prix' : 'plat sans prix'}</span>
                 </div>
-                <div style={cs.ligne}>Ces plats seront imprimés sans prix. Le prix d'un plat se saisit dans le Chiffrage.</div>
+                <div style={cs.ligne}>Plats imprimés sans prix. Ajoutez les prix dans le Chiffrage.</div>
               </div>
             )}
           </>

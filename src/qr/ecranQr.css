@@ -1,0 +1,22 @@
+/* Réglages > Carte digitale et QR codes (EcranQr.jsx) : un QR par bande, son
+   image à gauche, où il mène et ses gestes à droite. Au téléphone, l'image
+   passe au-dessus. */
+.bandes > .qr-lien { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 14px 24px; padding-block: 18px 12px; }
+/* Fond blanc imposé, thème sombre compris : un lecteur veut du sombre sur clair. */
+.qr-vignette { flex: none; width: 104px; height: 104px; border-radius: var(--r); background: #ffffff; }
+.qr-infos { flex: 1 1 300px; min-width: 0; }
+.qr-infos .etat { padding-block: 2px 10px; }
+.qr-infos dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 20px; margin: 0; font-size: var(--t2); line-height: 1.45; }
+.qr-infos dt { color: var(--text2); }
+.qr-infos dd { display: flex; flex-direction: column; min-width: 0; margin: 0; color: var(--text); overflow-wrap: anywhere; }
+.qr-adresse { color: var(--text2); overflow-wrap: anywhere; }
+.qr-gestes { display: flex; flex-wrap: wrap; align-items: center; gap: 0 18px; min-width: 0; padding-top: 8px; }
+.qr-maintenance { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; margin-left: auto; color: var(--text2); font-size: var(--t2); cursor: pointer; }
+.qr-ligne-droite { display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 0 14px; color: var(--text); font-size: var(--t2); }
+.qr-historique { display: flex; flex-direction: column; gap: 12px; min-width: 0; padding-block: 10px 8px; }
+.qr-historique > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+@media (max-width: 560px) {
+  .qr-infos dl { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .qr-infos dd { padding-bottom: 8px; }
+  .qr-maintenance { margin-left: 8px; }
+}

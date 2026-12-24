@@ -1,5 +1,6 @@
-import React from 'react';
 import { AlertTriangle } from 'lucide-react';
+import BandeCoque from './BandeCoque.jsx';
+import { Btn } from './ui/index.jsx';
 
 /**
  * PosTokenAlertBanner
@@ -8,7 +9,7 @@ import { AlertTriangle } from 'lucide-react';
  * Persistant - pas de bouton "Ignorer" (c'est un état métier, pas une notif).
  *
  * variant='banner'  → bande pleine largeur, au-dessus du header (desktop)
- * variant='pill'    → pastille rouge compacte dans la barre de boutons (mobile)
+ * variant='pill' :   picto rouge parmi les outils de la barre du haut (mobile)
  *
  * @param {object}   props
  * @param {Array}    props.unhealthy     Liste des connexions dégradées (depuis usePosConnectionHealth)
@@ -19,83 +20,30 @@ export default function PosTokenAlertBanner({ unhealthy = [], onReconnect, varia
   if (!unhealthy.length) return null;
 
   const n = unhealthy.length;
-  const message = n === 1
-    ? `Lightspeed est déconnecté pour ${unhealthy[0].nom} : la synchronisation des ventes est en pause.`
-    : `Lightspeed est déconnecté pour ${n} établissements : la synchronisation des ventes est en pause.`;
 
-  // ── Pastille mobile ──────────────────────────────────────────────
+  // Le nom et le nombre sont dans leur propre nœud : la phrase reste la même
+  // d'une maison à l'autre, elle ne part qu'une fois au traducteur.
   if (variant === 'pill') {
+    const message = 'Lightspeed est déconnecté : la synchronisation des ventes est en pause. Reconnecter';
     return (
-      <button
-        type="button"
-        onClick={onReconnect}
-        title={message}
-        aria-label={message}
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          width: 34,
-          height: 34,
-          borderRadius: '50%',
-          background: 'var(--danger-fill)',
-          color: 'var(--on-danger)',
-          border: 'none',
-          cursor: 'pointer',
-          fontSize: 16,
-          fontWeight: 700,
-          flexShrink: 0,
-          lineHeight: 1,
-        }}
-      >
-        <AlertTriangle size={16} aria-hidden="true" />
+      <button type="button" className="app-bar-btn" onClick={onReconnect} title={message} aria-label={message} style={s.picto}>
+        <AlertTriangle size={20} strokeWidth={2} aria-hidden="true" />
       </button>
     );
   }
 
-  // ── Bandeau desktop ──────────────────────────────────────────────
   return (
-    <div
-      role="alert"
-      style={{
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        gap: 12,
-        padding: '9px 20px',
-        background: 'var(--danger-soft, var(--danger-bg-soft))',
-        borderBottom: '2px solid var(--danger-strong, var(--danger-strong))',
-        flexShrink: 0,
-      }}
-    >
-      <span style={{
-        fontSize: 13,
-        fontWeight: 500,
-        color: 'var(--danger-strong, var(--danger-text))',
-        fontFamily: 'var(--font)',
-        lineHeight: 1.4,
-      }}>
-        {message}
-      </span>
-      <button
-        type="button"
-        onClick={onReconnect}
-        style={{
-          padding: '5px 14px',
-          borderRadius: 6,
-          border: '1.5px solid var(--danger-strong, var(--danger-strong))',
-          background: 'transparent',
-          color: 'var(--danger-strong, var(--danger-strong))',
-          fontSize: 12,
-          fontWeight: 700,
-          cursor: 'pointer',
-          fontFamily: 'var(--font)',
-          flexShrink: 0,
-          whiteSpace: 'nowrap',
-        }}
-      >
-        Reconnecter
-      </button>
-    </div>
+    <BandeCoque ton="danger" role="alert" gestes={<Btn onClick={onReconnect}>Reconnecter</Btn>}>
+      Lightspeed est déconnecté pour{' '}
+      {n === 1 ? <span data-no-translate="">{unhealthy[0].nom}</span> : <><span data-no-translate="">{n}</span> établissements</>}
+      <span>. La synchronisation des ventes est en pause.</span>
+    </BandeCoque>
   );
 }
+
+const s = {
+  picto: {
+    width: 44, height: 44, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0,
+    padding: 0, background: 'none', border: 'none', color: 'var(--danger-text)', cursor: 'pointer',
+  },
+};

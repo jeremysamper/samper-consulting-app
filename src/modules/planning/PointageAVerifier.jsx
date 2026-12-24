@@ -69,7 +69,7 @@ export function DetailAVerifier({ shift }) {
     <div data-pointage-a-verifier="" style={s.detail}>
       <p style={s.detailTitre}>Ce pointage est à vérifier :</p>
       <ul style={s.liste}>{raisons.map((r) => <li key={r.type}><TexteRaison r={r} /></li>)}</ul>
-      <p style={s.detailTexte}>Le solde compte l'horaire prévu tant que le pointage n'est pas gardé ou corrigé.</p>
+      <p style={s.detailTexte}>En attendant, le solde compte l&apos;horaire prévu.</p>
     </div>
   );
 }

@@ -33,28 +33,30 @@ export function Anneau({ part, couleur = 'var(--accent)', piste = 'var(--piste)'
 //   fort       : l'indice de la barre mise en avant (aujourd'hui), -1 pour aucune
 //   encre      : barres, valeurs et libellés
 //   encreForte : la barre mise en avant
-export function Barres({ valeurs = [], libelles = [], fort = -1, encre = 'var(--text)', encreForte = 'var(--accent)', hauteur = 84 }) {
+//   textes     : ce qui s'écrit sous chaque barre, à la place du nombre brut
+//                (un montant arrondi, une durée)
+export function Barres({ valeurs = [], libelles = [], textes = null, fort = -1, encre = 'var(--text)', encreForte = 'var(--accent)', hauteur = 84 }) {
   const n = valeurs.length;
   if (!n) return null;
   const max = Math.max(1, ...valeurs);
-  const pas = 40; const largeur = 22; const L = pas * n; const H = hauteur;
+  // Trois barres dans une carte ne deviennent pas trois blocs.
+  const large = n >= 5;
+  const largeur = large ? '55%' : '30%'; const H = hauteur;
+  const grille = { display: 'grid', gridTemplateColumns: `repeat(${n}, minmax(0, 1fr))` };
   return (
     <div style={{ minWidth: 0 }}>
-      <svg viewBox={`0 0 ${L} ${H}`} width="100%" height={H} preserveAspectRatio="none" aria-hidden="true" style={{ display: 'block' }}>
-        {valeurs.map((v, i) => {
-          const h = Math.max(3, (v / max) * (H - 4));
-          return (
-            <rect
-              key={i} x={i * pas + (pas - largeur) / 2} y={H - h} width={largeur} height={h} rx="5"
-              style={{ fill: i === fort ? encreForte : encre, opacity: v ? 1 : 0.3 }}
-            />
-          );
-        })}
-      </svg>
-      <div style={{ display: 'grid', gridTemplateColumns: `repeat(${n}, minmax(0, 1fr))`, marginTop: 6 }}>
+      <div style={{ ...grille, alignItems: 'end', justifyItems: 'center', height: H }} aria-hidden="true">
+        {valeurs.map((v, i) => (
+          <span
+            key={i}
+            style={{ width: largeur, maxWidth: 44, height: Math.max(3, (v / max) * (H - 4)), borderRadius: 5, background: i === fort ? encreForte : encre, opacity: v ? 1 : 0.3 }}
+          />
+        ))}
+      </div>
+      <div style={{ ...grille, marginTop: 6 }}>
         {valeurs.map((v, i) => (
           <span key={i} style={g.colonne}>
-            <span style={{ ...g.valeur, color: encre }} data-no-translate>{v}</span>
+            <span style={{ ...g.valeur, color: encre }} data-no-translate>{textes?.[i] ?? v}</span>
             {libelles[i] != null && (
               <span style={{ fontSize: 'var(--t1)', fontWeight: i === fort ? 'var(--g3)' : 'var(--g1)', color: encre }}>{libelles[i]}</span>
             )}

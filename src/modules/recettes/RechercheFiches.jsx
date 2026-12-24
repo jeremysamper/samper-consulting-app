@@ -1,5 +1,6 @@
 import React from 'react';
 import { Search } from 'lucide-react';
+import './recettes.css';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Champ de recherche de l'écran d'arrivée de Cartes & Recettes : toujours
@@ -13,9 +14,12 @@ import { Search } from 'lucide-react';
 //
 // Réservations reprend ce champ en tête de son planning (17.11.2026), avec son
 // propre texte d'aide (placeholder).
+//
+// repliable : au téléphone, le champ se tient en loupe et s'ouvre au toucher
+// (colonnes.css) ; sa croix le vide et le referme.
 // ─────────────────────────────────────────────────────────────────────────────
 
-export default function RechercheFiches({ value, onChange, placeholder = "Nom d'un plat ou d'une recette" }) {
+export default function RechercheFiches({ value, onChange, placeholder = "Nom d'un plat ou d'une recette", repliable = false }) {
   const racineRef = React.useRef(null);
   const champRef = React.useRef(null);
 
@@ -44,12 +48,15 @@ export default function RechercheFiches({ value, onChange, placeholder = "Nom d'
         placeholder={placeholder}
         aria-label={placeholder}
       />
-      {value && (
+      {(value || repliable) && (
         <button
           type="button"
           className="rc-recherche-effacer mini"
-          aria-label="Effacer la recherche"
-          onClick={() => { onChange(''); champRef.current?.focus(); }}
+          aria-label={repliable ? 'Fermer la recherche' : 'Effacer la recherche'}
+          // Le champ garde la main jusqu'au clic : sans cela il se replierait
+          // sous le doigt.
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => { onChange(''); if (repliable) champRef.current?.blur(); else champRef.current?.focus(); }}
         >
           <span aria-hidden="true">×</span>
         </button>

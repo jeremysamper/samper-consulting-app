@@ -1,0 +1,52 @@
+/* L'éditeur d'une fiche (FicheEditeur.jsx) : la recette elle-même, où tout
+   s'écrit sur place. Le nom et les ingrédients sur le blanc, les étapes à droite
+   sur le gris de la page, le reste en bandeaux dessous. Un texte déjà écrit ne
+   montre le contour de son champ qu'au toucher ; une quantité le garde. */
+.fed { container-type: inline-size; container-name: fed; min-width: 0; margin-inline: calc(-1 * var(--debord, 0px)); }
+.fed-tete { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 28px; padding: 18px max(14px, var(--debord, 14px)) 6px; background: var(--zone); box-shadow: 0 1px var(--zone); }
+.fed-champ { width: 100%; min-width: 0; min-height: 40px; margin: 0; padding: 8px; box-sizing: border-box; border: 1px solid transparent; border-radius: var(--r); background: transparent; color: var(--text); font-family: var(--font); font-size: var(--t2); line-height: 1.4; }
+.fed-champ:placeholder-shown { border-color: var(--champ-bord); background: var(--surface); }
+.fed-champ:focus { background: var(--surface); }
+.fed-champ > option { background: var(--surface); color: var(--text); }
+textarea.fed-champ { display: block; overflow: hidden; resize: none; field-sizing: content; }
+.fed .fed-nom { flex: 1 1 320px; width: auto; margin-left: -9px; font-size: var(--t5) !important; font-weight: var(--g2); line-height: 1.25; }
+.fed-corps { display: grid; grid-template-columns: minmax(0, 1fr); }
+.fed-ings { min-width: 0; padding: 12px max(14px, var(--debord, 14px)) 18px; background: var(--zone); }
+.fed-etapes { min-width: 0; padding: 22px max(14px, var(--debord, 14px)); }
+.fed-gestes { display: flex; flex-wrap: wrap; align-items: center; gap: 0 26px; padding-top: 8px; }
+.fed-gestes > .ui-btn { margin-inline: -8px !important; }
+
+.fed-ing { display: grid; grid-template-columns: minmax(0, 380px) 84px 72px 40px 40px; align-items: start; gap: 0 6px; padding-block: 3px; }
+.fed-ing[data-menu] { grid-template-columns: minmax(0, 1fr) 74px 62px 36px; }
+.fed-ing-nom { position: relative; display: block; min-width: 0; margin-left: -9px; }
+.fed-ing-nom > .fed-champ { font-weight: var(--g2); }
+.fed-ing-nom > .etat { padding: 0 0 6px 9px; }
+.fed-qte { border-color: var(--champ-bord); background: var(--surface); text-align: right; font-variant-numeric: tabular-nums; }
+.fed-unite { padding-inline: 6px 2px; cursor: pointer; }
+.fed-ing > .picto { color: var(--text3); }
+
+/* Les étapes : un numéro, un texte, et de quoi changer l'ordre. */
+.fed .fed-etapes .bandes { margin-inline: 0; }
+.fed .fed-etapes .bandes > :nth-child(n) { --bande: transparent; align-items: flex-start !important; min-height: 0 !important; padding-inline: 0 !important; }
+.fed .fed-etapes .bandes > [data-en-main]:nth-child(n) { --bande: var(--zone); }
+.fed-etape { display: grid; grid-template-columns: 22px minmax(0, 1fr) 40px; align-items: start; gap: 0 4px; padding-block: 3px; }
+.fed-etape > span { padding-top: 9px; color: var(--text2); font-size: var(--t2); font-weight: var(--g3); line-height: 1.4; font-variant-numeric: tabular-nums; }
+.fed-etape > .picto { color: var(--text3); }
+
+/* Le reste de la fiche, en bandeaux. */
+.fed-bande { min-width: 0; padding: 22px max(14px, var(--debord, 14px)); background: var(--zone); }
+.fed-bande[data-doux] { background: var(--ton-doux); }
+.fed-bande-tete { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 20px; min-height: 32px; padding-bottom: 10px; }
+.fed-grille { display: grid; grid-template-columns: repeat(auto-fit, minmax(136px, 1fr)); gap: 14px 18px; }
+.fed-deux { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 16px 28px; }
+.fed-actif { max-width: 520px; padding-top: 10px; }
+@media (hover: hover) {
+  .fed-champ:hover { border-color: var(--champ-bord); }
+  .fed-ing > .picto:hover, .fed-etape > .picto:hover { color: var(--danger-text); }
+  .fed-ing > .picto[data-catalogue]:hover { color: var(--text); }
+}
+@container fed (min-width: 880px) {
+  .fed-corps { grid-template-columns: minmax(0, 11fr) minmax(0, 10fr); }
+  .fed-ings { padding-right: 28px; }
+  .fed-etapes { padding: 12px max(14px, var(--debord, 14px)) 22px 28px; }
+}

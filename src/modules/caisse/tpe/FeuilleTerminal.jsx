@@ -1,5 +1,5 @@
 import React from 'react';
-import { Btn, Input } from '../../../components/ui/index.jsx';
+import { Btn, Input, encadreStyle } from '../../../components/ui/index.jsx';
 import { useBackLayer } from '../../../hooks/useBackLayer.js';
 import * as tpe from '../../../services/caisseTpeService.js';
 import { RYTHME_SUIVI_MS, etapeDe, titreFin } from './ecranTpe.js';
@@ -136,10 +136,10 @@ export default function FeuilleTerminal({
         )}
 
         {erreur && (
-          <div style={st.alerte} data-cadre="" role="alert">
+          <div style={{ ...encadreStyle('erreur'), ...st.encart }} role="alert">
             <p style={st.ligneForte}>{erreur.message}</p>
             {erreur.reseau && !transaction && (
-              <p style={st.aide}>La demande n'est peut-être pas partie. « Réessayer » renvoie la même demande : le client ne peut pas être débité deux fois.</p>
+              <p style={st.aide}>Demande non confirmée. « Réessayer » renvoie la même demande, sans double débit.</p>
             )}
           </div>
         )}
@@ -162,14 +162,14 @@ export default function FeuilleTerminal({
         )}
 
         {etape === 'accepte' && (
-          <div style={{ ...st.alerte, ...st.succes }} data-cadre="">
+          <div style={{ ...encadreStyle('succes'), ...st.encart }}>
             <p style={st.ligneGrande} role="status">Paiement accepté</p>
           </div>
         )}
 
         {etape === 'refuse' && (
           <div style={st.bloc}>
-            <div style={st.alerte} data-cadre="">
+            <div style={{ ...encadreStyle('erreur'), ...st.encart }}>
               <p style={st.ligneGrande} role="status">{titreFin(transaction)}</p>
               {transaction.message && <p style={st.aide} data-no-translate>{transaction.message}</p>}
               <p style={st.aide}>Rien n'a été posé sur le ticket.</p>
@@ -182,17 +182,17 @@ export default function FeuilleTerminal({
 
         {etape === 'incertain' && (
           <div style={st.bloc}>
-            <div style={st.alerte} data-cadre="">
+            <div style={{ ...encadreStyle('alerte'), ...st.encart }}>
               <p style={st.ligneGrande} role="status">Regardez le terminal</p>
-              <p style={st.aide}>La caisse n'a pas reçu la réponse du terminal. Rien n'est posé sur le ticket, et aucune nouvelle demande ne part tant que ce paiement n'est pas éclairci.</p>
+              <p style={st.aide}>Réponse du terminal non reçue. Vérifiez ce paiement avant d&apos;en lancer un autre.</p>
             </div>
             <div style={st.pied}>
               <Btn variant="primary" disabled={occupe} onClick={redemander} style={st.btnAction}>Redemander le statut</Btn>
             </div>
             {peutTrancher ? (
               <div style={st.bloc} data-terminal-trancher="">
-                <div style={st.sousTitre}>Le terminal reste muet : trancher</div>
-                <p style={st.aide}>Lisez le reçu ou l'écran du terminal. Votre choix et son motif sont écrits au Journal d'activité.</p>
+                <div style={st.sousTitre}>Terminal sans réponse</div>
+                <p style={st.aide}>Lisez le reçu ou l&apos;écran du terminal. Votre choix est noté au Journal d&apos;activité.</p>
                 <Input value={motif} onChange={(e) => setMotif(e.target.value)} placeholder="Motif, par exemple : reçu du terminal vu" style={st.champ} />
                 <div style={st.pied}>
                   <Btn variant="ghost" disabled={occupe} onClick={() => trancher('non_paye')} style={st.btnAction}>Le terminal n'a rien débité</Btn>
@@ -200,7 +200,7 @@ export default function FeuilleTerminal({
                 </div>
               </div>
             ) : (
-              <p style={st.aide}>Si le terminal reste muet, appelez un responsable : lui seul peut dire si le paiement est passé.</p>
+              <p style={st.aide}>Terminal sans réponse : appelez un responsable pour valider ce paiement.</p>
             )}
             <div style={st.pied}>
               <Btn variant="ghost" onClick={onFermer} style={st.btn44}>Fermer</Btn>
@@ -220,24 +220,22 @@ const st = {
   },
   feuille: {
     background: 'var(--surface)',
-    borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--border)',
-    borderRadius: 'var(--r-lg)', padding: '20px 22px', width: 520, maxWidth: '100%',
+    borderRadius: 'var(--r-xl)', padding: '20px 22px', width: 520, maxWidth: '100%',
     maxHeight: '92vh', overflowY: 'auto', boxShadow: 'var(--sh-lg)', boxSizing: 'border-box',
     display: 'flex', flexDirection: 'column', gap: 10, color: 'var(--text)',
   },
-  titre: { fontSize: 20, fontWeight: 400, fontFamily: 'var(--font-serif)', color: 'var(--text)', lineHeight: 1.2 },
+  titre: { fontSize: 'var(--t4)', fontWeight: 'var(--g2)', color: 'var(--text)', lineHeight: 1.25 },
   grand: { display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 12, minWidth: 0, flexWrap: 'wrap' },
-  grandLibelle: { fontSize: 15, color: 'var(--text2)' },
-  grandValeur: { fontSize: 40, fontWeight: 600, fontFamily: 'var(--font-num)', lineHeight: 1.1, color: 'var(--text)' },
-  devise: { fontSize: 16, fontWeight: 500, color: 'var(--text2)' },
-  num: { fontFamily: 'var(--font-num)', fontWeight: 600 },
-  aide: { fontSize: 14, color: 'var(--text2)', margin: 0, lineHeight: 1.4 },
-  ligneForte: { fontSize: 15, fontWeight: 600, color: 'var(--text)', margin: 0, lineHeight: 1.35 },
-  ligneGrande: { fontSize: 20, fontWeight: 600, color: 'var(--text)', margin: 0, lineHeight: 1.25 },
-  sousTitre: { fontSize: 13, fontWeight: 600, color: 'var(--text2)' },
+  grandLibelle: { fontSize: 'var(--t2)', color: 'var(--text2)' },
+  grandValeur: { fontSize: 40, fontWeight: 'var(--g-chiffre)', fontFamily: 'var(--font-num)', lineHeight: 1.1, color: 'var(--text)' },
+  devise: { fontSize: 'var(--t3)', fontWeight: 'var(--g1)', color: 'var(--text2)' },
+  num: { fontFamily: 'var(--font-num)' },
+  aide: { fontSize: 'var(--t2)', color: 'var(--text2)', margin: 0, lineHeight: 1.45 },
+  ligneForte: { fontSize: 'var(--t2)', fontWeight: 'var(--g3)', color: 'var(--text)', margin: 0, lineHeight: 1.4 },
+  ligneGrande: { fontSize: 'var(--t4)', fontWeight: 'var(--g3)', color: 'var(--text)', margin: 0, lineHeight: 1.25 },
+  sousTitre: { fontSize: 'var(--t2)', fontWeight: 'var(--g3)', color: 'var(--text)' },
   bloc: { display: 'flex', flexDirection: 'column', gap: 10, minWidth: 0 },
-  alerte: { padding: '12px 14px', borderRadius: 'var(--r-lg)', background: 'var(--surface2)', display: 'flex', flexDirection: 'column', gap: 6 },
-  succes: { background: 'var(--success-bg-soft)' },
+  encart: { display: 'flex', flexDirection: 'column', gap: 6 },
   champ: { minHeight: 48, minWidth: 0, width: '100%', boxSizing: 'border-box' },
   btnAction: { minHeight: 56, fontSize: 16, flex: '1 1 180px' },
   btn44: { minHeight: 44, flexShrink: 0 },

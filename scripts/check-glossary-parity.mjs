@@ -16,11 +16,15 @@
 //     différemment : une seule des deux peut s'afficher ;
 //   · une clé ou une traduction réduite à de la ponctuation : rien à indexer.
 //
+// Une clé à place (« Dans # jours », « Supprimer {x} », src/i18n/compose.js) garde
+// les mêmes places dans les cinq langues, et ses nombres dans le même ordre.
+//
 // Usage : npm run lint:glossary
 // Sortie non nulle si une clé manque d'un côté, si une traduction est vide ou
-// si l'un des deux cas ci-dessus se présente.
+// si l'un des cas ci-dessus se présente.
 // ─────────────────────────────────────────────────────────────────────────────
-import { UI_GLOSSARY, glossaryEntryCore } from '../src/i18n/glossary.js';
+import { PLACE, UI_GLOSSARY, glossaryEntryCore } from '../src/i18n/glossary.js';
+import { tenir } from '../src/i18n/compose.js';
 import { UI_GLOSSARY_ES } from '../src/i18n/glossaryEs.js';
 import { UI_GLOSSARY_DE } from '../src/i18n/glossaryDe.js';
 import { UI_GLOSSARY_IT } from '../src/i18n/glossaryIt.js';
@@ -29,6 +33,9 @@ import { UI_GLOSSARY_PT } from '../src/i18n/glossaryPt.js';
 const tables = { en: UI_GLOSSARY, es: UI_GLOSSARY_ES, de: UI_GLOSSARY_DE, it: UI_GLOSSARY_IT, pt: UI_GLOSSARY_PT };
 const fichiers = { es: 'glossaryEs.js', de: 'glossaryDe.js', it: 'glossaryIt.js', pt: 'glossaryPt.js' };
 const problems = [];
+const places = (texte) => (texte.match(PLACE) || []).sort().join(' ');
+// L'unité de chaque nombre, dans l'ordre : « à # °C à # h # » garde le degré d'abord.
+const unites = (texte) => [...texte.matchAll(/(CHF )?#( ?(?:°C|CHF|%|kg))?/g)].map(([, avant, apres]) => (avant || apres || '').trim()).join(',');
 
 const keys = (t) => new Set(Object.keys(t));
 const en = keys(UI_GLOSSARY);
@@ -47,7 +54,15 @@ for (const [lang, table] of Object.entries(tables)) {
       problems.push(`${lang} : traduction vide pour ${JSON.stringify(k)}`);
       continue;
     }
-    const { core, out } = glossaryEntryCore(k, v);
+    if (places(k) !== places(v)) {
+      problems.push(`${lang} : ${JSON.stringify(v)} ne porte pas les places de sa clé ${JSON.stringify(k)}`);
+      continue;
+    }
+    if (unites(k) !== unites(v)) {
+      problems.push(`${lang} : ${JSON.stringify(v)} change l'ordre des nombres de sa clé ${JSON.stringify(k)}`);
+      continue;
+    }
+    const { core, out } = glossaryEntryCore(tenir(k), tenir(v));
     if (core !== k && lang === 'en') ponctuees += 1;
     if (!core) {
       problems.push(`${lang} : la clé ${JSON.stringify(k)} n'a ni lettre ni chiffre, aucun texte affiché ne peut l'atteindre`);
@@ -75,4 +90,4 @@ if (problems.length) {
   process.exit(1);
 }
 
-console.log(`Glossaires alignés : ${en.size} clés en anglais, en espagnol, en allemand, en italien et en portugais (dont ${ponctuees} ponctuées, indexées sur leur cœur).`);
+console.log(`Glossaires alignés : ${en.size} clés en anglais, en espagnol, en allemand, en italien et en portugais (dont ${ponctuees} ponctuées, indexées sur leur cœur, et ${[...en].filter((k) => places(k)).length} modèles).`);

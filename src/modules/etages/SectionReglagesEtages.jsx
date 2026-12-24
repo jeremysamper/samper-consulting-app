@@ -50,7 +50,7 @@ export default function SectionReglagesEtages({ etablissement }) {
 
   return (
     <div style={ui.liste} data-section-reglages="etages">
-      <Ligne colonne titre="Temps de ménage par défaut" aide="Il sert aux chambres dont la catégorie n'a pas de temps propre. La tournée du jour additionne ces temps.">
+      <Ligne colonne titre="Temps de ménage par défaut" aide="Pour les chambres dont le type n'a pas de temps propre.">
         <div style={st.champs}>
           <label style={st.champBloc}>
             <span style={st.champLabel}>Départ</span>
@@ -65,7 +65,7 @@ export default function SectionReglagesEtages({ etablissement }) {
         </div>
       </Ligne>
       {chambres.status === 'ready' && !categories.length && (
-        <Ligne colonne derniere titre="Par type de chambre" aide="Les types viennent des catégories des chambres. Donnez une catégorie à vos chambres dans Hébergement : chambres.">
+        <Ligne colonne titre="Par type de chambre" aide="Donnez d'abord une catégorie à vos chambres, dans Hébergement : chambres.">
           <span />
         </Ligne>
       )}

@@ -1,26 +1,16 @@
+import { Etat, encadreStyle } from '../../../components/ui/index.jsx';
 import { st } from '../../../components/ui/Fenetres.jsx';
 
-// Pièces communes des écrans de devis et de factures (direction Galet, jetons
-// d'app.css). Un statut se dit par ses jetons de fond et d'encre, avec son
-// texte : la couleur seule ne porte rien.
+// Pièces communes des écrans de devis et de factures (jetons d'app.css). Un
+// statut se dit par un point de couleur et son texte.
 
-const TONS = {
-  neutre: { fond: 'var(--piste)', texte: 'var(--text2)' },
-  info: { fond: 'var(--info-bg)', texte: 'var(--info-text)' },
-  succes: { fond: 'var(--success-bg)', texte: 'var(--success-text)' },
-  alerte: { fond: 'var(--warning-bg)', texte: 'var(--warning-text)' },
-  danger: { fond: 'var(--danger-bg)', texte: 'var(--danger-text)' },
-};
+const TONS = { neutre: 'neutre', info: 'info', succes: 'success', alerte: 'warning', danger: 'danger' };
+const ENCADRES = { info: 'info', succes: 'succes', alerte: 'alerte', danger: 'erreur' };
 
 export const TON_DEVIS = { brouillon: 'neutre', envoye: 'info', accepte: 'succes', refuse: 'neutre', expire: 'alerte' };
 export const TON_FACTURE = { prevue: 'neutre', a_payer: 'info', partiel: 'alerte', payee: 'succes', en_retard: 'danger', annulee: 'neutre' };
 
-export function Pastille({ ton = 'neutre', children }) {
-  const t = TONS[ton] || TONS.neutre;
-  return (
-    <span style={{ ...sf.pastille, background: t.fond, color: t.texte }}>{children}</span>
-  );
-}
+export const Pastille = ({ ton = 'neutre', children }) => <Etat ton={TONS[ton] || 'neutre'}>{children}</Etat>;
 
 export function Champ({ label, children, style }) {
   return (
@@ -32,14 +22,15 @@ export function Champ({ label, children, style }) {
 }
 
 export const sf = {
-  pastille: {
-    display: 'inline-flex', alignItems: 'center', flexShrink: 0, whiteSpace: 'nowrap',
-    padding: '3px 10px', borderRadius: 'var(--r-full)', fontSize: 'var(--t1)', fontWeight: 'var(--g2)',
-  },
   champ: st.champ,
   // Champ d'un document figé (devis accepté) : sur la piste, sans contour,
   // pour qu'il ne se lise pas comme modifiable.
-  champFige: { ...st.champ, background: 'var(--piste)', borderColor: 'transparent', color: 'var(--text)' },
+  // Ce qui est figé se lit comme un texte : ni fond ni contour, et l'encre
+  // entière (Safari pâlit un champ désactivé).
+  champFige: {
+    ...st.champ, padding: '6px 0', background: 'transparent', borderColor: 'transparent', color: 'var(--text)',
+    WebkitTextFillColor: 'var(--text)', opacity: 1, appearance: 'none', cursor: 'default',
+  },
   zone: { ...st.champ, minHeight: 72, resize: 'vertical', lineHeight: 1.45 },
   petit: { ...st.champ, minHeight: 40, padding: '8px 10px' },
   nombre: { ...st.champ, minHeight: 40, padding: '8px 10px', textAlign: 'right', fontFamily: 'var(--font-num)', fontVariantNumeric: 'tabular-nums' },
@@ -54,24 +45,10 @@ export const sf = {
     display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 12,
     fontSize: 'var(--t3)', fontWeight: 'var(--g3)', color: 'var(--text)',
   },
-  pilule: (actif) => ({
-    minHeight: 36, padding: '6px 14px', borderRadius: 'var(--r-full)', cursor: 'pointer',
-    borderWidth: 1, borderStyle: 'solid', borderColor: actif ? 'var(--accent)' : 'var(--btn-bord)',
-    background: actif ? 'var(--accent)' : 'var(--btn-fond)', color: actif ? 'var(--on-accent)' : 'var(--btn-texte)',
-    fontSize: 'var(--t1)', fontWeight: 'var(--g2)', fontFamily: 'var(--font)',
-  }),
-  encart: (ton) => ({
-    padding: '10px 12px', borderRadius: 'var(--r)', fontSize: 'var(--t1)', lineHeight: 1.5,
-    background: (TONS[ton] || TONS.info).fond, color: (TONS[ton] || TONS.info).texte,
-  }),
-  boutonLigne: {
-    display: 'flex', alignItems: 'center', gap: 12, width: '100%', minWidth: 0, textAlign: 'left',
-    padding: '10px 0', background: 'transparent', borderWidth: 0, borderRadius: 0, cursor: 'pointer',
-    fontFamily: 'var(--font)', color: 'var(--text)',
-  },
+  encart: (ton) => ({ ...encadreStyle(ENCADRES[ton] || 'info'), fontSize: 'var(--t2)', lineHeight: 1.5 }),
+  // Un picto seul, sans case, dans sa cible.
   suppr: {
-    width: 40, height: 40, borderRadius: '50%', borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--btn-bord)',
-    background: 'var(--btn-fond)', color: 'var(--text2)', cursor: 'pointer', fontSize: 'var(--t3)', lineHeight: 1,
-    fontFamily: 'var(--font)',
+    width: 40, height: 40, padding: 0, borderWidth: 0, background: 'transparent', color: 'var(--text2)', cursor: 'pointer',
+    fontSize: 'var(--t4)', lineHeight: 1, fontFamily: 'var(--font)',
   },
 };

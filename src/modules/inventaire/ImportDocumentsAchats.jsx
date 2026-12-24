@@ -1,5 +1,7 @@
 import React from 'react';
 import { FolderOpen, ScanLine } from 'lucide-react';
+import { Btn, Etat, GroupeListe, Rangee } from '../../components/ui/index.jsx';
+import ChoixFiltre from '../../components/ui/ChoixFiltre.jsx';
 import { dbService } from '../../services/dbService.js';
 import { normalizeName } from '../../services/recipeProductMatching.js';
 import { TYPES_DOCUMENT, devinerTypeDocument, trouverDoublon } from './achatsLogic.js';
@@ -32,6 +34,15 @@ const ALERTE_TOTAL = 'Les lignes lues ne donnent pas le total du document. Véri
 // ─────────────────────────────────────────────────────────────────────────────
 
 const CONCURRENCE = 3;
+
+// L'état d'une lecture : son mot, et le ton de son point.
+const ETATS = {
+  attente: { ton: 'neutre', mot: 'en attente' },
+  lecture: { ton: 'info', mot: 'lecture en cours' },
+  ok: { ton: 'success', mot: 'lu' },
+  doublon: { ton: 'warning', mot: 'déjà importé' },
+  erreur: { ton: 'danger', mot: 'non lu' },
+};
 
 // Taux de TVA lu : nombre de 0 à moins de 100, sinon null (contrainte
 // achats_documents_tva_taux_chk).
@@ -206,7 +217,7 @@ export default function ImportDocumentsAchats({
           <span className="accueil-tuile-picto" aria-hidden="true"><ScanLine size={24} strokeWidth={1.75} /></span>
           <span style={{ flex: 1, minWidth: 0 }}>
             <span style={st.libelle}>Photographier</span>
-            <span style={st.etat}>la feuille seule et droite dans le cadre, une page après l’autre</span>
+            <span style={st.etat}>une page à la fois, bien droite dans le cadre</span>
           </span>
         </button>
         <button type="button" className="accueil-tuile" data-cadre="" data-tuile-import="fichier" style={st.tuile} disabled={tableAbsente} onClick={() => fileRef.current?.click()}>
@@ -218,48 +229,54 @@ export default function ImportDocumentsAchats({
         </button>
       </div>
 
-      <div style={st.options}>
-        <label style={st.caseLabel}>
-          <input type="checkbox" checked={grouper} onChange={e => setGrouper(e.target.checked)} style={{ width: 18, height: 18 }} />
-          Plusieurs pages d’un même document
+      <div className="pile-tete">
+        <label className="ach-valider">
+          <span className="ach-case"><input type="checkbox" checked={grouper} onChange={e => setGrouper(e.target.checked)} /></span>
+          <span>Plusieurs pages d’un même document</span>
         </label>
         {autreType ? (
-          <select value={typeImport} onChange={e => setTypeImport(e.target.value)} style={st.select} aria-label="Type des documents">
-            <option value="auto">Type : deviner</option>
-            {TYPES_DOCUMENT.map(t => <option key={t.id} value={t.id}>Type : {t.pluriel}</option>)}
-          </select>
+          <ChoixFiltre
+            libelle="Type des documents" valeur={typeImport} onChange={setTypeImport}
+            options={[{ id: 'auto', label: 'Deviner le type' }, ...TYPES_DOCUMENT.map(t => ({ id: t.id, label: t.label }))]}
+          />
         ) : (
-          <button type="button" style={st.lien} onClick={() => setAutreType(true)}>
-            Autre type de document{typeCourant ? <> <span>({typeCourant.pluriel})</span></> : null}
-          </button>
+          <Btn onClick={() => setAutreType(true)}>
+            <span><span>Autre type de document</span>{typeCourant ? <> <span>({typeCourant.pluriel})</span></> : null}</span>
+          </Btn>
         )}
       </div>
 
       {tableAbsente && (
-        <div style={st.alerte}>
+        <p className="phrase" data-ton="warning" role="alert">
           La table des documents d'achat n'existe pas encore sur la base : la migration
           « 20260928_achats_documents » est à appliquer. En attendant, rien ne peut être enregistré ici.
-        </div>
+        </p>
       )}
 
       {file.length > 0 && (
-        <div style={st.file}>
-          {enAttente > 0 && <div style={{ fontSize: 'var(--t1)', color: 'var(--text2)', marginBottom: 6 }}>Lecture en cours : <span>{enAttente}</span> {enAttente > 1 ? 'documents' : 'document'}. Vous pouvez continuer à compter en attendant.</div>}
-          {file.map(t => (
-            <div key={t.key} style={st.travail}>
-              <span style={{ width: 20, textAlign: 'center', flexShrink: 0 }}>
-                {t.statut === 'ok' ? '✓' : t.statut === 'erreur' ? '!' : t.statut === 'doublon' ? '≡' : t.statut === 'lecture' ? '…' : '○'}
-              </span>
-              <span data-no-translate style={{ flex: '1 1 160px', minWidth: 0, wordBreak: 'break-word', fontWeight: 'var(--g2)' }}>{t.nom}</span>
-              <span style={{ flex: '2 1 200px', minWidth: 0, color: t.statut === 'erreur' ? 'var(--danger-text)' : 'var(--text2)' }}>
-                {t.statut === 'attente' ? 'en attente' : t.statut === 'lecture' ? 'lecture en cours…' : t.message}
-              </span>
-              {t.statut === 'erreur' && <button type="button" style={st.btnMini} onClick={() => relancer(t)}>Réessayer</button>}
-              {t.alerte && <span style={st.alerteLecture}>{t.alerte}</span>}
-            </div>
-          ))}
-          {enAttente === 0 && <button type="button" style={{ ...st.lien, marginTop: 4 }} onClick={() => setFile([])}>Effacer cette liste</button>}
-        </div>
+        <GroupeListe
+          titre="Documents déposés"
+          outils={enAttente === 0 ? <Btn onClick={() => setFile([])}>Effacer cette liste</Btn> : (
+            <span className="rangee-detail"><span data-no-translate="">{enAttente}</span> <span>{enAttente > 1 ? 'documents en lecture. Vous pouvez continuer à en déposer.' : 'document en lecture. Vous pouvez continuer à en déposer.'}</span></span>
+          )}
+        >
+          {file.map(t => {
+            const etat = ETATS[t.statut] || ETATS.attente;
+            return (
+              <Rangee
+                key={t.key} brut titre={t.nom}
+                detail={(t.message || t.alerte) ? (
+                  <>
+                    {t.message && <span style={t.statut === 'erreur' ? { color: 'var(--danger-text)' } : undefined}>{t.message}</span>}
+                    {t.alerte && <span style={{ display: 'block', color: 'var(--warning-text)' }}>{t.alerte}</span>}
+                  </>
+                ) : null}
+                droite={<Etat ton={etat.ton}>{etat.mot}</Etat>}
+                geste={t.statut === 'erreur' ? <span className="rangee-gestes"><Btn onClick={() => relancer(t)}>Réessayer</Btn></span> : null}
+              />
+            );
+          })}
+        </GroupeListe>
       )}
     </div>
   );
@@ -275,13 +292,4 @@ const st = {
   },
   libelle: { display: 'block' },
   etat: { display: 'block', marginTop: 4, fontSize: 'var(--t1)', fontWeight: 'var(--g1)', color: 'var(--text2)', lineHeight: 1.35 },
-  options: { display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap', minWidth: 0 },
-  caseLabel: { display: 'flex', alignItems: 'center', gap: 8, fontSize: 'var(--t2)', color: 'var(--text)', minHeight: 44, cursor: 'pointer' },
-  select: { padding: '8px 10px', borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--champ-bord)', borderRadius: 'var(--r)', background: 'var(--surface)', color: 'var(--text)', fontSize: 'var(--t2)', fontFamily: 'var(--font)', minHeight: 44 },
-  lien: { background: 'none', border: 'none', padding: '6px 0', color: 'var(--lien)', fontSize: 'var(--t2)', fontWeight: 'var(--g2)', cursor: 'pointer', fontFamily: 'var(--font)', minHeight: 44 },
-  alerte: { fontSize: 'var(--t1)', lineHeight: 1.5, padding: '10px 0 10px 12px', color: 'var(--warning-text)', borderLeft: '2px solid var(--warning-bd)' },
-  btnMini: { padding: '6px 10px', borderRadius: 'var(--r)', borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--btn-bord)', background: 'var(--btn-fond)', color: 'var(--btn-texte)', fontWeight: 'var(--g2)', fontSize: 'var(--t1)', cursor: 'pointer', fontFamily: 'var(--font)', minHeight: 36, whiteSpace: 'nowrap' },
-  file: { display: 'flex', flexDirection: 'column', gap: 4, background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 'var(--r)', padding: '12px 16px', minWidth: 0 },
-  travail: { display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', fontSize: 'var(--t1)', padding: '4px 0', color: 'var(--text)' },
-  alerteLecture: { flex: '1 1 100%', paddingLeft: 28, color: 'var(--warning-text)', lineHeight: 1.4 },
 };

@@ -76,8 +76,8 @@ export function useVisibleNav({ user, etablissement, perms, telephone = false, p
 
   // Badge messages privés non lus (reçus, tous expéditeurs).
   const unreadMessages = useUnreadPrivateMessages(user?.id);
-  // Groupes des 14 prochains jours pas encore prêts : l'alerte d'anticipation
-  // doit se voir depuis n'importe quel module, sinon elle ne prévient personne.
+  // Groupes des 14 prochains jours pas encore prêts et demandes à suivre : cela
+  // doit se voir depuis n'importe quel module, sinon personne n'est prévenu.
   // Aucune requête pour un rôle qui n'a pas le module dans son menu.
   const groupesAPreparer = useGroupesAlerte(etablissement?.id, {
     enabled: visibleNav.some((item) => item.id === 'groupes'),

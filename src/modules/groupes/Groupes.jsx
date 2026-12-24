@@ -1,10 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Trash2 } from 'lucide-react';
-import { SectionHeader, SegmentedTabs } from '../../components/ui/index.jsx';
+import { Download, Settings2, Trash2 } from 'lucide-react';
+import { Btn, NavPeriode, SegmentedTabs } from '../../components/ui/index.jsx';
+import { useLangueAffichee } from '../../components/ui/PetitMot.jsx';
+import { moisEnClair } from '../../i18n/enClair.js';
 import { notify } from '../../components/toast/index.js';
 import { canManageModule } from '../../data/demoData.js';
 import { useGroupes } from '../../hooks/useGroupes.js';
 import { useGroupeMenus } from '../../hooks/useGroupeMenus.js';
+import { useDemandesGroupes } from '../../hooks/useDemandesGroupes.js';
 import { useBackLayer } from '../../hooks/useBackLayer.js';
 import { useOnlineStatus } from '../../hooks/useOnlineStatus.js';
 import {
@@ -16,10 +19,9 @@ import { formatDateCourte, formatJourSemaine, isoDate } from '../../utils/dateHe
 import { UI_STORAGE_KEYS, readJson, removeStorageKeys } from '../../utils/storage.js';
 import { zurichToday } from '../../utils/zurichTime.js';
 import AlerteAnticipation from './AlerteAnticipation.jsx';
-import { choixEstVide } from './choixMenu.js';
+import { choixEstVide, convives } from './choixMenu.js';
 import CalendrierMois from './CalendrierMois.jsx';
 import GroupeFiche from './GroupeFiche.jsx';
-import GroupeForm from './GroupeForm.jsx';
 import ReperesGroupes from './ReperesGroupes.jsx';
 import SyntheseGroupes from './SyntheseGroupes.jsx';
 import { periodeParDefaut } from './calculSynthese.js';
@@ -30,10 +32,22 @@ import {
   NUMERO_COMPLEMENTS, groupesAAnticiper, libelleGroupe, metaStatut, statutsActifs,
 } from './typesGroupe.js';
 import { useReglagesGroupes } from './useReglagesGroupes.js';
+import { useLargeur } from './useLargeur.js';
+import AnnulerGroupe from './demande/AnnulerGroupe.jsx';
+import ChangerGroupe from './demande/ChangerGroupe.jsx';
+import { demandeDepuisGroupe, joursDuGroupe } from './demande/changement.js';
+import DemandeEcran from './demande/DemandeEcran.jsx';
+import DemandesEnCours from './demande/DemandesEnCours.jsx';
+import { Resume } from './demande/DemandeChamps.jsx';
+import { contactDuGroupe, estVide, memeClient, versDevis } from './demande/demande.js';
+import { joursDe, optionValable } from './demande/disponibilite.js';
+import { cleNeuve } from './demande/jours.js';
 import BoutonRegler from '../../components/ui/BoutonRegler.jsx';
+import GestesTete from '../../components/ui/GestesTete.jsx';
 import { chiffresGroupes } from './serieGroupes.js';
-import { BoutonActions, st as stFenetres } from '../../components/ui/Fenetres.jsx';
+import { BoutonActions, Fenetre, st as stFenetres } from '../../components/ui/Fenetres.jsx';
 import { useFacturationGroupes } from '../../hooks/useFacturationGroupes.js';
+import { quandRetoursArrives } from '../../services/historyNav.js';
 import { ouvrirCompte } from '../../services/navigationService.js';
 import FacturationGroupes, { telechargerCsv } from './facturation/FacturationGroupes.jsx';
 import FacturationDuGroupe from './facturation/FacturationDuGroupe.jsx';
@@ -52,6 +66,12 @@ import DevisEcran from './devis/DevisEcran.jsx';
 // de chaque groupe. Rouge pas encore lu, orange lu, vert prêt. Au-dessus, le
 // bandeau d'anticipation rappelle les groupes des 14 prochains jours.
 //
+// Un groupe naît d'une demande (demande/DemandeEcran.jsx) : ce que dit le client,
+// au téléphone ou en face, et la réponse sur la date et le prix. Celles qui
+// attendent quelqu'un ouvrent l'écran, les dates gardées se lisent au calendrier.
+// Il se modifie de la même façon (demande/ChangerGroupe.jsx), les jours d'un
+// séjour ensemble.
+//
 // Droits : tout rôle ayant accès au module lit le calendrier et fait avancer
 // l'état (c'est la brigade qui passe la case au vert). Créer, modifier et
 // annuler un groupe relève du droit « gérer » du module (Rôles & accès,
@@ -59,7 +79,8 @@ import DevisEcran from './devis/DevisEcran.jsx';
 // hôte). Le prix des menus reste hors de vue du cuisinier.
 //
 // Annuler n'efface rien : le groupe reste visible, barré, dans « groupes
-// annulés », et se rétablit d'un tap avec ses allergies. Ce n'est qu'une fois
+// annulés », et se rétablit d'un tap avec ses allergies. Reporté sans date, il
+// attend de même, et une demande garde le client en tête de liste. Ce n'est qu'une fois
 // barré qu'il peut être supprimé définitivement, par le patron ou le consultant.
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -84,6 +105,10 @@ const ROLES_SUPPRESSION = ['consultant', 'patron'];
 // libellé complet et heure.
 const LARGEUR_COMPACTE = 620;
 const LARGEUR_MOYENNE = 910;
+
+// Une fenêtre se referme avant l'écran qui la porte : dans le même geste,
+// l'historique garderait une entrée morte (historyNav.js).
+const apresFenetre = (fn) => { setTimeout(() => quandRetoursArrives(fn), 0); };
 
 // Plats, fiches techniques et catalogue de l'établissement : ils servent à
 // composer les menus et à calculer les listes de courses. Lecture stricte -
@@ -138,30 +163,6 @@ function useCuisine(etabId) {
   return etat;
 }
 
-// Largeur d'un élément, suivie par ResizeObserver. Ref en CALLBACK et non en
-// objet : le calendrier est démonté quand on passe sur l'onglet Menus, et un
-// effet à dépendances vides continuerait d'observer l'ancien nœud détaché -
-// la densité des cases restait figée après un aller-retour puis une rotation.
-function useLargeur() {
-  const [largeur, setLargeur] = useState(0);
-  const observateur = useRef(null);
-  const ref = useCallback((el) => {
-    if (observateur.current) { observateur.current.disconnect(); observateur.current = null; }
-    if (!el) return;
-    const initiale = el.getBoundingClientRect().width;
-    if (initiale > 0) setLargeur(initiale);
-    if (typeof ResizeObserver === 'undefined') return;
-    const ro = new ResizeObserver((entries) => {
-      const w = entries[0]?.contentRect?.width;
-      // Module gardé monté en arrière-plan (display:none) : largeur 0, ignorée.
-      if (w > 0) setLargeur(w);
-    });
-    ro.observe(el);
-    observateur.current = ro;
-  }, []);
-  return [ref, largeur];
-}
-
 export default function Groupes({ user, etablissement }) {
   const etabId = etablissement?.id || null;
   // Délai d'alerte, libellés des états et types proposés de la maison.
@@ -178,14 +179,18 @@ export default function Groupes({ user, etablissement }) {
   const peutReserverDegustation = canManageModule(user?.role, 'previsions');
 
   const aujourdhui = zurichToday();
+  const auteur = user?.prenom || user?.nom || '';
   const [onglet, setOnglet] = useState('calendrier');
+  const langue = useLangueAffichee();
   const [vue, setVue] = useState(() => {
     const [a, m] = aujourdhui.split('-').map(Number);
     return { annee: a, mois: m - 1 };
   });
   const [ficheId, setFicheId] = useState(null);
   const [ongletFiche, setOngletFiche] = useState('fiche'); // onglet à l'ouverture de la fiche
-  const [formulaire, setFormulaire] = useState(null); // { groupe?, date? }
+  const [formulaire, setFormulaire] = useState(null); // modifier : { groupe, saisie? }
+  const [annulation, setAnnulation] = useState(null); // annuler ou reporter : { groupe, geste, note?, periode? }
+  const [demandeOuverte, setDemandeOuverte] = useState(null); // { demande?, modele?, date? }
   const [jourOuvert, setJourOuvert] = useState(null); // ISO d'un jour à plusieurs groupes
   const [voirAnnules, setVoirAnnules] = useState(false);
   // Période de la synthèse des plats : gardée ici, elle survit aux changements
@@ -193,7 +198,7 @@ export default function Groupes({ user, etablissement }) {
   const [periodeSynthese, setPeriodeSynthese] = useState(() => periodeParDefaut(aujourdhui));
 
   const {
-    groupes, status, reload, assurerDepuis, creer, modifier, changerStatut, annuler, supprimer, enregistrerChoix,
+    groupes, status, reload, assurerDepuis, creer, modifier, relire: relireGroupes, changerStatut, annuler, supprimer, enregistrerChoix,
     appliquerDevis, revenirAuModele, luHorsLigne, luDepuis, derniereLecture: luGroupesA,
   } = useGroupes(etabId);
   const {
@@ -209,7 +214,7 @@ export default function Groupes({ user, etablissement }) {
   const horsLigne = !enLigne;
   const lecturesConnues = [luGroupesA, luMenusA, cuisine.derniereLecture].filter(Boolean);
   const derniereLectureFiche = lecturesConnues.length ? Math.min(...lecturesConnues) : null;
-  const peutCreer = canEdit && enLigne;
+  const demandesApi = useDemandesGroupes(etabId, canEdit);
   const facturation = useFacturationGroupes(etabId, { actif: voirFacturation });
   const fenetresFacturation = useFenetresFacturation();
   const memoireFacturation = useRef({});
@@ -229,6 +234,11 @@ export default function Groupes({ user, etablissement }) {
   }, [onglet, periodeSynthese.debut, assurerDepuis]);
 
   const actifs = useMemo(() => groupes.filter((g) => !g.annule), [groupes]);
+  // Les dates gardées pour un client, jour par jour.
+  const { demandes, enregistrer: enregistrerDemande } = demandesApi;
+  const gardees = useMemo(() => demandes.filter((x) => optionValable(x, aujourdhui))
+    .flatMap((x) => x.dates.flatMap(joursDe).map((date) => ({ id: `${x.id}-${date}`, date, nom: x.nom, type: x.type || 'groupe', nb: x.nbMax, demande: x }))),
+  [demandes, aujourdhui]);
   const aAnticiper = useMemo(() => groupesAAnticiper(groupes, aujourdhui), [groupes, aujourdhui, reglagesGroupes.delai_alerte_jours]);
   // Repères de l'accueil (direction Galet, ReperesGroupes.jsx).
   const reperes = useMemo(() => reperesGroupes(groupes, aujourdhui), [groupes, aujourdhui]);
@@ -242,8 +252,13 @@ export default function Groupes({ user, etablissement }) {
   const duMoisAnnules = duMois.filter((g) => g.annule);
   // Compteurs du mois : calcul partagé avec les Statistiques (D3).
   const chiffresMois = chiffresGroupes(duMois);
+  const nomDuMois = moisEnClair(`${vue.annee}-${String(vue.mois + 1).padStart(2, '0')}`, langue, { annee: false });
 
   const fiche = ficheId ? groupes.find((g) => g.id === ficheId) || null : null;
+  // Un groupe se relit dans la liste : un collègue a pu le modifier.
+  const vivant = (g) => groupes.find((x) => x.id === g.id) || g;
+  // La demande qui attend la nouvelle date d'un groupe reporté.
+  const reportDe = (g) => (g.annule ? demandes.find((x) => x.reporteDe.includes(g.id)) || null : null);
 
   // Fiche ouverte avec le réseau, sur une lecture fraîche : elle pourra se
   // rouvrir hors ligne. Une fiche jamais ouverte ainsi le dit (D2).
@@ -254,6 +269,7 @@ export default function Groupes({ user, etablissement }) {
   const groupesDuJourOuvert = jourOuvert
     ? actifs.filter((g) => g.dateEvenement === jourOuvert)
     : [];
+  const gardeesDuJourOuvert = jourOuvert ? gardees.filter((o) => o.date === jourOuvert) : [];
 
   const changerMois = (delta) => setVue((v) => {
     const d = new Date(v.annee, v.mois + delta, 1);
@@ -265,13 +281,12 @@ export default function Groupes({ user, etablissement }) {
   };
   const surMoisCourant = aujourdhui.startsWith(prefixeMois);
 
-  // Le geste retour (iPad, Android) referme la fiche, le formulaire ou la
-  // feuille du jour au lieu de quitter le module : une entrée d'historique par
-  // fenêtre ouverte. Passer de l'une à l'autre (fiche vers formulaire, feuille
-  // vers fiche) en retire une et en pose une, jamais deux retirées d'un coup.
+  // Le geste retour (iPad, Android) referme la fiche ou le formulaire au lieu
+  // de quitter le module : une entrée d'historique par fenêtre ouverte. Passer
+  // de l'une à l'autre en retire une et en pose une, jamais deux retirées d'un
+  // coup. La fenêtre du jour (Fenetre) et l'écran d'un changement tiennent la
+  // leur.
   useBackLayer(Boolean(fiche) && !formulaire, fermerFiche, 'groupes-fiche');
-  useBackLayer(Boolean(formulaire) && canEdit, () => setFormulaire(null), 'groupes-formulaire');
-  useBackLayer(Boolean(jourOuvert), () => setJourOuvert(null), 'groupes-jour');
 
   const ouvrirFiche = useCallback((g) => {
     setJourOuvert(null);
@@ -325,6 +340,16 @@ export default function Groupes({ user, etablissement }) {
     demandeFiche.current = null;
   }, [status, groupes, tourDemande, ouvrirFiche, assurerDepuis]);
 
+  // Un devis accepté crée son groupe : la demande de ce client, pour ce jour-là,
+  // est tenue.
+  const creerDepuisDevis = useCallback(async (groupe, devis) => {
+    const res = await creer(groupe, devis);
+    const g = res.data;
+    const demande = g && demandes.find((x) => memeClient(x, contactDuGroupe(g)) && x.dates.flatMap(joursDe).includes(g.dateEvenement));
+    if (demande) enregistrerDemande({ ...demande, statut: 'confirmee', groupeIds: [g.id], echeanceDate: null, echeanceHeure: '' });
+    return res;
+  }, [creer, demandes, enregistrerDemande]);
+
   // Contexte partagé des écrans de devis et de factures (onglet et fiche).
   const { fermer: fermerFenetreFacturation } = fenetresFacturation;
   const ctxFacturation = useMemo(() => ({
@@ -341,28 +366,69 @@ export default function Groupes({ user, etablissement }) {
     cuisine: { plats: cuisine.plats, recettes: cuisine.recettes },
     canEditGroupes: canEdit,
     peutReserverDegustation,
-    creerGroupe: creer,
+    creerGroupe: creerDepuisDevis,
     // Devis accepté : le groupe relié reçoit le menu ajusté et les convives.
     appliquerDevisAuGroupe: appliquerDevis,
     ouvrirGroupe: (g) => { fermerFenetreFacturation(); ouvrirFiche(g); },
-  }), [facturation, etablissement, user, aujourdhui, groupes, menus, menuDe, menusDuType, cuisine.plats, cuisine.recettes, canEdit, peutReserverDegustation, creer, appliquerDevis, fermerFenetreFacturation, ouvrirFiche]);
+  }), [facturation, etablissement, user, aujourdhui, groupes, menus, menuDe, menusDuType, cuisine.plats, cuisine.recettes, canEdit, peutReserverDegustation, creerDepuisDevis, appliquerDevis, fermerFenetreFacturation, ouvrirFiche]);
 
-  function tapJour(iso, duJour) {
-    if (duJour.length === 1) { setFicheId(duJour[0].id); return; }
-    if (duJour.length > 1) { setJourOuvert(iso); return; }
-    if (peutCreer) setFormulaire({ date: iso });
+  const ouvrirDemande = (demande) => { setJourOuvert(null); setDemandeOuverte({ demande }); };
+  function tapJour(iso, duJour, options = []) {
+    if (duJour.length === 1 && !options.length) { setFicheId(duJour[0].id); return; }
+    if (options.length === 1 && !duJour.length) { ouvrirDemande(options[0].demande); return; }
+    if (duJour.length + options.length) { setJourOuvert(iso); return; }
+    if (canEdit) setDemandeOuverte({ date: iso });
   }
 
-  async function sauver(contenu) {
-    const cible = formulaire?.groupe;
-    const res = cible ? await modifier(cible.id, contenu) : await creer(contenu);
-    // Un groupe qui a son menu mais pas encore ses choix : sa fiche s'ouvre
-    // directement sur « Choix du client », là où l'on coche les plats.
-    if (!res.error && res.data?.menuNumero && choixEstVide(res.data.choix)) {
-      setOngletFiche('choix');
-      setFicheId(res.data.id);
+  // Un groupe qui a son menu mais pas encore ses choix : sa fiche s'ouvre
+  // directement sur « Choix du client », là où l'on coche les plats.
+  function ouvrirApres(g) {
+    if (g.menuNumero && choixEstVide(g.choix)) setOngletFiche('choix');
+    ouvrirFiche(g);
+  }
+
+  // ── Modifier, annuler, reporter, refaire un groupe ───────────────────────
+  // Les devis et les factures à revoir : l'accepté d'abord, sinon ceux en cours.
+  const documentsDe = (ids) => {
+    if (!voirFacturation || facturation.status !== 'ready') return { devis: [], factures: [] };
+    const siens = facturation.devis.filter((x) => ids.includes(x.groupeEvenementId));
+    const acceptes = siens.filter((x) => x.statut === 'accepte');
+    const idsDevis = new Set(siens.map((x) => x.id));
+    return {
+      devis: acceptes.length ? acceptes : siens.filter((x) => x.statut !== 'refuse'),
+      factures: facturation.factures.filter((f) => f.statut !== 'annulee' && (ids.includes(f.groupeEvenementId) || idsDevis.has(f.devisId))),
+    };
+  };
+  // Le devis s'ouvre à jour (date, heure, convives), par-dessus la fiche :
+  // Retour y ramène.
+  const revoirDevis = (devis, groupe) => {
+    setAnnulation(null);
+    apresFenetre(() => {
+      const g = vivant(groupe);
+      setFormulaire(null);
+      setDemandeOuverte(null);
+      setOngletFiche('facturation');
+      ouvrirFiche(g);
+      const c = convives(g);
+      const reprise = g.annule ? null : { dateEvenement: g.dateEvenement, heure: g.heure, convives: { adultes: c.adultes, enfants: c.enfants || null, vegetariens: c.vegetariens || null } };
+      apresFenetre(() => fenetresFacturation.ouvrirDevis({ ...devis, reprise }));
+    });
+  };
+  const refaire = (g) => apresFenetre(() => {
+    fermerFiche();
+    setDemandeOuverte({ modele: { groupeId: g.id, demande: demandeDepuisGroupe(g, { id: cleNeuve(), maintenant: new Date().toISOString(), auteur, jours: joursDuGroupe(g, groupes).length }) } });
+  });
+  // Un séjour se rétablit entier. Reporté sans date, il retrouve la sienne : sa
+  // demande est tenue.
+  async function retablir(g) {
+    const jours = joursDuGroupe(g, groupes, { annules: true });
+    for (const jour of jours) {
+      const { error } = await annuler(jour.id, false);
+      if (error) { notify(error, 'error'); return; }
     }
-    return res;
+    const report = reportDe(g);
+    if (report) enregistrerDemande({ ...report, statut: 'confirmee', groupeIds: report.reporteDe, echeanceDate: null, echeanceHeure: '' });
+    notify(jours.length > 1 ? 'Séjour rétabli.' : 'Groupe rétabli.', 'success');
   }
 
   // « Revenir au menu modèle » : le menu ajusté au devis part du groupe.
@@ -379,22 +445,11 @@ export default function Groupes({ user, etablissement }) {
     setOngletFiche('fiche');
   }
 
-  async function basculerAnnulation(g, annule) {
-    if (annule && !window.confirm(`Annuler le groupe « ${g.nom} » du ${dateComplete(g.dateEvenement)} ?`)) return;
-    const { error } = await annuler(g.id, annule);
-    if (error) { notify(error, 'error'); return; }
-    notify(
-      annule ? 'Groupe annulé : il reste barré dans « groupes annulés ».' : 'Groupe rétabli.',
-      'success'
-    );
-    if (annule) fermerFiche();
-  }
-
   async function supprimerDefinitivement(g) {
     if (!g.annule) return;
     const ok = window.confirm(
       `Supprimer définitivement le groupe « ${g.nom} » du ${dateComplete(g.dateEvenement)} ?\n\n`
-      + "Il disparaîtra de la liste des annulés et ne pourra plus être rétabli."
+      + "Suppression définitive."
     );
     if (!ok) return;
     const { error } = await supprimer(g.id);
@@ -406,9 +461,69 @@ export default function Groupes({ user, etablissement }) {
   if (!etabId) {
     return (
       <section style={st.page}>
-        <div style={st.encartAttention}>
-          Aucun établissement sélectionné. Sélectionnez un établissement pour voir ses groupes.
-        </div>
+        <p className="phrase">Choisissez un établissement pour voir ses groupes.</p>
+      </section>
+    );
+  }
+
+  // Ce que lisent et écrivent les écrans d'une demande et d'un changement.
+  const ctxGroupe = {
+    etabId, etablissementNom: etablissement?.nom || '', auteur, aujourdhui, enLigne, groupes, demandes, menus, menuDe, menusDuType, menusPrets: menusStatus === 'ready',
+    voirPrix, maison: reglagesGroupes.reponses, creerGroupe: creer, modifierGroupe: modifier, annulerGroupe: annuler, relireGroupes,
+    enregistrerDemande, documentsDe, onFacture: fenetresFacturation.ouvrirFacture,
+  };
+  const fenetreAnnuler = annulation && canEdit && (
+    <AnnulerGroupe
+      {...annulation} groupe={vivant(annulation.groupe)} ctx={ctxGroupe} onDevis={revoirDevis} onClose={() => setAnnulation(null)}
+      onFini={() => { setAnnulation(null); apresFenetre(() => { setFormulaire(null); fermerFiche(); }); }}
+    />
+  );
+  const fenetreFacture = voirFacturation && <FenetresFacturation fenetres={fenetresFacturation} ctx={ctxFacturation} />;
+
+  // Prendre ou reprendre une demande : un écran à la place du module.
+  if (demandeOuverte && canEdit) {
+    return (
+      <section style={st.page}>
+        <DemandeEcran
+          key={demandeOuverte.demande?.id || demandeOuverte.modele?.demande.id || 'nouvelle'}
+          demande={demandeOuverte.demande || null}
+          modele={demandeOuverte.modele || null}
+          date={demandeOuverte.date || null}
+          ctx={{ ...ctxGroupe, peutSupprimer: canSupprimer, onEcrireReponses: canEditMenus ? () => ouvrirCompte('groupes') : null, api: demandesApi }}
+          onOuvrirGroupe={(g, saisie) => apresFenetre(() => {
+            setDemandeOuverte(null);
+            // Ce client a déjà son groupe : ce qu'il vient de dire le modifie.
+            if (saisie && !estVide(saisie)) setFormulaire({ groupe: g, saisie });
+            else ouvrirApres(g);
+          })}
+          onDevis={voirFacturation && enLigne ? (x, g) => apresFenetre(() => { setDemandeOuverte(null); fenetresFacturation.ouvrirDevis(versDevis(x, g?.id || null)); }) : null}
+          onChoix={(g) => apresFenetre(() => { setDemandeOuverte(null); setOngletFiche('choix'); ouvrirFiche(g); })}
+          onRevoirDevis={revoirDevis}
+          onFermer={(x) => apresFenetre(() => {
+            setDemandeOuverte(null);
+            // Le mois de la date gardée ou confirmée, pour la voir posée.
+            const jour = x?.statut && x.statut !== 'en_cours' ? x.dates[0]?.date : null;
+            if (jour) setVue({ annee: Number(jour.slice(0, 4)), mois: Number(jour.slice(5, 7)) - 1 });
+          })}
+        />
+        {fenetreFacture}
+      </section>
+    );
+  }
+
+  // Modifier un groupe : la même saisie, à la place du module.
+  if (formulaire && canEdit) {
+    return (
+      <section style={st.page}>
+        <ChangerGroupe
+          key={formulaire.groupe.id} groupe={vivant(formulaire.groupe)} saisie={formulaire.saisie || null} ctx={ctxGroupe}
+          onChoix={(g) => apresFenetre(() => { setFormulaire(null); setOngletFiche('choix'); ouvrirFiche(g); })}
+          onDevis={revoirDevis}
+          onAnnuler={setAnnulation}
+          onFermer={(g) => apresFenetre(() => { setFormulaire(null); if (g) ouvrirFiche(g); })}
+        />
+        {fenetreAnnuler}
+        {fenetreFacture}
       </section>
     );
   }
@@ -429,116 +544,108 @@ export default function Groupes({ user, etablissement }) {
           onFacturer={fenetresFacturation.ouvrirPlan}
           onOuvrirFacture={fenetresFacturation.ouvrirFacture}
         />
-        <FenetresFacturation fenetres={fenetresFacturation} ctx={ctxFacturation} />
+        {fenetreFacture}
       </section>
     );
   }
 
+  const gestesFacturation = [
+    { titre: 'Exporter pour la fiduciaire', detail: 'Factures, TVA par taux et paiements, en CSV', Icone: Download, picto: true, onClick: () => telechargerCsv(facturation, aujourdhui, etablissement?.nom) },
+    ['consultant', 'patron'].includes(user?.role)
+      ? { titre: 'Réglages de facturation', detail: 'Raison sociale, adresse, IBAN, TVA, délais, messages types', Icone: Settings2, onClick: () => ouvrirCompte('groupes_facturation') }
+      : null,
+  ];
+
   return (
     <section style={st.page}>
-      <div className="module-toolbar" style={{ marginBottom: 12 }}>
-        <SectionHeader
-          sub="Mariages, anniversaires, séminaires, groupes et apéros dînatoires"
-          style={{ marginBottom: 0 }}
+      <div className="pile-tete">
+        <SegmentedTabs
+          tabs={[
+            { id: 'calendrier', label: 'Calendrier' },
+            { id: 'menus', label: 'Menus' },
+            { id: 'synthese', label: 'Synthèse' },
+            ...(voirFacturation ? [{ id: 'facturation', label: 'Devis et factures' }] : []),
+          ]}
+          active={onglet}
+          onChange={setOnglet}
         />
         <div className="module-actions">
-          <SegmentedTabs
-            tabs={[
-              { id: 'calendrier', label: 'Calendrier' },
-              { id: 'menus', label: 'Menus' },
-              // Libellé court : avec « Synthèse des plats », « Régler » passait seul à
-              // la ligne à la tablette en portrait.
-              { id: 'synthese', label: 'Synthèse' },
-              ...(voirFacturation ? [{ id: 'facturation', label: 'Devis et factures' }] : []),
-            ]}
-            active={onglet}
-            onChange={setOnglet}
-          />
           {onglet === 'facturation' && voirFacturation && facturation.status === 'ready' && (
-            <>
-              {/* L'action principale avant « Plus » : au téléphone la rangée
-                  défile, la pilule sombre reste la plus proche. */}
-              <button type="button" className="touch-target" onClick={() => fenetresFacturation.ouvrirDevis({})} style={st.nouveau}>
-                Nouveau devis
-              </button>
+            <GestesTete id="groupes-facturation-gestes" titre="Devis et factures" gestes={gestesFacturation}>
               <BoutonActions
                 id="groupes-facturation-plus" label="Plus" style={stFenetres.secondaire} titre="Devis et factures"
-                sections={[{ items: [
-                  { titre: 'Exporter pour la fiduciaire', detail: 'Factures, TVA par taux et paiements, en CSV', onClick: () => telechargerCsv(facturation, aujourdhui, etablissement?.nom) },
-                  ['consultant', 'patron'].includes(user?.role)
-                    ? { titre: 'Réglages de facturation', detail: 'Raison sociale, adresse, IBAN, TVA, délais, messages types', onClick: () => ouvrirCompte('groupes_facturation') }
-                    : null,
-                ] }]}
+                sections={[{ items: gestesFacturation }]}
               />
-            </>
+            </GestesTete>
+          )}
+          {onglet !== 'facturation' && <BoutonRegler section="groupes" user={user} etablissement={etablissement} />}
+          {onglet === 'facturation' && voirFacturation && facturation.status === 'ready' && (
+            <Btn variant="primary" onClick={() => fenetresFacturation.ouvrirDevis({})}>Nouveau devis</Btn>
           )}
           {onglet !== 'facturation' && canEdit && status !== 'absent' && (
-            <button
-              type="button" className="touch-target" onClick={() => setFormulaire({})}
-              disabled={horsLigne} title={horsLigne ? 'Disponible avec le réseau.' : undefined}
-              style={{ ...st.nouveau, ...(horsLigne ? st.eteint : null) }}
-            >
-              Nouveau groupe
-            </button>
+            <Btn variant="primary" onClick={() => setDemandeOuverte({})}>Nouvelle demande</Btn>
           )}
-          <BoutonRegler section="groupes" user={user} etablissement={etablissement} />
         </div>
       </div>
 
       {(status === 'absent' || menusStatus === 'absent') && (
-        <div style={st.encartAttention}>
-          Le module Groupes est en cours d'activation : sa base de données n'est pas encore en place.
-          Rien ne peut être enregistré pour l'instant.
-        </div>
+        <p className="phrase" data-ton="warning">
+          Module Groupes indisponible pour le moment. Aucun enregistrement possible.
+        </p>
       )}
 
+      {demandesApi.status === 'error' && (
+        <div className="bandeau-alerte">
+          <span>Lecture des demandes impossible (connexion ?).</span>
+          <Btn onClick={demandesApi.relire}>Réessayer</Btn>
+        </div>
+      )}
       {(status === 'error' || menusStatus === 'error') && (
-        <div style={st.encartDanger}>
-          {status === 'error' ? 'Lecture des groupes impossible' : 'Lecture des menus impossible'} (connexion ?).{' '}
-          <button type="button" onClick={() => { reload(); reloadMenus(); }} style={st.lien}>Réessayer</button>
+        <div className="bandeau-alerte">
+          <span>{status === 'error' ? 'Lecture des groupes impossible' : 'Lecture des menus impossible'} (connexion ?).</span>
+          <Btn onClick={() => { reload(); reloadMenus(); }}>Réessayer</Btn>
         </div>
       )}
 
       {onglet === 'calendrier' && status !== 'absent' && (
         <>
-          {/* Direction Galet : repères, bandeau d'anticipation, puis le mois
-                 dans une carte blanche (groupes.css). */}
+          {/* La pile : repères, groupes à anticiper, le mois (groupes.css). */}
           <div className="grp-page">
+          <DemandesEnCours demandes={demandes} aujourdhui={aujourdhui} surCetAppareil={demandesApi.status === 'absent'} onOuvrir={ouvrirDemande} />
           {status === 'ready' && <ReperesGroupes reperes={reperes} />}
           <AlerteAnticipation groupes={aAnticiper} aujourdhui={aujourdhui} compact={compact} onOuvrir={ouvrirFiche} />
 
-          <div className="grp-carte" data-cadre="">
-          {/* ── Navigation du mois ── */}
-          <div style={st.barreMois}>
-            <button type="button" onClick={() => changerMois(-1)} aria-label="Mois précédent" style={st.fleche}>‹</button>
-            <div style={st.titreMois}>
-              {MOIS[vue.mois]} <span style={{ color: 'var(--text2)' }} data-no-translate>{vue.annee}</span>
-            </div>
-            <button type="button" onClick={() => changerMois(1)} aria-label="Mois suivant" style={st.fleche}>›</button>
-            {!surMoisCourant && (
-              <button type="button" onClick={revenirAujourdhui} style={st.aujourdhui}>Aujourd'hui</button>
-            )}
-          </div>
+          <div className="grp-mois">
+          <NavPeriode
+            titre={<>{MOIS[vue.mois]} <span data-no-translate>{vue.annee}</span></>}
+            precedent="Mois précédent"
+            suivant="Mois suivant"
+            onPrecedent={() => changerMois(-1)}
+            onSuivant={() => changerMois(1)}
+            onAujourdhui={surMoisCourant ? null : revenirAujourdhui}
+            style={{ marginBottom: 10 }}
+          />
 
           <div ref={refCalendrier} style={{ minWidth: 0, opacity: status === 'loading' ? 0.55 : 1 }}>
             <CalendrierMois
               annee={vue.annee}
               mois={vue.mois}
               groupes={actifs}
+              options={gardees}
               aujourdhui={aujourdhui}
               densite={densite}
-              peutCreer={peutCreer}
+              peutCreer={canEdit}
               onJour={tapJour}
             />
           </div>
 
           {/* ── Légende : les trois états, rien d'autre ── */}
-          <div style={st.legende}>
+          <div className="grp-legende">
             {statutsActifs().map((sid) => {
               const m = metaStatut(sid);
               return (
-                <span key={sid} style={st.legendeItem}>
-                  <span aria-hidden="true" style={{ ...st.pastille, background: m.barre }} />
+                <span key={sid}>
+                  <span aria-hidden="true" className="grp-point" style={{ color: m.barre }} />
                   {m.detail}
                 </span>
               );
@@ -549,27 +656,34 @@ export default function Groupes({ user, etablissement }) {
 
           {/* ── Le mois en liste : le détail que les cases ne peuvent pas porter
                  sur un téléphone (nom du client, heure) ── */}
-          <div style={{ marginTop: 18 }}>
-            <div style={st.titreListe}>
-              {chiffresMois.groupes
-                ? `${chiffresMois.groupes} groupe${chiffresMois.groupes > 1 ? 's' : ''} en ${MOIS[vue.mois].toLowerCase()}, ${chiffresMois.convives} couvert${chiffresMois.convives > 1 ? 's' : ''}`
-                : status === 'ready' ? `Aucun groupe en ${MOIS[vue.mois].toLowerCase()}.` : ''}
-            </div>
-            <div style={st.liste}>
-              {duMoisActifs.map((g) => <LigneGroupe key={g.id} groupe={g} onClick={() => setFicheId(g.id)} />)}
-            </div>
+          <div>
+            <h2 className="grp-liste-titre">
+              {chiffresMois.groupes > 0 && (
+                <>
+                  <span data-no-translate="">{chiffresMois.groupes}</span> <span>{chiffresMois.groupes > 1 ? 'groupes en' : 'groupe en'}</span> <span data-no-translate="">{nomDuMois}</span>,{' '}
+                  <span data-no-translate="">{chiffresMois.convives}</span> <span>{chiffresMois.convives > 1 ? 'couverts' : 'couvert'}</span>
+                </>
+              )}
+              {!chiffresMois.groupes && status === 'ready' && <><span>Aucun groupe en</span> <span data-no-translate="">{nomDuMois}</span>.</>}
+            </h2>
+            {duMoisActifs.length > 0 && (
+              <div className="grille">
+                {duMoisActifs.map((g) => <LigneGroupe key={g.id} groupe={g} onClick={() => setFicheId(g.id)} />)}
+              </div>
+            )}
 
             {duMoisAnnules.length > 0 && (
               <div style={{ marginTop: 10 }}>
-                <button type="button" onClick={() => setVoirAnnules((v) => !v)} style={st.lien}>
-                  {voirAnnules ? 'Masquer' : 'Voir'} les groupes annulés ({chiffresMois.annules})
-                </button>
+                <Btn onClick={() => setVoirAnnules((v) => !v)} aria-expanded={voirAnnules}>
+                  <span><span>{voirAnnules ? 'Masquer les groupes annulés' : 'Voir les groupes annulés'}</span> <span data-no-translate="">({chiffresMois.annules})</span></span>
+                </Btn>
                 {voirAnnules && (
-                  <div style={{ ...st.liste, marginTop: 8 }}>
+                  <div className="grille" style={{ marginTop: 8 }}>
                     {duMoisAnnules.map((g) => (
                       <LigneGroupe
                         key={g.id}
                         groupe={g}
+                        reporte={Boolean(reportDe(g))}
                         onClick={() => setFicheId(g.id)}
                         onSupprimer={canSupprimer ? () => supprimerDefinitivement(g) : undefined}
                       />
@@ -616,7 +730,7 @@ export default function Groupes({ user, etablissement }) {
 
       {/* Devis, factures et paiements : en ligne seulement (lot 24). */}
       {onglet === 'facturation' && voirFacturation && horsLigne && (
-        <div style={st.encartAttention}>Disponible avec le réseau.</div>
+        <p className="phrase">Disponible avec le réseau.</p>
       )}
       {onglet === 'facturation' && voirFacturation && !horsLigne && (
         <FacturationGroupes ctx={ctxFacturation} fenetres={fenetresFacturation} memoire={memoireFacturation} />
@@ -624,33 +738,31 @@ export default function Groupes({ user, etablissement }) {
 
       {/* ── Jour portant plusieurs groupes : on choisit lequel ouvrir ── */}
       {jourOuvert && (
-        <div
-          className="modal-sheet-overlay"
-          style={st.voile}
-          onClick={() => setJourOuvert(null)}
+        <Fenetre
+          id="groupes-jour" titre={dateComplete(jourOuvert)} onClose={() => setJourOuvert(null)}
+          pied={canEdit ? (
+            <Btn variant="primary" onClick={() => { setDemandeOuverte({ date: jourOuvert }); setJourOuvert(null); }}>Nouvelle demande ce jour-là</Btn>
+          ) : null}
         >
-          <div className="modal-sheet" style={st.feuille} onClick={(e) => e.stopPropagation()}>
-            <div style={st.feuilleTitre}>{dateComplete(jourOuvert)}</div>
-            <div style={st.liste}>
-              {groupesDuJourOuvert.map((g) => <LigneGroupe key={g.id} groupe={g} onClick={() => ouvrirFiche(g)} />)}
-            </div>
-            {canEdit && (
-              <button
-                type="button"
-                onClick={() => { setFormulaire({ date: jourOuvert }); setJourOuvert(null); }}
-                disabled={horsLigne} title={horsLigne ? 'Disponible avec le réseau.' : undefined}
-                style={{ ...st.nouveau, marginTop: 12, width: '100%', ...(horsLigne ? st.eteint : null) }}
-              >
-                Ajouter un groupe ce jour-là
+          <div className="grp-feuille-liste">
+            {groupesDuJourOuvert.map((g) => <LigneGroupe key={g.id} groupe={g} onClick={() => ouvrirFiche(g)} />)}
+            {gardeesDuJourOuvert.map((o) => (
+              <button key={o.id} type="button" className="grp-fiche" onClick={() => ouvrirDemande(o.demande)}>
+                <span className="grp-fiche-nom" data-no-translate={o.nom ? '' : undefined}>{o.nom || 'Sans nom'}</span>
+                <span><Resume d={o.demande} /></span>
+                <span className="grp-etat"><span className="grp-point grp-point--garde" aria-hidden="true" />Date gardée</span>
               </button>
-            )}
+            ))}
           </div>
-        </div>
+        </Fenetre>
       )}
 
-      {fiche && !formulaire && (
+      {fiche && (
         <GroupeFiche
           groupe={fiche}
+          jours={joursDuGroupe(fiche, groupes, { annules: fiche.annule })}
+          report={reportDe(fiche)}
+          maison={reglagesGroupes.reponses}
           menu={fiche.menuNumero ? menuDe(fiche.typeGroupe, fiche.menuNumero) : null}
           complements={menuDe(fiche.typeGroupe, NUMERO_COMPLEMENTS)}
           menus={menus}
@@ -665,7 +777,10 @@ export default function Groupes({ user, etablissement }) {
           onStatut={changerStatut}
           onEnregistrerChoix={enregistrerChoix}
           onEdit={(g) => setFormulaire({ groupe: g })}
-          onAnnuler={basculerAnnulation}
+          onAnnuler={(g, geste) => setAnnulation({ groupe: g, geste })}
+          onRetablir={retablir}
+          onNouvelleDate={(x) => { fermerFiche(); ouvrirDemande(x); }}
+          onRefaire={refaire}
           onSupprimer={canSupprimer ? supprimerDefinitivement : undefined}
           ongletInitial={ongletFiche}
           onClose={fermerFiche}
@@ -686,154 +801,49 @@ export default function Groupes({ user, etablissement }) {
         />
       )}
 
-      {formulaire && canEdit && (
-        <GroupeForm
-          groupe={formulaire.groupe || null}
-          dateInitiale={formulaire.date || null}
-          menuDe={menuDe}
-          menusDuType={menusDuType}
-          menusStatus={menusStatus}
-          voirPrix={voirPrix}
-          onSave={sauver}
-          onClose={() => setFormulaire(null)}
-        />
-      )}
-
-      {voirFacturation && <FenetresFacturation fenetres={fenetresFacturation} ctx={ctxFacturation} />}
+      {fenetreAnnuler}
+      {fenetreFacture}
     </section>
   );
 }
 
-function LigneGroupe({ groupe, onClick, onSupprimer }) {
-  const ligne = <CorpsLigneGroupe groupe={groupe} onClick={onClick} enRangee={Boolean(onSupprimer)} />;
-  if (!onSupprimer) return ligne;
+// Une fiche de groupe : la date, le nom, le détail, l'état. Un groupe annulé
+// peut être supprimé pour de bon, sous sa fiche.
+function LigneGroupe({ groupe, reporte = false, onClick, onSupprimer }) {
+  const m = metaStatut(groupe.statut);
+  const contenu = (
+    <>
+      <span>{formatJourSemaine(groupe.dateEvenement)} <span data-no-translate>{formatDateCourte(groupe.dateEvenement)}</span></span>
+      <span className="grp-fiche-nom" data-no-translate={groupe.nom ? '' : undefined}>{groupe.nom || libelleGroupe(groupe.typeGroupe, groupe.menuNumero)}</span>
+      <span>
+        {groupe.nom ? `${libelleGroupe(groupe.typeGroupe, groupe.menuNumero)}, ` : ''}{groupe.nbPax} <span>{groupe.nbPax > 1 ? 'couverts' : 'couvert'}</span>{groupe.heure ? `, ${groupe.heure}` : ''}
+        {!groupe.menuNumero ? ', menu à définir' : ''}
+        {groupe.menuNumero && !groupe.annule && choixEstVide(groupe.choix) ? ', choix à cocher' : ''}
+        {groupe.allergenesIds.length || groupe.allergiesNote ? ', allergies' : ''}
+      </span>
+      {!groupe.annule && (
+        <span className="grp-etat"><span className="grp-point" style={{ color: m.barre }} aria-hidden="true" />{m.label}</span>
+      )}
+      {reporte && <span className="grp-etat">Reporté, date à définir</span>}
+    </>
+  );
+  if (!onSupprimer) return <button type="button" className="grp-fiche" data-annule={groupe.annule ? '' : undefined} onClick={onClick}>{contenu}</button>;
   return (
-    <div style={st.ligneAvecAction}>
-      {ligne}
-      <button
-        type="button"
+    <div>
+      <button type="button" className="grp-fiche grp-fiche-geste" data-annule={groupe.annule ? '' : undefined} onClick={onClick}>{contenu}</button>
+      <Btn
+        variant="danger"
         onClick={onSupprimer}
         title="Supprimer définitivement"
-        aria-label={`Supprimer définitivement le groupe ${groupe.nom}`}
-        style={st.boutonSupprimer}
+        ariaLabel={`Supprimer définitivement le groupe ${groupe.nom}`}
+        style={{ marginTop: 6, marginLeft: -8 }}
       >
         <Trash2 size={16} aria-hidden="true" />
-        <span>Supprimer</span>
-      </button>
+        Supprimer
+      </Btn>
     </div>
   );
 }
-
-function CorpsLigneGroupe({ groupe, onClick, enRangee }) {
-  const m = metaStatut(groupe.statut);
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      style={{ ...st.ligne, ...(enRangee ? st.ligneEnRangee : null), opacity: groupe.annule ? 0.6 : 1 }}
-    >
-      <span aria-hidden="true" style={{ ...st.ligneBarre, background: groupe.annule ? 'var(--border)' : m.barre }} />
-      <span style={st.ligneDate}>
-        <span style={{ fontSize: 11, color: 'var(--text2)', fontWeight: 500 }}>{formatJourSemaine(groupe.dateEvenement)}</span>
-        <span style={{ fontSize: 15, fontWeight: 700, fontFamily: 'var(--font-num)' }} data-no-translate>
-          {formatDateCourte(groupe.dateEvenement)}
-        </span>
-      </span>
-      <span style={{ flex: '1 1 auto', minWidth: 0 }}>
-        <span style={{
-          display: 'block', fontSize: 14, fontWeight: 700,
-          textDecoration: groupe.annule ? 'line-through' : 'none',
-          whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
-        }}>
-          {groupe.nom || libelleGroupe(groupe.typeGroupe, groupe.menuNumero)}
-        </span>
-        <span style={{ display: 'block', fontSize: 12, color: 'var(--text2)' }}>
-          {groupe.nom ? `${libelleGroupe(groupe.typeGroupe, groupe.menuNumero)}, ` : ''}{groupe.nbPax} couvert{groupe.nbPax > 1 ? 's' : ''}{groupe.heure ? `, ${groupe.heure}` : ''}
-          {!groupe.menuNumero ? ', menu à définir' : ''}
-          {groupe.menuNumero && !groupe.annule && choixEstVide(groupe.choix) ? ', choix à cocher' : ''}
-          {groupe.allergenesIds.length || groupe.allergiesNote ? ', allergies' : ''}
-        </span>
-      </span>
-      {!groupe.annule && (
-        <span style={{
-          flexShrink: 0, padding: '4px 9px', borderRadius: 12, fontSize: 11, fontWeight: 700,
-          background: m.fond, color: m.texte, whiteSpace: 'nowrap',
-        }}>
-          {m.label}
-        </span>
-      )}
-    </button>
-  );
-}
-
 const st = {
   page: { position: 'relative', minHeight: '100%', minWidth: 0 },
-  nouveau: {
-    minHeight: 40, padding: '9px 18px', borderRadius: 'var(--r-full)', border: 'none', cursor: 'pointer',
-    background: 'var(--accent)', color: 'var(--on-accent)', fontSize: 'var(--t2)', fontWeight: 'var(--g2)', fontFamily: 'var(--font)',
-  },
-  // Action éteinte hors ligne : lisible (0,65 au plus bas, direction Galet).
-  eteint: { opacity: 0.65, cursor: 'not-allowed' },
-  encartAttention: {
-    marginBottom: 14, padding: '10px 0 10px 12px',  fontSize: 13, lineHeight: 1.5,  borderLeft: '2px solid var(--warning-bd)', color: 'var(--warning-text)',
-  },
-  encartDanger: {
-    marginBottom: 14, padding: '10px 0 10px 12px',  fontSize: 13, lineHeight: 1.5,  borderLeft: '2px solid var(--danger-bd)', color: 'var(--danger-text)',
-  },
-  lien: {
-    background: 'none', border: 'none', padding: '4px 0', cursor: 'pointer',
-    color: 'var(--lien)', fontSize: 'var(--t2)', fontWeight: 'var(--g2)', fontFamily: 'var(--font)',
-    textDecoration: 'underline',
-  },
-  barreMois: { display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 },
-  titreMois: {
-    flex: '1 1 auto', minWidth: 0, textAlign: 'center',
-    fontSize: 'var(--t4)', fontWeight: 'var(--g3)', fontFamily: 'var(--font)', color: 'var(--text)',
-  },
-  fleche: {
-    width: 44, minHeight: 44, flexShrink: 0, borderRadius: '50%', cursor: 'pointer',
-    border: '1px solid var(--btn-bord)', background: 'var(--btn-fond)', color: 'var(--btn-texte)',
-    fontSize: 'var(--t5)', lineHeight: 1, fontFamily: 'var(--font)',
-  },
-  aujourdhui: {
-    minHeight: 44, flexShrink: 0, padding: '0 16px', borderRadius: 'var(--r-full)', cursor: 'pointer',
-    border: '1px solid var(--btn-bord)', background: 'var(--btn-fond)', color: 'var(--btn-texte)',
-    fontSize: 'var(--t2)', fontWeight: 'var(--g2)', fontFamily: 'var(--font)',
-  },
-  legende: { display: 'flex', flexWrap: 'wrap', gap: '6px 16px', marginTop: 10 },
-  legendeItem: { display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 'var(--t1)', color: 'var(--text2)' },
-  pastille: { width: 10, height: 10, borderRadius: 5, flexShrink: 0 },
-  titreListe: { fontSize: 'var(--t2)', fontWeight: 'var(--g3)', color: 'var(--text2)', marginBottom: 8 },
-  liste: { display: 'flex', flexDirection: 'column', gap: 6 },
-  ligne: {
-    display: 'flex', alignItems: 'center', gap: 12, width: '100%', minWidth: 0,
-    minHeight: 56, flexShrink: 0, boxSizing: 'border-box',
-    padding: '8px 12px 8px 0', borderRadius: 10, cursor: 'pointer', textAlign: 'left',
-    background: 'var(--surface)', border: '1px solid var(--border)', overflow: 'hidden',
-    fontFamily: 'var(--font)', color: 'var(--text)',
-  },
-  ligneBarre: { alignSelf: 'stretch', width: 5, flexShrink: 0, margin: '-8px 0' },
-  ligneAvecAction: { display: 'flex', alignItems: 'stretch', gap: 6, minWidth: 0, flexShrink: 0 },
-  ligneEnRangee: { flex: '1 1 auto', width: 'auto' },
-  boutonSupprimer: {
-    display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 6,
-    flexShrink: 0, minHeight: 56, padding: '0 12px', borderRadius: 10, cursor: 'pointer',
-    background: 'var(--danger-bg-soft)', color: 'var(--danger-text)', border: '1px solid transparent',
-    fontSize: 13, fontWeight: 500, fontFamily: 'var(--font)',
-  },
-  ligneDate: {
-    display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
-    width: 46, flexShrink: 0, lineHeight: 1.15,
-  },
-  voile: {
-    position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.45)', zIndex: 1000,
-    display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16,
-  },
-  feuille: {
-    background: 'var(--surface)', width: 460, maxWidth: '100%', maxHeight: '80vh', overflowY: 'auto',
-    borderRadius: 14, padding: 18, boxShadow: '0 20px 60px rgba(0,0,0,0.2)',
-  },
-  feuilleTitre: {
-    fontSize: 15, fontWeight: 700, fontFamily: 'var(--font-serif)', color: 'var(--text)', marginBottom: 12,
-  },
 };

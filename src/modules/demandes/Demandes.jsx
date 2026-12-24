@@ -1,8 +1,8 @@
 import React from 'react';
-import { ChevronRight, Plus } from 'lucide-react';
+import { Plus } from 'lucide-react';
 import SegmentedTabs from '../../components/ui/SegmentedTabs.jsx';
 import SearchToggle from '../../components/ui/SearchToggle.jsx';
-import { Fenetre, st } from '../../components/ui/Fenetres.jsx';
+import { BoutonActions, Fenetre, st } from '../../components/ui/Fenetres.jsx';
 import { Btn } from '../../components/ui/index.jsx';
 import { LigneRegler } from '../../components/ui/BoutonRegler.jsx';
 import { notify } from '../../components/toast/index.js';
@@ -15,27 +15,26 @@ import { dbService } from '../../services/dbService.js';
 import { useDemandeEcran } from '../../services/demandeEcran.js';
 import { messageErreur as messageErreurApp } from '../../utils/messageErreur.js';
 import PhotoUploader from '../consultant-tools/PhotoUploader.jsx';
-import { Puce } from '../dashboard/tableauUi.jsx';
 import {
   ACTIONS_DEMANDE, CATEGORIES_DEMANDE, POLES, PRIORITES, STATUTS_DEMANDE, dateCourte, dateHeureZurich, demandeATraiter, demandeEnRetard, demandeOuverte, equipeDe,
   libelleDe, nomPersonne, poleDuRole, quandLisible, tonDe, trierChambres, useChambres, useDemandes, useDemandesJournal, useSejours,
 } from '../hebergement/hotelData.js';
 import { ROLES_VERIFICATION_ETAGES, peutVerifier } from './verification.js';
-import { Champ, Liste, Vide, h } from '../hebergement/hotelUi.jsx';
+import { Bloc, Champ, Liste, Puce, Vide, h } from '../hebergement/hotelUi.jsx';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Demandes (branche Hôtel, lot H2) : ce qu'un hôte ou un collègue demande à un
 // pôle (réception, étages, technique, cuisine, restaurant, spa, direction).
 // L'écran s'ouvre sur le pôle de la personne connectée, les demandes ouvertes
 // d'abord, les urgentes et les escaladées en tête, l'échéance dépassée en
-// rouge. Un geste par étape : Je prends, Faite, Escalader. La liste « Faites »
+// rouge. Un geste par étape : Prendre la demande, Faite, Escalader. La liste « Faites »
 // garde sept jours. La recherche porte sur le titre, la chambre et l'hôte :
 // c'est l'historique par chambre et par hôte.
 //
 // Droits : toute l'équipe lit, crée et fait avancer (RLS idem) ; supprimer
 // demande la case Modifier de Demandes. Le journal est écrit par déclencheur.
 //
-// Lot 5 de la refonte (H14) : « Je prends » signe l'acceptation (la base pose
+// Lot 5 de la refonte (H14) : « Prendre la demande » signe l'acceptation (la base pose
 // la personne connectée) ; une demande avec vérification passe « à vérifier »
 // à la fin du travail, puis « faite » quand une autre personne l'a vérifiée.
 // Elle reste dans « À traiter » jusque-là.
@@ -95,6 +94,11 @@ export default function Demandes({ user, etablissement }) {
       return (ra - rb) || (Number(b.escaladee) - Number(a.escaladee)) || (ORDRE_PRIORITE[a.priorite] - ORDRE_PRIORITE[b.priorite])
         || String(a.createdAt).localeCompare(String(b.createdAt));
     });
+  const enRetard = vue === 'a_traiter' ? liste.filter((d) => demandeEnRetard(d, maintenant)) : [];
+  const suite = enRetard.length ? liste.filter((d) => !enRetard.includes(d)) : liste;
+  const ligne = (dm) => (
+    <LigneDemande key={dm.id} demande={dm} chambre={chambreDe(dm.chambreId)} hote={hoteDe(dm.sejourId)} maintenant={maintenant} aujourdhui={aujourdhui} onClick={() => setFicheId(dm.id)} />
+  );
   const fiche = ficheId ? demandes.rows.find((d) => d.id === ficheId) || null : null;
   const nbParPole = (p) => demandes.rows.filter((d) => demandeATraiter(d) && (p === 'tous' || d.pole === p)).length;
 
@@ -123,26 +127,31 @@ export default function Demandes({ user, etablissement }) {
       {!etabId && <Vide>Aucun établissement sélectionné.</Vide>}
       {etabId && (
         <>
-          <div className="module-actions">
-            <Btn variant="primary" onClick={() => setForm({ demande: null })} style={{ minHeight: 48, padding: '10px 16px', fontSize: 14 }}>
+          <div className="module-actions hotel-barre tete-courte">
+            <SegmentedTabs size="sm" tabs={[{ id: 'a_traiter', label: 'À traiter' }, { id: 'faites', label: 'Faites et annulées' }]} active={vue} onChange={setVue} />
+            <LigneRegler section="demandes" user={user} etablissement={etablissement} className="" style={{ marginLeft: 'auto' }} />
+            <Btn variant="primary" onClick={() => setForm({ demande: null })}>
               <Plus size={18} strokeWidth={1.75} aria-hidden="true" />
               <span>Nouvelle demande</span>
             </Btn>
-            <SegmentedTabs size="sm" tabs={[{ id: 'a_traiter', label: 'À traiter' }, { id: 'faites', label: 'Faites et annulées' }]} active={vue} onChange={setVue} />
-            <SearchToggle value={recherche} onChange={setRecherche} placeholder="Titre, chambre, hôte…" />
-            <LigneRegler section="demandes" user={user} etablissement={etablissement} className="" style={{ marginLeft: 'auto' }} />
           </div>
-          <SegmentedTabs tabs={ongletsPoles} active={pole} onChange={setPole} retourLigne />
+          <div className="ligne-choix">
+            <SegmentedTabs tabs={ongletsPoles} active={pole} onChange={setPole} retourLigne />
+            <SearchToggle value={recherche} onChange={setRecherche} placeholder="Titre, chambre, hôte…" />
+          </div>
           {etatLecture && <Vide>{etatLecture}</Vide>}
           {demandes.status === 'ready' && !liste.length && (
             <Vide>{vue === 'a_traiter' ? 'Rien à traiter pour ce pôle.' : 'Aucune demande faite ou annulée ces sept derniers jours.'}</Vide>
           )}
+          {/* Ce qui a dépassé son heure, dans le bandeau pétrole ; le reste
+              le touche, une bande par demande. */}
           {liste.length > 0 && (
-            <Liste>
-              {liste.map((dm) => (
-                <LigneDemande key={dm.id} demande={dm} chambre={chambreDe(dm.chambreId)} hote={hoteDe(dm.sejourId)} maintenant={maintenant} aujourdhui={aujourdhui} onClick={() => setFicheId(dm.id)} />
-              ))}
-            </Liste>
+            <div className="hotel-page">
+              <div className="pile">
+                {enRetard.length > 0 && <Bloc ton="nuit" titre="En retard" compte={enRetard.length} colonnes data-demandes-retard="">{enRetard.map(ligne)}</Bloc>}
+                <Liste>{suite.map(ligne)}</Liste>
+              </div>
+            </div>
           )}
         </>
       )}
@@ -176,14 +185,14 @@ function LigneDemande({ demande: dm, chambre, hote, maintenant, aujourdhui, onCl
   // échéance proche se lit « aujourd'hui 15:00 » au lieu de « 22.11.2026 15:00 ».
   const quand = quandLisible(dm.echeance, aujourdhui);
   return (
-    <button type="button" className="tdb-lien" style={{ ...h.ligne, ...(dm.escaladee || retard ? h.ligneEtat : null) }} onClick={onClick} data-demande={dm.id}>
+    <button type="button" className="hotel-ligne" style={{ flexWrap: 'wrap', gap: '4px 16px' }} onClick={onClick} data-demande={dm.id}>
       <span style={h.ligneGauche}>
         <span style={h.nomHote} data-no-translate>{dm.titre}</span>
         <span style={h.detail}>
           <span>{libelleDe(POLES, dm.pole)}</span>
           {chambre && <>, <span>chambre</span> <span data-no-translate>{chambre.numero}</span></>}
           {hote && <>, <span data-no-translate>{hote}</span></>}
-          {dm.categorie && <>, <span>{libelleDe(CATEGORIES_DEMANDE, dm.categorie).toLowerCase()}</span></>}
+          {dm.categorie && libelleDe(CATEGORIES_DEMANDE, dm.categorie) !== libelleDe(POLES, dm.pole) && <>, <span>{libelleDe(CATEGORIES_DEMANDE, dm.categorie).toLowerCase()}</span></>}
           {dm.assigneeA && <>, <span>pris par</span> <span data-no-translate>{nomPersonne(dm.assigneeA)}</span></>}
           {quand && <>, <span style={retard ? { color: 'var(--danger-text)', fontWeight: 500 } : null}>{retard ? 'en retard depuis' : 'pour'}</span> {quand.jour ? <span>{quand.jour}</span> : <span data-no-translate>{quand.date}</span>} <span data-no-translate>{quand.heure}</span></>}
         </span>
@@ -193,7 +202,6 @@ function LigneDemande({ demande: dm, chambre, hote, maintenant, aujourdhui, onCl
         {dm.priorite !== 'normale' && <Puce ton={tonDe(PRIORITES, dm.priorite)}>{libelleDe(PRIORITES, dm.priorite)}</Puce>}
         {dm.parQr && <Puce>Par QR</Puce>}
         <Puce ton={tonDe(STATUTS_DEMANDE, dm.statut)}>{libelleDe(STATUTS_DEMANDE, dm.statut)}</Puce>
-        <ChevronRight size={16} strokeWidth={1.8} aria-hidden="true" style={{ flexShrink: 0, color: 'var(--text3)' }} />
       </span>
     </button>
   );
@@ -243,7 +251,7 @@ function DemandeForm({ demande, chambres, sejours, demandes, etabId, roleParDefa
 
   const enregistrer = async () => {
     setErreur('');
-    if (!f.titre.trim()) { setErreur('Dis en quelques mots ce qui est demandé.'); return; }
+    if (!f.titre.trim()) { setErreur('Dites en quelques mots ce qui est demandé.'); return; }
     setEnCours(true);
     const valeurs = {
       titre: f.titre.trim(), detail: f.detail.trim() || null, origine: f.origine, pole: f.pole, priorite: f.priorite,
@@ -319,10 +327,10 @@ function DemandeForm({ demande, chambres, sejours, demandes, etabId, roleParDefa
             {POLES.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
           </select>
         </Champ>
-        <Champ label="Qui demande">
+        <Champ label="Demandeur">
           <select style={h.saisie} value={f.origine} onChange={champ('origine')}>
-            <option value="hote">Un hôte</option>
-            <option value="collegue">Un collègue</option>
+            <option value="hote">Hôte</option>
+            <option value="collegue">Collègue</option>
           </select>
         </Champ>
         <Champ label="Priorité">
@@ -342,7 +350,7 @@ function DemandeForm({ demande, chambres, sejours, demandes, etabId, roleParDefa
         <Champ label="Séjour">
           <select style={h.saisie} value={f.sejourId} onChange={champ('sejourId')} disabled={!f.chambreId}>
             <option value="">Aucun séjour</option>
-            {sejoursDeLaChambre.map((s) => <option key={s.id} value={s.id}>{s.nomHote} ({dateCourte(s.arrivee)})</option>)}
+            {sejoursDeLaChambre.map((s) => <option data-no-translate="" key={s.id} value={s.id}>{s.nomHote} ({dateCourte(s.arrivee)})</option>)}
           </select>
         </Champ>
         <Champ label="Catégorie">
@@ -359,7 +367,7 @@ function DemandeForm({ demande, chambres, sejours, demandes, etabId, roleParDefa
             onChange={(ev) => setF((p) => ({ ...p, verificationRequise: ev.target.checked }))} />
           <span style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
             <span style={st.optionTitre}>Vérifier une fois faite</span>
-            <span style={st.optionDetail}>Une autre personne que celle qui fait le travail vérifie avant de clore la demande.</span>
+            <span style={st.optionDetail}>Une deuxième personne vérifie avant la clôture.</span>
           </span>
         </label>
         <Champ label="Photo" large>
@@ -384,11 +392,14 @@ function DemandeFiche({ demande: dm, chambre, hote, equipe, journal, user, peutS
   const detailJournal = (l) => {
     if (l.action === 'statut') return libelleDe(STATUTS_DEMANDE, l.detail);
     if (l.action === 'assignation' || l.action === 'acceptee') return l.detail ? nomPersonne(l.detail) : 'personne';
-    if (l.action === 'escalade') return l.detail === 'oui' ? 'oui' : 'non';
+    if (l.action === 'escalade') return '';
     if (l.action === 'echeance') return l.detail ? dateHeureZurich(l.detail) : 'aucune';
     if (l.action === 'pole' || l.action === 'creee') return libelleDe(POLES, l.detail);
     return l.detail || '';
   };
+  const motJournal = (l) => (l.action === 'escalade'
+    ? (l.detail === 'oui' ? 'Escaladée' : 'Escalade retirée')
+    : ACTIONS_DEMANDE[l.action] || l.action);
   return (
     <Fenetre
       id="demande-fiche"
@@ -398,19 +409,24 @@ function DemandeFiche({ demande: dm, chambre, hote, equipe, journal, user, peutS
       largeur={560}
       pied={(
         <>
-          {peutSupprimer && <button type="button" style={st.secondaire} onClick={onSupprimer} disabled={!!enCours}>Supprimer</button>}
-          {demandeOuverte(dm) && <button type="button" style={st.secondaire} onClick={() => lancer('annuler', { statut: 'annulee' }, 'Demande annulée.', true)} disabled={!!enCours}>Annuler la demande</button>}
-          <button type="button" style={st.secondaire} onClick={onModifier} disabled={!!enCours}>Modifier</button>
-          {demandeOuverte(dm) && !dm.escaladee && (
-            <button type="button" style={st.secondaire} onClick={() => lancer('escalader', { escaladee: true }, 'Demande escaladée.')} disabled={!!enCours}>Escalader</button>
-          )}
-          {dm.statut === 'ouverte' && (
-            <button type="button" style={st.primaire} onClick={() => lancer('prendre', { statut: 'en_cours', assignee_a: user?.id || null, acceptee_par: user?.id || null }, 'Demande prise.')} disabled={!!enCours}>Je prends</button>
-          )}
+          <BoutonActions
+            id="demande-gerer" label="Gérer" titre="Gérer la demande" sousTitre={<span data-no-translate="">{dm.titre}</span>} style={{ ...st.secondaire, marginRight: 'auto' }} disabled={!!enCours}
+            sections={[{
+              items: [
+                { titre: 'Modifier', detail: 'Titre, détail, pôle et échéance', onClick: onModifier },
+                demandeOuverte(dm) && !dm.escaladee && { titre: 'Escalader', detail: 'En tête de liste, en rouge', onClick: () => lancer('escalader', { escaladee: true }, 'Demande escaladée.') },
+                demandeOuverte(dm) && { titre: 'Annuler la demande', detail: 'Gardée dans l\'historique', onClick: () => lancer('annuler', { statut: 'annulee' }, 'Demande annulée.', true) },
+                peutSupprimer && { titre: 'Supprimer la demande', detail: 'Supprimée de la liste et de l\'historique', danger: true, onClick: onSupprimer },
+              ],
+            }]}
+          />
           {demandeOuverte(dm) && (
-            <button type="button" style={st.primaire} onClick={() => lancer('faire', { statut: 'faite' }, dm.verificationRequise ? 'Travail fait. La demande attend sa vérification.' : 'Demande faite.', true)} disabled={!!enCours}>
+            <button type="button" style={dm.statut === 'ouverte' ? st.secondaire : st.primaire} onClick={() => lancer('faire', { statut: 'faite' }, dm.verificationRequise ? 'Travail fait. La demande attend sa vérification.' : 'Demande faite.', true)} disabled={!!enCours}>
               {dm.verificationRequise ? 'Travail fait' : 'Faite'}
             </button>
+          )}
+          {dm.statut === 'ouverte' && (
+            <button type="button" style={st.primaire} onClick={() => lancer('prendre', { statut: 'en_cours', assignee_a: user?.id || null, acceptee_par: user?.id || null }, 'Demande prise.')} disabled={!!enCours}>Prendre la demande</button>
           )}
           {verifiable && (
             <button type="button" style={st.secondaire} onClick={() => lancer('reprendre', { statut: 'en_cours' }, 'Demande à reprendre.')} disabled={!!enCours}>À reprendre</button>
@@ -424,7 +440,7 @@ function DemandeFiche({ demande: dm, chambre, hote, equipe, journal, user, peutS
         </>
       )}
     >
-      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+      <div style={{ display: 'flex', gap: '4px 16px', flexWrap: 'wrap', alignItems: 'center' }}>
         <Puce ton={tonDe(STATUTS_DEMANDE, dm.statut)}>{libelleDe(STATUTS_DEMANDE, dm.statut)}</Puce>
         <Puce ton={tonDe(PRIORITES, dm.priorite)}>{libelleDe(PRIORITES, dm.priorite)}</Puce>
         {dm.escaladee && <Puce ton="danger">Escaladée</Puce>}
@@ -433,13 +449,13 @@ function DemandeFiche({ demande: dm, chambre, hote, equipe, journal, user, peutS
       </div>
       {dm.statut === 'a_verifier' && !verifiable && (
         <div style={h.detail}>{dm.faitePar && dm.faitePar === user?.id
-          ? 'Vous avez fait ce travail : une autre personne le vérifie.'
-          : 'Ce travail attend sa vérification par la personne qui a créé la demande ou par la réception.'}</div>
+          ? 'À vérifier par une autre personne.'
+          : 'À vérifier par l\'auteur de la demande ou par la réception.'}</div>
       )}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
         {chambre && <Ligne label="Chambre"><span data-no-translate>{chambre.numero}</span></Ligne>}
         {hote && <Ligne label="Hôte"><span data-no-translate>{hote}</span></Ligne>}
-        {dm.echeance && <Ligne label="Pour le"><span data-no-translate>{dateHeureZurich(dm.echeance)}</span></Ligne>}
+        {dm.echeance && <Ligne label="Échéance"><span data-no-translate>{dateHeureZurich(dm.echeance)}</span></Ligne>}
         {dm.detail && <Ligne label="Détail"><span data-no-translate>{dm.detail}</span></Ligne>}
         {/* Seule une URL https (le bucket de l'app) devient un lien : jamais un
             texte saisi, la base l'impose aussi (demandes_photo_url_https). */}
@@ -454,8 +470,8 @@ function DemandeFiche({ demande: dm, chambre, hote, equipe, journal, user, peutS
         <Champ label="Chargée de la demande">
           <select style={h.saisie} value={dm.assigneeA || ''} onChange={(ev) => lancer('attribuer', { assignee_a: ev.target.value || null }, ev.target.value ? 'Demande attribuée.' : 'Attribution retirée.')} disabled={!!enCours}>
             <option value="">Personne</option>
-            {equipe.map((p) => <option key={p.id} value={p.id}>{p.nom}</option>)}
-            {dm.assigneeA && !equipe.some((p) => p.id === dm.assigneeA) && <option value={dm.assigneeA}>{nomPersonne(dm.assigneeA)}</option>}
+            {equipe.map((p) => <option data-no-translate="" key={p.id} value={p.id}>{p.nom}</option>)}
+            {dm.assigneeA && !equipe.some((p) => p.id === dm.assigneeA) && <option data-no-translate="" value={dm.assigneeA}>{nomPersonne(dm.assigneeA)}</option>}
           </select>
         </Champ>
       )}
@@ -465,8 +481,8 @@ function DemandeFiche({ demande: dm, chambre, hote, equipe, journal, user, peutS
         {lignes.map((l) => (
           <div key={l.id} style={d.ligneJournal}>
             <span style={{ ...h.detail, fontVariantNumeric: 'tabular-nums' }} data-no-translate>{dateHeureZurich(l.at)}</span>
-            <span style={{ fontSize: 13, color: 'var(--text)' }}><span>{ACTIONS_DEMANDE[l.action] || l.action}</span> <span data-no-translate>{detailJournal(l)}</span></span>
-            <span style={h.detail}>{l.par ? <span data-no-translate>{nomPersonne(l.par)}</span> : <span>{dm.parQr && l.action === 'creee' ? "L'hôte" : 'Système'}</span>}</span>
+            <span style={{ fontSize: 13, color: 'var(--text)' }}><span>{motJournal(l)}</span> <span data-no-translate>{detailJournal(l)}</span></span>
+            <span style={h.detail}>{l.par ? <span data-no-translate>{nomPersonne(l.par)}</span> : <span>{dm.parQr && l.action === 'creee' ? 'Hôte' : 'Système'}</span>}</span>
           </div>
         ))}
       </div>

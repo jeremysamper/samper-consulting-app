@@ -1,10 +1,9 @@
 import React from 'react';
-import { Plus } from 'lucide-react';
-import { Btn } from '../../components/ui/index.jsx';
-import { Fenetre, st } from '../../components/ui/Fenetres.jsx';
+import { Plus, X } from 'lucide-react';
+import { Btn, Rangee } from '../../components/ui/index.jsx';
+import { Fenetre } from '../../components/ui/Fenetres.jsx';
 import { notify } from '../../components/toast/index.js';
-import { Puce } from '../dashboard/tableauUi.jsx';
-import { Champ, Liste, Vide, h } from '../hebergement/hotelUi.jsx';
+import { Champ, Liste, Puce, Vide, h } from '../hebergement/hotelUi.jsx';
 import { CATEGORIES_DROIT, chf, libelleDe } from '../hebergement/hotelData.js';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -34,7 +33,7 @@ function ForfaitForm({ forfait, forfaits, droits, onClose }) {
     const res = forfait ? await forfaits.modifier(forfait.id, valeurs) : await forfaits.inserer(valeurs);
     setEnCours(false);
     if (res.error) { setErreur(res.error); return; }
-    notify(forfait ? 'Forfait modifié.' : 'Forfait créé. Ajoute maintenant ses droits.', 'success');
+    notify(forfait ? 'Forfait modifié.' : 'Forfait créé. Ajoutez maintenant ses droits.', 'success');
     onClose(res.data);
   };
   const ajouterDroit = async () => {
@@ -61,8 +60,8 @@ function ForfaitForm({ forfait, forfaits, droits, onClose }) {
       largeur={620}
       pied={(
         <>
-          <button type="button" style={st.secondaire} onClick={() => onClose(null)}>Fermer</button>
-          <button type="button" style={st.primaire} onClick={enregistrer} disabled={enCours}>{enCours ? 'Enregistrement…' : 'Enregistrer'}</button>
+          <Btn onClick={() => onClose(null)}>Fermer</Btn>
+          <Btn variant="primary" onClick={enregistrer} disabled={enCours}>{enCours ? 'Enregistrement…' : 'Enregistrer'}</Btn>
         </>
       )}
     >
@@ -70,29 +69,37 @@ function ForfaitForm({ forfait, forfaits, droits, onClose }) {
         <Champ label="Nom du forfait" large><input style={h.saisie} value={f.nom} onChange={champ('nom')} placeholder="All inclusive, Spa et bien-être, Famille…" autoFocus /></Champ>
         <Champ label="Prix par nuit (CHF, 0 = compris dans le tarif)"><input type="number" min="0" step="0.05" inputMode="decimal" style={h.saisie} value={f.prixParNuit} onChange={champ('prixParNuit')} /></Champ>
         <Champ label="Ordre d'affichage"><input type="number" inputMode="numeric" style={h.saisie} value={f.ordre} onChange={champ('ordre')} /></Champ>
-        <Champ label="Description" large><textarea style={{ ...h.saisie, minHeight: 56 }} value={f.description} onChange={champ('description')} placeholder="Ce que l'hôte reçoit, en une phrase." /></Champ>
+        <Champ label="Description" large><textarea style={{ ...h.saisie, minHeight: 56 }} value={f.description} onChange={champ('description')} placeholder="Contenu du forfait, en une phrase" /></Champ>
       </div>
-      <label style={{ display: 'flex', alignItems: 'center', gap: 10, minHeight: 44, cursor: 'pointer' }}>
-        <input type="checkbox" checked={!!f.actif} onChange={(ev) => setF((p) => ({ ...p, actif: ev.target.checked }))} style={{ width: 18, height: 18, accentColor: 'var(--accent)' }} />
-        <span style={{ fontSize: 14, color: 'var(--text)' }}>Forfait actif</span>
-      </label>
+      <div className="cases cases--une">
+        <label>
+          <input type="checkbox" checked={!!f.actif} onChange={(ev) => setF((p) => ({ ...p, actif: ev.target.checked }))} />
+          <span>Forfait actif</span>
+        </label>
+      </div>
 
       {forfait && (
         <div>
           <div style={h.sousTitre}>Droits du forfait</div>
-          {!mesDroits.length && <div style={h.detail}>Aucun droit pour l'instant : ajoute ce que la formule donne.</div>}
+          {!mesDroits.length && <div style={h.detail}>Aucun droit pour l'instant : ajoutez ce que la formule donne.</div>}
           {mesDroits.map((x) => (
-            <div key={x.id} style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', padding: '6px 0', borderBottomWidth: 1, borderBottomStyle: 'solid', borderBottomColor: 'var(--border)' }}>
-              <span style={{ flex: '1 1 160px', minWidth: 0, fontSize: 14, color: 'var(--text)' }} data-no-translate>{x.libelle}</span>
-              <Puce ton="neutre">{libelleDe(CATEGORIES_DROIT, x.categorie)}</Puce>
-              <span style={h.detail}>
-                {x.quantiteParSejour != null && <><span data-no-translate>{x.quantiteParSejour}</span> <span>par séjour</span></>}
-                {x.quantiteParSejour != null && x.quantiteParJour != null && ', '}
-                {x.quantiteParJour != null && <><span data-no-translate>{x.quantiteParJour}</span> <span>par jour</span></>}
-                {x.quantiteParSejour == null && x.quantiteParJour == null && <span>sans limite</span>}
-              </span>
-              <Btn small onClick={async () => { const r = await droits.supprimer(x.id); if (r.error) setErreur(r.error); else notify('Droit retiré.', 'success'); }}>Retirer</Btn>
-            </div>
+            <Rangee
+              key={x.id} brut titre={x.libelle}
+              detail={(
+                <>
+                  <span>{libelleDe(CATEGORIES_DROIT, x.categorie)}</span>,{' '}
+                  {x.quantiteParSejour != null && <><span data-no-translate>{x.quantiteParSejour}</span> <span>par séjour</span></>}
+                  {x.quantiteParSejour != null && x.quantiteParJour != null && ', '}
+                  {x.quantiteParJour != null && <><span data-no-translate>{x.quantiteParJour}</span> <span>par jour</span></>}
+                  {x.quantiteParSejour == null && x.quantiteParJour == null && <span>sans limite</span>}
+                </>
+              )}
+              geste={(
+                <button type="button" className="picto picto--danger" aria-label="Retirer le droit" title="Retirer le droit" onClick={async () => { const r = await droits.supprimer(x.id); if (r.error) setErreur(r.error); else notify('Droit retiré.', 'success'); }}>
+                  <X size={18} strokeWidth={1.75} aria-hidden="true" />
+                </button>
+              )}
+            />
           ))}
           <div style={{ ...h.grille, marginTop: 10 }}>
             <Champ label="Nouveau droit" large><input style={h.saisie} value={d.libelle} onChange={champD('libelle')} placeholder="Boissons au bar, massage de 50 minutes, vélo…" /></Champ>
@@ -105,7 +112,7 @@ function ForfaitForm({ forfait, forfaits, droits, onClose }) {
             <Champ label="Quantité par jour (vide = sans limite)"><input type="number" min="1" inputMode="numeric" style={h.saisie} value={d.quantiteParJour} onChange={champD('quantiteParJour')} /></Champ>
           </div>
           <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 8 }}>
-            <button type="button" style={st.secondaire} onClick={ajouterDroit} disabled={enCours}>Ajouter le droit</button>
+            <Btn onClick={ajouterDroit} disabled={enCours}>Ajouter le droit</Btn>
           </div>
         </div>
       )}
@@ -119,27 +126,29 @@ export default function ForfaitsGestion({ forfaits, droits }) {
   const nbDroits = (f) => droits.rows.filter((x) => x.forfaitId === f.id).length;
   return (
     <section style={{ display: 'flex', flexDirection: 'column', gap: 14, minWidth: 0 }}>
-      <div className="module-actions">
-        <Btn variant="primary" onClick={() => setForm({ forfait: null })} style={{ minHeight: 48, padding: '10px 16px', fontSize: 14 }}>
+      <div className="pile-tete" style={{ paddingBottom: 0 }}>
+        <p className="phrase">{forfaits.rows.length > 0 && <><span data-no-translate="">{forfaits.rows.length}</span> <span>{forfaits.rows.length > 1 ? 'forfaits' : 'forfait'}</span></>}</p>
+        <Btn variant="primary" onClick={() => setForm({ forfait: null })}>
           <Plus size={18} strokeWidth={1.75} aria-hidden="true" />
           <span>Nouveau forfait</span>
         </Btn>
       </div>
-      {forfaits.status === 'absent' && <Vide>Les forfaits ne sont pas encore activés sur la base de données.</Vide>}
-      {forfaits.status === 'ready' && !forfaits.rows.length && <Vide>Aucun forfait pour l'instant. Un forfait dit ce qu'un séjour reçoit : boissons, repas, spa, activités.</Vide>}
+      {forfaits.status === 'absent' && <Vide>Forfaits indisponibles pour le moment.</Vide>}
+      {forfaits.status === 'ready' && !forfaits.rows.length && <Vide>Aucun forfait. Un forfait regroupe les boissons, les repas, le spa et les activités du séjour.</Vide>}
       {forfaits.rows.length > 0 && (
         <Liste>
           {forfaits.rows.map((f) => (
-            <button key={f.id} type="button" className="tdb-lien" style={h.ligne} onClick={() => setForm({ forfait: f })} data-forfait={f.id}>
-              <span style={h.ligneGauche}>
-                <span style={h.nomHote} data-no-translate>{f.nom}</span>
-                <span style={h.detail}>{f.description && <><span data-no-translate>{f.description}</span><span aria-hidden="true"> </span></>}<span>{nbDroits(f)}</span> <span>{nbDroits(f) > 1 ? 'droits' : 'droit'}</span></span>
-              </span>
-              <span style={h.ligneDroite}>
-                {f.prixParNuit > 0 && <span style={{ ...h.chambre, fontFamily: 'var(--font-num)' }} data-no-translate>CHF {chf(f.prixParNuit)}</span>}
-                {!f.actif && <Puce ton="neutre">Inactif</Puce>}
-              </span>
-            </button>
+            <Rangee
+              key={f.id} data-forfait={f.id} onClick={() => setForm({ forfait: f })} brut titre={f.nom}
+              detail={f.description ? <span data-no-translate>{f.description}</span> : null}
+              droite={(
+                <>
+                  {f.prixParNuit > 0 && <span data-no-translate>CHF {chf(f.prixParNuit)}</span>}
+                  <span className="rangee-detail"><span>{nbDroits(f)}</span> <span>{nbDroits(f) > 1 ? 'droits' : 'droit'}</span></span>
+                  {!f.actif && <Puce ton="neutre">Inactif</Puce>}
+                </>
+              )}
+            />
           ))}
         </Liste>
       )}

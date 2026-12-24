@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react';
-import { bornesTranche, libelleTranche } from './agregation.js';
+import { useMemo, useRef, useState } from 'react';
+import { dateCh, libelleTranche } from './agregation.js';
 import { SANS_CHIFFRE, etiquettesAxe, libelleUnite, nombreDe, positionSur, rangsEtiquettes } from './echelles.js';
 
 // ═════════════════════════════════════════════════════════════════════
@@ -14,7 +14,9 @@ import { SANS_CHIFFRE, etiquettesAxe, libelleUnite, nombreDe, positionSur, rangs
 // marqueur, son numéro en bout de courbe et dans la légende ; la comparaison
 // reprend la couleur de sa série, en tirets.
 // Une valeur absente n'est jamais tracée à zéro : la courbe s'interrompt, la
-// barre manque, le détail dit « n/a » (D9).
+// barre manque (D9).
+// À l'écran, le point touché se lit dans l'en-tête de la carte (onPoint), qui
+// porte aussi les noms et les totaux : la légende ne sert qu'au papier.
 // Les axes et les valeurs sont en data-no-translate (D18).
 // ═════════════════════════════════════════════════════════════════════
 
@@ -46,9 +48,6 @@ const st = {
   graduation: { position: 'absolute', left: 0, right: 0, borderTopWidth: 1, borderTopStyle: 'solid', borderTopColor: 'var(--border)', pointerEvents: 'none' },
   chiffreAxe: { position: 'absolute', bottom: 2, fontSize: 'var(--t1)', lineHeight: '14px', color: 'var(--text3)', fontFamily: 'var(--font-num)', fontVariantNumeric: 'tabular-nums', background: 'var(--surface)', padding: '0 3px' },
   axe: { position: 'relative', height: 16, marginTop: 4, fontSize: 'var(--t1)', color: 'var(--text3)', fontFamily: 'var(--font-num)', fontVariantNumeric: 'tabular-nums' },
-  detail: { marginTop: 8, minHeight: 44, fontSize: 'var(--t2)', color: 'var(--text2)' },
-  detailTitre: { fontFamily: 'var(--font-num)', color: 'var(--text)', fontVariantNumeric: 'tabular-nums', marginBottom: 4 },
-  detailLigne: { display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', padding: '2px 0' },
   valeur: { fontFamily: 'var(--font-num)', color: 'var(--text)', fontVariantNumeric: 'tabular-nums' },
   bout: { position: 'absolute', transform: 'translate(6px, -50%)', display: 'inline-flex', alignItems: 'center', gap: 3, fontSize: 'var(--t1)', color: 'var(--text)', fontFamily: 'var(--font-num)', background: 'var(--surface)', padding: '0 3px', borderRadius: 'var(--r-sm)', pointerEvents: 'none', whiteSpace: 'nowrap' },
 };
@@ -56,6 +55,13 @@ const st = {
 // Nom d'une série : une donnée saisie ou un chiffre ne se traduit pas.
 export function NomSerie({ s }) {
   return s.brut || s.donnee ? <span data-no-translate>{s.libelle}</span> : <span>{s.libelle}</span>;
+}
+
+// Une période en toutes lettres : « du 24.11.2026 au 23.12.2026 ».
+export function Dates({ b }) {
+  if (!b) return null;
+  if (b.debut === b.fin) return <span data-no-translate>{dateCh(b.debut)}</span>;
+  return <span><span>du</span> <span data-no-translate>{dateCh(b.debut)}</span> <span>au</span> <span data-no-translate>{dateCh(b.fin)}</span></span>;
 }
 
 // Valeur exacte et son unité, dans deux nœuds (D18).
@@ -75,7 +81,7 @@ export function Legende({ series, comparaison, libelleComparaison }) {
   return (
     <div style={st.legende} data-stat-legende="">
       {series.map((s) => (
-        <span key={s.id} style={st.itemLegende}>
+        <span key={s.id} style={st.itemLegende} data-stat-serie="">
           <span style={st.numero} data-no-translate>{s.rang + 1}</span>
           <Marqueur rang={s.rang} />
           <NomSerie s={s} />
@@ -86,7 +92,7 @@ export function Legende({ series, comparaison, libelleComparaison }) {
         </span>
       ))}
       {comparaison ? (
-        <span style={st.itemLegende}>
+        <span style={st.itemLegende} data-stat-tirets="">
           <svg width="26" height="10" viewBox="0 0 26 10" aria-hidden="true"><path d="M1 5 L25 5" style={{ stroke: 'var(--text2)', strokeWidth: 2, strokeDasharray: '5 4', fill: 'none' }} /></svg>
           <span>En tirets :</span> <span>{libelleComparaison}</span>
         </span>
@@ -112,9 +118,10 @@ function colonnesDe({ type, series, tranches, ventilation }) {
 // mesure tracée seule (sans ventilation) reçoit un trait pointillé à la
 // hauteur de son objectif, s'il tient dans l'échelle. Le chiffre se lit dans
 // la tuile de la mesure.
-export default function Graphique({ composition, tranches, hauteur = 260, libelleComparaison = '', objectifs = null }) {
+export default function Graphique({ composition, tranches, hauteur = 260, libelleComparaison = '', objectifs = null, className, onPoint = null }) {
   const { type, series, echelles, ventilation, comparaison } = composition;
   const [sel, setSel] = useState(null);
+  const souris = useRef(false);
   const { genre, colonnes } = useMemo(() => colonnesDe({ type, series, tranches, ventilation }), [type, series, tranches, ventilation]);
   const n = colonnes.length;
   const echelleDe = (s) => (s.axe === 'd' && echelles.d ? echelles.d : echelles.g);
@@ -122,6 +129,9 @@ export default function Graphique({ composition, tranches, hauteur = 260, libell
   const zero = (s) => 100 - positionSur(echelleDe(s), 0) * 100;
   const x = (i) => i * 10 + 5;
   const choisie = sel != null && sel < n ? colonnes[sel] : null;
+  // La souris lit un point en passant ; un doigt le touche, puis le relâche en
+  // le touchant de nouveau.
+  const choisir = (i) => { setSel(i); onPoint?.(genre === 'temps' ? i : null); };
   const unites = composition.unites;
 
   // Courbes : un chemin par série, interrompu aux valeurs absentes.
@@ -161,7 +171,7 @@ export default function Graphique({ composition, tranches, hauteur = 260, libell
   const etiquettesGauche = etiquettesAxe(echelles.g.graduations, unites[0]);
 
   return (
-    <div style={{ minWidth: 0 }} data-stat-graphique={type}>
+    <div className={className} style={{ minWidth: 0 }} data-stat-graphique={type} data-stat-double={echelles.d ? '' : undefined}>
       <Legende series={series} comparaison={comparaison && type === 'courbe'} libelleComparaison={libelleComparaison} />
       <div style={{ position: 'relative', height: hauteur, marginTop: 14, marginRight: type === 'courbe' ? 26 : 0 }} data-stat-trace="">
         {echelles.g.graduations.map((g, ig) => {
@@ -170,8 +180,8 @@ export default function Graphique({ composition, tranches, hauteur = 260, libell
           const etiquette = etiquettesGauche[ig];
           return (
             <div key={g} style={{ ...st.graduation, bottom: `${frac * 100}%`, borderTopColor: g === 0 && echelles.g.min < 0 ? 'var(--text3)' : 'var(--border)' }} data-no-translate>
-              <span style={{ ...st.chiffreAxe, left: 0 }}>{unites[0] === 'chf' ? 'CHF ' : ''}{etiquette}{unites[0] === 'pct' ? ' %' : unites[0] === 'min' ? ' min' : ''}</span>
-              {droite != null ? <span style={{ ...st.chiffreAxe, right: 0 }}>{unites[1] === 'chf' ? 'CHF ' : ''}{nombreDe(droite, unites[1], { court: true })}{libelleAxeDroit && unites[1] !== 'chf' ? ` ${libelleAxeDroit}` : ''}</span> : null}
+              <span style={{ ...st.chiffreAxe, left: 0 }} data-stat-graduation="">{unites[0] === 'chf' ? <span data-stat-unite="">CHF </span> : ''}{etiquette}{unites[0] === 'pct' ? ' %' : unites[0] === 'min' ? ' min' : ''}</span>
+              {droite != null ? <span style={{ ...st.chiffreAxe, right: 0 }} data-stat-graduation="droite">{unites[1] === 'chf' ? <span data-stat-unite="">CHF </span> : ''}{nombreDe(droite, unites[1], { court: true })}{libelleAxeDroit && unites[1] !== 'chf' ? ` ${libelleAxeDroit}` : ''}</span> : null}
             </div>
           );
         })}
@@ -242,22 +252,22 @@ export default function Graphique({ composition, tranches, hauteur = 260, libell
           if (i < 0) return null;
           return <span key={`bout-${s.id}`} style={{ ...st.bout, left: `${((i + 0.5) / n) * 100}%`, top: `${y(s, s.valeurs[i])}%` }} data-no-translate data-stat-bout="">{s.rang + 1}</span>;
         })}
-        <div style={{ position: 'absolute', inset: 0, display: 'flex' }}>
+        <div style={{ position: 'absolute', inset: 0, display: 'flex' }} onPointerLeave={(e) => { if (e.pointerType === 'mouse') { souris.current = false; choisir(null); } }}>
           {colonnes.map((c, i) => (
             <div
               key={c.cle}
-              onMouseEnter={() => setSel(i)}
-              onClick={() => setSel(i)}
+              onPointerEnter={(e) => { if (e.pointerType === 'mouse') { souris.current = true; choisir(i); } }}
+              onClick={() => choisir(sel === i && !souris.current ? null : i)}
               data-stat-colonne=""
               style={{ flex: '1 1 0', minWidth: 0, display: 'flex', alignItems: 'flex-end', justifyContent: 'center', cursor: 'pointer', background: sel === i && genre !== 'temps' ? 'var(--bg2)' : 'transparent', opacity: sel === i && genre !== 'temps' ? 0.35 : 1 }}
             >
-              {type !== 'courbe' && c.barres.every((b) => !estNombre(b.v)) ? <span style={{ fontSize: 'var(--t1)', color: 'var(--text3)', lineHeight: '14px', paddingBottom: 2 }}>vide</span> : null}
+              {type !== 'courbe' && c.barres.every((b) => !estNombre(b.v)) ? <span style={{ fontSize: 'var(--t1)', color: 'var(--text3)', lineHeight: '14px', paddingBottom: 2 }} data-stat-vide="">vide</span> : null}
             </div>
           ))}
         </div>
       </div>
       {genre === 'temps' ? (
-        <div style={{ ...st.axe, marginRight: type === 'courbe' ? 26 : 0 }} data-no-translate>
+        <div style={{ ...st.axe, marginRight: type === 'courbe' ? 26 : 0 }} data-stat-axe={n > 7 ? 'serre' : ''} data-no-translate>
           {rangsAxe.map((i, k) => (
             <span key={i} style={{ position: 'absolute', left: `${((i + 0.5) / n) * 100}%`, transform: k === 0 && n > 7 ? 'translateX(-20%)' : k === rangsAxe.length - 1 && n > 7 ? 'translateX(-80%)' : 'translateX(-50%)', whiteSpace: 'nowrap' }}>
               {libelleTranche(colonnes[i].tranche, { court: true })}
@@ -265,28 +275,12 @@ export default function Graphique({ composition, tranches, hauteur = 260, libell
           ))}
         </div>
       ) : (
-        <div style={{ display: 'flex', gap: 2, marginTop: 4, fontSize: 'var(--t1)', color: 'var(--text3)' }}>
+        <div style={{ display: 'flex', gap: 2, marginTop: 4, fontSize: 'var(--t1)', color: 'var(--text3)' }} data-stat-rangs="">
           {colonnes.map((c) => (
             <span key={c.cle} style={{ flex: '1 1 0', minWidth: 0, textAlign: 'center', overflow: 'hidden', whiteSpace: 'nowrap', textOverflow: 'ellipsis' }} data-no-translate>{c.serie.rang + 1}</span>
           ))}
         </div>
       )}
-      <div className="no-print" style={st.detail} aria-live="polite" data-stat-detail="">
-        {choisie ? (
-          <>
-            {genre === 'temps' ? <div style={st.detailTitre} data-no-translate>{bornesTranche(choisie.tranche)}</div> : null}
-            {choisie.barres.map(({ s, v, avant }) => (
-              <div key={s.id} style={st.detailLigne}>
-                <span style={st.numero} data-no-translate>{s.rang + 1}</span>
-                <Marqueur rang={s.rang} />
-                <NomSerie s={s} />
-                <Valeur v={v} unite={s.unite} />
-                {s.comparaison || (genre !== 'temps' && s.totalComparaison !== null && s.totalComparaison !== undefined) ? <span style={{ color: 'var(--text3)' }}><span>avant :</span> <Valeur v={avant} unite={s.unite} /></span> : null}
-              </div>
-            ))}
-          </>
-        ) : <span>Touchez le graphique pour lire les valeurs exactes.</span>}
-      </div>
     </div>
   );
 }

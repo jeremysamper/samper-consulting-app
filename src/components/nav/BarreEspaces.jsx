@@ -15,6 +15,9 @@ import { MOD_LABEL } from '../shortcuts/KeyboardShortcuts.jsx';
 // Fixe à gauche, elle se replie en icônes ; jusqu'à 1000 px, c'est un tiroir
 // (`tiroir`), fermé par le voile, Échap, sa croix ou le geste retour.
 //
+// Espace Salle : la Caisse est un bouton clair en tête de liste, le geste le
+// plus pressé du service. Il garde sa place, menu déplié ou replié.
+//
 // Au-delà de neuf modules, sept restent en vue et « Autres modules » déplie la
 // suite, espace par espace. Le module ouvert se montre toujours.
 //
@@ -23,7 +26,9 @@ import { MOD_LABEL } from '../shortcuts/KeyboardShortcuts.jsx';
 // ─────────────────────────────────────────────────────────────────────────────
 
 // Sur le fond de la barre, l'ambre des cartes ne se lit pas.
-const PASTILLE = { background: 'var(--barre-actif-texte)', color: 'var(--barre-fond)', boxShadow: 'none' };
+const PASTILLE = { background: 'var(--barre-pastille)', color: 'var(--barre-pastille-texte)', boxShadow: 'none' };
+// Barre repliée : la pastille se range dans le coin, à côté du dessin.
+const PASTILLE_REPLIEE = { position: 'absolute', top: 1, right: -2, padding: '1px 5px', minWidth: 10 };
 
 function Ligne({ Icone, libelle, actif, repliee, badge = null, ...reste }) {
   return (
@@ -132,7 +137,8 @@ export default function BarreEspaces({
   const [deplies, setDeplies] = React.useState({});
   const rail = repliee && !tiroir;
   const deplie = Boolean(espace && deplies[espace.id]);
-  const { enVue, reste } = decouperEntrees(espace?.items || [], { page, deplie });
+  const rapide = espace?.id === 'salle' ? espace.items.find((i) => i.id === 'caisse') : null;
+  const { enVue, reste } = decouperEntrees((espace?.items || []).filter((i) => i !== rapide), { page, deplie });
   const fermee = tiroir && !ouverte;
 
   // Tiroir ouvert : le focus y entre et y reste. Le bouton qui l'a ouvert le
@@ -166,7 +172,9 @@ export default function BarreEspaces({
       id="app-sidebar-espaces"
       className="sc-barre-espaces"
       aria-label="Menu principal"
-      role={tiroir ? 'dialog' : undefined}
+      // Fermé, le tiroir n'est pas une fenêtre : les écrans cherchent un
+      // `role="dialog"` pour savoir s'ils laissent passer Échap.
+      role={tiroir && ouverte ? 'dialog' : undefined}
       aria-modal={tiroir && ouverte ? 'true' : undefined}
       aria-hidden={fermee ? 'true' : undefined}
       data-tiroir={tiroir ? '' : undefined}
@@ -208,6 +216,10 @@ export default function BarreEspaces({
         {espace ? (
           <>
             <div className="sc-barre-espace"><span className="sc-barre-texte">{espace.label}</span></div>
+            {rapide ? (
+              <Ligne className="sc-barre-ligne sc-barre-rapide" Icone={getModuleIcon(rapide.id)} libelle={getLabel(rapide.id, rapide.label)} repliee={rail} actif={page === rapide.id} data-module-id={rapide.id}
+                badge={<NavBadge itemId={rapide.id} badges={badges} style={rail ? PASTILLE_REPLIEE : undefined} />} onClick={aller(rapide.id)} />
+            ) : null}
             <Ligne Icone={ICONES_ACCUEIL[espace.id]} libelle={ACCUEIL_ESPACE[espace.id]} repliee={rail} actif={page === idPageEspace(espace.id)} onClick={aller(idPageEspace(espace.id))} />
             {enVue.map((item) => (
               <Ligne
@@ -217,7 +229,7 @@ export default function BarreEspaces({
                 repliee={rail}
                 actif={entreeOuverte(item, page)}
                 data-module-id={item.id}
-                badge={<NavBadge itemId={item.id} badges={badges} style={{ ...(item.id === 'groupes' ? PASTILLE : null), ...(rail ? { position: 'absolute', top: 2, right: 8 } : null) }} />}
+                badge={<NavBadge itemId={item.id} badges={badges} style={{ ...(item.id === 'groupes' ? PASTILLE : null), ...(rail ? PASTILLE_REPLIEE : null) }} />}
                 onClick={aller(item.id)}
               />
             ))}

@@ -10,7 +10,8 @@ import './groupes.css';
 // déjà chargés, comptés par reperesGroupes (accueilGroupes.js). Aucun montant.
 //   groupes à venir et leurs pax ; à lire (pas encore lus par la brigade) ;
 //   lus, à préparer. Les deux derniers reprennent les mots de la légende.
-// Nombres dans leurs propres nœuds : la phrase autour reste une entrée du
+// Le détail d'un état n'est pas rendu quand la maison a renommé cet état : il
+// répéterait le libellé. Nombres dans leurs propres nœuds : la phrase autour reste une entrée du
 // glossaire. Crochets du banc : data-groupes-reperes, data-repere.
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -19,6 +20,7 @@ const N = ({ children }) => <span data-no-translate="">{children}</span>;
 export default function ReperesGroupes({ reperes }) {
   const lire = metaStatut('a_lire');
   const preparer = metaStatut('lu');
+  const precise = (m) => (m.detail === m.label ? null : m.detail);
   return (
     <div className="grp-reperes" data-groupes-reperes="">
       {reperes.aVenir ? (
@@ -32,8 +34,8 @@ export default function ReperesGroupes({ reperes }) {
       ) : (
         <CarteRepere data-repere="a-venir" Icone={CalendarRange} texte="Aucun groupe à venir" />
       )}
-      <CarteRepere data-repere="a-lire" Icone={BookOpen} valeur={reperes.aLire} libelle={lire.label} detail={lire.detail} />
-      <CarteRepere data-repere="a-preparer" Icone={ChefHat} valeur={reperes.aPreparer} libelle={preparer.label} detail={preparer.detail} />
+      <CarteRepere data-repere="a-lire" Icone={BookOpen} valeur={reperes.aLire} libelle={lire.label} detail={precise(lire)} />
+      <CarteRepere data-repere="a-preparer" Icone={ChefHat} valeur={reperes.aPreparer} libelle={preparer.label} detail={precise(preparer)} />
     </div>
   );
 }

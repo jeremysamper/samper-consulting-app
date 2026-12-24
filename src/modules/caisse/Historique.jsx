@@ -1,5 +1,5 @@
 import React from 'react';
-import { Btn, Input } from '../../components/ui/index.jsx';
+import { Btn, Input, NavPeriode } from '../../components/ui/index.jsx';
 import { notify } from '../../components/toast/index.js';
 import { useBackLayer } from '../../hooks/useBackLayer.js';
 import { zurichAjouterJours, zurichDateHeure, zurichNowMinutes, zurichToday } from '../../utils/zurichTime.js';
@@ -69,18 +69,17 @@ export default function Historique({ etablissementId, reglages, peutAnnuler = fa
 
   return (
     <div style={st.racine} data-caisse-historique="">
-      <div style={st.barre} data-saisie-libre="">
-        <Btn variant="ghost" onClick={() => { setNumero(''); setJour(zurichAjouterJours(jour, -1)); }} style={st.btn44}>Jour précédent</Btn>
-        <label style={st.champLabel}>
-          <span style={st.petit}>Jour d'exploitation</span>
-          <input type="date" value={jour} max={jourCourant} onChange={(e) => { if (e.target.value) { setNumero(''); setJour(e.target.value); } }} style={st.date} />
-        </label>
-        <Btn variant="ghost" disabled={jour >= jourCourant} onClick={() => { setNumero(''); setJour(zurichAjouterJours(jour, 1)); }} style={st.btn44}>Jour suivant</Btn>
-        <label style={st.champLabel}>
-          <span style={st.petit}>Chercher un numéro</span>
-          <Input value={numero} onChange={(e) => setNumero(e.target.value.replace(/\D/g, ''))} placeholder="Numéro de ticket" type="text" inputMode="numeric" style={st.champ} />
-        </label>
-      </div>
+      <NavPeriode
+        titre={<><span>Tickets du</span> <span style={st.num}>{dateCH(jour)}</span></>}
+        precedent="Jour précédent" suivant="Jour suivant"
+        onPrecedent={() => { setNumero(''); setJour(zurichAjouterJours(jour, -1)); }}
+        onSuivant={() => { setNumero(''); setJour(zurichAjouterJours(jour, 1)); }}
+        peutSuivant={jour < jourCourant}
+        date={jour} onDate={(d) => { if (d <= jourCourant) { setNumero(''); setJour(d); } }} libelleDate="Jour d'exploitation"
+        onAujourdhui={jour < jourCourant ? () => { setNumero(''); setJour(jourCourant); } : null}
+      >
+        <Input data-saisie-libre="" value={numero} onChange={(e) => setNumero(e.target.value.replace(/\D/g, ''))} placeholder="Numéro de ticket" aria-label="Chercher un numéro" type="text" inputMode="numeric" style={st.numero} />
+      </NavPeriode>
 
       {erreur && (
         <div style={st.erreur}>
@@ -98,7 +97,7 @@ export default function Historique({ etablissementId, reglages, peutAnnuler = fa
       )}
 
       {tickets.length > 0 && (
-      <div className="caisse-liste" data-cadre="" style={st.liste}>
+      <div className="bandes">
         {tickets.map((t) => (
           <button key={t.id} type="button" style={st.rang} onClick={() => setOuvert(t.id)}>
             <span style={st.rangNumero} data-no-translate>{numeroTicket(t)}</span>
@@ -121,7 +120,7 @@ export default function Historique({ etablissementId, reglages, peutAnnuler = fa
         <div style={st.controle}>
           <Btn variant="ghost" onClick={controler} style={st.btn44}>Contrôler l'intégrité de la caisse</Btn>
           {controle && (
-            <div style={st.controleCorps} data-cadre="" data-caisse-controle={controle.ok ? 'ok' : 'defaut'}>
+            <div style={st.controleCorps} data-caisse-controle={controle.ok ? 'ok' : 'defaut'}>
               <p style={st.ligneForte}>{controle.ok ? 'Chaîne intacte : aucune pièce modifiée depuis son scellement.' : 'La chaîne est rompue : une pièce a été modifiée ou manque.'}</p>
               <p style={st.vide}>
                 <span style={st.num}>{controle.tickets}</span> <span>tickets,</span> <span style={st.num}>{controle.annulations}</span> <span>annulations,</span> <span style={st.num}>{controle.clotures}</span> <span>clôtures contrôlés.</span>
@@ -223,7 +222,7 @@ function FicheTicket({ id, peutAnnuler, terminaux = [], onQuittance, onChange, o
                 <p style={st.vide}><span>Motif :</span> <span data-no-translate>{ticket.annule_motif}</span></p>
               </div>
             )}
-            <div>
+            <div className="caisse-lignes">
               {ticket.lignes.map((l) => (
                 <div key={l.id} style={st.ligne}>
                   <span style={st.ligneQte}>{Number(l.quantite)}</span>
@@ -291,9 +290,9 @@ function FicheTicket({ id, peutAnnuler, terminaux = [], onQuittance, onChange, o
             )}
             {annulation ? (
               <div style={st.bloc} data-caisse-annulation="">
-                <p style={st.vide}>Le ticket garde son numéro, ses lignes et ses paiements. La clôture du jour porte l'écriture inverse.</p>
+                <p style={st.vide}>Le ticket reste dans l&apos;historique. L&apos;annulation compte dans la clôture du jour.</p>
                 {ticket.paiements.some((p) => p.tpe_transaction_id) && (
-                  <p style={st.vide}>Annuler ne rembourse pas la carte : le remboursement sur le terminal sera proposé ensuite, sur ce ticket.</p>
+                  <p style={st.vide}>La carte n&apos;est pas encore remboursée. Le remboursement sur le terminal est proposé ensuite.</p>
                 )}
                 <Input value={motif} onChange={(e) => setMotif(e.target.value)} placeholder="Motif de l'annulation" style={st.champ} />
                 <div style={st.pied}>
@@ -317,32 +316,18 @@ function FicheTicket({ id, peutAnnuler, terminaux = [], onQuittance, onChange, o
 }
 
 const st = {
-  racine: { display: 'flex', flexDirection: 'column', gap: 12, marginTop: 12, maxWidth: 720, minWidth: 0 },
-  barre: { display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'flex-end' },
-  champLabel: { display: 'flex', flexDirection: 'column', gap: 4, flex: '1 1 200px', minWidth: 0 },
+  racine: { display: 'flex', flexDirection: 'column', gap: 12, marginTop: 12, minWidth: 0 },
   petit: { fontSize: 'var(--t1)', color: 'var(--text2)' },
   champ: { minHeight: 44, minWidth: 0, width: '100%', boxSizing: 'border-box' },
-  date: {
-    minHeight: 44, minWidth: 0, width: '100%', boxSizing: 'border-box', padding: '0 10px', fontFamily: 'var(--font)', fontSize: 'var(--t2)',
-    color: 'var(--text)', background: 'var(--surface)', borderRadius: 'var(--r)',
-    borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--champ-bord)',
-  },
+  numero: { minHeight: 44, minWidth: 0, width: 190, boxSizing: 'border-box' },
   btn44: { minHeight: 44, flexShrink: 0 },
   erreur: { display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', color: 'var(--text)' },
   vide: { color: 'var(--text3)', fontSize: 'var(--t2)', margin: 0, lineHeight: 1.4 },
   resume: { color: 'var(--text)', fontSize: 'var(--t2)', margin: 0 },
   num: { fontFamily: 'var(--font-num)' },
-  // Liste dans une carte blanche (direction Galet) : une ligne par ticket,
-  // séparée par son filet doux ; la dernière n'en porte pas (caisse.css).
-  liste: {
-    display: 'flex', flexDirection: 'column', minWidth: 0, padding: '4px 18px', boxSizing: 'border-box',
-    background: 'var(--zone)', borderRadius: 'var(--r-lg)', boxShadow: 'var(--sh)',
-    borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--rule-soft)',
-  },
   rang: {
     display: 'flex', alignItems: 'baseline', gap: 12, minHeight: 56, padding: '10px 0', width: '100%', boxSizing: 'border-box',
-    borderRadius: 0, background: 'transparent', color: 'var(--text)',
-    borderWidth: 0, borderBottomWidth: 1, borderStyle: 'solid', borderColor: 'var(--rule-soft)',
+    borderWidth: 0, color: 'var(--text)',
     cursor: 'pointer', fontFamily: 'var(--font)', fontSize: 'var(--t2)', textAlign: 'left',
   },
   rangNumero: { fontFamily: 'var(--font-num)', fontWeight: 'var(--g2)', flexShrink: 0 },
@@ -351,12 +336,8 @@ const st = {
   barre2: { textDecoration: 'line-through', color: 'var(--text2)' },
   annule: { color: 'var(--danger-text, var(--text))', fontWeight: 'var(--g3)' },
   controle: { display: 'flex', flexDirection: 'column', gap: 8, alignItems: 'flex-start', marginTop: 8 },
-  carteReliee: { display: 'flex', flexDirection: 'column', gap: 4, paddingLeft: 12, borderLeftWidth: 2, borderLeftStyle: 'solid', borderLeftColor: 'var(--border)' },
-  controleCorps: {
-    padding: '14px 18px', boxSizing: 'border-box', borderRadius: 'var(--r-lg)', background: 'var(--zone)', boxShadow: 'var(--sh)',
-    borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--rule-soft)',
-    display: 'flex', flexDirection: 'column', gap: 4, alignSelf: 'stretch',
-  },
+  carteReliee: { display: 'flex', flexDirection: 'column', gap: 4, paddingLeft: 16 },
+  controleCorps: { display: 'flex', flexDirection: 'column', gap: 4, alignSelf: 'stretch' },
   ligneForte: { fontSize: 'var(--t2)', fontWeight: 'var(--g3)', color: 'var(--text)', margin: 0 },
   defaut: { fontSize: 'var(--t1)', color: 'var(--text)', margin: 0, overflowWrap: 'anywhere' },
   overlay: {
@@ -364,17 +345,16 @@ const st = {
     display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1200, padding: 16,
   },
   feuille: {
-    background: 'var(--surface)', borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--border)',
+    background: 'var(--surface)', borderWidth: 0,
     borderRadius: 'var(--r-lg)', padding: '20px 22px', width: 560, maxWidth: '100%',
     maxHeight: '90vh', overflowY: 'auto', boxShadow: 'var(--sh-lg)', boxSizing: 'border-box',
     display: 'flex', flexDirection: 'column', gap: 10,
   },
   enTete: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
   titre: { fontSize: 20, fontWeight: 400, fontFamily: 'var(--font-serif)', color: 'var(--text)', lineHeight: 1.2, minWidth: 0 },
-  annuleBloc: { padding: '10px 12px', borderRadius: 'var(--r-lg)', background: 'var(--surface2)', display: 'flex', flexDirection: 'column', gap: 2 },
+  annuleBloc: { display: 'flex', flexDirection: 'column', gap: 2 },
   ligne: {
-    display: 'flex', alignItems: 'flex-start', gap: 10, padding: '8px 0', fontSize: 15, color: 'var(--text)',
-    borderBottomWidth: 1, borderBottomStyle: 'solid', borderBottomColor: 'var(--border)',
+    display: 'flex', alignItems: 'flex-start', gap: 10, padding: '8px 22px', fontSize: 15, color: 'var(--text)',
   },
   ligneQte: { fontFamily: 'var(--font-num)', fontWeight: 600, minWidth: 26, textAlign: 'right', flexShrink: 0 },
   ligneNom: { display: 'flex', flexDirection: 'column', gap: 2, flex: 1, minWidth: 0, overflowWrap: 'anywhere' },

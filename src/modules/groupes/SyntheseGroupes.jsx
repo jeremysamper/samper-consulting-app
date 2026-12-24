@@ -1,6 +1,8 @@
 import { useId, useMemo, useState } from 'react';
-import { CalendarRange, ChevronDown, ChevronUp, ListChecks, Utensils } from 'lucide-react';
-import { CarteRepere, Encadre, Panneau, SegmentedTabs } from '../../components/ui/index.jsx';
+import { CalendarRange, ChevronDown, ListChecks, Utensils } from 'lucide-react';
+import { CarteRepere, Compte, GroupeListe, NavPeriode, Precisions, Rangee, SegmentedTabs } from '../../components/ui/index.jsx';
+import { BandeauGestes } from '../../components/ui/Couleurs.jsx';
+import { st as stF } from '../../components/ui/Fenetres.jsx';
 import { libelleDerniereLecture } from '../../services/offline/lecturesHorsLigne.js';
 import { formatJourSemaine } from '../../utils/dateHelpers.js';
 import { libellePeriodeCaisse, periodeDe, periodeLibre, periodeVoisine } from '../caisse/rapports/periodesCaisse.js';
@@ -20,15 +22,14 @@ import './groupes.css';
 // aucun prix : tout rôle qui ouvre le module voit l'onglet.
 //
 // La barre de période reprend celle des rapports de la caisse : le type
-// (semaine, mois, dates choisies), puis les flèches autour de la période, puis
-// le retour à aujourd'hui. Sa place est gardée même quand il ne sert pas : rien
-// ne bouge sous le doigt quand on avance d'une période à l'autre.
+// (semaine, mois, dates choisies), puis les flèches, la période et le retour à
+// aujourd'hui.
 // `etat` vient de Groupes.jsx : 'pret', 'chargement' ou 'indisponible' (le
 // bandeau du module dit alors pourquoi). Tant que la lecture ne couvre pas
 // toute la période, aucun total n'est montré.
 //
-// Une ligne de plat se déplie par son toucher (le détail par groupe) ; une
-// ligne de groupe ouvre sa fiche. Nombres, dates et noms de groupe dans leurs
+// Un bandeau par rubrique. Une ligne de plat se déplie par son toucher (le
+// détail par groupe) ; une ligne de groupe ouvre sa fiche. Nombres, dates et noms de groupe dans leurs
 // propres nœuds (data-no-translate) : les mots autour restent des entrées du
 // glossaire. Crochets du banc : data-groupes-synthese, data-synthese-*.
 // ─────────────────────────────────────────────────────────────────────────────
@@ -51,7 +52,7 @@ function ChampDate({ label, valeur, onValeur }) {
   const [brouillon, setBrouillon] = useState(null);
   return (
     <input
-      type="date" data-saisie-libre="" aria-label={label} style={st.date}
+      type="date" data-saisie-libre="" aria-label={label} style={{ ...stF.champ, minHeight: 44, minWidth: 0 }}
       value={brouillon ?? valeur}
       onChange={(e) => {
         const v = e.target.value;
@@ -66,54 +67,37 @@ function BarrePeriode({ periode, onPeriode, aujourdhui }) {
   const libre = periode.type === 'libre';
   const contientAujourdhui = periode.debut <= aujourdhui && periode.fin >= aujourdhui;
   return (
-    <div className="grp-periode" data-synthese-periode={periode.type} data-debut={periode.debut} data-fin={periode.fin}>
+    <div className="pile-tete" data-synthese-periode={periode.type} data-debut={periode.debut} data-fin={periode.fin}>
       <SegmentedTabs
-        className="grp-periode-types" tabs={TYPES_PERIODE} active={periode.type} titre="Période"
+        tabs={TYPES_PERIODE} active={periode.type} titre="Période"
         onChange={(type) => onPeriode(periodeDuType(type, periode, aujourdhui))}
       />
-      <div className="grp-periode-nav">
-        <button type="button" style={st.fleche} onClick={() => onPeriode(periodeVoisine(periode, -1))} aria-label="Période précédente">‹</button>
-        {libre ? (
-          <span className="grp-periode-dates">
+      <NavPeriode
+        titre={libre ? null : <span data-no-translate="" aria-live="polite" data-synthese-libelle="">{libelleDe(periode)}</span>}
+        onPrecedent={() => onPeriode(periodeVoisine(periode, -1))}
+        onSuivant={() => onPeriode(periodeVoisine(periode, 1))}
+        onAujourdhui={libre || contientAujourdhui ? null : () => onPeriode(periodeDe(periode.type, aujourdhui))}
+      >
+        {libre && (
+          <span className="grp-dates">
             <ChampDate label="Premier jour" valeur={periode.debut} onValeur={(v) => onPeriode(periodeAvecDate(periode, 'debut', v))} />
             <ChampDate label="Dernier jour" valeur={periode.fin} onValeur={(v) => onPeriode(periodeAvecDate(periode, 'fin', v))} />
           </span>
-        ) : (
-          <span className="grp-periode-libelle" style={st.libelle} data-no-translate="" aria-live="polite" data-synthese-libelle="">
-            {libelleDe(periode)}
-          </span>
         )}
-        <button type="button" style={st.fleche} onClick={() => onPeriode(periodeVoisine(periode, 1))} aria-label="Période suivante">›</button>
-      </div>
-      {!libre && (
-        <button
-          type="button" className="grp-periode-retour"
-          style={{ ...st.aujourdhui, visibility: contientAujourdhui ? 'hidden' : 'visible' }}
-          onClick={() => onPeriode(periodeDe(periode.type, aujourdhui))}
-        >
-          Aujourd'hui
-        </button>
-      )}
+      </NavPeriode>
     </div>
   );
 }
 
 // « environ 34 couverts », « 156 pièces », « 5,5 douzaines », « 3 couverts,
 // végétariens » : le nombre en chiffres de l'app, les mots autour en petit.
-function Mesure({ sorte, nombre, unite, estimation = false, vege = false, grand = false }) {
+function Mesure({ sorte, nombre, unite, estimation = false, vege = false }) {
   const mot = motMesure(sorte, nombre, unite);
   return (
-    <span className="grp-synthese-mesure" data-synthese-mesure={sorte}>
-      <span style={st.mesureTete}>
-        {estimation && <span style={st.mot}>environ</span>}
-        <span style={grand ? st.chiffre : st.chiffrePetit} data-no-translate="" data-synthese-nombre="">{formatNombre(nombre)}</span>
-      </span>
-      {(mot || vege) && (
-        <span style={st.mesureMots}>
-          {mot && <span style={st.mot}>{mot}{vege ? ',' : ''}</span>}
-          {vege && <span style={st.mot}>végétariens</span>}
-        </span>
-      )}
+    <span className="grp-mesure" data-synthese-mesure={sorte}>
+      {estimation && <span>environ</span>}
+      <b data-no-translate="" data-synthese-nombre="">{formatNombre(nombre)}</b>
+      {(mot || vege) && <span>{mot && <span>{mot}{vege ? ', ' : ''}</span>}{vege && <span>végétariens</span>}</span>}
     </span>
   );
 }
@@ -121,45 +105,34 @@ function Mesure({ sorte, nombre, unite, estimation = false, vege = false, grand 
 function LignePlat({ plat, onOuvrir }) {
   const [ouvert, setOuvert] = useState(false);
   const idDetail = useId();
-  const Chevron = ouvert ? ChevronUp : ChevronDown;
   return (
-    <div data-synthese-plat={plat.cle}>
-      <button
-        type="button" className="grp-synthese-ligne" style={st.ligne}
-        aria-expanded={ouvert} aria-controls={ouvert ? idDetail : undefined} onClick={() => setOuvert((v) => !v)}
-      >
-        <span style={st.ligneTexte}>
-          <span style={st.nom}>{plat.libelle}</span>
-          <span style={st.sous}>
+    <div className="grp-plat" data-synthese-plat={plat.cle}>
+      <button type="button" className="rangee" aria-expanded={ouvert} aria-controls={ouvert ? idDetail : undefined} onClick={() => setOuvert((v) => !v)}>
+        <span className="rangee-corps">
+          <span className="rangee-titre">{plat.libelle}</span>
+          <span className="rangee-detail">
             {plat.precision.map((saison) => <span key={saison}>{saison},{' '}</span>)}
             <N>{formatNombre(plat.nbGroupes)}</N> <span>{pluriel(plat.nbGroupes, 'groupe', 'groupes')}</span>
           </span>
         </span>
-        <Mesure sorte={plat.mesure} nombre={plat.nombre} unite={plat.unite} estimation={plat.estimation} grand />
-        <Chevron size={18} strokeWidth={1.75} aria-hidden="true" style={st.chevron} />
+        <span className="rangee-droite"><Mesure sorte={plat.mesure} nombre={plat.nombre} unite={plat.unite} estimation={plat.estimation} /></span>
+        <ChevronDown size={20} strokeWidth={1.75} aria-hidden="true" />
       </button>
       {ouvert && (
-        <div id={idDetail} className="grp-synthese-detail mvt-naissance">
+        <div id={idDetail} className="grp-detail mvt-naissance">
           {plat.details.map((d) => (
-            <button
-              key={d.cle} type="button" className="grp-synthese-ligne" style={st.ligneDetail}
-              onClick={() => onOuvrir(d.groupeId)} data-synthese-detail={d.groupeId}
-            >
-              <span style={st.ligneTexte}>
-                <span style={st.detailQui}>
-                  <span style={st.detailDate}><Jour date={d.date} /></span>
-                  <span style={st.detailNom} data-no-translate="">{d.nom}</span>
-                </span>
-                {(d.menuServi || d.libelle !== plat.libelle) && (
-                  <span style={st.sous}>
-                    {d.menuServi && <span data-no-translate="">{d.menuServi}</span>}
-                    {d.menuServi && d.libelle !== plat.libelle && ', '}
-                    {d.libelle !== plat.libelle && <span>{d.libelle}</span>}
-                  </span>
-                )}
-              </span>
-              <Mesure sorte={d.sorte} nombre={d.nombre} unite={d.unite} estimation={d.estimation} vege={d.vege} />
-            </button>
+            <Rangee
+              key={d.cle} onClick={() => onOuvrir(d.groupeId)} data-synthese-detail={d.groupeId}
+              titre={<><Jour date={d.date} /> <N>{d.nom}</N></>}
+              detail={(d.menuServi || d.libelle !== plat.libelle) && (
+                <>
+                  {d.menuServi && <N>{d.menuServi}</N>}
+                  {d.menuServi && d.libelle !== plat.libelle && ', '}
+                  {d.libelle !== plat.libelle && <span>{d.libelle}</span>}
+                </>
+              )}
+              droite={<Mesure sorte={d.sorte} nombre={d.nombre} unite={d.unite} estimation={d.estimation} vege={d.vege} />}
+            />
           ))}
         </div>
       )}
@@ -190,53 +163,41 @@ function Raison({ groupe }) {
 
 const AVEC_CHOIX = new Set(['choix_a_cocher', 'choix_a_finir']);
 
-function ACompleter({ groupes, onOuvrir }) {
-  return (
-    <Panneau style={st.carte}>
-      <h3 style={st.titreCarte}>À compléter</h3>
-      <p style={st.intro}>Ces groupes n'ont pas encore tous leurs plats. Ce qui manque n'est pas compté dans les totaux.</p>
-      <div className="grp-synthese-liste" data-synthese-a-completer="">
-        {groupes.map((g) => (
-          <button
-            key={g.id} type="button" className="grp-synthese-ligne grp-synthese-ligne-groupe" style={st.ligne}
-            onClick={() => onOuvrir(g.id, AVEC_CHOIX.has(g.raison) ? 'choix' : 'fiche')} data-synthese-groupe={g.raison}
-          >
-            <span style={st.ligneTexte}>
-              <span style={st.nom} data-no-translate="">{g.nom}</span>
-              <span style={st.sous}>
-                <Jour date={g.date} />, <N>{formatNombre(g.nbPax)}</N> <span>{pluriel(g.nbPax, 'couvert', 'couverts')}</span>
-              </span>
-            </span>
-            <span className="grp-synthese-raison" style={st.raison}><Raison groupe={g} /></span>
-          </button>
-        ))}
-      </div>
-    </Panneau>
-  );
-}
+const ACompleter = ({ groupes, onOuvrir }) => (
+  <BandeauGestes
+    titre="À compléter" data-synthese-a-completer=""
+    lignes={groupes.map((g) => ({
+      id: g.id, brut: true, titre: <N>{g.nom}</N>, attrs: { 'data-synthese-groupe': g.raison },
+      onClick: () => onOuvrir(g.id, AVEC_CHOIX.has(g.raison) ? 'choix' : 'fiche'),
+      detail: (
+        <>
+          <span style={{ display: 'block' }}><Jour date={g.date} />, <N>{formatNombre(g.nbPax)}</N> <span>{pluriel(g.nbPax, 'couvert', 'couverts')}</span></span>
+          <span style={{ display: 'block' }}><Raison groupe={g} /></span>
+        </>
+      ),
+    }))}
+  />
+);
 
-function Annules({ n }) {
-  if (!n) return null;
-  return (
-    <p style={st.note} data-synthese-annules="">
-      <N>{formatNombre(n)}</N> <span>{pluriel(n, "groupe annulé n'est pas compté.", 'groupes annulés ne sont pas comptés.')}</span>
-    </p>
-  );
-}
+const Annules = ({ n }) => (n ? (
+  <p data-synthese-annules="">
+    <N>{formatNombre(n)}</N> <span>{pluriel(n, "groupe annulé, non compté.", 'groupes annulés, non comptés.')}</span>
+  </p>
+) : null);
 
 function Contenu({ synthese, onOuvrir }) {
   const { compte, rubriques, aCompleter } = synthese;
   if (!compte.groupes) {
     return (
-      <>
-        <div style={st.vide} data-synthese-vide="">Aucun groupe réservé sur cette période.</div>
+      <section className="bandeau">
+        <p className="phrase" data-synthese-vide="">Aucun groupe réservé sur cette période.</p>
         <Annules n={compte.annules} />
-      </>
+      </section>
     );
   }
   return (
     <>
-      <div className="grp-reperes grp-synthese-reperes" data-synthese-reperes="">
+      <div data-synthese-reperes="">
         <CarteRepere
           data-repere="groupes" Icone={CalendarRange} valeur={formatNombre(compte.groupes)}
           libelle={pluriel(compte.groupes, 'groupe réservé', 'groupes réservés')}
@@ -254,45 +215,41 @@ function Contenu({ synthese, onOuvrir }) {
           <CarteRepere
             data-repere="a-completer" Icone={ListChecks} valeur={formatNombre(compte.aCompleter)}
             libelle={pluriel(compte.aCompleter, 'groupe à compléter', 'groupes à compléter')}
-            detail="Ce qui manque n'est pas compté"
+            detail="Non comptés dans les totaux"
           />
         ) : (
           <CarteRepere data-repere="a-completer" Icone={ListChecks} texte="Tous les plats sont choisis" />
         )}
       </div>
 
-      {compte.estimes > 0 && (
-        <Encadre ton="info" style={st.encadre}>
-          Les totaux marqués « environ » sont estimés : des groupes n'ont pas encore leurs quantités par plat.
-        </Encadre>
-      )}
+      {aCompleter.length > 0 && <ACompleter groupes={aCompleter} onOuvrir={onOuvrir} />}
 
-      {/* Les cartes se rangent en colonnes quand la largeur le permet (groupes.css). */}
-      <div className="grp-synthese-cartes">
-        {aCompleter.length > 0 && <ACompleter groupes={aCompleter} onOuvrir={onOuvrir} />}
-        {rubriques.map((r) => (
-          <Panneau key={r.id} style={st.carte}>
-            <h3 style={st.titreCarte}>{r.label}</h3>
-            <div className="grp-synthese-liste" data-synthese-rubrique={r.id}>
-              {r.plats.map((p) => <LignePlat key={p.cle} plat={p} onOuvrir={onOuvrir} />)}
-            </div>
-          </Panneau>
-        ))}
-      </div>
+      {rubriques.map((r) => (
+        <GroupeListe key={r.id} titre={<Compte titre={r.label} n={r.plats.length} />} data-synthese-rubrique={r.id}>
+          {r.plats.map((p) => <LignePlat key={p.cle} plat={p} onOuvrir={onOuvrir} />)}
+        </GroupeListe>
+      ))}
 
-      {compte.enfants > 0 && (
-        <p style={st.note} data-synthese-enfants="">
-          <N>{formatNombre(compte.enfants)}</N>{' '}
-          <span>
-            {pluriel(
-              compte.enfants,
-              "enfant n'est pas compté dans les plats du menu : il a son propre menu.",
-              'enfants ne sont pas comptés dans les plats du menu : ils ont leur propre menu.',
+      {(compte.estimes > 0 || compte.enfants > 0 || compte.annules > 0) && (
+        <Precisions>
+          <div className="grp-notes">
+            {compte.estimes > 0 && <p>« Environ » : certains groupes attendent leurs quantités par plat.</p>}
+            {compte.enfants > 0 && (
+              <p data-synthese-enfants="">
+                <N>{formatNombre(compte.enfants)}</N>{' '}
+                <span>
+                  {pluriel(
+                    compte.enfants,
+                    "enfant avec son propre menu, non compté dans les plats.",
+                    'enfants avec leur propre menu, non comptés dans les plats.',
+                  )}
+                </span>
+              </p>
             )}
-          </span>
-        </p>
+            <Annules n={compte.annules} />
+          </div>
+        </Precisions>
       )}
-      <Annules n={compte.annules} />
     </>
   );
 }
@@ -308,82 +265,17 @@ export default function SyntheseGroupes({
 
   return (
     <div className="grp-page" data-groupes-synthese={etat}>
-      <BarrePeriode periode={periode} onPeriode={onPeriode} aujourdhui={aujourdhui} />
-      {lu && (
-        <p style={st.note} data-synthese-hors-ligne="">
-          {lu.texte}{lu.valeur && <> <N>{lu.valeur}</N>.</>}
-        </p>
-      )}
-      {etat === 'chargement' && <div style={st.vide}>Chargement…</div>}
-      {etat === 'indisponible' && <div style={st.vide} data-synthese-indisponible="">Cette période n'a pas pu être lue.</div>}
-      {synthese && <Contenu synthese={synthese} onOuvrir={onOuvrir} />}
+      <div className="pile">
+        <BarrePeriode periode={periode} onPeriode={onPeriode} aujourdhui={aujourdhui} />
+        {lu && (
+          <p className="phrase" data-synthese-hors-ligne="">
+            {lu.texte}{lu.valeur && <> <N>{lu.valeur}</N>.</>}
+          </p>
+        )}
+        {etat === 'chargement' && <p className="phrase">Lecture en cours</p>}
+        {etat === 'indisponible' && <p className="phrase" data-ton="danger" data-synthese-indisponible="">Cette période n'a pas pu être lue.</p>}
+        {synthese && <Contenu synthese={synthese} onOuvrir={onOuvrir} />}
+      </div>
     </div>
   );
 }
-
-const st = {
-  // Mêmes flèches et même pilule « Aujourd'hui » que le calendrier du module.
-  fleche: {
-    width: 44, minHeight: 44, flexShrink: 0, borderRadius: '50%', cursor: 'pointer',
-    border: '1px solid var(--btn-bord)', background: 'var(--btn-fond)', color: 'var(--btn-texte)',
-    fontSize: 'var(--t5)', lineHeight: 1, fontFamily: 'var(--font)',
-  },
-  aujourdhui: {
-    minHeight: 44, flexShrink: 0, padding: '0 16px', borderRadius: 'var(--r-full)', cursor: 'pointer',
-    border: '1px solid var(--btn-bord)', background: 'var(--btn-fond)', color: 'var(--btn-texte)',
-    fontSize: 'var(--t2)', fontWeight: 'var(--g2)', fontFamily: 'var(--font)',
-  },
-  // Sa taille est dans groupes.css : plus petite quand la barre est étroite.
-  libelle: {
-    flex: '1 1 auto', minWidth: 0, textAlign: 'center', padding: '0 4px',
-    fontWeight: 'var(--g2)', lineHeight: 1.25, fontFamily: 'var(--font)', color: 'var(--text)',
-  },
-  date: {
-    minHeight: 44, minWidth: 0, width: '100%', boxSizing: 'border-box', padding: '0 8px',
-    fontFamily: 'var(--font)', fontSize: 'var(--t2)', color: 'var(--text)', background: 'var(--surface)',
-    borderRadius: 'var(--r)', borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--champ-bord)',
-  },
-  vide: { padding: '20px 2px', fontSize: 'var(--t2)', lineHeight: 1.5, color: 'var(--text2)' },
-  note: { margin: '0 2px 8px', fontSize: 'var(--t1)', lineHeight: 1.5, color: 'var(--text2)' },
-  encadre: { margin: '0 0 16px', fontSize: 'var(--t2)', lineHeight: 1.5 },
-  carte: { minWidth: 0 },
-  titreCarte: {
-    margin: 0, fontSize: 'var(--t3)', fontWeight: 'var(--g3)', lineHeight: 1.3,
-    fontFamily: 'var(--font)', color: 'var(--text)',
-  },
-  intro: { margin: '4px 0 2px', fontSize: 'var(--t1)', lineHeight: 1.5, color: 'var(--text2)' },
-  // Une ligne en bouton : transparente, sans rayon, pleine largeur ; son filet
-  // et sa remise à zéro de bouton sont dans groupes.css.
-  ligne: {
-    display: 'flex', alignItems: 'center', columnGap: 12, width: '100%', minWidth: 0, boxSizing: 'border-box',
-    minHeight: 'var(--ligne-aeree)', padding: '10px 0', cursor: 'pointer', textAlign: 'left',
-    fontFamily: 'var(--font)', fontSize: 'var(--t2)', color: 'var(--text)',
-  },
-  ligneDetail: {
-    display: 'flex', alignItems: 'center', columnGap: 12, width: '100%', minWidth: 0, boxSizing: 'border-box',
-    minHeight: 'var(--ligne)', padding: '8px 0', cursor: 'pointer', textAlign: 'left',
-    fontFamily: 'var(--font)', fontSize: 'var(--t2)', color: 'var(--text)',
-  },
-  ligneTexte: { display: 'flex', flexDirection: 'column', gap: 2, flex: '1 1 auto', minWidth: 0 },
-  nom: { fontWeight: 'var(--g2)', lineHeight: 1.35, overflowWrap: 'anywhere' },
-  sous: { fontSize: 'var(--t1)', lineHeight: 1.4, color: 'var(--text2)', overflowWrap: 'anywhere' },
-  // La date ne se coupe pas ; un nom trop long pour tenir à sa suite passe
-  // entier à la ligne.
-  detailQui: { display: 'flex', flexWrap: 'wrap', columnGap: 6, minWidth: 0, lineHeight: 1.35, color: 'var(--text2)' },
-  detailDate: { whiteSpace: 'nowrap' },
-  detailNom: { minWidth: 0, overflowWrap: 'anywhere', color: 'var(--text)', fontWeight: 'var(--g2)' },
-  // Sa place dans la ligne (à droite, puis dessous au téléphone) : groupes.css.
-  raison: { fontSize: 'var(--t1)', lineHeight: 1.4, color: 'var(--warning-text)', overflowWrap: 'anywhere' },
-  mesureTete: { display: 'inline-flex', alignItems: 'baseline', gap: 5 },
-  mesureMots: { display: 'inline-flex', alignItems: 'baseline', gap: 4 },
-  chiffre: {
-    fontFamily: 'var(--font-num)', fontSize: 'var(--t4)', fontWeight: 'var(--g-chiffre)', lineHeight: 1.1,
-    fontVariantNumeric: 'tabular-nums', color: 'var(--text)',
-  },
-  chiffrePetit: {
-    fontFamily: 'var(--font-num)', fontSize: 'var(--t2)', fontWeight: 'var(--g-chiffre)', lineHeight: 1.2,
-    fontVariantNumeric: 'tabular-nums', color: 'var(--text)',
-  },
-  mot: { fontSize: 'var(--t1)', lineHeight: 1.3, color: 'var(--text2)' },
-  chevron: { flexShrink: 0, color: 'var(--text3)' },
-};

@@ -261,14 +261,14 @@ export function recapCuisine({ sejours = [], chambres = [], hotes = [], occupant
   };
 }
 
-const libelleAge = (a) => (a < 1 ? "moins d'un an" : `${a} ${a === 1 ? 'an' : 'ans'}`);
+const libelleAge = (a) => (a < 1 ? "moins d'un an" : `${a} ${a > 1 ? 'ans' : 'an'}`);
 
 // « 2 adultes, 1 enfant (8 ans) » ; les âges connus seulement.
 export function libellePersonnes(l) {
-  const parts = [`${l.adultes} ${l.adultes === 1 ? 'adulte' : 'adultes'}`];
+  const parts = [`${l.adultes} ${l.adultes > 1 ? 'adultes' : 'adulte'}`];
   if (l.enfants) {
     const ages = l.agesEnfants.length ? ` (${l.agesEnfants.map(libelleAge).join(', ')})` : '';
-    parts.push(`${l.enfants} ${l.enfants === 1 ? 'enfant' : 'enfants'}${ages}`);
+    parts.push(`${l.enfants} ${l.enfants > 1 ? 'enfants' : 'enfant'}${ages}`);
   }
   return parts.join(', ');
 }

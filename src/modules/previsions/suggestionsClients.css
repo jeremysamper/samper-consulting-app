@@ -1,0 +1,6 @@
+/* Clients connus (SuggestionsClients.jsx), sous le nom ou le téléphone en cours
+   de saisie : dans Réservations et dans Groupes, qui ne charge pas la feuille
+   des réservations. Une allergie notée sur la fiche se lit toujours en rouge. */
+.resa-connus { padding-top: 8px; }
+.resa-connus-titre { color: var(--text2); font-size: var(--t1); font-weight: var(--g2); }
+.resa-connus .resa-allergie { color: var(--danger-text); font-weight: var(--g3); }

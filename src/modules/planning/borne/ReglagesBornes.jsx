@@ -1,33 +1,37 @@
 import React from 'react';
 import { notify } from '../../../components/toast/index.js';
-import { Btn, Input } from '../../../components/ui/index.jsx';
+import { Btn, Etat, GroupeListe, Precisions, Rangee } from '../../../components/ui/index.jsx';
+import { Fenetre, st as fst } from '../../../components/ui/Fenetres.jsx';
 import { getDemoData } from '../../../data/demoData.js';
-import { ChoixPilules, Ligne, ui } from '../../compte/sections/reglagesUi.jsx';
+import Interrupteur from '../../roles/Interrupteur.jsx';
+import { Ligne } from '../../compte/sections/reglagesUi.jsx';
 import { equipeDuPlanning } from '../gardesPlanning.js';
 import {
   borneDeCetAppareil, codesDeLEquipe, declarerBorne, listerBornes, oublierBorne, reinitialiserCode, retenirBorne, revenirALaBorne, revoquerBorne,
 } from './borneService.js';
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Réglages > Planning > Pointage : la borne (lot L6, 22.11.2026). Direction
+// Réglages, Planning, Pointage : la borne (lot L6, 22.11.2026). Direction
 // seule (consultant, patron), comme la RLS de bornes_pointage et les gardes
 // des fonctions borne_declarer, borne_revoquer, pointage_codes_equipe et
 // pointage_code_reinitialiser.
 //   - pointer seulement à la borne (reglages_maison.pointage.borne_seulement) ;
 //   - les bornes : déclarer cet appareil, ouvrir la borne, révoquer ;
 //   - les codes personnels : qui en a un, réinitialiser.
+// Révoquer et réinitialiser se confirment sur la ligne même.
 // ─────────────────────────────────────────────────────────────────────────────
 
 const jour = (iso) => (iso ? new Intl.DateTimeFormat('fr-CH', { timeZone: 'Europe/Zurich', day: '2-digit', month: '2-digit', year: 'numeric' }).format(new Date(iso)) : '');
 const jourHeure = (iso) => (iso ? new Intl.DateTimeFormat('fr-CH', { timeZone: 'Europe/Zurich', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).format(new Date(iso)) : '');
 const nomDe = (u) => [u?.prenom, u?.nom].filter(Boolean).join(' ') || u?.email || '';
 
-function Repere({ libelle, valeur }) {
-  if (!valeur) return null;
+// Un geste qui se confirme sur sa ligne : le bouton, puis son verbe et « Annuler ».
+function GesteConfirme({ libelle, confirmer, ouvert, onOuvrir, onAnnuler, onConfirmer }) {
+  if (!ouvert) return <Btn onClick={onOuvrir}>{libelle}</Btn>;
   return (
-    <span style={st.repere}>
-      <span>{libelle}</span>
-      <span data-no-translate> {valeur}</span>
+    <span className="rangee-gestes">
+      <Btn onClick={onAnnuler}>Annuler</Btn>
+      <Btn variant="danger" onClick={onConfirmer}>{confirmer}</Btn>
     </span>
   );
 }
@@ -36,7 +40,7 @@ export default function ReglagesBornes({ etablissement, pointage, enregistrer })
   const etabId = etablissement?.id || null;
   const [bornes, setBornes] = React.useState(null);
   const [codes, setCodes] = React.useState(null);
-  const [nom, setNom] = React.useState('');
+  const [nom, setNom] = React.useState(null); // null : fenêtre fermée
   const [envoi, setEnvoi] = React.useState(false);
   const [aRevoquer, setARevoquer] = React.useState(null);
   const [aReinitialiser, setAReinitialiser] = React.useState(null);
@@ -62,21 +66,21 @@ export default function ReglagesBornes({ etablissement, pointage, enregistrer })
   const equipe = React.useMemo(() => equipeDuPlanning(getDemoData().utilisateurs, etabId).equipeEtab
     .slice().sort((a, b) => nomDe(a).localeCompare(nomDe(b))), [etabId]);
 
-  const choisirBorneSeulement = (v) => {
-    const oui = v === 'oui';
+  const choisirBorneSeulement = (oui) => {
     if (oui && !actives.length) { notify("Déclarez d'abord une borne : sans elle, personne ne pourrait pointer.", 'warning'); return; }
     enregistrer({ ...pointage, borneSeulement: oui });
   };
 
-  const declarer = async () => {
-    const n = nom.trim();
-    if (!n) { notify('Donnez un nom à la borne.', 'warning'); return; }
+  const declarer = async (e) => {
+    e?.preventDefault();
+    const n = (nom || '').trim();
+    if (!n || envoi) return;
     setEnvoi(true);
     try {
       const b = await declarerBorne(etabId, n);
       retenirBorne({ ...b, etablissementNom: etablissement?.nom || '' });
       setIci(borneDeCetAppareil());
-      setNom('');
+      setNom(null);
       notify('Cet appareil est déclaré comme borne.', 'success');
       await charger();
     } catch (err) {
@@ -118,108 +122,88 @@ export default function ReglagesBornes({ etablissement, pointage, enregistrer })
 
   return (
     <>
-      <Ligne colonne titre="Pointer seulement à la borne" aide="Le pointage depuis son compte est coupé : chacun pointe à la borne de l'établissement, avec son code personnel. On ne peut plus pointer à distance.">
-        <ChoixPilules
-          label="Pointer seulement à la borne"
-          valeur={pointage.borneSeulement ? 'oui' : 'non'}
-          options={[{ id: 'non', label: 'Non' }, { id: 'oui', label: 'Oui' }]}
-          onChange={choisirBorneSeulement}
-        />
+      <GroupeListe
+        titre="Bornes de pointage" data-bornes=""
+        outils={!iciDansCetEtab && <Btn onClick={() => setNom('')}>Déclarer cet appareil</Btn>}
+      >
+        {bornes === null && <p>Chargement…</p>}
+        {bornes && !bornes.length && <p>Aucune borne déclarée.</p>}
+        {(bornes || []).map((b) => {
+          const celuiCi = ici?.id === b.id && !b.revoquee_le;
+          return (
+            <Rangee
+              key={b.id} titre={b.nom} brut data-borne={b.id}
+              detail={b.revoquee_le ? <><span>Révoquée le</span> <span data-no-translate="">{jour(b.revoquee_le)}</span></> : (
+                <>
+                  <span>Déclarée le</span> <span data-no-translate="">{jour(b.creee_le)}</span>
+                  {b.dernier_usage_le && <>, <span>dernier pointage</span> <span data-no-translate="">{jourHeure(b.dernier_usage_le)}</span></>}
+                </>
+              )}
+              droite={b.codesFaux24h && !b.revoquee_le
+                ? <Etat ton="danger"><span data-no-translate="">{b.codesFaux24h}</span> <span>codes faux sur 24 h</span></Etat>
+                : celuiCi ? <Etat ton="success">Cet appareil</Etat> : null}
+              geste={b.revoquee_le ? null : (
+                <GesteConfirme
+                  libelle="Révoquer" confirmer="Révoquer la borne" ouvert={aRevoquer === b.id}
+                  onOuvrir={() => setARevoquer(b.id)} onAnnuler={() => setARevoquer(null)} onConfirmer={() => revoquer(b)}
+                />
+              )}
+            />
+          );
+        })}
+      </GroupeListe>
+      {iciDansCetEtab && (
+        <div className="regl-gestes" style={{ paddingTop: 12 }}>
+          <p className="phrase">Ouvrir la borne ferme votre session sur cet appareil.</p>
+          <Btn variant="primary" onClick={ouvrirLaBorne}>Ouvrir la borne</Btn>
+        </div>
+      )}
+      <Ligne titre="Pointer seulement à la borne" aide="Le pointage depuis son propre compte est coupé.">
+        <Interrupteur checked={Boolean(pointage.borneSeulement)} onChange={() => choisirBorneSeulement(!pointage.borneSeulement)} label="Pointer seulement à la borne" />
       </Ligne>
 
-      <Ligne colonne titre="Bornes de pointage" aide="Une tablette posée à l'entrée du personnel. Déclarez-la depuis la tablette elle-même : elle garde une clé secrète, la base n'en connaît que l'empreinte.">
-        <div style={st.liste} data-bornes>
-          {bornes === null ? <p style={st.vide}>Chargement…</p> : null}
-          {bornes && !bornes.length ? <p style={st.vide}>Aucune borne déclarée.</p> : null}
-          {(bornes || []).map((b) => (
-            <div key={b.id} style={st.ligne}>
-              <div style={st.texte}>
-                <div style={st.nom}>
-                  <span data-no-translate>{b.nom}</span>
-                  {ici?.id === b.id && !b.revoquee_le ? <span style={st.etiquette}>Cet appareil</span> : null}
-                </div>
-                <div style={st.detail}>
-                  {b.revoquee_le
-                    ? <Repere libelle="Révoquée le" valeur={jour(b.revoquee_le)} />
-                    : (
-                      <>
-                        <Repere libelle="Déclarée le" valeur={jour(b.creee_le)} />
-                        <Repere libelle="Dernier pointage" valeur={jourHeure(b.dernier_usage_le)} />
-                        {b.codesFaux24h ? (
-                          <span style={st.alerte}>
-                            <span>Codes faux sur 24 h :</span>
-                            <span data-no-translate> {b.codesFaux24h}</span>
-                          </span>
-                        ) : null}
-                      </>
-                    )}
-                </div>
-              </div>
-              {!b.revoquee_le ? (
-                aRevoquer === b.id ? (
-                  <div style={st.actions}>
-                    <Btn variant="danger" onClick={() => revoquer(b)}>Confirmer la révocation</Btn>
-                    <Btn onClick={() => setARevoquer(null)}>Annuler</Btn>
-                  </div>
-                ) : <Btn onClick={() => setARevoquer(b.id)}>Révoquer</Btn>
+      <GroupeListe titre="Codes personnels" data-codes="">
+        {codes === null && <p>Chargement…</p>}
+        {codes && !equipe.length && <p>Personne dans l&apos;équipe de cet établissement.</p>}
+        {codes && equipe.map((u) => {
+          const maj = codes.get(u.id);
+          return (
+            <Rangee
+              key={u.id} titre={nomDe(u)} brut
+              detail={maj ? <><span>Code choisi le</span> <span data-no-translate="">{jour(maj)}</span></> : 'Pas encore de code'}
+              geste={maj ? (
+                <GesteConfirme
+                  libelle="Réinitialiser" confirmer="Réinitialiser le code" ouvert={aReinitialiser === u.id}
+                  onOuvrir={() => setAReinitialiser(u.id)} onAnnuler={() => setAReinitialiser(null)} onConfirmer={() => reinitialiser(u)}
+                />
               ) : null}
-            </div>
-          ))}
-        </div>
-        {iciDansCetEtab ? (
-          <div style={st.pied}>
-            <p style={st.note}>Cet appareil est une borne. En ouvrant la borne, votre session se ferme sur cet appareil.</p>
-            <Btn variant="primary" onClick={ouvrirLaBorne}>Ouvrir la borne</Btn>
-          </div>
-        ) : (
-          <div style={st.pied}>
-            <Input value={nom} onChange={(e) => setNom(e.target.value)} placeholder="Nom de la borne, par exemple Entrée du personnel" maxLength={60} aria-label="Nom de la borne" style={st.champ} />
-            <Btn variant="primary" onClick={declarer} disabled={envoi}>Déclarer cet appareil comme borne</Btn>
-          </div>
-        )}
-      </Ligne>
+            />
+          );
+        })}
+      </GroupeListe>
+      <Precisions titre="Borne et codes">
+        <p>Tablette posée à l&apos;entrée du personnel. Ouvrez cette page sur la tablette, puis déclarez-la.</p>
+        <p>Chacun choisit son code dans Réglages, Mon compte. Après une réinitialisation, un nouveau code est à choisir.</p>
+      </Precisions>
 
-      <Ligne colonne derniere titre="Codes personnels" aide="Chacun choisit son code à 4 chiffres dans Réglages, Mon compte. Réinitialiser un code oblige la personne à en choisir un nouveau.">
-        <div style={st.liste} data-codes>
-          {codes === null ? <p style={st.vide}>Chargement…</p> : null}
-          {codes && !equipe.length ? <p style={st.vide}>Personne dans l'équipe de cet établissement.</p> : null}
-          {codes ? equipe.map((u) => {
-            const maj = codes.get(u.id);
-            return (
-              <div key={u.id} style={st.ligne}>
-                <div style={st.texte}>
-                  <div style={st.nom}><span data-no-translate>{nomDe(u)}</span></div>
-                  <div style={st.detail}>{maj ? <Repere libelle="Code choisi le" valeur={jour(maj)} /> : <span>Pas encore de code</span>}</div>
-                </div>
-                {maj ? (
-                  aReinitialiser === u.id ? (
-                    <div style={st.actions}>
-                      <Btn variant="danger" onClick={() => reinitialiser(u)}>Confirmer</Btn>
-                      <Btn onClick={() => setAReinitialiser(null)}>Annuler</Btn>
-                    </div>
-                  ) : <Btn onClick={() => setAReinitialiser(u.id)}>Réinitialiser</Btn>
-                ) : null}
-              </div>
-            );
-          }) : null}
-        </div>
-      </Ligne>
+      {nom !== null && (
+        <Fenetre
+          id="borne-declarer" titre="Déclarer cet appareil" sousTitre="Utilisation comme borne de pointage." onClose={() => setNom(null)} largeur={440}
+          pied={(
+            <>
+              <Btn onClick={() => setNom(null)}>Annuler</Btn>
+              <Btn variant="primary" type="submit" form="borne-declarer-form" disabled={envoi || !nom.trim()}>Déclarer</Btn>
+            </>
+          )}
+        >
+          <form id="borne-declarer-form" onSubmit={declarer}>
+            <label style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+              <span style={fst.label}>Nom de la borne</span>
+              <input type="text" value={nom} onChange={(e) => setNom(e.target.value)} placeholder="Entrée du personnel" maxLength={60} autoFocus style={fst.champ} />
+            </label>
+          </form>
+        </Fenetre>
+      )}
     </>
   );
 }
-
-const st = {
-  liste: { display: 'flex', flexDirection: 'column', minWidth: 0 },
-  ligne: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', minHeight: 'var(--ligne)', padding: '8px 0', borderBottom: '1px solid var(--rule-soft)', minWidth: 0 },
-  texte: { flex: '1 1 200px', minWidth: 0 },
-  nom: { display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', fontSize: 'var(--t2)', fontWeight: 'var(--g2)', color: 'var(--text)', overflowWrap: 'anywhere' },
-  detail: { display: 'flex', gap: 12, flexWrap: 'wrap', fontSize: 'var(--t1)', color: 'var(--text2)', marginTop: 2 },
-  repere: { whiteSpace: 'nowrap' },
-  etiquette: { fontSize: 'var(--t1)', fontWeight: 'var(--g2)', padding: '2px 10px', borderRadius: 'var(--r-full)', background: 'var(--piste)', color: 'var(--text)' },
-  actions: { display: 'flex', gap: 8, flexWrap: 'wrap' },
-  pied: { ...ui.pied, alignItems: 'center' },
-  champ: { flex: '1 1 260px', minWidth: 0 },
-  note: { margin: 0, flex: '1 1 260px', fontSize: 'var(--t2)', color: 'var(--text2)', lineHeight: 1.45 },
-  vide: { margin: '4px 0', fontSize: 'var(--t2)', color: 'var(--text2)' },
-  alerte: { whiteSpace: 'nowrap', color: 'var(--danger-text)', fontWeight: 'var(--g2)' },
-};

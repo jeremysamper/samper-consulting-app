@@ -116,7 +116,7 @@ export default function PlanTable({
           key={i}
           aria-hidden="true"
           style={{
-            position: 'absolute', borderRadius: 'var(--r-full)', pointerEvents: 'none',
+            position: 'absolute', borderRadius: 'var(--r-rond)', pointerEvents: 'none',
             left: ch.left, top: ch.top, width: ch.width, height: ch.height,
             transform: ch.rot ? `rotate(${ch.rot}deg)` : undefined,
             background: c.chaise, opacity: inactive ? 0.65 : 1,
@@ -177,7 +177,7 @@ export default function PlanTable({
             position: 'absolute', right: -6, top: 0, transform: 'translateY(-60%)', zIndex: 3, pointerEvents: 'none',
             padding: '1px 8px', borderRadius: 'var(--r-full)', background: 'var(--accent)', color: 'var(--on-accent)',
             fontSize: 'var(--t1)', fontWeight: 'var(--g2)', fontFamily: 'var(--font-num)', lineHeight: 1.4, whiteSpace: 'nowrap',
-            boxShadow: 'var(--sh)', outlineWidth: 2, outlineStyle: 'solid', outlineColor: 'var(--surface)',
+            outlineWidth: 2, outlineStyle: 'solid', outlineColor: 'var(--surface)',
           }}
         >
           {hhmm(minutesDe(suivante.heure_arrivee) ?? 0)}
@@ -191,7 +191,7 @@ export default function PlanTable({
             position: 'absolute', left: -6, bottom: 0, transform: 'translateY(50%)', zIndex: 3, pointerEvents: 'none',
             width: 22, height: 22, borderRadius: '50%', display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
             background: 'var(--danger-bg-soft)', color: 'var(--danger-text)',
-            borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--danger-bd)', boxShadow: 'var(--sh)',
+            borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--danger-bd)',
           }}
         >
           <TriangleAlert size={13} strokeWidth={2.25} aria-hidden="true" />
@@ -207,10 +207,9 @@ export default function PlanTable({
           onClick={(ev) => { ev.stopPropagation(); onTourner(t.id); }}
           style={{
             position: 'absolute', top: -14, right: -14, zIndex: 5,
-            width: 32, height: 32, minHeight: 0, padding: 0, borderRadius: '50%',
+            width: 32, height: 32, minHeight: 0, padding: 0, borderRadius: 'var(--r)',
             display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-            borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--btn-bord)',
-            background: 'var(--btn-fond)', color: 'var(--btn-texte)', boxShadow: 'var(--sh)',
+            borderWidth: 0, background: 'var(--accent)', color: 'var(--on-accent)',
             cursor: 'pointer', touchAction: 'manipulation',
           }}
         >

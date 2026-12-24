@@ -84,7 +84,7 @@ export default function AjoutDevis({
   const groupes = useMemo(() => {
     const g = [];
     if (statutCatalogue === 'erreur') {
-      g.push({ id: 'catalogue', titre: 'Catalogue', options: [{ cle: 'relire', titre: "Le catalogue n'a pas pu être lu : réessayer", relire: true }] });
+      g.push({ id: 'catalogue', titre: 'Catalogue', options: [{ cle: 'relire', titre: "Relire le catalogue", relire: true }] });
     } else if (r.catalogue.length) {
       g.push({ id: 'catalogue', titre: 'Catalogue', options: r.catalogue.map((p) => ({ cle: `c-${p.id}`, titre: p.nom, detail: detailPrestation(p, categories), choisir: () => onPrestation(p) })) });
     }

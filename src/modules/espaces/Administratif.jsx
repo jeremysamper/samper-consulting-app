@@ -1,5 +1,4 @@
 import React from 'react';
-import { Btn, CarteAvant, carteAvantStyles } from '../../components/ui/index.jsx';
 import { canManageModule } from '../../data/demoData.js';
 import { useAbsences } from '../../hooks/useAbsences.js';
 import { useFacturationGroupes } from '../../hooks/useFacturationGroupes.js';
@@ -9,8 +8,9 @@ import { dbService } from '../../services/dbService.js';
 import { ouvrirGroupe } from '../../services/navigationService.js';
 import { supabase } from '../../services/supabase.js';
 import { peutValider } from '../../utils/reglagesModules.js';
+import { Barres } from '../../components/ui/index.jsx';
 import { useReglagesModule } from '../../hooks/useReglagesModule.js';
-import { zurichAjouterJours } from '../../utils/zurichTime.js';
+import { jourAbrege, zurichAjouterJours } from '../../utils/zurichTime.js';
 import { peutHabillerCaisse } from '../caisse/gardesCaisse.js';
 import { lireToutesLesPages, useLecture, useTableCompta } from '../comptabilite/comptaService.js';
 import { peutReglerFactures } from '../comptabilite/gardesCompta.js';
@@ -24,7 +24,7 @@ import { STATUT_A_TRAITER } from '../notesFrais/regles.js';
 import { peutEcrirePlanning } from '../planning/gardesPlanning.js';
 import { horairesAVerifier, periodeAVerifier } from '../planning/pointageRegles.js';
 import { devisARevoir, ventesComparees } from './accueils.js';
-import { Carte, Compte, Etat, Ligne, Liste, Nombre, allerA, etatDesLectures, ouvrirSi, useMoment } from './pieces.jsx';
+import { Carte, Chiffre, Compte, Etat, Ligne, Liste, Nombre, allerA, etatDesLectures, useMoment } from './pieces.jsx';
 
 // Accueil Administratif : ce qui attend une décision, puis l'argent. Chaque
 // chiffre dit ce qu'il compte : encaissé n'est jamais mêlé à ce qui reste dû,
@@ -37,7 +37,7 @@ const dateLongue = (iso) => {
 };
 const lireOuLever = ({ data, error }) => { if (error) throw new Error(typeof error === 'string' ? error : error.message); return data; };
 
-export default function Administratif({ user, etablissement, peut, active }) {
+export default function Administratif({ user, etablissement, peut, active, tete }) {
   const etabId = etablissement.id;
   const role = user?.role;
   const { jour } = useMoment();
@@ -113,110 +113,102 @@ export default function Administratif({ user, etablissement, peut, active }) {
     notes: (sejours.data || []).map((l) => ({ jour: l.jour, type: l.type, montant: l.montant, tvaTaux: l.tva_taux, origine: l.origine })), debut, fin: hier,
   }), jour);
 
-  const nuit = carteAvantStyles('nuit');
   return (
-    <div className="esp-colonnes">
-      <div className="esp-colonne">
-        {validations.length > 0 && (
-          <Carte titre="À valider" etat={etatValidations} onReessayer={() => { absences.reload(); notes.relire(); horaires.reload(); pertes.reload(); }}
-            vide={enAttente.length ? null : 'Rien à valider pour le moment.'} data-accueil="validations">
-            <Liste>
-              {enAttente.map((v) => <Ligne key={v.id} titre={v.titre} droite={<Nombre>{v.n}</Nombre>} onClick={v.ouvrir} />)}
-            </Liste>
-          </Carte>
-        )}
-        {factureGroupes && (
-          <Carte titre="Devis à revoir" compte={aRevoir.length || null} etat={etatFacturation} onReessayer={() => { facturation.reload(); groupes.reload(); }} data-accueil="devis"
-            vide={aRevoir.length ? null : 'Les devis suivent l\'effectif de leur groupe.'} onOuvrir={() => allerA('groupes')} libelleOuvrir="Ouvrir les groupes">
-            <Liste>
-              {aRevoir.map(({ devis, groupe, prevus, actuels }) => (
-                <Ligne key={devis.id} repere={dateCourte(groupe.dateEvenement)} titre={<span data-no-translate="">{groupe.nom}</span>}
-                  detail={<><span>Devis pour</span> <Nombre>{prevus}</Nombre><span>, groupe à</span> <Nombre>{actuels}</Nombre></>}
-                  droite={<Etat ton="alerte">À revoir</Etat>} onClick={() => ouvrirGroupe(groupe.id, groupe.dateEvenement)} />
-              ))}
-            </Liste>
-          </Carte>
-        )}
-        {avecMesHoraires && (
-          <Carte titre="Mes prochains horaires" etat={etatDesLectures(miens.status)} onReessayer={miens.reload} vide={miens.data?.length ? null : 'Aucun horaire dans les sept prochains jours.'}
-            onOuvrir={() => allerA('planning', 'horaires')} libelleOuvrir="Ouvrir mes horaires" data-accueil="mes-horaires">
-            <Liste>
-              {[...new Set((miens.data || []).map((s) => s.date))].map((date) => (
-                <Ligne key={date} titre={dateLongue(date)} droite={<Nombre>{miens.data.filter((s) => s.date === date).map((s) => `${String(s.debut || '').slice(0, 5)} à ${String(s.fin || '').slice(0, 5)}`).join(', ')}</Nombre>} />
-              ))}
-            </Liste>
-          </Carte>
-        )}
-        {gerePlanning && (
-          <Carte titre="L'équipe aujourd'hui" etat={etatDesLectures(horaires.status)} onReessayer={horaires.reload} vide={equipe ? null : 'Personne n\'est prévu aujourd\'hui.'}
-            onOuvrir={() => allerA('planning', 'planning')} libelleOuvrir="Ouvrir le planning">
-            <Liste>
-              <Ligne titre="Personnes prévues" droite={<Nombre>{equipe}</Nombre>} />
-              <Ligne titre="Arrivées pointées" droite={<Nombre>{pointes}</Nombre>} />
-            </Liste>
-          </Carte>
-        )}
-        {voitCaisse && (
-          <Carte titre="Journal de caisse" etat={etatDesLectures(journal.status)} onReessayer={journal.reload} onOuvrir={() => allerA('caisse')} libelleOuvrir="Ouvrir la caisse" data-accueil="journal-caisse">
-            <Liste>
-              <Ligne titre="Tickets encaissés aujourd'hui" droite={<Nombre>{journal.data?.journee?.tickets_du_jour ?? 0}</Nombre>} />
-              <Ligne titre="Tickets ouverts" droite={<Nombre>{journal.data?.journee?.ouverts ?? 0}</Nombre>} />
-              {aCloturer.map((j) => <Ligne key={j.jour} repere={dateCourte(j.jour)} titre="Caisse à clôturer" droite={<Etat ton="alerte"><Compte n={j.tickets} un="ticket" des="tickets" /></Etat>} onClick={() => allerA('caisse')} />)}
-              {(journal.data?.clotures || []).map((c) => (
-                <Ligne key={c.id} repere={dateCourte(c.jour_exploitation)} titre={<><span>Clôture</span> <span data-no-translate="">{c.numero}</span></>}
-                  droite={Number(c.ecart) ? <Etat ton="alerte"><span>Écart</span> <Nombre>{chfLong(c.ecart)}</Nombre></Etat> : <Etat ton="succes">Sans écart</Etat>} />
-              ))}
-            </Liste>
-          </Carte>
-        )}
-      </div>
-
-      <div className="esp-colonne">
-        {voitVentes && (
-          <CarteAvant ton="nuit" titre="Ventes des 7 derniers jours" data-accueil="ventes">
-            {etatVentes === 'lecture' && <p style={nuit.libelle} role="status">Chargement…</p>}
-            {etatVentes === 'erreur' && (
-              <div className="esp-echec" role="alert">
-                <p style={nuit.libelle}>Les ventes n'ont pas pu être lues.</p>
-                <Btn small onClick={() => { manuel.reload(); pos.reload(); sejours.reload(); }}>Réessayer</Btn>
+    <>
+      {tete()}
+      <div className="bandeaux">
+        <div className="paire">
+          {validations.length > 0 && (
+            <Carte titre="À valider" etat={etatValidations} onReessayer={() => { absences.reload(); notes.relire(); horaires.reload(); pertes.reload(); }}
+              vide={enAttente.length ? null : 'Rien à valider pour le moment.'} ton="nuit" data-accueil="validations">
+              <Liste>
+                {enAttente.map((v) => <Ligne key={v.id} titre={v.titre} droite={<Nombre>{v.n}</Nombre>} onClick={v.ouvrir} />)}
+              </Liste>
+            </Carte>
+          )}
+          {gerePlanning && (
+            <Carte titre="Équipe du jour" etat={etatDesLectures(horaires.status)} onReessayer={horaires.reload} vide={equipe ? null : 'Personne n\'est prévu aujourd\'hui.'}
+              onOuvrir={() => allerA('planning', 'planning')} libelleOuvrir="Ouvrir le planning">
+              <Liste>
+                <Ligne titre="Personnes prévues" droite={<Nombre>{equipe}</Nombre>} />
+                <Ligne titre="Arrivées pointées" droite={<Nombre>{pointes}</Nombre>} />
+              </Liste>
+            </Carte>
+          )}
+          {avecMesHoraires && (
+            <Carte titre="Mes prochains horaires" etat={etatDesLectures(miens.status)} onReessayer={miens.reload} vide={miens.data?.length ? null : 'Aucun horaire dans les sept prochains jours.'}
+              onOuvrir={() => allerA('planning', 'horaires')} libelleOuvrir="Ouvrir mes horaires" data-accueil="mes-horaires">
+              <Liste>
+                {[...new Set((miens.data || []).map((s) => s.date))].map((date) => (
+                  <Ligne key={date} titre={dateLongue(date)} droite={<Nombre>{miens.data.filter((s) => s.date === date).map((s) => `${String(s.debut || '').slice(0, 5)} à ${String(s.fin || '').slice(0, 5)}`).join(', ')}</Nombre>} />
+                ))}
+              </Liste>
+            </Carte>
+          )}
+          {voitVentes && (
+            <Carte titre="Ventes des 7 derniers jours" ton="soleil" etat={etatVentes} echec="Les ventes n'ont pas pu être lues." data-accueil="ventes"
+              onReessayer={() => { manuel.reload(); pos.reload(); sejours.reload(); }}
+              vide={ventes.total == null ? 'Aucune vente enregistrée sur cette période.' : null}>
+              <div className="esp-chiffres"><Chiffre total valeur={chfLong(ventes.total)} /></div>
+              <p className="esp-muet">
+                {ventes.ecart == null ? 'Pas encore de semaine à comparer.' : (
+                  <><span data-no-translate="">{ventes.ecart > 0 ? '+' : ''}{ventes.ecart} %</span>{' '}<span>sur la semaine d'avant, jours comparés :</span>{' '}<span data-no-translate="">{ventes.comparables}</span></>
+                )}
+              </p>
+              <div style={{ marginTop: 16 }}>
+                <Barres valeurs={ventes.lignes.map((l) => Math.round(l.ttc || 0))} textes={ventes.lignes.map((l) => (l.ttc == null ? '-' : Math.round(l.ttc)))} libelles={ventes.lignes.map((l) => jourAbrege(l.jour))} encre="var(--carte-soleil-trait)" />
               </div>
-            )}
-            {etatVentes === 'pret' && ventes.total == null && <p style={nuit.libelle}>Aucune vente enregistrée sur cette période.</p>}
-            {etatVentes === 'pret' && ventes.total != null && (
-              <>
-                <div style={nuit.chiffre} data-no-translate="">{chfLong(ventes.total)}</div>
-                <p style={nuit.libelle}>
-                  {ventes.ecart == null ? 'Pas encore de semaine à comparer.' : (
-                    <><span data-no-translate="">{ventes.ecart > 0 ? '+' : ''}{ventes.ecart} %</span>{' '}<span>sur la semaine d'avant, jours comparés :</span>{' '}<span data-no-translate="">{ventes.comparables}</span></>
-                  )}
-                </p>
-              </>
-            )}
-          </CarteAvant>
-        )}
-        {factureGroupes && (
-          <Carte titre="Encaissements des groupes" etat={etatDesLectures(facturation.status)} onReessayer={facturation.reload} data-accueil="encaissements">
-            <Liste>
-              <Ligne titre="Encaissé ce mois" droite={<Nombre>{chfLong(reperes.encaisseMois)}</Nombre>} />
-              <Ligne titre="Reste à encaisser" detail={<Compte n={reperes.nbAEncaisser} un="facture" des="factures" />} droite={<Nombre>{chfLong(reperes.aEncaisser)}</Nombre>} />
-              <Ligne titre="Dont impayé en retard" detail={<Compte n={reperes.nbEnRetard} un="facture" des="factures" />}
-                droite={reperes.nbEnRetard ? <Etat ton="danger"><Nombre>{chfLong(reperes.enRetard)}</Nombre></Etat> : <Nombre>{chfLong(0)}</Nombre>} />
-            </Liste>
-          </Carte>
-        )}
-        {voitAchats && !achats.tableAbsente && (
-          <Carte titre="Factures à régler" compte={depenses.aRegler.n || null} etat={etatAchats} onReessayer={achats.reload} vide={depenses.aRegler.n ? null : 'Aucune facture à régler.'}
-            onOuvrir={() => allerA('achats')} libelleOuvrir="Ouvrir les factures et achats" data-accueil="depenses">
-            <p className="esp-muet"><span>Total à régler :</span> <Nombre>{chfLong(depenses.aRegler.montant)}</Nombre></p>
-            <Liste>
-              {echeances.map((f) => (
-                <Ligne key={f.id} repere={dateCourte(f.dateEcheance) || '-'} titre={<span data-no-translate="">{f.fournisseur || f.numero || '-'}</span>}
-                  detail={f.montant == null ? 'Montant à compléter' : <span data-no-translate="">{chfLong(f.montant)}</span>} droite={f.enRetard ? <Etat ton="danger">En retard</Etat> : null} onClick={() => allerA('achats')} />
-              ))}
-            </Liste>
-          </Carte>
-        )}
+            </Carte>
+          )}
+          {factureGroupes && (
+            <Carte titre="Encaissements des groupes" etat={etatDesLectures(facturation.status)} onReessayer={facturation.reload} data-accueil="encaissements">
+              <Liste>
+                <Ligne titre="Encaissé ce mois" droite={<Nombre>{chfLong(reperes.encaisseMois)}</Nombre>} />
+                <Ligne titre="Reste à encaisser" detail={<Compte n={reperes.nbAEncaisser} un="facture" des="factures" />} droite={<Nombre>{chfLong(reperes.aEncaisser)}</Nombre>} />
+                <Ligne titre="Dont impayé en retard" detail={<Compte n={reperes.nbEnRetard} un="facture" des="factures" />}
+                  droite={reperes.nbEnRetard ? <Etat ton="danger"><Nombre>{chfLong(reperes.enRetard)}</Nombre></Etat> : <Nombre>{chfLong(0)}</Nombre>} />
+              </Liste>
+            </Carte>
+          )}
+          {voitAchats && !achats.tableAbsente && (
+            <Carte titre="Factures à régler" compte={depenses.aRegler.n || null} etat={etatAchats} onReessayer={achats.reload} vide={depenses.aRegler.n ? null : 'Aucune facture à régler.'}
+              onOuvrir={() => allerA('achats')} libelleOuvrir="Ouvrir les factures et achats" data-accueil="depenses">
+              <p className="esp-muet"><span>Total à régler :</span> <Nombre>{chfLong(depenses.aRegler.montant)}</Nombre></p>
+              <Liste>
+                {echeances.map((f) => (
+                  <Ligne key={f.id} repere={dateCourte(f.dateEcheance) || '-'} titre={<span data-no-translate="">{f.fournisseur || f.numero || '-'}</span>}
+                    detail={f.montant == null ? 'Montant à compléter' : <span data-no-translate="">{chfLong(f.montant)}</span>} droite={f.enRetard ? <Etat ton="danger">En retard</Etat> : null} onClick={() => allerA('achats')} />
+                ))}
+              </Liste>
+            </Carte>
+          )}
+          {factureGroupes && (
+            <Carte titre="Devis à revoir" compte={aRevoir.length || null} etat={etatFacturation} onReessayer={() => { facturation.reload(); groupes.reload(); }} data-accueil="devis"
+              vide={aRevoir.length ? null : 'Les devis suivent l\'effectif de leur groupe.'} onOuvrir={() => allerA('groupes')} libelleOuvrir="Ouvrir les groupes">
+              <Liste>
+                {aRevoir.map(({ devis, groupe, prevus, actuels }) => (
+                  <Ligne key={devis.id} repere={dateCourte(groupe.dateEvenement)} titre={<span data-no-translate="">{groupe.nom}</span>}
+                    detail={<><span>Devis pour</span> <Nombre>{prevus}</Nombre><span>, groupe à</span> <Nombre>{actuels}</Nombre></>}
+                    droite={<Etat ton="alerte">À revoir</Etat>} onClick={() => ouvrirGroupe(groupe.id, groupe.dateEvenement)} />
+                ))}
+              </Liste>
+            </Carte>
+          )}
+          {voitCaisse && (
+            <Carte titre="Journal de caisse" etat={etatDesLectures(journal.status)} onReessayer={journal.reload} onOuvrir={() => allerA('caisse')} libelleOuvrir="Ouvrir la caisse" data-accueil="journal-caisse">
+              <Liste>
+                <Ligne titre="Tickets encaissés aujourd'hui" droite={<Nombre>{journal.data?.journee?.tickets_du_jour ?? 0}</Nombre>} />
+                <Ligne titre="Tickets ouverts" droite={<Nombre>{journal.data?.journee?.ouverts ?? 0}</Nombre>} />
+                {aCloturer.map((j) => <Ligne key={j.jour} repere={dateCourte(j.jour)} titre="Caisse à clôturer" droite={<Etat ton="alerte"><Compte n={j.tickets} un="ticket" des="tickets" /></Etat>} onClick={() => allerA('caisse')} />)}
+                {(journal.data?.clotures || []).map((c) => (
+                  <Ligne key={c.id} repere={dateCourte(c.jour_exploitation)} titre={<><span>Clôture</span> <span data-no-translate="">{c.numero}</span></>}
+                    droite={Number(c.ecart) ? <Etat ton="alerte"><span>Écart</span> <Nombre>{chfLong(c.ecart)}</Nombre></Etat> : <Etat ton="succes">Sans écart</Etat>} />
+                ))}
+              </Liste>
+            </Carte>
+          )}
+        </div>
       </div>
-    </div>
+    </>
   );
 }

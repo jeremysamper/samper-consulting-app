@@ -18,17 +18,17 @@ export const familleGroupes = {
     {
       id: 'groupes.groupes', libelle: 'Groupes reçus', unite: 'nombre', nature: 'flux',
       valeur: (p) => sauf(p, (x) => x.groupes),
-      phrase: 'Groupes non annulés, au jour de l\'événement, comme la liste du mois du calendrier.',
+      phrase: 'Groupes au jour de l\'événement, sans les annulés.',
     },
     {
       id: 'groupes.convives', libelle: 'Convives des groupes', unite: 'nombre', nature: 'flux',
       valeur: (p) => sauf(p, (x) => x.convives),
-      phrase: 'Somme des pax annoncés des groupes non annulés.',
+      phrase: 'Personnes annoncées par les groupes, sans les annulés.',
     },
     {
       id: 'groupes.annules', libelle: 'Groupes annulés', unite: 'nombre', nature: 'flux',
       valeur: (p) => sauf(p, (x) => x.annules),
-      phrase: 'Groupes annulés, comptés au jour de l\'événement prévu.',
+      phrase: 'Groupes annulés, à la date prévue de l\'événement.',
     },
   ],
 };

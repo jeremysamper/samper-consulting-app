@@ -14,7 +14,7 @@ const CLES_PAR_ROLE = ['samper-auth', 'sc_profile_snapshot', 'sc_page', 'sc_perm
 const styles = {
   bandeau: {
     position: 'fixed',
-    bottom: 'calc(env(safe-area-inset-bottom, 0px) + 12px)',
+    bottom: 'calc(env(safe-area-inset-bottom, 0px) + var(--bas-coque, 0px) + 12px)',
     zIndex: 900,
     display: 'flex',
     alignItems: 'center',
@@ -149,11 +149,11 @@ export default function BandeauDemo() {
     <div style={style} role="region" aria-label="Démo" data-bandeau-demo="">
       <span style={styles.libelle}>{etroit ? 'Démo' : 'Démo, données fictives'}</span>
       {tablette && <span style={styles.libelle}>Code de démo : <span data-no-translate>1357</span></span>}
-      <select style={{ ...styles.choix, ...(etroit ? { maxWidth: 150, fontSize: 'var(--t1)' } : null) }} value={role} onChange={(e) => changer(e.target.value)} aria-label="Voir l'application en tant que">
+      <select style={{ ...styles.choix, ...(etroit ? { maxWidth: 150, fontSize: 'var(--t1)' } : null) }} value={role} onChange={(e) => changer(e.target.value)} aria-label="Voir l'app en tant que">
         {ROLES_DEMO.map((r) => <option key={r.role} value={r.role}>{r.libelle}</option>)}
       </select>
       <button type="button" style={styles.bouton} onClick={() => setService(true)}>Service à blanc</button>
-      <button type="button" style={styles.bouton} onClick={reinitialiser} title="Remettre les données de démonstration à zéro">{etroit ? 'Remettre' : 'Réinitialiser'}</button>
+      <button type="button" style={styles.bouton} onClick={reinitialiser} title="Remettre les données de démonstration à zéro">Réinitialiser</button>
       <button type="button" style={styles.replier} onClick={() => setReplie(true)} aria-label="Réduire le bandeau de la démo" title="Réduire">×</button>
     </div>
     {service && <Suspense fallback={null}><ServiceABlanc onFermer={fermerService} /></Suspense>}

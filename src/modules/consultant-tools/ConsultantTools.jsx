@@ -5,7 +5,6 @@ import { readText, removeStorageKeys } from '../../utils/storage.js';
 import { Factures } from '../factures/index.js';
 import { ouvrirCompte } from '../../services/navigationService.js';
 import { ongletCompteDepuisOutils } from '../moduleConfig.js';
-import { cts } from './ConsultantTools.styles.js';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // OUTILS CONSULTANT - la facturation client du consultant.
@@ -20,15 +19,9 @@ import { cts } from './ConsultantTools.styles.js';
 const ConsultantToolsGate = (props) => {
   if (props.user?.role !== 'consultant') {
     return (
-      <div style={{ padding: 60, textAlign: 'center', maxWidth: 480, margin: '40px auto' }}>
-        <div style={{ fontSize: 'var(--t3)', fontWeight: 'var(--g3)', marginTop: 12, fontFamily: 'var(--font)' }}>
-          Accès réservé
-        </div>
-        <div style={{ fontSize: 'var(--t2)', color: 'var(--text2)', marginTop: 6, lineHeight: 1.5 }}>
-          Le module "Outils consultant" est réservé au rôle consultant.
-          Si vous pensez que c'est une erreur, contactez votre administrateur.
-        </div>
-      </div>
+      <section className="module-placeholder">
+        <p>Vous n&apos;avez pas accès à ce module. Votre consultant peut l&apos;ouvrir pour votre rôle.</p>
+      </section>
     );
   }
   return <ConsultantToolsInner {...props} />;
@@ -55,7 +48,6 @@ const ConsultantToolsInner = ({ user, etablissement }) => {
     return () => browserWindow.removeEventListener('sc:consultant-tools-tab', handleTabNavigation);
   }, []);
 
-  if (!Factures) return <div style={cts.fallback}>Module Factures non chargé.</div>;
   return (
     <SafeModule name="Factures">
       {React.createElement(Factures, { user, etablissement })}

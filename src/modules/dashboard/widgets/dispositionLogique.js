@@ -6,7 +6,7 @@ import { PAR_ID, POSTES } from './catalogue.js';
 // Une disposition est une liste ordonnée { id, taille } par poste
 // (ordinateur, tablette, téléphone), plus les raccourcis choisis. Comme sur un
 // téléphone, pas de position libre : la personne choisit l'ordre et la
-// taille, la grille range seule (tableau.css, grid-auto-flow dense).
+// taille, l'écran range seul en bandeaux (enBandes, tableau.css).
 //
 // Valeur gardée (user_settings, clé tdb_disposition) :
 //   { v: 1, ordinateur: [...], tablette: [...], telephone: [...], raccourcis: [...] }
@@ -33,30 +33,25 @@ export function tailleParDefaut(id, poste) {
   return o && w.tailles.includes(o) ? o : w.tailles[0];
 }
 
-// Tailles d'un groupe de petits widgets (repères du jour, chiffres de
-// gestion) qui remplit ses rangées : un trou laissé dans une rangée serait
-// comblé par un widget venu de plus bas (grille dense), et l'ordre de lecture
-// se perdrait. Téléphone : deux colonnes. Ailleurs : quatre (deux quand la
-// place manque, où chaque moyen tient une rangée).
+// Tailles d'un groupe de petits widgets (la rangée du haut, les chiffres de
+// gestion). À l'ordinateur et à la tablette, une rangée se partage toujours
+// toute la largeur : tous petits. Au téléphone, deux de front, et le dernier
+// prend la ligne quand leur nombre est impair.
 export function taillesDeGroupe(n, poste) {
   if (n <= 0) return [];
-  if (poste === 'telephone') {
-    const t = Array(n).fill('petit');
-    if (n % 2) t[n - 1] = 'moyen';
-    return t;
-  }
-  if (n >= 4) return Array(n).fill('petit');
-  if (n === 3) return ['petit', 'petit', 'moyen'];
-  return Array(n).fill('moyen');
+  const t = Array(n).fill('petit');
+  if (poste === 'telephone' && n % 2) t[n - 1] = 'moyen';
+  return t;
 }
 
-// Disposition d'origine : les cartes d'aujourd'hui, dans le même ordre de
-// lecture, selon les gardes du contexte. Au téléphone, une seule carte de mise
-// en avant (les autres attendent dans la galerie). Chaque chiffre une fois :
-// pas de repère ni de chiffre de gestion qui répète une carte posée (l'équipe
-// du jour, les couverts du jour, ceux de la semaine), et une seule carte
-// d'équipe (« Qui travaille » attend dans la galerie quand la carte de
-// l'équipe est là).
+// Disposition d'origine (22.12.2026, à la demande de Jérémy) : des bandeaux
+// de toute la largeur. Tout en haut, la rangée des couverts réservés, des
+// groupes des prochaines semaines, des réservations du jour et des points ;
+// puis « À faire maintenant », le récapitulatif et « Mes horaires ». Qui
+// pointe a son service et ses horaires avant le récapitulatif. Chaque chiffre
+// une fois : pas de repère ni de chiffre de gestion qui répète une carte
+// posée, et une seule carte d'équipe : ses comptes à l'ordinateur et à la
+// tablette, les noms, les heures et le téléphone de chacun au téléphone.
 export function origine(poste, ctx) {
   const vu = (id) => estVisible(id, ctx);
   const tel = poste === 'telephone';
@@ -66,63 +61,96 @@ export function origine(poste, ctx) {
   // Établissement neuf : la mise en route avant tout le reste.
   pose('mise-en-route', 'pleine');
 
-  // Cartes de mise en avant posées plus bas : au téléphone la première
-  // visible, ailleurs toutes celles qui sont visibles.
-  const avantTel = ['equipe', 'semaine', 'reservations'].find(vu);
-  const posee = (id) => (tel ? avantTel === id : vu(id));
-  const repete = { 'repere-equipe': 'equipe', 'repere-couverts': 'reservations' };
-  const reperes = ['repere-couverts', 'repere-groupes', 'repere-equipe', 'mes-points']
-    .filter((id) => vu(id) && !(repete[id] && posee(repete[id])));
-  taillesDeGroupe(reperes.length, poste).forEach((taille, i) => liste.push({ id: reperes[i], taille }));
+  // La rangée du haut. Au téléphone, les couverts tiennent en un repère (la
+  // carte de la semaine prendrait la moitié de l'écran). Une lecture en échec
+  // garde le repère, qui le dit.
+  const couverts = !tel && vu('semaine') ? 'semaine' : 'repere-couverts';
+  const groupes = vu('groupes') ? 'groupes' : 'repere-groupes';
+  const haut = [couverts, groupes, ...(tel ? [] : ['reservations']), 'mes-points'].filter(vu);
+  taillesDeGroupe(haut.length, poste).forEach((taille, i) => liste.push({ id: haut[i], taille }));
 
-  if (tel) {
-    pose('pointage', 'pleine');
-    pose('a-faire', 'pleine');
-    if (avantTel) liste.push({ id: avantTel, taille: avantTel === 'equipe' ? 'pleine' : 'moyen' });
-  } else {
-    // Rangée « maintenant » : votre service et à faire d'un côté, les cartes
-    // de mise en avant de l'autre, en rangées de la grille de quatre colonnes.
-    const pointage = vu('pointage');
-    const equipe = vu('equipe');
-    const couverts = vu('semaine') && vu('reservations');
-    if (!equipe && !couverts) {
-      pose('pointage', 'pleine');
-      pose('a-faire', 'pleine');
-    } else if (pointage && equipe && !couverts) {
-      pose('pointage', 'grand');
-      pose('equipe', 'grand');
-      pose('a-faire', 'pleine');
-    } else if (!pointage && equipe && couverts) {
-      // La direction : à faire à gauche, l'équipe au-dessus des deux cartes
-      // pastel à droite, comme le tableau de bord d'avant.
-      pose('a-faire', 'grand');
-      pose('equipe', 'moyen');
-      pose('semaine', 'petit');
-      pose('reservations', 'petit');
-    } else {
-      const ordre = pointage && equipe
-        ? ['pointage', 'equipe', 'a-faire', 'semaine', 'reservations']
-        : ['pointage', 'a-faire', 'equipe', 'semaine', 'reservations'];
-      ordre.forEach((id) => pose(id, id === 'semaine' || id === 'reservations' ? 'moyen' : 'grand'));
-    }
-    if (!vu('equipe')) pose('qui-travaille', 'pleine');
-  }
-
-  // Hausses de prix : sous la rangée « maintenant », seulement quand il y en
-  // a une à dire (une carte vide n'a rien à faire à l'origine).
+  pose('pointage', 'pleine');
+  pose('a-faire', 'pleine');
+  // Hausses de prix : seulement quand il y en a une à dire (une carte vide
+  // n'a rien à faire à l'origine).
   if (ctx.nbHaussesPrix > 0) pose('hausses-prix', 'pleine');
+  if (vu('pointage')) {
+    pose('mes-horaires', 'pleine');
+    pose('a-venir', 'pleine');
+  } else {
+    pose('a-venir', 'pleine');
+    pose('mes-horaires', 'pleine');
+  }
+  if (tel && vu('qui-travaille')) pose('qui-travaille', 'pleine');
+  else if (vu('equipe')) pose('equipe', 'pleine');
+  else if (tel) pose('semaine', 'moyen');
+  else pose('qui-travaille', 'pleine');
+
   // Briefing du service : seulement un jour où des couverts sont réservés.
   if (ctx.couvertsDuJour > 0) pose('briefing', 'pleine');
   pose('hotel', 'pleine');
   pose('mot-consultant', 'pleine');
-  pose('a-venir', 'pleine');
   // Temps gagné : avec les chiffres, seulement quand la semaine a déjà un gain.
+  const semainePosee = liste.some((x) => x.id === 'semaine');
   const chiffres = ['chiffre-couverts', 'chiffre-heures', 'chiffre-pertes', 'chiffre-stock']
     .concat(ctx.tempsGagneSecondes > 0 ? ['temps-gagne'] : [])
-    .filter((id) => vu(id) && !(id === 'chiffre-couverts' && posee('semaine')));
+    .filter((id) => vu(id) && !(id === 'chiffre-couverts' && semainePosee));
   taillesDeGroupe(chiffres.length, poste).forEach((taille, i) => liste.push({ id: chiffres[i], taille }));
   pose('regularite', 'pleine');
   return liste;
+}
+
+// ── Bandeaux ───────────────────────────────────────────────────────────────
+// La liste rangée en bandeaux de toute la largeur : un widget « pleine
+// largeur » fait un bandeau à lui seul ; les plus petits qui se suivent
+// partagent le leur, quatre parts au plus (petit une, moyen et grand deux).
+// L'ordre de la liste ne change jamais.
+//
+// Chaque case reçoit son ton (data-ton, tableau.css). Les cases se touchent :
+// deux grandes voisines n'ont jamais le même fond, c'est lui qui les sépare,
+// sans filet. Une rangée de petits chiffres garde un seul fond d'un bord à
+// l'autre (pas de damier). nuit : « À faire maintenant », la seule bande sombre. page : le fond
+// de la page, pour les bandeaux qui portent leurs propres cases (récapitulatif,
+// horaires) et après un bandeau à plusieurs fonds. Les cartes pastel gardent
+// leur couleur ; leur ton ne sert que quand elles n'ont rien à dire.
+const PARTS = { petit: 1, moyen: 2, grand: 2 };
+const TONS_FIXES = { 'a-faire': 'nuit', 'a-venir': 'page', 'mes-horaires': 'page' };
+
+export function enBandes(liste) {
+  const bandes = [];
+  let ouverte = null;
+  let parts = 0;
+  (liste || []).forEach((x) => {
+    if (x.taille === 'pleine') { bandes.push({ pleine: true, items: [x] }); ouverte = null; return; }
+    const p = PARTS[x.taille] || 1;
+    if (!ouverte || parts + p > 4) { ouverte = { pleine: false, items: [] }; bandes.push(ouverte); parts = 0; }
+    ouverte.items.push(x);
+    parts += p;
+  });
+  let precedent = 'page';
+  return bandes.map((b) => {
+    if (b.pleine) {
+      const [x] = b.items;
+      const ton = TONS_FIXES[x.id] || (precedent === 'blanc' || precedent === 'mele' ? 'page' : 'blanc');
+      precedent = x.id === 'a-venir' ? 'mele' : ton;
+      return { ...b, items: [{ ...x, ton }] };
+    }
+    const clair = precedent === 'blanc' ? 'page' : 'blanc';
+    let ton = PAR_ID.get(b.items[0].id)?.avant || precedent === 'blanc' ? 'doux' : clair;
+    if (b.items.length > 1 && b.items.every((x) => x.taille === 'petit' && !PAR_ID.get(x.id)?.avant)) {
+      precedent = ton;
+      return { ...b, items: b.items.map((x) => ({ ...x, ton })) };
+    }
+    precedent = 'mele';
+    return {
+      ...b,
+      items: b.items.map((x) => {
+        const sien = TONS_FIXES[x.id] === 'nuit' ? 'nuit' : ton;
+        ton = ton === 'doux' ? clair : 'doux';
+        return { ...x, ton: sien };
+      }),
+    };
+  });
 }
 
 // Lecture prudente d'une liste : identifiant inconnu retiré, doublon retiré,

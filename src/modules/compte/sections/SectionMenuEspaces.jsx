@@ -49,7 +49,7 @@ function Rangement({ depart, items, onEnregistrer, onRevenir, libelleRevenir }) 
   return (
     <>
       <EditeurEspaces groupes={groupes} onGroupes={setBrouillon} items={items} getLabel={getLabel} />
-      <div className="nav-organizer-actions" style={{ marginTop: 16 }}>
+      <div className="nav-organizer-actions" style={{ marginTop: 16 }} data-brouillon={modifie ? '' : undefined}>
         <button type="button" className="nav-organizer-save" onClick={() => passer(() => onEnregistrer(groupes))} disabled={enCours || !modifie}>{enCours ? 'Enregistrement…' : 'Enregistrer'}</button>
         <button type="button" className="nav-organizer-ghost" onClick={() => setBrouillon(null)} disabled={enCours || !modifie}>Annuler</button>
         {onRevenir ? <button type="button" className="nav-organizer-ghost" onClick={() => passer(onRevenir)} disabled={enCours}>{libelleRevenir}</button> : null}
@@ -89,10 +89,10 @@ export function MenuEspacesPerso({ user, etablissement }) {
     <div style={s.pile}>
       <p className="nav-organizer-intro">
         {mienne
-          ? "Votre propre menu, pour vous seul dans cet établissement. Il passe avant le menu de l'établissement."
-          : "Vous suivez le menu de l'établissement. Rangez-le à votre façon : ce rangement ne vaudra que pour vous."}
+          ? "Votre menu personnel dans cet établissement."
+          : "Vous utilisez le menu de l'établissement. Changez son ordre pour vous seul."}
       </p>
-      <Ligne colonne derniere titre="Espace ouvert au démarrage" aide="Pour vous, dans cet établissement.">
+      <Ligne colonne titre="Espace ouvert au démarrage" aide="Pour vous, dans cet établissement.">
         <ChoixPilules label="Espace ouvert au démarrage" valeur={garde?.depart || ''} options={[DEPART_METIER, ...espaces.menu.espaces]} onChange={choisirDepart} />
       </Ligne>
       <Rangement depart={depart} items={items} onEnregistrer={enregistrer} onRevenir={mienne ? revenir : null} libelleRevenir="Revenir au menu de l'établissement" />
@@ -114,7 +114,7 @@ export function BasculeEspaces({ user, etablissement }) {
     } finally { setEnCours(false); }
   };
   return (
-    <Ligne colonne derniere titre="Présentation de l'app" aide="Quatre espaces de travail : Cuisine, Salle, Chambres, Administratif. Vous pouvez revenir au menu par catégories à tout moment, rien n'est effacé.">
+    <Ligne colonne titre="Présentation de l'app" aide="Cuisine, Salle, Chambres et Administratif. Le retour au menu par catégories reste possible.">
       <ChoixPilules label="Présentation de l'app" valeur={actif ? 'espaces' : 'categories'} options={[{ id: 'espaces', label: 'Quatre espaces' }, { id: 'categories', label: 'Menu par catégories' }]} onChange={basculer} />
     </Ligne>
   );
@@ -143,8 +143,8 @@ export function MenuEspacesMaison({ user, etablissement }) {
 
   return (
     <div style={s.pile}>
-      <p className="nav-organizer-intro">Le menu de toute l'équipe dans cet établissement. Chacun ne voit que les modules auxquels il a droit, et peut ranger son propre menu.</p>
-      <Ligne colonne derniere titre="Espace ouvert au démarrage" aide="Pour la direction. Le reste de l'équipe arrive dans l'espace de son métier, et chacun peut choisir le sien.">
+      <p className="nav-organizer-intro">Menu de toute l&apos;équipe. Chacun ne voit que ses modules et peut ranger son menu.</p>
+      <Ligne colonne titre="Espace ouvert au démarrage" aide="Pour la direction. Les autres arrivent dans l'espace de leur métier.">
         <ChoixPilules label="Espace ouvert au démarrage" valeur={garde?.depart || ''} options={[DEPART_METIER, ...ESPACES]} onChange={async (id) => dire(await enregistrerEspacesMaison({ depart: id || null }), 'Enregistré.')} />
       </Ligne>
       <Rangement depart={depart} items={items} onEnregistrer={enregistrer} onRevenir={garde?.liste.length ? revenir : null} libelleRevenir="Revenir au menu par défaut" />

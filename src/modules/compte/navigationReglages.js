@@ -51,8 +51,8 @@ const PRESENTATION = {
   langue: { titre: "Langue d'affichage", alias: ['langue', 'traduction', 'anglais', 'english', 'espanol', 'deutsch', 'italiano', 'portugues'] },
   demarrage: { entree: 'demarrage_gestes', onglet: 'Démarrage', alias: ['page de demarrage', 'page au demarrage', 'accueil'] },
   menu_gestes: { entree: 'demarrage_gestes', onglet: 'Menu et gestes', alias: ['geste de retour', 'menu deplie', 'presentation du menu'] },
-  mise_a_jour: { alias: ['mise a jour', 'mises a jour', 'version', "version de l'app", 'forcer la mise a jour', "actualiser l'app", "recharger l'app"] },
-  menu_perso: { titre: 'Ma navigation', alias: ['menu', 'mon menu', 'ma navigation', 'ranger mes modules'] },
+  mise_a_jour: { titre: "Mise à jour de l'app", alias: ['mise a jour', 'mises a jour', 'version', "version de l'app", 'forcer la mise a jour', "actualiser l'app", "recharger l'app"] },
+  menu_perso: { titre: 'Mon menu', alias: ['menu', 'mon menu', 'ma navigation', 'ranger mes modules'] },
   menu_maison: { titre: "Navigation de l'équipe", alias: ['menu', "menu de l'etablissement", 'navigation commune', "navigation de l'equipe"] },
   logo: { alias: ['logo', 'logo de la maison', 'image de la maison'] },
   qr_permanents: { alias: ['qr permanent', 'qr permanents', 'carte digitale', 'qr imprime', 'destination du qr', 'changer la destination', 'passages qr'] },
@@ -125,7 +125,7 @@ const PRECISES = {
   // jamais, sa destination se règle dans la section qr_permanents.
   qr_imprimes: {
     section: 'qr_permanents',
-    titre: 'Carte digitale et QR codes', resultat: "Changer la destination d'un QR imprimé", scan: 'Ouvre la destination que vous choisissez. Le QR imprimé ne change jamais.', action: 'Gérer les QR',
+    titre: 'Carte digitale et QR codes', resultat: "Changer la destination d'un QR imprimé", scan: 'Choisissez sa destination. Le QR imprimé ne change pas.', action: 'Gérer les QR',
     alias: ['qr', 'qr permanent', 'qr permanents', 'carte digitale', 'qr imprime', 'destination du qr', 'changer la destination', 'telecharger le qr'],
   },
   qr_carte: {
@@ -188,7 +188,7 @@ const PRECISES = {
   },
   caisse_paiement: {
     section: 'caisse', cible: 'paiement',
-    titre: 'Moyens de paiement', resultat: 'Régler les moyens de paiement', detail: "Les moyens proposés à l'encaissement",
+    titre: 'Moyens de paiement', resultat: 'Régler les moyens de paiement', detail: "Moyens proposés à l'encaissement",
     alias: ['paiement', 'moyens de paiement', 'twint', 'especes'],
   },
   caisse_terminal: {
@@ -204,13 +204,13 @@ const PRECISES = {
   caisse_formation: {
     section: 'caisse', cible: 'test', garde: consultant, recherche: true,
     titre: 'Formation de la maison', resultat: 'Ouvrir ou terminer la formation de la maison',
-    detail: 'Sur tous les postes, chaque ticket devient un exercice qui ne compte dans aucun chiffre',
+    detail: 'Exercice sur tous les postes, hors chiffres',
     alias: ['formation', 'mode formation', 'formation de la maison'],
   },
   caisse_hors_ligne: {
     section: 'caisse', cible: 'especes-sans-reseau', recherche: true,
     titre: 'Espèces sans réseau', resultat: 'Encaisser en espèces sans réseau',
-    detail: "Sans réseau, une vente payée en espèces est gardée sur l'appareil",
+    detail: "Encaissement des espèces sans réseau",
     alias: ['hors ligne', 'sans reseau', 'hors connexion', 'offline', 'especes sans reseau'],
   },
 
@@ -273,9 +273,10 @@ export const SUJETS = [
   {
     id: 'apparence', libelle: 'Apparence et navigation',
     alias: ['visuel', 'apparence', 'apparence et navigation', 'navigation', 'affichage'],
-    exemples: [['Thème', ['apparence']], ['texte', ['apparence']], ['menus', ['menu_perso', 'menu_maison', 'demarrage_gestes']], ['logo', ['logo']], ['langue', ['langue']]],
+    exemples: [['Thème', ['apparence']], ['texte', ['apparence']], ['menus', ['menu_perso', 'menu_maison', 'demarrage_gestes']], ['logo', ['logo']], ['langue', ['langue']], ['mise à jour', ['mise_a_jour']]],
     groupes: [
-      { id: 'appareil', libelle: 'Sur cet appareil', portee: 'appareil', items: ['apparence', 'langue', 'demarrage_gestes', 'mise_a_jour'] },
+      { id: 'appareil', libelle: 'Sur cet appareil', portee: 'appareil', items: ['apparence', 'langue', 'demarrage_gestes'] },
+      { id: 'version', libelle: "Mise à jour de l'app", portee: 'appareil', items: ['mise_a_jour'] },
       { id: 'moi', libelle: 'Pour moi dans cet établissement', portee: 'personne', items: ['menu_perso'] },
       { id: 'equipe', libelle: "Pour toute l'équipe", portee: 'maison', items: ['logo', 'menu_maison'] },
     ],
@@ -387,6 +388,12 @@ function domiciles() {
 const DOMICILES = domiciles();
 
 const entreeDe = (id) => PRESENTATION[id]?.entree || null;
+
+// La rubrique où une section est rangée. La page l'allume quand un module ou
+// une recherche ouvre la section sans passer par une ligne : la première ligne
+// venue ne suffit pas, un même réglage étant aussi rappelé dans « QR codes et
+// liens » (commande au QR, réservation, demandes des chambres).
+export const sujetDeSection = (id) => DOMICILES.get(entreeDe(id) || id)?.sujet?.id || null;
 
 // Une destination, résolue pour le contexte : null si elle n'est pas visible.
 function resoudre(id, ctx, visibles, renvois) {
@@ -516,12 +523,12 @@ export function navigationVisible(ctx) {
 const SANS_REGLAGE = [
   {
     mots: ['imprimante', 'impression'],
-    phrase: () => "Jouanet n'a pas de réglage d'imprimante. Vous choisissez l'imprimante dans la fenêtre d'impression de votre appareil.",
+    phrase: () => "L'imprimante se choisit dans la fenêtre d'impression de votre appareil.",
   },
   {
     mots: ['etiquette'],
     phrase: (ctx) => (ouvreLeModule('haccp')(ctx) && peutSaisirHaccp(ctx?.user?.role)
-      ? "Jouanet n'a pas de réglage d'étiquettes. Dans HACCP, vous passez par « J'imprime une étiquette » pour les imprimer."
+      ? "Les étiquettes s'impriment dans HACCP, avec « Imprimer une étiquette »."
       : "Jouanet n'a pas de réglage d'étiquettes."),
   },
 ];

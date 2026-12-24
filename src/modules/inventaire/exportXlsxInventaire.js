@@ -106,7 +106,7 @@ const STYLES = () => `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 </styleSheet>`;
 
 // ── Feuille « Inventaire » ──
-const ENTETES = ['Zone', 'Catégorie', 'Produit', 'Conditionnement', 'Qté reçue', 'Unité', 'Sortie', 'Stock actuel',
+const ENTETES = ['Zone', 'Catégorie', 'Produit', 'Conditionnement', 'Qté reçue', 'Unité', 'Sortie', 'Stock actuel', // titre-libre : en-tête du document exporté
   "Valeur d'achat (CHF)", 'PU moyen (CHF)', 'Valeur stock (CHF)', 'Fournisseur(s) et documents'];
 export const LARGEURS = [14, 24, 34, 26, 11, 14, 9, 12, 15, 14, 15, 89.71];
 // Styles des lignes de données : [ligne crème, ligne blanche] par colonne.

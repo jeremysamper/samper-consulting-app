@@ -32,6 +32,7 @@ import { startInventaireSync } from './services/offline/inventaireSync.js';
 import { startHaccpReleveSync } from './services/offline/haccpReleveSync.js';
 import { startEtagesSync } from './services/offline/etagesSync.js';
 import { startCaisseSync } from './services/offline/caisseSync.js';
+import { startDemandesSync } from './services/offline/demandesGroupesSync.js';
 import { purgeEtabDataCaches } from './services/offline/offlineCaches.js';
 import { purgerSessionAppareil } from './services/sessionAppareil.js';
 import { changerDePersonne, installerNettoyageMarquePin, lirePoste, sessionPinAFermer, surveillerFinSessionPin } from './services/postePartage.js';
@@ -179,6 +180,7 @@ export default function App() {
     startHaccpReleveSync();
     startEtagesSync();
     startCaisseSync();
+    startDemandesSync();
   }, []);
 
   useEffect(() => {
@@ -516,9 +518,8 @@ function DisabledAccount({ onLogout }) {
   return (
     <main className="migration-page">
       <section className="migration-panel">
-        <p className="eyebrow">Compte désactivé</p>
         <h1>Accès suspendu</h1>
-        <p className="intro">Contactez votre consultant pour réactiver l'accès.</p>
+        <p className="intro">Votre compte est désactivé. Contactez votre consultant pour le réactiver.</p>
         <Btn variant="primary" onClick={onLogout} style={{ marginTop: 20 }}>Se déconnecter</Btn>
       </section>
     </main>

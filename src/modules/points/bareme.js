@@ -50,24 +50,24 @@ export const LIBELLES_ACTIONS = {
   seance_spa: 'Compte rendu de séance',
 };
 
-// Ce que rapporte chaque geste, dit à l'employé (« Ce qui rapporte des points »).
+// Ce que rapporte chaque geste, dit à l'employé (« Gagner des points »).
 export const EXPLICATIONS_ACTIONS = {
-  releve_haccp: "Le premier relevé d'une zone le matin (avant 15 h), puis le premier du soir.",
+  releve_haccp: "Premier relevé de chaque zone, le matin (avant 15 h) et le soir.",
   controle_haccp: 'Chaque contrôle HACCP enregistré.',
-  photo_tracabilite: 'Une photo par produit et par jour, le produit indiqué.',
-  facture_achat: 'Chaque facture scannée ou en PDF, avec son numéro, une seule fois.',
+  photo_tracabilite: 'Une photo par produit et par jour, avec son nom.',
+  facture_achat: 'Chaque facture scannée ou en PDF, avec son numéro.',
   perte_declaree: 'Chaque perte déclarée avec son produit et sa quantité.',
-  comptage_zone: "Chaque zone comptée, versée quand l'inventaire est validé, cinq au plus.",
-  inventaire_valide: "L'inventaire que vous validez, un par périmètre et par semaine.",
-  pointage_ponctuel: "Votre arrivée pointée dans l'heure qui précède le début, pas en retard, sur un service que vous n'avez pas planifié vous-même.",
-  reservation_saisie: "Chaque réservation que vous saisissez pour aujourd'hui ou plus tard, avec un nom et des couverts. Une réservation annulée ensuite ne rapporte plus.",
-  client_accueilli: 'Chaque client que vous marquez arrivé le jour de sa réservation.',
-  mep_cochee: "Chaque ligne de mise en place que vous cochez, pour aujourd'hui ou demain. Une ligne décochée ne rapporte plus.",
-  passation_ecrite: "La première passation du jour pour un pôle et un service, d'au moins une phrase complète.",
-  tache_faite: 'Chaque tâche du jour que vous cochez dans les Passations.',
-  chambre_prete: 'Chaque chambre que vous passez à « Propre », une fois par chambre et par jour.',
-  ordre_termine: "Chaque ordre de travail que vous terminez avec son compte rendu, quand une autre personne ou un plan l'a ouvert.",
-  seance_spa: 'Chaque compte rendu de séance écrit le jour même avec vos observations, un par client et par jour.',
+  comptage_zone: "Chaque zone comptée, cinq au plus, après validation de l'inventaire.",
+  inventaire_valide: "Inventaire validé, un par périmètre et par semaine.",
+  pointage_ponctuel: "Arrivée pointée sans retard, au plus tôt une heure avant, sur un service que vous n'avez pas planifié.",
+  reservation_saisie: "Chaque réservation saisie avec un nom et des couverts. Une réservation annulée ne compte plus.",
+  client_accueilli: 'Chaque client marqué arrivé le jour de sa réservation.',
+  mep_cochee: "Chaque ligne cochée pour aujourd'hui ou demain. Une ligne décochée ne compte plus.",
+  passation_ecrite: "Première passation du jour par pôle et par service, avec au moins une phrase.",
+  tache_faite: 'Chaque tâche du jour cochée dans Passations.',
+  chambre_prete: 'Chaque chambre passée à « Propre », une fois par jour.',
+  ordre_termine: "Chaque ordre de travail terminé avec son compte rendu, sauf si vous l'avez ouvert.",
+  seance_spa: 'Chaque compte rendu écrit le jour même, un par client et par jour.',
 };
 
 // Module dont dépend chaque geste : un geste dont le module est éteint dans
@@ -265,6 +265,11 @@ export const LIBELLES_STATUTS = {
   refusee: 'Refusée',
   annulee: 'Annulée',
 };
+
+const fmtDate = new Intl.DateTimeFormat('fr-CH', {
+  timeZone: 'Europe/Zurich', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit',
+});
+export const dateCourte = (iso) => (iso ? fmtDate.format(new Date(iso)) : '');
 
 export function formatPoints(n) {
   const v = Number(n) || 0;

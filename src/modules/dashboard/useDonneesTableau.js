@@ -10,7 +10,9 @@ import { mapGroupeFromDB } from '../../hooks/useGroupes.js';
 //                      prochain service de chacun)
 //   couverts           aujourd'hui → J+6 (previsions_jour, tenue à jour par
 //                      trigger sur les réservations)
-//   groupes            aujourd'hui → J+14, non annulés (fenêtre d'anticipation)
+//   groupes            d'aujourd'hui à J+28, non annulés (les quatre prochaines
+//                      semaines ; « À faire maintenant » et le récapitulatif
+//                      s'arrêtent à J+14, borne posée par TableauDeBord.jsx)
 //   message consultant
 //   HACCP              zones, tournées et relevés du jour (si le rôle y a accès)
 //   gestion            pertes du mois et à valider, inventaires (direction)
@@ -29,13 +31,19 @@ import { mapGroupeFromDB } from '../../hooks/useGroupes.js';
 // ─────────────────────────────────────────────────────────────────────────────
 
 const RELATION_ABSENTE = new Set(['42P01', 'PGRST205', 'PGRST202']);
-const TABLES_SUIVIES = ['shifts', 'consultant_messages', 'groupe_evenements', 'previsions_jour', 'haccp_releves', 'pertes'];
+const TABLES_SUIVIES = ['shifts', 'consultant_messages', 'groupe_evenements', 'groupe_demandes', 'previsions_jour', 'haccp_releves', 'pertes'];
 
 const VIDE = {
-  shifts: [], couverts: [], groupes: [], message: null,
+  shifts: [], couverts: [], groupes: [], demandes: [], message: null,
   haccp: { zones: [], creneaux: [], releves: [] },
   pertes: [], inventaires: [], parametres: null,
 };
+
+// D'une demande de groupe, ce que « À faire maintenant » en montre.
+const demandeDuJour = (r) => ({
+  id: r.id, statut: r.statut, date: r.echeance_date || null, heure: String(r.echeance_heure || '').slice(0, 5), nom: r.client_nom || '',
+  rdv: Boolean(r.contenu?.rdv), typeGroupe: r.contenu?.type || null, nb: Number(r.contenu?.nbMax) || null,
+});
 
 // Résultat d'une lecture Supabase → données, ou erreur à signaler.
 async function lire(requete) {
@@ -84,9 +92,15 @@ export function useDonneesTableau({ etablissementId, aujourdhui, avecHaccp, avec
       ...(avecGroupes ? {
         groupes: () => lire(supabase.from('groupe_evenements').select('*')
           .eq('etablissement_id', etablissementId).eq('annule', false)
-          .gte('date_evenement', aujourdhui).lte('date_evenement', j(14))
+          .gte('date_evenement', aujourdhui).lte('date_evenement', j(28))
           .order('date_evenement').order('heure', { nullsFirst: true }))
           .then((rows) => rows.map(mapGroupeFromDB)),
+        // Les demandes de groupe à suivre : la base ne les rend qu'aux rôles
+        // qui en prennent.
+        demandes: () => lire(supabase.from('groupe_demandes')
+          .select('id, statut, echeance_date, echeance_heure, client_nom, contenu')
+          .eq('etablissement_id', etablissementId).in('statut', ['en_cours', 'a_rappeler', 'option']).limit(200))
+          .then((rows) => rows.map(demandeDuJour)),
       } : {}),
       ...(avecHaccp ? {
         haccp: async () => {

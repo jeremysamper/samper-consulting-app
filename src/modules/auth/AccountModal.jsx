@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ChevronRight } from 'lucide-react';
+import { Btn } from '../../components/ui/index.jsx';
+import { st as fst } from '../../components/ui/Fenetres.jsx';
 import { notify } from '../../components/toast/index.js';
 import { authService, profileService } from '../../services/supabase.js';
 import { messageErreur } from '../../utils/messageErreur.js';
 import { zurichDateHeure } from '../../utils/zurichTime.js';
+import { Ligne, ui } from '../compte/sections/reglagesUi.jsx';
 import { authErrorMessage } from './authMessages.js';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -23,8 +25,8 @@ import { authErrorMessage } from './authMessages.js';
 //     passe à chaque nouvelle session. Réservée au consultant : sur un compte
 //     partagé par une brigade, un téléphone de plus fermerait la porte à tous.
 //
-// Styles inline = desktop/tablette ; les classes modal-sheet* en font une
-// feuille posée en bas d'écran sur mobile (≤ 767 px), comme ChangePasswordModal.
+// children : les autres réglages de la personne (codes, fond d'écran), rangés
+// par la section entre le menu et la déconnexion.
 // ─────────────────────────────────────────────────────────────────────────────
 
 // Souple exprès : +41 79 123 45 67, 079 123 45 67, (022) 310-45-60…
@@ -151,76 +153,66 @@ function DoubleAuthSection({ disabled }) {
   const locked = disabled || busy;
 
   return (
-    <div>
-      <div style={s.sectionTitle}>Double authentification</div>
-      {error && <div style={s.errorBox} role="alert">{error}</div>}
-
-      {state === 'loading' && <div style={s.hint}>Chargement…</div>}
-      {state === 'error' && <div style={s.hint}>Double authentification indisponible pour le moment.</div>}
+    <Ligne
+      colonne ancre="double-authentification" titre="Double authentification"
+      aide={state === 'ready' && !step && !factors.length
+        ? 'À chaque connexion : votre mot de passe, puis le code affiché sur votre téléphone.'
+        : null}
+    >
+      {error && <p className="phrase" data-ton="danger" role="alert">{error}</p>}
+      {state === 'loading' && <div style={s.texte}>Chargement…</div>}
+      {state === 'error' && <div style={s.texte}>Double authentification indisponible pour le moment.</div>}
 
       {state === 'ready' && !step && (
         <>
-          {factors.length === 0 ? (
-            <div style={s.mfaText}>
-              Désactivée. Une fois activée, un code à 6 chiffres affiché par votre téléphone vous sera demandé à chaque nouvelle connexion.
+          <div style={s.texte}>{factors.length ? 'Activée' : 'Désactivée'}</div>
+          {factors.map((factor) => (
+            <div key={factor.id} style={s.appareil}>
+              <span style={{ flex: '1 1 200px', minWidth: 0 }}>
+                <span>Application d'authentification</span>
+                <span style={s.aide}><span>ajoutée le</span> <span data-no-translate="">{zurichDateHeure(factor.created_at).date}</span></span>
+              </span>
+              <Btn variant="danger" onClick={() => startRemove(factor.id)} disabled={locked}>Retirer</Btn>
             </div>
-          ) : (
-            <>
-              <div style={s.mfaOn}>Activée</div>
-              {factors.map((factor) => (
-                <div key={factor.id} style={s.factorRow}>
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={s.factorName}>Application d'authentification</div>
-                    <div style={s.hint}>
-                      <span>Ajoutée le</span> <span>{zurichDateHeure(factor.created_at).date}</span>
-                    </div>
-                  </div>
-                  <button type="button" style={s.removeBtn} onClick={() => startRemove(factor.id)} disabled={locked}>
-                    Retirer
-                  </button>
-                </div>
-              ))}
-            </>
-          )}
-          <button type="button" className="sc-pop-item" style={s.action} onClick={startEnroll} disabled={locked}>
-            <span style={{ flex: 1 }}>
+          ))}
+          <div style={s.gestes}>
+            <Btn onClick={startEnroll} disabled={locked}>
               {busy ? 'Préparation…' : factors.length === 0 ? 'Activer la double authentification' : 'Ajouter un autre appareil'}
-            </span>
-            <ChevronRight size={16} aria-hidden="true" style={s.chevron} />
-          </button>
+            </Btn>
+          </div>
         </>
       )}
 
       {step?.kind === 'enroll' && (
         <>
-          <div style={s.mfaText}>
+          <div style={s.texte}>
             Scannez ce code avec votre application d'authentification (Google Authenticator, Microsoft Authenticator, 1Password).
           </div>
           <div style={s.qrWrap}>
             <img src={step.qrCode} alt="Code QR à scanner" width={176} height={176} style={{ display: 'block' }} />
           </div>
-          <div style={s.mfaText}>Ou saisissez cette clé dans l'application.</div>
+          <div style={s.texte}>Ou saisissez cette clé dans l'application.</div>
           <div style={s.secret} data-no-translate="">{groupSecret(step.secret)}</div>
-          <div style={s.mfaText}>Puis saisissez le code à 6 chiffres qu'elle affiche.</div>
+          <div style={s.texte}>Puis saisissez le code à 6 chiffres qu'elle affiche.</div>
         </>
       )}
 
       {step?.kind === 'remove' && (
-        <div style={s.mfaText}>
+        <div style={s.texte}>
           Pour confirmer le retrait, saisissez le code affiché par l'un de vos appareils.
         </div>
       )}
 
       {step && (
-        <form onSubmit={submitCode}>
-          <label style={s.field}>
-            <span style={s.label}>Code</span>
+        <form onSubmit={submitCode} style={s.formulaireCode}>
+          <label style={{ ...fst.section, width: 190 }}>
+            <span style={fst.label}>Code</span>
             <input
               type="text"
               inputMode="numeric"
               autoComplete="one-time-code"
               maxLength={6}
-              style={{ ...s.input, ...s.codeInput }}
+              style={{ ...fst.champ, ...s.codeInput }}
               value={code}
               onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
               placeholder="123456"
@@ -228,28 +220,22 @@ function DoubleAuthSection({ disabled }) {
               disabled={locked}
             />
           </label>
-          <div style={s.btnRow}>
-            <button type="button" style={s.secondary} onClick={cancelStep} disabled={busy}>
-              Annuler
-            </button>
-            <button
-              type="submit"
-              style={{ ...(step.kind === 'remove' ? s.danger : s.primary), ...s.rowBtn, opacity: locked ? 0.5 : 1 }}
-              disabled={locked}
-            >
+          <div style={s.gestes}>
+            <Btn type="submit" variant={step.kind === 'remove' ? 'danger' : 'primary'} disabled={locked}>
               {busy ? 'Vérification…' : step.kind === 'remove' ? 'Retirer' : 'Activer'}
-            </button>
+            </Btn>
+            <Btn onClick={cancelStep} disabled={busy}>Annuler</Btn>
           </div>
         </form>
       )}
-    </div>
+    </Ligne>
   );
 }
 
 // sessionPin : session ouverte par code sur une tablette partagée. Mot de
 // passe, e-mail, double authentification et code PIN se changent alors depuis
 // le compte personnel de la personne : une phrase le dit à leur place.
-export default function AccountModal({ user, onSaved, onChangePassword, onOrganize, onLogout, sessionPin = false }) {
+export default function AccountModal({ user, onSaved, onChangePassword, onOrganize, onLogout, sessionPin = false, children = null }) {
   const [prenom, setPrenom] = useState(user.prenom || '');
   const [nom, setNom] = useState(user.nom || '');
   const [tel, setTel] = useState('');
@@ -280,7 +266,6 @@ export default function AccountModal({ user, onSaved, onChangePassword, onOrgani
   const nameChanged = nextPrenom !== (user.prenom || '') || nextNom !== (user.nom || '');
   const telChanged = telState === 'ready' && nextTel !== savedTel;
   const dirty = nameChanged || telChanged;
-  const fullName = [user.prenom, user.nom].filter(Boolean).join(' ') || user.email;
 
   async function handleSubmit(event) {
     event.preventDefault();
@@ -320,199 +305,81 @@ export default function AccountModal({ user, onSaved, onChangePassword, onOrgani
   }
 
   return (
-      <div role="region" aria-labelledby="account-title" data-mon-compte="" style={s.section}>
-        <div style={s.head}>
-          <span style={s.avatar} aria-hidden="true" data-no-translate="">{user.avatar || initialsOf(user.prenom, user.nom)}</span>
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <div id="account-title" style={s.title}>Mon compte</div>
-            <div style={s.sub} data-no-translate="">{fullName}</div>
-          </div>
-        </div>
-
-        {error && <div style={s.errorBox} role="alert">{error}</div>}
-
-        <form onSubmit={handleSubmit}>
-          <div style={s.row}>
-            <label style={s.field}>
-              <span style={s.label}>Prénom</span>
-              <input
-                type="text"
-                autoComplete="given-name"
-                style={s.input}
-                value={prenom}
-                onChange={(e) => setPrenom(e.target.value)}
-                disabled={saving}
-              />
-            </label>
-            <label style={s.field}>
-              <span style={s.label}>Nom</span>
-              <input
-                type="text"
-                autoComplete="family-name"
-                style={s.input}
-                value={nom}
-                onChange={(e) => setNom(e.target.value)}
-                disabled={saving}
-              />
-            </label>
-          </div>
-
-          <label style={s.field}>
-            <span style={s.label}>Téléphone</span>
+    <div role="region" aria-label="Mon compte" data-mon-compte="" style={ui.liste}>
+      <form onSubmit={handleSubmit} style={s.formulaire}>
+        <div style={s.champs}>
+          <label style={fst.section}>
+            <span style={fst.label}>Prénom</span>
+            <input type="text" autoComplete="given-name" style={fst.champ} value={prenom} onChange={(e) => setPrenom(e.target.value)} disabled={saving} />
+          </label>
+          <label style={fst.section}>
+            <span style={fst.label}>Nom</span>
+            <input type="text" autoComplete="family-name" style={fst.champ} value={nom} onChange={(e) => setNom(e.target.value)} disabled={saving} />
+          </label>
+          <label style={fst.section}>
+            <span style={fst.label}>Téléphone</span>
             <input
               type="tel"
               inputMode="tel"
               autoComplete="tel"
-              style={s.input}
+              style={fst.champ}
               value={tel}
               onChange={(e) => setTel(e.target.value)}
               placeholder={telState === 'loading' ? 'Chargement…' : '+41 79 123 45 67'}
               disabled={saving || telState !== 'ready'}
             />
-            <span style={s.hint}>
+            <span style={fst.remarque}>
               {telState === 'error'
                 ? 'Téléphone indisponible pour le moment.'
                 : 'Visible par vous, votre patron et le consultant.'}
             </span>
           </label>
+        </div>
+        {error && <p className="phrase" data-ton="danger" role="alert">{error}</p>}
+        <div>
+          <Btn type="submit" variant="primary" disabled={!dirty || saving}>{saving ? 'Enregistrement…' : 'Enregistrer'}</Btn>
+        </div>
+      </form>
 
-          {!sessionPin && (
-            <label style={s.field}>
-              <span style={s.label}>E-mail</span>
-              <input type="email" style={{ ...s.input, ...s.inputReadOnly }} value={user.email || ''} readOnly />
-              <span style={s.hint}>Modifiable par le consultant.</span>
-            </label>
-          )}
-
-          <button
-            type="submit"
-            style={{ ...s.primary, opacity: dirty && !saving ? 1 : 0.5, cursor: dirty && !saving ? 'pointer' : 'default' }}
-            disabled={!dirty || saving}
-          >
-            {saving ? 'Enregistrement…' : 'Enregistrer'}
-          </button>
-        </form>
-
-        <div style={s.divider} />
-
-        {sessionPin ? (
-          <div style={s.phrasePin} data-session-pin="">Ces réglages se changent depuis votre compte personnel, avec votre mot de passe.</div>
-        ) : (
-          <button type="button" className="sc-pop-item" style={s.action} onClick={onChangePassword} disabled={saving}>
-            <span style={{ flex: 1 }}>Changer mon mot de passe</span>
-            <ChevronRight size={16} aria-hidden="true" style={s.chevron} />
-          </button>
-        )}
-        {onOrganize && (
-          <button type="button" className="sc-pop-item" style={s.action} onClick={onOrganize} disabled={saving}>
-            <span style={{ flex: 1 }}>Organiser le menu</span>
-            <ChevronRight size={16} aria-hidden="true" style={s.chevron} />
-          </button>
-        )}
-
-        {user.role === 'consultant' && !sessionPin && (
-          <>
-            <div style={s.divider} />
-            <DoubleAuthSection disabled={saving} />
-          </>
-        )}
-
-        <div style={s.divider} />
-
-        <button type="button" style={s.logout} onClick={onLogout} disabled={saving}>
-          Se déconnecter
-        </button>
-      </div>
+      {sessionPin ? (
+        <div style={{ ...s.texte, paddingBlock: 12 }} data-session-pin="">Ces réglages se changent depuis votre compte personnel, avec votre mot de passe.</div>
+      ) : (
+        <>
+          <Ligne colonne titre="E-mail de connexion" aide="Modifiable par le consultant.">
+            <span style={s.texte} data-no-translate="">{user.email || ''}</span>
+          </Ligne>
+          <Ligne titre="Mot de passe">
+            <Btn onClick={onChangePassword} disabled={saving}>Changer mon mot de passe</Btn>
+          </Ligne>
+        </>
+      )}
+      {user.role === 'consultant' && !sessionPin && <DoubleAuthSection disabled={saving} />}
+      {children}
+      {onOrganize && (
+        <Ligne titre="Mon menu" aide="L'ordre des modules et vos catégories, pour vous seul.">
+          <Btn onClick={onOrganize} disabled={saving}>Organiser le menu</Btn>
+        </Ligne>
+      )}
+      <Ligne titre="Session" aide="L'app se ferme sur cet appareil. Il faudra votre mot de passe pour revenir.">
+        <Btn variant="danger" onClick={onLogout} disabled={saving}>Se déconnecter</Btn>
+      </Ligne>
+    </div>
   );
 }
 
 const s = {
-  overlay: {
-    position: 'fixed', inset: 0, background: 'rgba(0, 22, 32, 0.45)',
-    display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1200, padding: 16,
-  },
-  // La largeur de l'ancienne fenêtre, sans son cadre.
-  section: { width: '100%', maxWidth: 440, minWidth: 0 },
-  card: {
-    background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)',
-    padding: '20px 22px', width: 440, maxWidth: '100%', maxHeight: 'calc(100% - 32px)', overflowY: 'auto',
-    boxShadow: 'var(--sh-lg)', boxSizing: 'border-box',
-  },
-  head: { display: 'flex', alignItems: 'center', gap: 12, marginBottom: 16 },
-  avatar: {
-    width: 40, height: 40, borderRadius: '50%', flexShrink: 0, display: 'flex', alignItems: 'center',
-    justifyContent: 'center', background: 'var(--accent-light)', color: 'var(--accent)',
-    fontSize: 14, fontWeight: 700,
-  },
-  title: { fontSize: 17, fontWeight: 700, color: 'var(--text)', fontFamily: 'var(--font-serif)' },
-  sub: { fontSize: 12, color: 'var(--text2)', marginTop: 2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
-  close: {
-    width: 36, height: 36, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center',
-    background: 'none', border: 'none', borderRadius: 8, color: 'var(--text2)', cursor: 'pointer', padding: 0,
-  },
-  errorBox: {  borderLeft: '2px solid var(--danger-bd)', color: 'var(--danger-text)',
-    padding: '10px 0 10px 12px',  fontSize: 12, marginBottom: 14,
-  },
-  // Deux colonnes qui passent l'une sous l'autre quand la feuille est étroite.
-  row: { display: 'flex', flexWrap: 'wrap', columnGap: 12 },
-  field: { display: 'flex', flexDirection: 'column', flex: '1 1 160px', minWidth: 0, marginBottom: 12 },
-  label: {
-    fontSize: 11, fontWeight: 500, color: 'var(--text2)', marginBottom: 6,
-    textTransform: 'uppercase', letterSpacing: 0.4,
-  },
-  input: {
-    width: '100%', padding: '10px 12px', border: '1px solid var(--border)', borderRadius: 8, fontSize: 14,
-    color: 'var(--text)', background: 'var(--bg)', fontFamily: 'var(--font)', boxSizing: 'border-box', outline: 'none',
-  },
-  inputReadOnly: { color: 'var(--text2)', background: 'var(--surface2)', cursor: 'default' },
-  hint: { fontSize: 12, color: 'var(--text3)', marginTop: 5 },
-  phrasePin: { fontSize: 'var(--t2)', color: 'var(--text2)', lineHeight: 1.5, padding: '10px 0' },
-  // flexShrink 0 : empilés en colonne sous la règle tactile globale (min-height 44 px).
-  primary: {
-    width: '100%', minHeight: 44, flexShrink: 0, marginTop: 4, borderRadius: 8,
-    background: 'var(--accent)', color: 'var(--on-accent)', border: '1px solid var(--accent)',
-    fontSize: 14, fontWeight: 700, fontFamily: 'var(--font)',
-  },
-  divider: { height: 1, background: 'var(--border)', margin: '16px 0 8px' },
-  action: {
-    display: 'flex', alignItems: 'center', width: '100%', minHeight: 44, flexShrink: 0, padding: '0 10px',
-    background: 'transparent', border: 'none', borderRadius: 8, color: 'var(--text)',
-    fontFamily: 'var(--font)', fontSize: 14, fontWeight: 500, textAlign: 'left', cursor: 'pointer',
-  },
-  chevron: { color: 'var(--text3)', flexShrink: 0 },
-  logout: {
-    width: '100%', minHeight: 44, flexShrink: 0, marginTop: 4, borderRadius: 8,
-    background: 'var(--danger-bg-soft)', color: 'var(--danger-text)', border: '1px solid transparent',
-    fontSize: 14, fontWeight: 700, fontFamily: 'var(--font)', cursor: 'pointer',
-  },
-
-  // Double authentification
-  sectionTitle: { fontSize: 14, fontWeight: 700, color: 'var(--text)', padding: '4px 10px 0' },
-  mfaText: { fontSize: 13, color: 'var(--text2)', lineHeight: 1.5, margin: '6px 10px 10px' },
-  mfaOn: { fontSize: 13, fontWeight: 700, color: 'var(--success-text)', margin: '6px 10px 4px' },
-  factorRow: { display: 'flex', alignItems: 'center', gap: 10, padding: '6px 10px' },
-  factorName: { fontSize: 14, color: 'var(--text)' },
-  removeBtn: {
-    minHeight: 44, flexShrink: 0, padding: '0 14px', borderRadius: 8, background: 'transparent',
-    color: 'var(--danger-text)', border: '1px solid var(--border)', fontSize: 13, fontWeight: 500,
-    fontFamily: 'var(--font)', cursor: 'pointer',
-  },
+  formulaire: { display: 'flex', flexDirection: 'column', gap: 16, minWidth: 0, paddingBottom: 14 },
+  champs: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 210px), 1fr))', gap: '16px 20px' },
+  texte: { fontSize: 'var(--t2)', color: 'var(--text)', lineHeight: 1.5, overflowWrap: 'anywhere' },
+  aide: { display: 'block', color: 'var(--text2)' },
+  gestes: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '4px 18px' },
+  appareil: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '4px 16px', minHeight: 48, fontSize: 'var(--t2)', color: 'var(--text)', lineHeight: 1.4 },
+  formulaireCode: { display: 'flex', flexDirection: 'column', gap: 12, paddingTop: 10 },
   // Fond clair imposé, thème sombre compris : un lecteur de code QR veut du sombre sur clair.
-  qrWrap: { width: 'fit-content', margin: '0 auto 10px', padding: 10, borderRadius: 8, background: '#ffffff' },
+  qrWrap: { width: 'fit-content', margin: '10px 0', padding: 10, borderRadius: 'var(--r)', background: '#ffffff' },
   secret: {
-    fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace', fontSize: 13, color: 'var(--text)',
-    background: 'var(--surface2)', borderRadius: 8, padding: '8px 10px', margin: '0 10px 10px',
-    wordBreak: 'break-all', userSelect: 'all',
+    fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace', fontSize: 'var(--t2)', color: 'var(--text)',
+    background: 'var(--zone-demi)', borderRadius: 'var(--r)', padding: '10px 12px', margin: '6px 0 10px', wordBreak: 'break-all', userSelect: 'all',
   },
-  codeInput: { fontFamily: 'var(--font-num)', fontSize: 20, letterSpacing: 6, textAlign: 'center' },
-  btnRow: { display: 'flex', gap: 8 },
-  rowBtn: { flex: '1 1 0', width: 'auto', minWidth: 0, marginTop: 0, cursor: 'pointer' },
-  secondary: {
-    flex: '1 1 0', minWidth: 0, minHeight: 44, borderRadius: 8, background: 'transparent', color: 'var(--text)',
-    border: '1px solid var(--border)', fontSize: 14, fontWeight: 500, fontFamily: 'var(--font)', cursor: 'pointer',
-  },
-  danger: {
-    minHeight: 44, flexShrink: 0, borderRadius: 8, background: 'var(--danger-fill)', color: 'var(--on-danger)',
-    border: '1px solid transparent', fontSize: 14, fontWeight: 700, fontFamily: 'var(--font)',
-  },
+  codeInput: { fontFamily: 'var(--font-num)', fontSize: 'var(--t4)', letterSpacing: 6, textAlign: 'center' },
 };

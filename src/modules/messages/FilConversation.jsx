@@ -2,7 +2,7 @@ import React from 'react';
 import { ArrowLeft, Mic } from 'lucide-react';
 import { Btn } from '../../components/ui/index.jsx';
 import { roles as roleConfig } from '../moduleConfig.js';
-import { MAX_LENGTH, formatDay, formatTime, fullName, initialsOf } from './conversations.js';
+import { MAX_LENGTH, formatDay, formatTime, fullName } from './conversations.js';
 import { estVocal } from './vocal.js';
 import { useUrlsVocales } from './useUrlsVocales.js';
 import BulleVocale from './BulleVocale.jsx';
@@ -26,7 +26,7 @@ import { sm } from './messagerie.styles.js';
 // vocal ») reste pour les sessions ouvertes sur l'ancien front.
 export default function FilConversation({
   userId, selected, thread, filRef, composerRef, draft, onDraft, onSend, sending,
-  onRemove, onRetour, rows = 2, aide = false, cible = 44, variante = 'page',
+  onRemove, onRetour, rows = 2, cible = 44, variante = 'page',
   enregistreur, onVocal,
 }) {
   const panneau = variante === 'panneau';
@@ -45,7 +45,6 @@ export default function FilConversation({
             <span>Retour</span>
           </Btn>
         )}
-        <span style={sm.pastille} data-no-translate>{initialsOf(selected)}</span>
         <span style={{ minWidth: 0, flex: 1 }}>
           <span style={sm.filNom} data-no-translate>{fullName(selected)}</span>
           <span style={sm.filRole}>{role.label}</span>
@@ -53,7 +52,12 @@ export default function FilConversation({
       </div>
 
       <div style={panneau ? sm.messagesPanneau : sm.messages} ref={filRef} role="log" aria-live="polite" aria-label="Conversation">
-        {thread.length === 0 && <div style={sm.vide}>Aucun message pour l'instant. Écrivez le premier.</div>}
+        {thread.length === 0 && (
+          <p style={sm.filRole}>
+            <span>Aucun message pour l'instant. Écrivez le premier.</span><br />
+            <span>Vous serez deux à lire cette conversation.</span>
+          </p>
+        )}
         {thread.map((m) => {
           const mine = m.senderId === userId;
           const day = formatDay(m.createdAt);
@@ -68,7 +72,7 @@ export default function FilConversation({
                     <span aria-hidden="true">×</span>
                   </button>
                 )}
-                <div data-cadre="" style={{ ...sm.bulle, ...(mine ? sm.bulleMoi : sm.bulleAutre), maxWidth: largeur }}>
+                <div style={{ ...sm.bulle, ...(mine ? sm.bulleMoi : sm.bulleAutre), maxWidth: largeur }}>
                   {estVocal(m) ? (
                     <BulleVocale
                       src={urlDe(m.audioPath)}
@@ -125,11 +129,10 @@ export default function FilConversation({
               <Mic size={18} strokeWidth={1.75} aria-hidden="true" />
             </Btn>
           )}
-          <Btn variant="primary" onClick={onSend} disabled={!draft.trim() || sending} style={{ flexShrink: 0, minHeight: cible }}>
+          <Btn variant="primary" onClick={onSend} disabled={!draft.trim() || sending} title="Ctrl + Entrée" style={{ flexShrink: 0, minHeight: cible }}>
             {sending ? 'Envoi…' : 'Envoyer'}
           </Btn>
         </div>
-        {aide && <span style={sm.aide}>Ctrl/⌘ + Entrée pour envoyer</span>}
       </div>
       )}
     </>

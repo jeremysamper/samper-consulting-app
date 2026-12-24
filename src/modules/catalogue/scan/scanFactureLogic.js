@@ -72,7 +72,7 @@ export function buildAliasIndex(alias) {
 //
 // statut :
 //   'alias'    reconnue par un alias, produit certain
-//   'auto'     matching flou sûr (>= 85), à confirmer d'un clic
+//   'auto'     même nom qu'un produit, à confirmer d'un clic
 //   'ambigu'   plusieurs candidats
 //   'aucun'    rien au catalogue
 //   'ignoree'  ligne non produit (port, consigne, TVA)

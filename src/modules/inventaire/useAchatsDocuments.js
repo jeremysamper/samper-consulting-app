@@ -4,7 +4,7 @@ import { dbService } from '../../services/dbService.js';
 // ─────────────────────────────────────────────────────────────────────────────
 // Documents d'achat de l'établissement (achats_documents), partagés par tout
 // le module Inventaire : accueil (documents à compléter, factures à régler),
-// import et vérification, « Écarts et documents », « Je règle les factures ».
+// import et vérification, « Écarts et documents », « Régler les factures ».
 //
 // docs : null = chargement, 'absente' = migration non appliquée, sinon la
 // liste. Une lecture en échec garde la liste précédente et lève `loadError` :

@@ -1,10 +1,10 @@
-import React from 'react';
 import { formatPoints } from './bareme.js';
+import PhotoCadeau from './PhotoCadeau.jsx';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Pièces partagées par l'écran de l'employé (MesPoints) et la gestion
-// (GestionPoints) : le nombre de points, la médaille et le podium en trois
-// cartes distinctes (17.11.2026, choix de Jérémy : médailles, pas de marches).
+// (GestionPoints) : le nombre de points, la médaille, le podium et la case
+// d'un cadeau.
 // ─────────────────────────────────────────────────────────────────────────────
 
 // Nombre de points dans son nœud, le mot à côté (traduction du DOM).
@@ -34,32 +34,59 @@ export function Medaille({ rang }) {
   );
 }
 
-// Podium : trois cartes distinctes, le 1er au centre, le 2e à gauche, le 3e à
-// droite (placement par la feuille ; l'ordre de lecture reste 1, 2, 3).
-// `onOuvrir` : la carte devient un bouton (gestion) ; sans lui, une carte
-// simple (équipe). `p.moi` ajoute « Vous » sous le prénom.
+// Podium : trois places sur un bandeau de toute la largeur, le 1er au centre avec sa
+// grande médaille, le 2e à gauche, le 3e à droite (placement par la feuille ;
+// l'ordre de lecture reste 1, 2, 3).
+// `onOuvrir` : la case devient un bouton (gestion) ; sans lui, elle se lit
+// (équipe). `p.moi` ajoute « Vous » sous le prénom.
 export function PodiumCartes({ podium, onOuvrir }) {
   if (!podium?.length) return null;
   return (
-    <section className="points-podium-section" aria-labelledby="points-podium-titre">
-      <h2 id="points-podium-titre" className="points-section-titre">Podium</h2>
-      <div className="points-podium">
+    <section className="groupe" aria-labelledby="points-podium-titre">
+      <div className="groupe-tete"><h2 id="points-podium-titre" className="groupe-titre">Podium</h2></div>
+      <div className="points-podium" data-places={podium.length}>
         {podium.map((p, i) => {
-          const contenu = (
-            <>
+          const Case = onOuvrir ? 'button' : 'div';
+          return (
+            <Case
+              key={p.userId} className="points-podium-place" data-place={i + 1}
+              {...(onOuvrir ? { type: 'button', onClick: () => onOuvrir(p) } : null)}
+            >
               <Medaille rang={p.rang} />
               <span className="points-podium-prenom" data-no-translate>{p.prenom || 'Personne sans nom'}</span>
-              {p.moi && <span className="points-podium-vous">Vous</span>}
-              <NombrePoints n={p.solde} style={{ fontSize: 'var(--t1)', color: 'var(--text2)' }} />
-            </>
-          );
-          return onOuvrir ? (
-            <button key={p.userId} type="button" className="points-podium-place" data-place={i + 1} data-cadre="" onClick={() => onOuvrir(p)}>{contenu}</button>
-          ) : (
-            <div key={p.userId} className="points-podium-place" data-place={i + 1} data-cadre="">{contenu}</div>
+              {p.moi && <span className="points-doux">Vous</span>}
+              <NombrePoints n={p.solde} style={{ color: 'var(--text2)' }} />
+            </Case>
           );
         })}
       </div>
     </section>
+  );
+}
+
+// Les cadeaux de la boutique, en grille (.grille). La place des photos n'est
+// gardée que si un cadeau de la liste en a une.
+export function Vitrine({ cadeaux, detailDe, geste, onChoisir, ...props }) {
+  const avecPhotos = cadeaux.some((c) => c.photoUrl);
+  return (
+    <div className="grille grille--serre points-vitrine" {...props}>
+      {cadeaux.map((c) => {
+        const choisir = onChoisir(c);
+        const Case = choisir ? 'button' : 'div';
+        return (
+          <Case key={c.id} className="points-case" {...(choisir ? { type: 'button', onClick: choisir } : null)}>
+            {avecPhotos && <PhotoCadeau url={c.photoUrl} style={{ borderRadius: 0 }} />}
+            <span className="points-case-texte">
+              <span className="points-case-nom" data-no-translate>{c.nom}</span>
+              {detailDe(c)}
+              <span className="points-case-pied">
+                <NombrePoints n={c.cout} style={{ fontSize: 'var(--t3)' }} />
+                {geste(c)}
+              </span>
+            </span>
+          </Case>
+        );
+      })}
+    </div>
   );
 }

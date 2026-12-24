@@ -1,52 +1,43 @@
 /* ─────────────────────────────────────────────────────────────────────────────
-   Carte des boissons : mise en page (direction Galet). Les couleurs passent par
-   les jetons d'app.css ; cette feuille ne règle que la grille, par la largeur
-   réellement disponible (requêtes de conteneur). .boissons-page est le
-   conteneur, la grille vit sur .boissons-grille.
-   Une rubrique est une carte blanche : le nom à gauche, une colonne par
-   format comme sur la carte papier (--boissons-colonnes, posé en ligne).
-   Sous 560 px de contenu, les colonnes tombent : les prix passent sous le
-   nom, chacun précédé de son format, et une case vide n'est pas rendue.
+   Carte des boissons : une rubrique, ses boissons un ton sur deux, une colonne
+   par format comme sur la carte papier (--n, posé en ligne). L'en-tête de la
+   rubrique nomme les colonnes, chaque ligne y range ses prix.
+   Au téléphone, et au-delà de quatre formats sur un écran étroit, les colonnes
+   tombent : les prix passent sous le nom, chacun précédé de son format.
+   .boissons-page est le conteneur des requêtes.
    ───────────────────────────────────────────────────────────────────────────── */
 .boissons-page { container-type: inline-size; container-name: boissons; min-width: 0; }
-.boissons-grille { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.boissons-nom { flex: 1 1 120px; margin: 0; min-width: 0; color: var(--text); font-size: var(--t4); font-weight: var(--g2); line-height: 1.3; overflow-wrap: anywhere; }
+.boissons-prix { display: grid; grid-template-columns: repeat(var(--n, 1), 64px); gap: 0 10px; font-size: var(--t2); text-align: right; }
+.groupe-tete > .boissons-prix { margin-left: auto; color: var(--text2); }
+.boissons-ligne > .rangee-droite { font-size: calc(var(--t2) + 1px); }
+.boissons-format { display: none; margin-right: 5px; color: var(--text2); font-size: var(--t2); }
 
-.boissons-reperes {
-  display: grid;
-  gap: 10px;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  min-width: 0;
+/* Sur un grand écran, les prix restent près des noms. */
+@container boissons (min-width: 1240px) {
+  .boissons-rubrique > .groupe-tete { padding-right: calc(100% - 1100px); }
+  .boissons-rubrique > .bandes > .boissons-ligne { padding-right: calc(100% - 1100px - var(--debord, 0px)) !important; }
 }
-.boissons-reperes > :last-child { grid-column: 1 / -1; }
-.boissons-page .ui-repere { padding: 12px; }
-.boissons-page .ui-repere-icone { display: none !important; }
-
-/* Téléphone : le nom sur toute la largeur, les prix dessous, en ligne. */
-.boissons-entete { display: flex; align-items: center; padding-bottom: 8px; min-width: 0; }
-.boissons-entete .boissons-colonne { display: none; }
-.boissons-ligne { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 14px; row-gap: 4px; min-width: 0; }
-.boissons-ligne > :first-child { flex: 1 0 100%; }
-.boissons-ligne .boissons-prix { display: inline-flex; gap: 6px; }
-.boissons-ligne .boissons-prix[data-vide] { display: none; }
-.boissons-ligne .boissons-prix-format { color: var(--text2); font-family: var(--font); }
-.boissons-liste > :last-child { border-bottom-width: 0 !important; }
-
-@container boissons (min-width: 560px) {
-  .boissons-reperes { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .boissons-reperes > :last-child { grid-column: auto; }
-  .boissons-page .ui-repere { padding: 16px; }
-  .boissons-page .ui-repere-icone { display: inline-flex !important; }
-
-  .boissons-entete,
-  .boissons-ligne {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) repeat(var(--boissons-colonnes, 0), minmax(64px, 84px));
-    align-items: center;
-    column-gap: 16px;
-  }
-  .boissons-ligne > :first-child { flex: none; }
-  .boissons-entete .boissons-colonne { display: block; }
-  .boissons-ligne .boissons-prix,
-  .boissons-ligne .boissons-prix[data-vide] { display: block; text-align: right; }
-  .boissons-ligne .boissons-prix-format { display: none; }
+@container boissons (max-width: 619.98px) {
+  .groupe-tete > .boissons-prix { display: none; }
+  .boissons-ligne { flex-wrap: wrap; }
+  .boissons-ligne > .rangee-corps { flex-basis: 100%; }
+  .boissons-ligne > .rangee-droite { margin-left: 0; text-align: left; }
+  .boissons-ligne .boissons-prix { display: flex; flex-wrap: wrap; gap: 2px 20px; text-align: left; }
+  .boissons-ligne [data-vide] { display: none; }
+  .boissons-format { display: inline; }
 }
+@container boissons (max-width: 899.98px) {
+  .boissons-rubrique[data-large] > .groupe-tete > .boissons-prix { display: none; }
+  .boissons-rubrique[data-large] .boissons-ligne { flex-wrap: wrap; }
+  .boissons-rubrique[data-large] .boissons-ligne > .rangee-corps { flex-basis: 100%; }
+  .boissons-rubrique[data-large] .boissons-ligne > .rangee-droite { margin-left: 0; text-align: left; }
+  .boissons-rubrique[data-large] .boissons-prix { display: flex; flex-wrap: wrap; gap: 2px 20px; text-align: left; }
+  .boissons-rubrique[data-large] [data-vide] { display: none; }
+  .boissons-rubrique[data-large] .boissons-format { display: inline; }
+}
+
+/* Fenêtre d'une boisson : un format, son nom, son prix et ses deux gestes. */
+.boissons-ligne-format { display: grid; grid-template-columns: minmax(0, 1fr) 104px 40px 40px; align-items: center; gap: 0 8px; min-width: 0; margin-right: -11px; }
+.boissons-ligne-format + .boissons-ligne-format { margin-top: 8px; }
+.boissons-ligne-format > .picto:disabled { visibility: hidden; }

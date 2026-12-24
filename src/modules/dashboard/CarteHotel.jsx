@@ -5,7 +5,7 @@ import { arriveesDu, departsDu, enMaison, useChambres, useSejours } from '../heb
 // ─────────────────────────────────────────────────────────────────────────────
 // « Aujourd'hui à l'hôtel » (branche Hôtel, lot H0) : les arrivées, les
 // départs, les séjours en maison, les chambres prêtes et celles à faire, en
-// grandes cartes, chacune menant à son module pour qui peut l'ouvrir. Rendue
+// grands nombres, chacun menant à son module pour qui peut l'ouvrir. Rendue
 // par le tableau de bord pour un établissement hôtelier seulement, quand le
 // module Hébergement y est activé. Nombres et mots dans des nœuds séparés.
 // ─────────────────────────────────────────────────────────────────────────────
@@ -27,7 +27,7 @@ export default function CarteHotel({ etabId, aujourdhui, peutOuvrir, ouvrir }) {
 
   return (
     <Carte titre="Aujourd'hui à l'hôtel" sousTitre={pret ? null : 'Chargement…'}>
-      <div style={s.grille}>
+      <div className="tdb-hotel">
         {cartes.map((c) => {
           const contenu = (
             <>
@@ -37,11 +37,11 @@ export default function CarteHotel({ etabId, aujourdhui, peutOuvrir, ouvrir }) {
             </>
           );
           return peutOuvrir(c.page) ? (
-            <button key={c.id} type="button" className="tdb-lien" data-hotel={c.id} onClick={() => ouvrir(c.page)} style={{ ...s.carte, cursor: 'pointer' }}>
+            <button key={c.id} type="button" className="tdb-lien" data-hotel={c.id} onClick={() => ouvrir(c.page)} style={{ cursor: 'pointer' }}>
               {contenu}
             </button>
           ) : (
-            <div key={c.id} data-hotel={c.id} style={s.carte}>{contenu}</div>
+            <div key={c.id} data-hotel={c.id}>{contenu}</div>
           );
         })}
       </div>
@@ -50,14 +50,7 @@ export default function CarteHotel({ etabId, aujourdhui, peutOuvrir, ouvrir }) {
 }
 
 const s = {
-  grille: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 160px), 1fr))', gap: 12 },
-  carte: {
-    display: 'flex', flexDirection: 'column', gap: 6, minWidth: 0, minHeight: 112, boxSizing: 'border-box', textAlign: 'left',
-    padding: '16px 18px', borderRadius: 'var(--r)', background: 'var(--bg)',
-    borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--border)',
-    fontFamily: 'var(--font)', color: 'var(--text)',
-  },
   label: { fontSize: 'var(--t2)', fontWeight: 'var(--g2)', color: 'var(--text2)' },
   valeur: { fontFamily: 'var(--font-num)', fontSize: 'var(--t6)', lineHeight: 1.05, color: 'var(--text)', fontVariantNumeric: 'tabular-nums' },
-  unite: { fontSize: 'var(--t2)', color: 'var(--text2)', lineHeight: 1.3, marginTop: 'auto' },
+  unite: { fontSize: 'var(--t2)', color: 'var(--text2)', lineHeight: 1.3 },
 };

@@ -25,7 +25,7 @@ function messageRpc(error) {
   console.error('[personne] erreur RPC', error);
   const brut = String(error.message || '');
   const code = Object.keys(MESSAGES).find((c) => brut.includes(c));
-  return code ? MESSAGES[code] : 'Erreur technique. Réessaie ou contacte le support.';
+  return code ? MESSAGES[code] : 'Erreur technique. Réessayez ou contactez le support.';
 }
 
 async function appelerRpc(nom, type, clientId) {

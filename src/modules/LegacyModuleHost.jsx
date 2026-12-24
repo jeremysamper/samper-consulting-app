@@ -531,12 +531,12 @@ function ModuleInactif({ page, etablissement, user, setPage, shellMode }) {
         <p>
           Ce module n'est pas activé pour {etablissement?.nom || 'cet établissement'}.
           {user.role === 'consultant'
-            ? ' Vous pouvez l\'activer dans Paramètres, fiche de l\'établissement.'
-            : ' Demandez à votre consultant de l\'activer si vous en avez besoin.'}
+            ? ' Activez-le dans Réglages, fiche de l\'établissement.'
+            : ' Votre consultant peut l\'activer.'}
         </p>
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginTop: 12 }}>
           {canGoHome && user.role === 'consultant' && (
-            <Btn variant="primary" onClick={() => setPage('parametres')}>Ouvrir les paramètres</Btn>
+            <Btn variant="primary" onClick={() => setPage('parametres')}>Ouvrir les réglages</Btn>
           )}
           {canGoHome && (
             <Btn onClick={retourAccueil}>Retour à l'accueil</Btn>

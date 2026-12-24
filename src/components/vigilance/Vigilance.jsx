@@ -3,6 +3,7 @@ import { Info, OctagonAlert, TriangleAlert } from 'lucide-react';
 import { labelAllergene } from '../../utils/allergenes.js';
 import { userDisplay } from '../../utils/userDisplay.js';
 import { zurichDateHeure } from '../../utils/zurichTime.js';
+import { Btn } from '../ui/index.jsx';
 import {
   attendLectureCuisine, libelleService, lecturePar, natureDe, niveauDe, pictosDeCase, titreCourt,
 } from './vigilances.js';
@@ -56,21 +57,13 @@ export function PictosCase({ vigilances }) {
 const heure = (iso) => (iso ? zurichDateHeure(iso).heure : '');
 
 const s = {
-  ligne: {
-    display: 'flex', alignItems: 'flex-start', gap: 10, padding: '10px 0', minWidth: 0,
-    borderBottomWidth: 1, borderBottomStyle: 'solid', borderBottomColor: 'var(--rule-soft)',
-  },
+  ligne: { display: 'flex', alignItems: 'flex-start', gap: 10, padding: '10px 0', minWidth: 0 },
   corps: { display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0, flex: '1 1 auto' },
   titre: { fontSize: 'var(--t2)', fontWeight: 'var(--g2)', color: 'var(--text)', overflowWrap: 'anywhere' },
   detail: { fontSize: 'var(--t1)', color: 'var(--text2)', lineHeight: 1.45, overflowWrap: 'anywhere' },
   lu: { fontSize: 'var(--t1)', color: 'var(--success-text)' },
   nonLu: { fontSize: 'var(--t1)', color: 'var(--warning-text)', fontWeight: 'var(--g2)' },
-  actions: { display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', flex: '0 0 auto' },
-  bouton: {
-    minHeight: 44, padding: '8px 14px', fontSize: 'var(--t2)', fontWeight: 'var(--g2)', fontFamily: 'var(--font)', cursor: 'pointer',
-    background: 'var(--btn-fond)', color: 'var(--btn-texte)', borderRadius: 'var(--r-full)',
-    borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--btn-bord)',
-  },
+  actions: { flex: '0 0 auto' },
 };
 
 // État de lecture par la cuisine d'une allergie critique : « Cuisine : lu à
@@ -90,10 +83,10 @@ export function LectureCuisine({ v, lectures }) {
 //   v : une vigilance mappée ; lectures : vigilance_lectures mappées (facultatif)
 //   avecServices : montrer « Prévenus : cuisine, salle » (réception, direction)
 //   action : un bouton à droite (Lever, Confirmer la lecture), { titre, onClick, enCours }
-export function LigneVigilance({ v, lectures = null, avecServices = false, action = null, derniere = false }) {
+export function LigneVigilance({ v, lectures = null, avecServices = false, action = null }) {
   const n = niveauDe(v.niveau);
   return (
-    <div style={{ ...s.ligne, ...(derniere ? { borderBottomWidth: 0 } : null) }} data-vigilance={v.id} data-niveau={v.niveau}>
+    <div style={s.ligne} data-vigilance={v.id} data-niveau={v.niveau}>
       <span style={{ paddingTop: 1 }}><PictoVigilance niveau={v.niveau} taille={18} /></span>
       <span style={s.corps}>
         <span style={s.titre}>
@@ -117,7 +110,7 @@ export function LigneVigilance({ v, lectures = null, avecServices = false, actio
       </span>
       {action && (
         <span style={s.actions}>
-          <button type="button" style={s.bouton} onClick={action.onClick} disabled={!!action.enCours}>{action.titre}</button>
+          <Btn onClick={action.onClick} disabled={!!action.enCours}>{action.titre}</Btn>
         </span>
       )}
     </div>
@@ -132,13 +125,13 @@ export function BlocVigilances({ titre = 'Points de vigilance', vigilances, lect
     <div style={{ display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0 }} data-bloc-vigilances="">
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
         <span style={{ fontSize: 'var(--t2)', fontWeight: 'var(--g3)', color: 'var(--text2)' }}>{titre}</span>
-        {onAjouter && <button type="button" style={s.bouton} onClick={onAjouter}>Ajouter une vigilance</button>}
+        {onAjouter && <Btn onClick={onAjouter}>Ajouter une vigilance</Btn>}
       </div>
       {!vigilances.length && vide && <span style={s.detail}>{vide}</span>}
       <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
-        {vigilances.map((v, i) => (
+        {vigilances.map((v) => (
           <LigneVigilance
-            key={v.id} v={v} lectures={lectures} avecServices={avecServices} derniere={i === vigilances.length - 1}
+            key={v.id} v={v} lectures={lectures} avecServices={avecServices}
             action={onLever ? { titre: 'Lever', onClick: () => onLever(v) } : null}
           />
         ))}

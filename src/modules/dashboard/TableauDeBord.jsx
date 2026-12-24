@@ -49,7 +49,7 @@ import { useDonneesTableau } from './useDonneesTableau.js';
 import { useReglagesMaison } from '../../hooks/useReglagesMaison.js';
 import { maisonFermee } from '../../utils/reglagesMaison.js';
 import {
-  aFaire, absencesDuJour, chiffresGestion, couvertsDu, dateLongue, decaler, equipeDu, etatDuService, groupesDu,
+  aFaire, absencesDuJour, chiffresGestion, couvertsDu, dateLongue, decaler, equipeDu, etatDuService, groupesDu, mesHoraires,
   prochainShift, relevesDuJour, reperesDuJour, shiftsDu,
 } from './tableauLogique.js';
 import { EnTete } from './EnTeteJour.jsx';
@@ -225,7 +225,7 @@ export default function TableauDeBord({ user, etablissement, setPage }) {
       if (res.mode === 'online') {
         const confirme = bridge.db.mapShiftFromDB(res.row);
         d.remplacerShift(confirme);
-        notify(`Arrivée pointée à ${confirme.pointageDebut}. Elle est ajoutée au planning.`, 'success');
+        notify(`Arrivée pointée à ${confirme.pointageDebut}. Ajoutée au planning.`, 'success');
       } else {
         notify('Pointage enregistré : il sera envoyé au retour du réseau.', 'warning');
       }
@@ -307,8 +307,13 @@ export default function TableauDeBord({ user, etablissement, setPage }) {
     })),
   ];
   const poidsTon = { danger: 0, warning: 1, info: 2 };
+  // Les groupes sont lus sur quatre semaines pour « Groupes à venir » ; « À
+  // faire maintenant » et le récapitulatif gardent leur horizon de quatorze
+  // jours.
+  const finProche = decaler(aujourdhui, 14);
+  const groupesProches = (d.groupes || []).filter((g) => g.dateEvenement <= finProche);
   const items = [...aFaire({
-    aujourdhui, maintenant, haccp: d.haccp, groupes: d.groupes, shifts: d.shifts, absences,
+    aujourdhui, maintenant, haccp: d.haccp, groupes: groupesProches, demandes: d.demandes, shifts: d.shifts, absences,
     nbMessages, pertes: d.pertes, avecHaccp: avecHaccp && !fermeAujourdhui, avecGroupes, avecPlanning, direction, nomDe,
   }), ...itemsLot5].sort((a, b) => (poidsTon[a.ton] - poidsTon[b.ton]) || (a.rang - b.rang));
   const chiffres = chiffresGestion({ pertes: d.pertes, shifts: d.shifts, couverts: d.couverts, aujourdhui });
@@ -355,16 +360,15 @@ export default function TableauDeBord({ user, etablissement, setPage }) {
     poste,
     direction,
     reperes: reperes.map((r) => r.id),
-    // « Votre service » : le pointage de l'équipe, toujours là quand le
+    // « Mon service du jour » : le pointage de l'équipe, toujours là quand le
     // planning est activé, horaire prévu ou non. Pas pour la direction.
     montrerPointage: avecPlanning && !direction,
     // Cartes de mise en avant : seulement avec leur donnée (module activé,
     // lecture aboutie). Aucune n'est simulée.
     carteEquipe: avecPlanning && !nonLu('shifts'),
     cartesCouverts: avecCouvertsLus && !nonLu('couverts'),
-    // L'équipe du jour : section à part sur tablette et ordinateur, en tête de
-    // l'onglet Aujourd'hui de « Ce qui vous attend » sur téléphone.
-    equipeAPart: avecPlanning && !mobile,
+    // L'équipe du jour, nom par nom : une section à part sur les trois postes.
+    equipeAPart: avecPlanning,
     avecHotel,
     motVisible: consultant || Boolean(d.message?.message),
     avecCouvertsLus,
@@ -397,7 +401,8 @@ export default function TableauDeBord({ user, etablissement, setPage }) {
     affiches,
     user, aujourdhui, maintenant, mobile, etabId, consultant, direction, d, absences, absencesLues, telephones, nbMessages,
     nonLu, peutOuvrir, ouvrir, reperes, items, blocsGestion, regularite, publierMessage, points, haussesPrix, tempsGagne, miseEnRoute,
-    avecPlanning, avecGroupes, avecCouvertsLus, avecGroupesLus,
+    avecPlanning, avecGroupes, avecCouvertsLus, avecGroupesLus, groupesProches,
+    mesHoraires: mesHoraires({ shifts: d.shifts, absences, userId: user?.id, aujourdhui }),
     versPlanning: peutOuvrir('planning') ? () => ouvrir('planning') : null,
     versReservations: peutOuvrir('previsions') ? () => ouvrir('previsions') : null,
     pointage: { mesShifts, monProchain, pointer, enCours, erreur: erreurPointage, pointerHorsPlanning },
@@ -417,10 +422,10 @@ export default function TableauDeBord({ user, etablissement, setPage }) {
       />
 
 
-      {enEchec && <BandeauNonActualise onRetry={d.recharger} />}
+      {enEchec && <div className="tdb-marge"><BandeauNonActualise onRetry={d.recharger} /></div>}
 
       {!d.pret ? (
-        <p style={s.chargement} aria-live="polite">Chargement du tableau de bord…</p>
+        <p className="tdb-marge" style={s.chargement} aria-live="polite">Chargement du tableau de bord…</p>
       ) : (
         <GrilleWidgets
           t={t}
@@ -438,7 +443,8 @@ export default function TableauDeBord({ user, etablissement, setPage }) {
 }
 
 const s = {
-  // Espacement des sections : tableau.css (24 px, 32 px dès 600 px).
-  page: { display: 'flex', flexDirection: 'column', maxWidth: 1400, margin: '0 auto', width: '100%', minWidth: 0 },
+  // Des bandeaux de toute la largeur, qui se touchent : la coque ne pose plus
+  // de marge de côté sur cette page (PAGES_BORD_A_BORD d'AppLayout.jsx).
+  page: { display: 'flex', flexDirection: 'column', width: '100%', minWidth: 0 },
   chargement: { margin: 0, fontSize: 'var(--t2)', color: 'var(--text2)' },
 };

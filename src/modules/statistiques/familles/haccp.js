@@ -27,12 +27,12 @@ export const familleHaccp = {
     {
       id: 'haccp.anomalies', libelle: 'Relevés hors plage', unite: 'nombre', nature: 'flux',
       valeur: (p) => sauf(p, (x) => x.anomalies),
-      phrase: 'Relevés marqués non conformes à la saisie : la valeur sortait de la plage de la zone.',
+      phrase: 'Relevés en dehors de la plage prévue pour la zone.',
     },
     {
       id: 'haccp.conformite', libelle: 'Taux de conformité', unite: 'pct', nature: 'taux',
       valeur: (p) => p.taux,
-      phrase: 'Relevés conformes divisés par tous les relevés, comme les chiffres du registre ; recalculé sur chaque pas.',
+      phrase: 'Relevés conformes divisés par tous les relevés.',
     },
     {
       id: 'haccp.temperature', libelle: 'Température d\'une zone', unite: 'temp', nature: 'stock',
@@ -47,7 +47,7 @@ export const familleHaccp = {
         },
       },
       valeur: (p, zone) => p.parZone?.[zone]?.valeur ?? null,
-      phrase: 'Dernière température relevée dans la zone choisie, sur chaque pas ; un relevé ne s\'additionne pas.',
+      phrase: 'Dernière température relevée dans la zone choisie.',
     },
   ],
 };

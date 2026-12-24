@@ -111,7 +111,8 @@ export function genererReservations() {
   const liens = [];
   const tablesLibres = SALLE_TABLES.filter((t) => t.salle_id === 'salle-principale');
   let k = 0;
-  for (let d = -21; d <= 10; d += 1) {
+  // Deux mois passés : une comparaison avec la période d'avant a ses chiffres.
+  for (let d = -62; d <= 10; d += 1) {
     const date = jour(d);
     const js = jourSemaine(date);
     if (js === 1) continue; // fermé le lundi
@@ -202,6 +203,29 @@ export const GROUPE_MENUS = [
     regles: {}, created_at: '2026-09-01T08:00:00Z', updated_at: '2026-09-01T08:00:00Z',
   },
 ];
+
+// Mariages et séminaires : de quoi répondre au téléphone à « c'est combien ? ».
+const menuDeType = (id, type_groupe, numero, nom, prix_pax, description, plats) => ({
+  id, etablissement_id: ETAB, type_groupe, numero, nom, prix_pax, description,
+  lignes: plats.map(([section, libelle, detail], i) => ({ id: `${id}-l${i + 1}`, section, platId: null, libelle, description: detail, parPersonne: 1 })),
+  regles: {}, created_at: '2026-09-01T08:00:00Z', updated_at: '2026-09-01T08:00:00Z',
+});
+GROUPE_MENUS.push(
+  menuDeType('gm-3', 'mariage', 1, 'Menu des alpages', 98, 'Quatre plats, eaux et cafés compris.', [
+    ['entree', 'Truite fumée', 'Betterave et raifort'], ['plat', 'Filet mignon de porc', 'Gratin et légumes rôtis'],
+    ['fromage', 'Fromages du Valais', 'Pain de seigle'], ['dessert', 'Pavlova aux fruits', ''],
+  ]),
+  menuDeType('gm-4', 'mariage', 2, 'Menu des cimes', 132, 'Cinq plats, eaux et cafés compris.', [
+    ['entree', 'Foie gras maison', 'Chutney de poire'], ['entree', 'Omble du lac', 'Beurre blanc'],
+    ['plat', 'Filet de bœuf', 'Jus au Cornalin'], ['fromage', 'Fromages du Valais', 'Pain de seigle'], ['dessert', 'Pièce montée', ''],
+  ]),
+  menuDeType('gm-5', 'seminaire', 1, 'Journée de travail', 68, 'Accueil, deux pauses et le repas de midi.', [
+    ['entree', 'Buffet de salades', ''], ['plat', 'Plat du jour', 'Viande, poisson ou végétarien'], ['dessert', 'Café gourmand', ''],
+  ]),
+  menuDeType('gm-6', 'anniversaire', 1, 'Menu de fête', 72, 'Trois plats et le gâteau.', [
+    ['entree', 'Tartare de bœuf', 'Toasts'], ['plat', 'Fondue chinoise', 'Bœuf, dinde et poulet'], ['dessert', 'Gâteau d\'anniversaire', ''],
+  ]),
+);
 
 // Choix du client d'un groupe de démo : le plat du menu dans chaque rubrique
 // citée, comme l'écran « Choix du client » l'écrit. Une rubrique absente reste

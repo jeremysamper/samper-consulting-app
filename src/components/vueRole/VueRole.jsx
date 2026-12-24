@@ -1,16 +1,17 @@
-// « Voir en tant que » du consultant : un bouton rond en bas à gauche (calé à
-// droite du menu de l'ordinateur), qui s'ouvre sur la liste des rôles ; tant
+// « Voir en tant que » du consultant : la liste des rôles dans une fenêtre,
+// ouverte depuis la barre du haut (ou « Plus d'options » au téléphone) ; la
+// coque d'avant les quatre espaces garde son bouton en bas à gauche. Tant
 // qu'une autre vue est active, un bandeau le dit, rappelle que les données et
-// les actions restent celles du consultant, et ramène à sa vue. Modèle : le
-// bandeau de la démo (src/demo/BandeauDemo.jsx). Rendu seulement pour un
-// consultant confirmé (useVueRole).
+// les actions restent celles du consultant, et ramène à sa vue. Rendu seulement
+// pour un consultant confirmé (useVueRole).
 import { useEffect, useState } from 'react';
-import { Eye, X } from 'lucide-react';
-import { ROLES_VUE, libelleRole } from '../../services/vueRole.js';
+import { Eye } from 'lucide-react';
+import { EVENEMENT_VUE_ROLE, ROLES_VUE, libelleRole } from '../../services/vueRole.js';
+import { Choix, Fenetre } from '../ui/Fenetres.jsx';
 
 const base = {
   position: 'fixed',
-  bottom: 'calc(env(safe-area-inset-bottom, 0px) + 12px)',
+  bottom: 'calc(env(safe-area-inset-bottom, 0px) + var(--bas-coque, 0px) + 12px)',
   zIndex: 900,
   fontFamily: 'var(--font)',
   fontSize: 'var(--t2)',
@@ -60,48 +61,39 @@ const st = {
   },
   bouton: {
     minHeight: 44,
-    borderRadius: 'var(--r-full)',
-    borderWidth: 1,
-    borderStyle: 'solid',
-    borderColor: 'currentColor',
-    padding: '0 14px',
-    fontFamily: 'var(--font)',
-    fontSize: 'var(--t2)',
-    background: 'transparent',
-    color: 'inherit',
-    cursor: 'pointer',
-    whiteSpace: 'nowrap',
-  },
-  fermer: {
-    width: 44,
-    height: 44,
-    borderRadius: 'var(--r-full)',
     borderWidth: 0,
     borderStyle: 'solid',
+    padding: '0 8px',
+    fontFamily: 'var(--font)',
+    fontSize: 'var(--t2)',
+    fontWeight: 'var(--g3)',
     background: 'transparent',
     color: 'inherit',
+    textDecoration: 'underline',
+    textUnderlineOffset: 4,
     cursor: 'pointer',
-    display: 'inline-flex',
-    alignItems: 'center',
-    justifyContent: 'center',
+    whiteSpace: 'nowrap',
   },
 };
 
 // Largeur du menu de l'ordinateur, posée par la coque sur sa racine (0 sur la
-// coque tactile) : le bouton se cale à sa droite, sans couvrir le rail.
-function useLargeurMenu() {
+// coque tactile) : le bandeau se cale à sa droite, sans couvrir le rail. Et la
+// coque des quatre espaces, qui porte déjà le bouton dans sa barre.
+function useCoque() {
   const [largeur, setLargeur] = useState('0px');
+  const [dansLaBarre, setDansLaBarre] = useState(false);
   useEffect(() => {
     const lire = () => {
       const el = document.querySelector('[style*="--largeur-menu"]');
       const v = el ? getComputedStyle(el).getPropertyValue('--largeur-menu').trim() : '';
       setLargeur(v || '0px');
+      setDansLaBarre(Boolean(document.querySelector('[data-coque-espaces]')));
     };
     lire();
     const id = setInterval(lire, 700);
     return () => clearInterval(id);
   }, []);
-  return largeur;
+  return { largeur, dansLaBarre };
 }
 
 function ChoixRole({ valeur, onChoisir }) {
@@ -114,10 +106,15 @@ function ChoixRole({ valeur, onChoisir }) {
 
 export default function VueRole({ roleVu, autreVue, onChoisir }) {
   const [ouvert, setOuvert] = useState(false);
-  const largeurMenu = useLargeurMenu();
+  const { largeur: largeurMenu, dansLaBarre } = useCoque();
+  useEffect(() => {
+    const ouvrir = () => setOuvert(true);
+    window.addEventListener(EVENEMENT_VUE_ROLE, ouvrir);
+    return () => window.removeEventListener(EVENEMENT_VUE_ROLE, ouvrir);
+  }, []);
   // Sur /demo, le bandeau de la démo tient déjà ce coin : le bouton passe au-dessus.
   const auDessus = typeof document !== 'undefined' && document.getElementById('demo-bandeau') ? 68 : 12;
-  const gauche = { left: `calc(${largeurMenu} + 12px)`, bottom: `calc(env(safe-area-inset-bottom, 0px) + ${auDessus}px)` };
+  const gauche = { left: `calc(${largeurMenu} + 12px)`, bottom: `calc(env(safe-area-inset-bottom, 0px) + var(--bas-coque, 0px) + ${auDessus}px)` };
 
   const choisir = (role) => {
     setOuvert(false);
@@ -132,12 +129,13 @@ export default function VueRole({ roleVu, autreVue, onChoisir }) {
           <ChoixRole valeur={roleVu} onChoisir={choisir} />
           <button type="button" style={st.bouton} onClick={() => choisir('consultant')}>Revenir à ma vue</button>
         </div>
-        <p style={st.aide}>Aperçu : les données restent celles de votre compte, et vos actions sont faites à votre nom.</p>
+        <p style={st.aide}>Aperçu avec vos données. Vos actions restent à votre nom.</p>
       </div>
     );
   }
 
   if (!ouvert) {
+    if (dansLaBarre) return null;
     return (
       <button type="button" style={{ ...st.rond, ...gauche }} onClick={() => setOuvert(true)} aria-label="Voir l'app en tant que" title="Voir l'app en tant que" data-vue-role="">
         <Eye size={20} aria-hidden="true" />
@@ -146,14 +144,10 @@ export default function VueRole({ roleVu, autreVue, onChoisir }) {
   }
 
   return (
-    <div style={{ ...st.bloc, ...gauche, padding: '6px 6px 6px 16px' }} role="region" aria-label="Voir l'app en tant que" data-vue-role="">
-      <div style={st.ligne}>
-        <span style={st.libelle}>Voir l'app en tant que</span>
-        <ChoixRole valeur={roleVu} onChoisir={choisir} />
-        <button type="button" style={st.fermer} onClick={() => setOuvert(false)} aria-label="Fermer" title="Fermer">
-          <X size={18} aria-hidden="true" />
-        </button>
+    <Fenetre id="vue-role" titre="Voir l'app en tant que" sousTitre="Les données et les droits restent ceux de votre compte." onClose={() => setOuvert(false)} largeur={420}>
+      <div data-vue-role="">
+        {ROLES_VUE.filter((r) => r !== roleVu).map((r) => <Choix key={r} titre={libelleRole(r)} onClick={() => choisir(r)} />)}
       </div>
-    </div>
+    </Fenetre>
   );
 }

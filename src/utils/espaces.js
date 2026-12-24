@@ -36,7 +36,7 @@ export const ESPACES = [
 export const IDS_ESPACES = ESPACES.map((e) => e.id);
 // Nom de l'accueil de chaque espace, première ligne de son menu.
 export const ACCUEIL_ESPACE = {
-  cuisine: 'Feuille de service', salle: 'Service en salle', chambres: 'Journée des chambres', administratif: 'À traiter',
+  cuisine: 'Feuille de service', salle: 'Vue de la salle', chambres: 'Vue des chambres', administratif: 'À traiter',
 };
 export const libelleEspace = (id) => ESPACES.find((e) => e.id === id)?.label || '';
 
@@ -65,13 +65,25 @@ export const REPARTITION = Object.fromEntries([
   ...repartir(['administratif', 'cuisine', 'salle', 'chambres'], ['planning', 'documents', 'sop', 'statistiques']),
 ]);
 
-// Ordre par défaut dans chaque espace : ce qui sert pendant le service d'abord,
-// parce qu'au-delà de neuf modules le menu n'en montre que sept d'emblée.
+// Les modules de base de chaque espace, juste après son accueil et toujours
+// dans cet ordre (demandé par Jérémy, 22.12.2026) : un ancien menu ne les
+// déplace pas. Seul un rangement fait depuis, espace par espace, le peut.
+// L'entrée « Chambres et séjours » réunit les quatre premiers des Chambres.
+const BASE = {
+  cuisine: ['cartes', 'previsions', 'groupes', 'planning', 'haccp'],
+  salle: ['caisse', 'previsions', 'groupes', 'planning', 'fiches_salle', 'boissons'],
+  chambres: ['hebergement', 'repas', 'activites', 'passations', 'spa', 'planning'],
+  administratif: [],
+};
+
+// Ordre par défaut dans chaque espace : la base, puis ce qui sert le plus
+// souvent, parce qu'au-delà de neuf modules le menu n'en montre que sept
+// d'emblée.
 const ORDRE_DEFAUT = {
-  cuisine: ['mep', 'kds', 'cartes', 'haccp', 'commande', 'inventaire', 'planning', 'pertes', 'previsions', 'groupes', 'repas', 'passations', 'catalogue', 'achats', 'fiches_salle', 'boissons', 'sop', 'documents', 'statistiques'],
-  salle: ['caisse', 'previsions', 'groupes', 'fiches_salle', 'boissons', 'bons_cadeaux', 'planning', 'demandes', 'repas', 'passations', 'activites', 'spa', 'cartes', 'commande', 'haccp', 'pertes', 'inventaire', 'catalogue', 'sop', 'documents', 'statistiques'],
-  chambres: ['hebergement', 'repas', 'activites', 'passations', 'etages', 'demandes', 'technique', 'spa', 'planning', 'previsions', 'groupes', 'bons_cadeaux', 'sop', 'documents', 'statistiques'],
-  administratif: ['planning', 'comptabilite', 'achats', 'notes_frais', 'groupes', 'statistiques', 'documents', 'inventaire', 'points', 'bons_cadeaux', 'cartes', 'commande', 'catalogue', 'pertes', 'technique', 'sop', 'journal'],
+  cuisine: [...BASE.cuisine, 'mep', 'kds', 'commande', 'inventaire', 'pertes', 'repas', 'passations', 'fiches_salle', 'boissons', 'catalogue', 'achats', 'sop', 'documents', 'statistiques'],
+  salle: [...BASE.salle, 'bons_cadeaux', 'demandes', 'repas', 'passations', 'activites', 'spa', 'cartes', 'commande', 'haccp', 'pertes', 'inventaire', 'catalogue', 'sop', 'documents', 'statistiques'],
+  chambres: [...BASE.chambres, 'etages', 'demandes', 'technique', 'previsions', 'groupes', 'bons_cadeaux', 'sop', 'documents', 'statistiques'],
+  administratif: ['planning', 'comptabilite', 'achats', 'groupes', 'notes_frais', 'statistiques', 'documents', 'inventaire', 'points', 'bons_cadeaux', 'cartes', 'commande', 'catalogue', 'pertes', 'technique', 'sop', 'journal'],
 };
 
 export function espacesParDefaut() {
@@ -80,7 +92,7 @@ export function espacesParDefaut() {
 
 // Un module neuf, pas encore réparti : l'espace qui correspond à sa catégorie.
 const ESPACE_DE_CATEGORIE = { cuisine: 'cuisine', salle: 'salle', administratif: 'administratif', hotel: 'chambres' };
-const espacesDuModule = (item) => REPARTITION[item.id] || [ESPACE_DE_CATEGORIE[item.categorie] || 'administratif'];
+export const espacesDuModule = (item) => REPARTITION[item.id] || [ESPACE_DE_CATEGORIE[item.categorie] || 'administratif'];
 
 // ── Lecture et écriture ─────────────────────────────────────────────────────
 
@@ -137,10 +149,10 @@ export function ecrireEspaces(menuMaison, changements) {
 // ── Ancien rangement repris dans les espaces ────────────────────────────────
 
 // Les modules d'un ordre d'avant reprennent, entre eux, cet ordre, sans
-// bouger les autres : la caisse reste en tête de la Salle même si l'ancien
-// menu commençait par la cuisine.
-function reordonner(modules, ordre) {
-  const rang = new Map(ordre.map((id, i) => [id, i]));
+// bouger les autres : la base de l'espace reste devant, et la caisse en tête
+// de la Salle même si l'ancien menu commençait par la cuisine.
+function reordonner({ id, modules }, ordre) {
+  const rang = new Map(ordre.filter((m) => !BASE[id].includes(m)).map((m, i) => [m, i]));
   const tries = modules.filter((m) => rang.has(m)).sort((a, b) => rang.get(a) - rang.get(b));
   let k = 0;
   return modules.map((m) => (rang.has(m) ? tries[k++] : m));
@@ -160,7 +172,7 @@ function appliquerMenuV2(config, valeurV2) {
       const categorie = v2.categories.find((c) => ESPACE_DE_CATEGORIE[c.id] === e.id);
       if (!categorie) return e;
       const arrives = categorie.modules.filter((m) => !e.modules.includes(m) && !MODULES_GLOBAUX.includes(m) && origine.has(m) && origine.get(m) !== categorie.id);
-      return { ...e, modules: [...reordonner(e.modules, categorie.modules), ...arrives] };
+      return { ...e, modules: [...reordonner(e, categorie.modules), ...arrives] };
     }),
   };
 }
@@ -173,7 +185,7 @@ function appliquerOrdreGlobal(config, ordre) {
     ...config,
     liste: config.liste.map((e) => ({
       ...e,
-      modules: reordonner(e.modules, ordre.map((o) => o?.id || o).filter((id) => ESPACE_DE_CATEGORIE[categorie.get(id)] === e.id)),
+      modules: reordonner(e, ordre.map((o) => o?.id || o).filter((id) => ESPACE_DE_CATEGORIE[categorie.get(id)] === e.id)),
     })),
   };
 }

@@ -122,12 +122,12 @@ export default function SectionReglagesCaisse({ user, etablissement, signaler, c
   const surTerminaux = React.useCallback(async () => { await rechargerTerminaux(); signaler?.(); }, [rechargerTerminaux, signaler]);
 
   if (!etabId) return null;
-  if (etat === 'lecture') return <p style={st.attente}>Chargement…</p>;
+  if (etat === 'lecture') return <p className="phrase">Chargement…</p>;
   if (etat === 'echec') {
     return (
-      <div style={st.erreur}>
-        <p style={{ margin: 0 }}>Réglages illisibles. Réessayez.</p>
-        <Btn variant="primary" onClick={lire} style={st.btn44}>Réessayer</Btn>
+      <div className="regl-gestes">
+        <p className="phrase" data-ton="danger">Les réglages de la caisse n'ont pas pu être lus.</p>
+        <Btn onClick={lire}>Réessayer</Btn>
       </div>
     );
   }
@@ -160,9 +160,3 @@ export default function SectionReglagesCaisse({ user, etablissement, signaler, c
     />
   );
 }
-
-const st = {
-  attente: { margin: 0, fontSize: 13, color: 'var(--text2)' },
-  erreur: { display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 10, fontSize: 14, color: 'var(--text)' },
-  btn44: { minHeight: 44 },
-};

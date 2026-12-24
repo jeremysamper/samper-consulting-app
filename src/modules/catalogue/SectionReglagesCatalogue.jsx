@@ -61,7 +61,7 @@ export default function SectionReglagesCatalogue({ etablissement }) {
           </div>
         )}
       </Ligne>
-      <Ligne colonne derniere titre="Unités de la maison" aide="Une unité de la maison vaut un nombre de grammes, de millilitres ou de pièces. Au conditionnement d'un produit, elle est convertie tout de suite.">
+      <Ligne colonne titre="Unités de la maison" aide="Donnez sa valeur en grammes, en millilitres ou en pièces.">
         <div style={stm.liste}>
           {reglages.unites.length === 0 && <p style={stm.vide}>Aucune unité de la maison.</p>}
           {reglages.unites.map((u) => (

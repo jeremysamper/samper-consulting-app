@@ -87,7 +87,7 @@ export function ToastContainer() {
         >
           <span className="toast-icon">{getIcon(toast.type)}</span>
           <span className="toast-message">{toast.message}</span>
-          <span className="toast-dismiss" aria-hidden="true">x</span>
+          <span className="toast-dismiss" aria-hidden="true">×</span>
         </button>
       ))}
     </div>

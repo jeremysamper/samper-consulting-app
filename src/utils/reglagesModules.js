@@ -33,6 +33,9 @@ export const FORMATS_EXPORT_JOURNAL = [
 ];
 const IDENTIFIANT = /^[a-z][a-z0-9_]{0,39}$/;
 
+// Une réponse de la maison à un client (Groupes).
+export const REPONSE_MAX = 300;
+
 // ── Branche Hôtel (lot 6b) ───────────────────────────────────────────────────
 // Identifiants recopiés de hebergement/hotelData.js (ce fichier reste pur, sans
 // React) : mêmes listes que les contraintes de la base.
@@ -228,10 +231,15 @@ export function lireReglagesModule(module, config) {
         };
       });
       const types = listeTextes(c.types_actifs, 5, 40);
+      // Ce que la maison répond à un client qui demande (parking, acompte,
+      // chiens) : un texte par sujet, celui qui manque reste absent.
+      const dites = c.reponses && typeof c.reponses === 'object' && !Array.isArray(c.reponses) ? c.reponses : {};
+      const reponses = Object.fromEntries(Object.entries(dites).slice(0, 40).map(([sujet, v]) => [sujet, IDENTIFIANT.test(sujet) ? texte(v, REPONSE_MAX) : null]).filter(([, v]) => v));
       return {
         delai_alerte_jours: entier(c.delai_alerte_jours, 1, 60) ?? DELAI_ALERTE_GROUPES_DEFAUT,
         statuts,
         types_actifs: types && types.length ? types.filter((t) => TYPES_GROUPE_IDS.includes(t)) : TYPES_GROUPE_IDS,
+        reponses,
       };
     }
     case 'mep':

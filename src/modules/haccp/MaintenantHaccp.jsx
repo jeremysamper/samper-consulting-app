@@ -10,7 +10,7 @@ import { heureEnMinutes } from './HACCP.utils.js';
 // l'entrée des températures (relevé guidé) : pas de tuile « relevé » en plus.
 //
 // Direction Galet : c'est la carte nuit de l'écran (CarteAvant). Sa couleur ne
-// dit pas un état : l'état se lit dans le surtitre, à l'encre d'alerte de la
+// dit pas un état : l'état se lit après le titre, à l'encre d'alerte de la
 // carte (--carte-nuit-info, -alerte, -danger, -succes). Sous le texte, une
 // tuile par heure de relevé, avec son anneau (zones relevées sur zones à
 // relever) : c'est le programme du jour, qui n'est plus répété dessous. La
@@ -51,11 +51,11 @@ const N = ({ children }) => <span data-no-translate="">{children}</span>;
 
 // Retard d'une tournée en mots : « prévu il y a 35 min », « prévu il y a 2 h ».
 function Retard({ minutes }) {
-  if (minutes < 60) return <>prévu il y a <N>{minutes}</N> min</>;
-  return <>prévu il y a <N>{Math.floor(minutes / 60)}</N> h</>;
+  if (minutes < 60) return <>En retard de <N>{minutes}</N> min</>;
+  return <>En retard de <N>{Math.floor(minutes / 60)}</N> h</>;
 }
 
-// Encre du surtitre selon l'état, sur la carte nuit.
+// Encre de l'état, sur la carte nuit.
 const ENCRES = {
   neutre: 'var(--carte-nuit-info)',
   retard: 'var(--carte-nuit-alerte)',
@@ -78,7 +78,7 @@ const cs = carteAvantStyles('nuit');
 function Tournees({ tournees }) {
   if (!tournees?.length) return null;
   return (
-    <div className="haccp-tournees">
+    <div className="haccp-tournees detail">
       {tournees.map(t => {
         const e = ETATS_TOURNEE[t.etat] || ETATS_TOURNEE.plus_tard;
         const partiel = t.etat !== 'fait' && t.faites > 0;
@@ -92,7 +92,7 @@ function Tournees({ tournees }) {
                 {partiel && <span style={st.tuileCompte}> (<N>{t.faites}</N> sur <N>{t.total}</N>)</span>}
               </span>
             </span>
-            <Anneau part={t.total ? t.faites / t.total : 0} couleur={e.encre} piste="var(--carte-nuit)" />
+            <Anneau part={t.total ? t.faites / t.total : 0} couleur={e.encre} piste="var(--carte-nuit-piste)" />
           </div>
         );
       })}
@@ -116,7 +116,7 @@ export default function MaintenantHaccp({
   // ─── Lecture en échec, chargement : rien qui rassure à tort ───
   if (lecture === 'echec') {
     return (
-      <section data-haccp-maintenant="" style={{ minWidth: 0 }}>
+      <section data-haccp-maintenant="" className="haccp-maintenant doux" style={{ minWidth: 0 }}>
         <Panneau style={st.panneau}>
           <Encadre ton="alerte" titre="Impossible de lire les relevés" style={st.panneauTexte}>
             <div style={st.panneauLigne}>Vérifiez le réseau, puis réessayez.</div>
@@ -130,7 +130,7 @@ export default function MaintenantHaccp({
   }
   if (lecture === 'chargement' || !etat) {
     return (
-      <section data-haccp-maintenant="" style={{ minWidth: 0 }}>
+      <section data-haccp-maintenant="" className="haccp-maintenant doux" style={{ minWidth: 0 }}>
         <Panneau><div style={st.chargement}>Chargement…</div></Panneau>
       </section>
     );
@@ -142,9 +142,8 @@ export default function MaintenantHaccp({
       // Le consultant règle les frigos par « Réglages », en tête de l'accueil :
       // la carte ne porte pas un second bouton vers la même section.
       <Carte ton="neutre">
-        <div style={{ ...st.surtitre, color: ENCRES.neutre }}>Pas encore prêt</div>
-        <div style={st.ligne}>Aucun frigo à relever n'est réglé pour cet établissement.</div>
-        {!isConsultant && <div style={st.ligne}>La direction ajoute les frigos à relever dans Réglages. En attendant, les étiquettes et les contrôles fonctionnent.</div>}
+        <Titre>Aucun frigo enregistré</Titre>
+        {!isConsultant && <div style={st.ligne}>La direction les ajoute dans Réglages. Les étiquettes et les contrôles sont déjà disponibles.</div>}
       </Carte>
     );
   }
@@ -153,9 +152,9 @@ export default function MaintenantHaccp({
   // Aucun relevé attendu ; un frigo à revoir reste rappelé plus bas.
   if (ferme && etat.statut !== 'a_jour' && !(etat.aRevoir || []).length) {
     return (
-      <Carte ton="neutre" bouton={canWrite ? <button type="button" data-haccp-action="releve" data-cadre="" style={st.secondaire} onClick={onReleve}>Faire un relevé quand même</button> : null}>
-        <div style={{ ...st.surtitre, color: ENCRES.neutre }} data-haccp-ferme="">{ferme}</div>
-        <div style={st.ligne}>La maison est fermée : aucun relevé n'est attendu aujourd'hui.</div>
+      <Carte ton="neutre" bouton={canWrite ? <Btn data-haccp-action="releve" style={st.geste} onClick={onReleve}>Faire un relevé</Btn> : null}>
+        <Titre data-haccp-ferme="">{ferme}</Titre>
+        <div style={st.ligne}>Aucun relevé attendu aujourd&apos;hui.</div>
       </Carte>
     );
   }
@@ -175,23 +174,23 @@ export default function MaintenantHaccp({
   );
   // Une relecture a échoué : la carte ne dit pas « Tout est à jour » sur des
   // données peut-être périmées.
-  let surtitreAJour = <>Tout est à jour</>;
+  let etatAJour = <>Tout est à jour</>;
   let tonAJour = 'ok';
-  if (aRevoir.length) { surtitreAJour = <>À revoir</>; tonAJour = 'retard'; }
-  else if (enEchecRelecture) { surtitreAJour = <>Dernière mise à jour à <N>{derniereMaj || '-'}</N></>; tonAJour = 'neutre'; }
+  if (aRevoir.length) { etatAJour = <>À revoir</>; tonAJour = 'retard'; }
+  else if (enEchecRelecture) { etatAJour = <>Dernière mise à jour à <N>{derniereMaj || '-'}</N></>; tonAJour = 'neutre'; }
   // Sans réseau, la lecture a pu venir du cache (lot 08) : pas de « Tout est
   // à jour » ni de coche sur la dernière lecture connue.
-  else if (horsLigne) { surtitreAJour = <>Hors ligne : dernière lecture connue.</>; tonAJour = 'neutre'; }
+  else if (horsLigne) { etatAJour = <>Hors ligne : dernière lecture connue.</>; tonAJour = 'neutre'; }
   const coche = !aRevoir.length && !enEchecRelecture && !horsLigne;
 
   const boutonReleve = (libelle, principal = true) => (canWrite ? (
-    <button type="button" data-haccp-action="releve" data-cadre="" style={principal ? st.primaire : st.secondaire} onClick={onReleve}>{libelle}</button>
+    <Btn variant={principal ? 'primary' : 'ghost'} data-haccp-action="releve" style={st.geste} onClick={onReleve}>{libelle}</Btn>
   ) : null);
   // Rien de dû maintenant : « Relever de nouveau » s'il y a un frigo à revoir
   // (le relevé guidé le propose avec les autres), sinon « quand même ».
   const boutonHorsTournee = aRevoir.length
     ? boutonReleve('Relever de nouveau')
-    : boutonReleve('Faire un relevé quand même', false);
+    : boutonReleve('Faire un relevé', false);
   const lectureSeule = !canWrite && <div style={st.ligneDiscrete}>Seule l'équipe de cuisine note les relevés.</div>;
 
   // ─── Sans heures de relevé : toutes les zones, une fois par jour ───
@@ -203,23 +202,20 @@ export default function MaintenantHaccp({
           ? boutonHorsTournee
           : boutonReleve(etat.zonesFaitesJour > 0 ? 'Continuer le relevé' : 'Commencer le relevé')}
         pied={(
-          <div className="haccp-tournees haccp-tournees--une">
+          <div className="haccp-tournees haccp-tournees--une detail">
             <div style={{ ...cs.tuile, ...st.tuile }}>
               <span style={{ ...st.ligne, minWidth: 0 }}><N>{etat.zonesFaitesJour}</N> sur <N>{etat.totalZones}</N> frigos et appareils relevés aujourd'hui</span>
               <Anneau
                 part={etat.totalZones ? etat.zonesFaitesJour / etat.totalZones : 0}
-                couleur={aJour ? ENCRES.ok : ENCRES.neutre} piste="var(--carte-nuit)"
+                couleur={aJour ? ENCRES.ok : ENCRES.neutre} piste="var(--carte-nuit-piste)"
               />
             </div>
           </div>
         )}
       >
-        <Surtitre ton={aJour ? tonAJour : 'neutre'} ok={aJour && coche}>
-          {aJour ? surtitreAJour : <>À faire aujourd'hui</>}
-        </Surtitre>
-        <div style={st.titre}>Relever les températures</div>
+        <Titre ton={aJour ? tonAJour : 'neutre'} ok={aJour && coche} etat={!aJour ? <>À faire aujourd'hui</> : coche ? <>Fait</> : etatAJour}>Relevé des températures</Titre>
         {lignesARevoir}
-        {isConsultant && <div style={st.ligneDiscrete}>Pour savoir à quelle heure relever, réglez les heures de relevé dans Réglages.</div>}
+        {isConsultant && <div style={st.ligneDiscrete}>Choisissez les heures de relevé dans Réglages.</div>}
         {lectureSeule}
       </Carte>
     );
@@ -229,7 +225,7 @@ export default function MaintenantHaccp({
   const maintenantMin = heureEnMinutes(maintenant) ?? 0;
   const aujourdhui = (
     <div style={st.ligneDiscrete}>
-      Aujourd'hui : <N>{etat.faitsJour}</N> {etat.faitsJour > 1 ? 'relevés faits sur' : 'relevé fait sur'} <N>{etat.totalJour}</N> prévus
+      <N>{etat.faitsJour}</N> {etat.faitsJour > 1 ? 'relevés faits sur' : 'relevé fait sur'} <N>{etat.totalJour}</N> prévus
     </div>
   );
   const manquent = (t) => <Manquent manque={t.total - t.faites} total={t.total} />;
@@ -247,11 +243,7 @@ export default function MaintenantHaccp({
     const ton = etat.statut === 'a_faire' ? 'neutre' : retard >= 120 ? 'grave' : 'retard';
     return (
       <Carte ton={ton} pied={tuiles} bouton={boutonReleve(courante.faites > 0 ? 'Continuer le relevé' : 'Commencer le relevé')}>
-        <Surtitre ton={ton}>{etat.statut === 'a_faire' ? <>À faire maintenant</> : <>En retard</>}</Surtitre>
-        <div style={st.titre}>
-          Relevé de <N>{courante.heure}</N>
-          {etat.statut === 'en_retard' && <span style={st.titreSuite}>, <Retard minutes={retard} /></span>}
-        </div>
+        <Titre ton={ton} etat={etat.statut === 'a_faire' ? <>À faire maintenant</> : <Retard minutes={retard} />}>Relevé de <N>{courante.heure}</N></Titre>
         <div style={st.sousTitre} data-no-translate="">{courante.label}</div>
         <div style={st.ligne}><N>{courante.faites}</N> sur <N>{courante.total}</N> frigos et appareils relevés</div>
         {lignesARevoir}
@@ -271,10 +263,9 @@ export default function MaintenantHaccp({
     const seule = manquees.length === 1 ? manquees[0] : null;
     return (
       <Carte ton="retard" pied={tuiles} bouton={boutonHorsTournee}>
-        <Surtitre ton="retard">En retard</Surtitre>
-        <div style={st.titre}>
+        <Titre ton="retard" etat={<>En retard</>}>
           {seule ? <>Relevé de <N>{seule.heure}</N> pas fait</> : <><N>{manquees.length}</N> relevés pas faits</>}
-        </div>
+        </Titre>
         <div style={st.sousTitre}>
           {courante.etat === 'fait'
             ? <>Relevé de <N>{courante.heure}</N> fait</>
@@ -291,13 +282,12 @@ export default function MaintenantHaccp({
   // ─── Rien à faire maintenant, rien en retard ───
   return (
     <Carte ton={tonAJour} pied={tuiles} bouton={boutonHorsTournee}>
-      <Surtitre ton={tonAJour} ok={coche}>{surtitreAJour}</Surtitre>
       {prochaine ? (
         <>
-          <div style={st.titre}>Prochain relevé à <N>{prochaine.heure}</N></div>
+          <Titre ton={tonAJour} ok={coche} etat={etatAJour}>Prochain relevé à <N>{prochaine.heure}</N></Titre>
           <div style={st.sousTitre} data-no-translate="">{prochaine.label}</div>
         </>
-      ) : <div style={st.titre}>Tout est fait pour aujourd'hui.</div>}
+      ) : <Titre ton={tonAJour} ok={coche} etat={coche ? null : etatAJour}>Relevés du jour terminés</Titre>}
       {lignesARevoir}
       {aujourdhui}
       {lectureSeule}
@@ -315,25 +305,29 @@ function Manquent({ manque, total }) {
     : <><N>{manque}</N> frigo sur <N>{total}</N> manque. Prévenez le chef.</>;
 }
 
-function Surtitre({ ton, ok = false, children }) {
+// Le titre, puis son état : la coche seule quand il n'y a rien à ajouter.
+function Titre({ ton = 'neutre', ok = false, etat = null, children, ...props }) {
   return (
-    <div style={{ ...st.surtitre, color: ENCRES[ton] }}>
-      {ok && <CheckCircle2 size={18} strokeWidth={2} aria-hidden="true" style={{ flexShrink: 0 }} />}
-      <span>{children}</span>
+    <div style={st.rangTitre} {...props}>
+      <div style={st.titre}>{children}</div>
+      {(ok || etat) && (
+        <div style={{ ...st.etat, color: ENCRES[ton] }}>
+          {ok && <CheckCircle2 size={18} strokeWidth={2} aria-hidden="true" style={{ flexShrink: 0 }} />}
+          {etat && <span>{etat}</span>}
+        </div>
+      )}
     </div>
   );
 }
 
-// La carte nuit : le texte (le registre s'ouvre par sa tuile), le bouton du relevé
-// (pleine largeur au téléphone, borné au-delà), puis les tuiles des heures de
-// relevé. data-haccp-ton garde l'état lisible pour le banc.
+// Le texte et le geste du relevé à gauche, une colonne par heure de relevé à
+// droite (.detail, app.css) ; au téléphone, l'un sous l'autre. data-haccp-ton
+// garde l'état lisible pour le banc.
 function Carte({ ton, bouton, pied, children }) {
   return (
-    <CarteAvant ton="nuit" data-haccp-maintenant="" data-haccp-ton={ton}>
-      <div className="haccp-maintenant-tete">
-        <div style={st.texte}>{children}</div>
-      </div>
-      {bouton && <div className="haccp-maintenant-action">{bouton}</div>}
+    <CarteAvant ton="nuit" className="haccp-maintenant" data-haccp-maintenant="" data-haccp-ton={ton}>
+      <div style={st.texte}>{children}</div>
+      {bouton && <div>{bouton}</div>}
       {pied}
     </CarteAvant>
   );
@@ -341,9 +335,9 @@ function Carte({ ton, bouton, pied, children }) {
 
 const st = {
   texte: { minWidth: 0, display: 'flex', flexDirection: 'column', gap: 6 },
-  surtitre: { display: 'flex', alignItems: 'center', gap: 6, fontSize: 'var(--t2)', fontWeight: 'var(--g3)', letterSpacing: 0.2 },
+  rangTitre: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: 14, rowGap: 4 },
+  etat: { display: 'flex', alignItems: 'center', gap: 6, fontSize: 'var(--t2)', fontWeight: 'var(--g3)' },
   titre: { fontSize: 'var(--t4)', lineHeight: 1.2, fontFamily: 'var(--font)', fontWeight: 'var(--g3)', color: 'var(--carte-nuit-texte)' },
-  titreSuite: { fontSize: 'var(--t2)', fontFamily: 'var(--font)', fontWeight: 'var(--g1)', color: 'var(--carte-nuit-doux)' },
   sousTitre: { fontSize: 'var(--t2)', color: 'var(--carte-nuit-doux)' },
   ligne: { fontSize: 'var(--t2)', color: 'var(--carte-nuit-texte)', lineHeight: 1.4 },
   ligneForte: { fontSize: 'var(--t2)', fontWeight: 'var(--g3)', color: 'var(--carte-nuit-texte)', lineHeight: 1.4 },
@@ -356,17 +350,7 @@ const st = {
   tuileLibelle: { display: 'block', marginTop: 4, overflowWrap: 'anywhere' },
   tuileEtat: { display: 'block', marginTop: 4, fontSize: 'var(--t1)', fontWeight: 'var(--g3)', lineHeight: 1.35 },
   tuileCompte: { fontWeight: 'var(--g1)', color: 'var(--carte-nuit-doux)' },
-  // Sur la carte nuit, l'action principale est à l'encre inversée : fond clair
-  // de son texte, encre de la carte. Une pilule : le libellé tient sur une ligne.
-  primaire: {
-    width: '100%', minHeight: 52, padding: '12px 18px', borderRadius: 'var(--r-full)', border: 'none',
-    background: 'var(--carte-nuit-texte)', color: 'var(--carte-nuit)', fontFamily: 'var(--font)', fontSize: 'var(--t3)', fontWeight: 'var(--g3)', cursor: 'pointer',
-  },
-  secondaire: {
-    width: '100%', minHeight: 44, padding: '10px 16px', borderRadius: 'var(--r-full)',
-    borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--carte-nuit-doux)',
-    background: 'transparent', color: 'var(--carte-nuit-texte)', fontFamily: 'var(--font)', fontSize: 'var(--t2)', fontWeight: 'var(--g2)', cursor: 'pointer',
-  },
+  geste: { minHeight: 48, fontSize: 'var(--t3)' },
   // Chargement et lecture en échec : une carte blanche.
   panneau: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 16 },
   panneauTexte: { flex: '999 1 260px', minWidth: 0 },

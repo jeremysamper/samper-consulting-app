@@ -6,12 +6,16 @@ import { Btn } from '../../components/ui/index.jsx';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // À faire maintenant : ce qui attend quelqu'un, du plus urgent au moins
-// urgent (relevés HACCP en retard, groupes à lire ou à préparer, retards de
-// pointage, pertes à valider, messages). Chaque ligne porte le pictogramme
+// urgent (relevés HACCP en retard, groupes à lire ou à préparer, clients à
+// rappeler, retards de pointage, pertes à valider, messages). Chaque ligne porte le pictogramme
 // de son module (le même que sur l'accueil tactile) et mène au module quand
 // le rôle y a accès. Titres et détails tels que aFaire() les écrit. Le
 // nombre de lignes visibles suit la taille du widget (max) ; la suite reste
 // derrière « Voir N autres points ».
+//
+// C'est la seule bande sombre du tableau de bord (22.12.2026) : Jérémy la
+// trouvait perdue au milieu de la page. Sur toute la largeur, les lignes se
+// rangent en deux colonnes, de gauche à droite (tableau.css, .tdb-afaire).
 // ─────────────────────────────────────────────────────────────────────────────
 
 const MAX = 6;
@@ -61,20 +65,20 @@ export default function AFaire({ items, max = MAX, peutOuvrir, ouvrir }) {
   ) : <span>Rien en attente</span>;
 
   return (
-    <Section id="tdb-afaire" titre="À faire maintenant" sousTitre={sousTitre}>
+    <Section id="tdb-afaire" titre="À faire maintenant" sousTitre={sousTitre} nuit>
       {!items.length && (
         <p style={s.vide}>
           <CircleCheck size={20} strokeWidth={1.8} aria-hidden="true" style={{ color: 'var(--success-strong)', flexShrink: 0 }} />
-          <span>Rien en attente pour l&apos;instant. Bon service !</span>
+          <span>Rien en attente.</span>
         </p>
       )}
-      <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
+      <div className="tdb-afaire">
         {visibles.map((item) => (
           <LigneAction
             key={item.id}
             icone={getModuleIcon(item.page === 'pointage' ? 'planning' : item.page)}
             couleur={COULEURS[item.ton] || 'var(--lien)'}
-            titre={item.titre}
+            titre={item.nom ? <>{item.titre} <span data-no-translate="">{item.nom}</span></> : item.titre}
             titreBrut={item.brut}
             detail={item.detail}
             droite={item.action ? <BoutonAction action={item.action} />

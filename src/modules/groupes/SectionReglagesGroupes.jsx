@@ -1,11 +1,14 @@
 import React from 'react';
-import { Btn } from '../../components/ui/index.jsx';
+import { Btn, Rangee } from '../../components/ui/index.jsx';
+import { BoutonActions, Fenetre, st as fenetre } from '../../components/ui/Fenetres.jsx';
 import { notify } from '../../components/toast/index.js';
 import { useReglagesModule } from '../../hooks/useReglagesModule.js';
 import { navigateToPage } from '../../services/navigationService.js';
+import { REPONSE_MAX } from '../../utils/reglagesModules.js';
 import { Ligne, ui } from '../compte/sections/reglagesUi.jsx';
 import { ChoixMultiple } from '../compte/sections/reglagesMaisonUi.jsx';
 import { CaseReglage, ChampEntier, EtatModule } from '../compte/sections/reglagesModulesUi.jsx';
+import { SUJETS_MAISON } from './demande/questions.js';
 import { STATUT_META, TYPES_GROUPE } from './typesGroupe.js';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -14,7 +17,8 @@ import { STATUT_META, TYPES_GROUPE } from './typesGroupe.js';
 //   - délai d'alerte : un groupe pas encore prêt entre dans l'alerte tant de
 //     jours avant (14 par défaut) ;
 //   - libellés des trois états, et l'étape « lu » gardée ou non ;
-//   - types de groupe proposés à la saisie.
+//   - types de groupe proposés à la saisie ;
+//   - ce que la maison répond aux questions des clients (demande/questions.js).
 // Les codes d'état et de type restent ceux des CHECK de groupe_evenements :
 // on règle les mots et le parcours, pas des états neufs. Les menus types se
 // composent dans le module (onglet « Menus ») : c'est du contenu, pas un
@@ -43,11 +47,11 @@ export default function SectionReglagesGroupes({ etablissement }) {
 
   return (
     <div style={ui.liste} data-section-reglages="groupes">
-      <Ligne titre="Délai d'alerte" aide="Un groupe qui n'est pas encore prêt apparaît dans l'alerte du menu et du tableau de bord ce nombre de jours avant la date.">
+      <Ligne titre="Délai d'alerte" aide="Jours avant la date pour signaler un groupe pas encore prêt.">
         <ChampEntier label="Délai d'alerte en jours" valeur={reglages.delai_alerte_jours} min={1} max={60} unite="jours" desactive={enCours}
           onValider={(n) => ecrire({ delai_alerte_jours: n })} />
       </Ligne>
-      <Ligne colonne titre="États de préparation" aide="Le mot affiché pour chaque état. Sans étape « Lu », un groupe passe directement de « À lire » à « Prêt ».">
+      <Ligne colonne titre="États de préparation" aide="Mot affiché pour chaque état. L'étape « Lu » est facultative.">
         <div style={st.statuts}>
           {['a_lire', 'lu', 'pret'].map((id) => (
             <div key={id} style={st.statut}>
@@ -68,7 +72,7 @@ export default function SectionReglagesGroupes({ etablissement }) {
           ))}
         </div>
       </Ligne>
-      <Ligne colonne titre="Types de groupe proposés" aide="Les types que l'on peut choisir pour un nouveau groupe. Un groupe déjà enregistré garde son type.">
+      <Ligne colonne titre="Types de groupe proposés" aide="Proposés pour un nouveau groupe. Les groupes enregistrés gardent leur type.">
         <ChoixMultiple
           label="Types de groupe proposés"
           options={TYPES_GROUPE.map((t) => ({ id: t.id, label: t.label }))}
@@ -80,10 +84,58 @@ export default function SectionReglagesGroupes({ etablissement }) {
           }}
         />
       </Ligne>
-      <Ligne derniere titre="Menus types" aide="Les menus proposés aux groupes se composent dans le module Groupes, onglet « Menus ».">
+      <Ligne colonne titre="Réponses aux clients" aide="Affichées pendant l'appel et ajoutées aux messages quand le client pose la question.">
+        <Reponses
+          reponses={reglages.reponses} desactive={enCours}
+          onEcrire={(id, texte) => ecrire({ reponses: { ...reglages.reponses, [id]: texte || undefined } })}
+        />
+      </Ligne>
+      <Ligne titre="Menus types" aide="À composer dans le module Groupes, onglet « Menus ».">
         <Btn variant="ghost" style={ui.btn44} onClick={() => navigateToPage('groupes')}>Aller aux Groupes</Btn>
       </Ligne>
     </div>
+  );
+}
+
+// Une ligne par réponse écrite ; les autres sujets attendent dans le menu.
+function Reponses({ reponses, desactive, onEcrire }) {
+  const [sujet, setSujet] = React.useState(null);
+  const autres = SUJETS_MAISON.filter((s) => !reponses[s.id]);
+  return (
+    <div style={st.reponses}>
+      {SUJETS_MAISON.filter((s) => reponses[s.id]).map((s) => (
+        <Rangee key={s.id} titre={s.label} detail={<span data-no-translate="">{reponses[s.id]}</span>} onClick={() => setSujet(s)} />
+      ))}
+      {autres.length > 0 && (
+        <BoutonActions
+          id="groupes-reponses" label="Ajouter une réponse" titre="Réponse à écrire" style={{ ...fenetre.secondaire, alignSelf: 'flex-start', marginLeft: -8 }}
+          sections={[{ items: autres.map((s) => ({ titre: s.label, detail: s.exemple, onClick: () => setSujet(s) })) }]}
+        />
+      )}
+      {sujet && <Reponse key={sujet.id} sujet={sujet} texte={reponses[sujet.id] || ''} desactive={desactive} onEcrire={(t) => onEcrire(sujet.id, t)} onClose={() => setSujet(null)} />}
+    </div>
+  );
+}
+
+function Reponse({ sujet, texte, desactive, onEcrire, onClose }) {
+  const [saisie, setSaisie] = React.useState(texte);
+  const propre = saisie.trim();
+  const enregistrer = async (t) => { if (await onEcrire(t)) onClose(); };
+  return (
+    <Fenetre
+      id="groupes-reponse" titre={sujet.label} largeur={440} onClose={onClose}
+      pied={(
+        <>
+          {texte && <Btn variant="danger" disabled={desactive} onClick={() => enregistrer('')}>Supprimer</Btn>}
+          <Btn variant="primary" disabled={desactive || !propre || propre === texte} onClick={() => enregistrer(propre)}>Enregistrer</Btn>
+        </>
+      )}
+    >
+      <textarea
+        autoFocus rows={3} maxLength={REPONSE_MAX} value={saisie} aria-label="Réponse au client" placeholder={sujet.exemple}
+        onChange={(e) => setSaisie(e.target.value)} style={{ ...fenetre.champ, resize: 'vertical' }}
+      />
+    </Fenetre>
   );
 }
 
@@ -106,6 +158,7 @@ function LibelleStatut({ valeur, placeholder, desactive, onValider }) {
 }
 
 const st = {
+  reponses: { display: 'flex', flexDirection: 'column', minWidth: 0, width: '100%' },
   statuts: { display: 'flex', flexDirection: 'column', gap: 12 },
   statut: { display: 'flex', flexWrap: 'wrap', alignItems: 'flex-end', gap: 16 },
   champBloc: { display: 'flex', flexDirection: 'column', gap: 6, flex: '1 1 220px', minWidth: 0, maxWidth: 360 },

@@ -61,6 +61,7 @@ const AVANT = {
   // 15.11.2026 : préférences de l'appareil, ouvertes à toute personne connectée.
   langue: ROLES,
   demarrage: ROLES,
+  mise_a_jour: ROLES,
   menu_gestes: ROLES,
   // 23.12.2026 : chercher une version, l'installer sans attendre la nuit.
   mise_a_jour: ROLES,
@@ -248,7 +249,7 @@ test('recherche : libellé, mots-clés, nom du module, sans accents ; vide sans 
   assert.ok(ids('theme').includes('apparence'));
   assert.deepEqual(ids('planning contrats'), ['planning_contrats']);
   assert.ok(ids('tablette').includes('menu_gestes'));
-  assert.deepEqual(cheminDe(SECTIONS.find((s) => s.id === 'plan_salle')), ['Les modules', 'Réservations']);
+  assert.deepEqual(cheminDe(SECTIONS.find((s) => s.id === 'plan_salle')), ['Modules', 'Réservations']);
   assert.deepEqual(cheminDe(SECTIONS.find((s) => s.id === 'apparence')), ['Cet appareil']);
 });
 

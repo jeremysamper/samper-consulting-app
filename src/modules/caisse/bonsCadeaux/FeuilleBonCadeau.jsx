@@ -1,6 +1,6 @@
 import React from 'react';
 import { Btn, Input } from '../../../components/ui/index.jsx';
-import { Fenetre, st as fst } from '../../../components/ui/Fenetres.jsx';
+import { Fenetre, fen, st as fst } from '../../../components/ui/Fenetres.jsx';
 import { zurichToday } from '../../../utils/zurichTime.js';
 import { trouverBonCadeau } from '../../../services/caisseBonsCadeauxService.js';
 import { dateCH, etatBon, montantUtilisable } from './codeBon.js';
@@ -56,7 +56,23 @@ export default function FeuilleBonCadeau({ etablissementId, part, test = false, 
   const valable = bon && etat === 'actif' && !deja && saisi != null && saisi > 0 && saisi <= Number(bon.solde) && saisi <= part;
 
   return (
-    <Fenetre id="caisse-bon-payer" titre="Payer avec un bon cadeau" onClose={onClose} largeur={480} zIndex={1300}>
+    <Fenetre
+      id="caisse-bon-payer"
+      titre="Payer avec un bon cadeau"
+      onClose={onClose}
+      largeur={480}
+      zIndex={1300}
+      pied={bon ? (
+        <>
+          <Btn onClick={autreBon} style={{ marginRight: 'auto' }}>Lire un autre bon</Btn>
+          {etat === 'actif' && !deja && (
+            <Btn variant="primary" disabled={!valable} onClick={() => onRegler(bon.code, saisi)}>
+              <span><span>Régler</span> <span style={s.num}>{chf(saisi || 0)}</span> <span>CHF avec le bon</span></span>
+            </Btn>
+          )}
+        </>
+      ) : null}
+    >
       {!bon && (
         <>
           <LecteurBon key={lecteurCle} onCode={codeLu} enCours={enCours} />
@@ -64,8 +80,8 @@ export default function FeuilleBonCadeau({ etablissementId, part, test = false, 
         </>
       )}
       {bon && (
-        <>
-          <div style={s.carte} data-cadre="" data-bon-lu={bon.code}>
+        <div style={fen.colonne}>
+          <div style={s.carte} data-bon-lu={bon.code}>
             <span style={s.ligneHaut}>
               <span style={s.code} data-no-translate>{bon.code}</span>
               <PastilleEtat etat={etat} />
@@ -83,7 +99,7 @@ export default function FeuilleBonCadeau({ etablissementId, part, test = false, 
           {deja && <p style={s.erreur}>Ce bon est déjà posé sur ce ticket.</p>}
           {etat === 'actif' && !deja && (
             <>
-              <label style={s.champLabel}>
+              <label style={fst.section}>
                 <span style={fst.label}>Montant réglé avec le bon</span>
                 <Input value={montant} onChange={(e) => setMontant(e.target.value)} placeholder={chf(propose)} inputMode="decimal" style={s.champ} />
               </label>
@@ -93,22 +109,14 @@ export default function FeuilleBonCadeau({ etablissementId, part, test = false, 
               {test && <p style={s.aide}>Mode test : le bon n'est pas débité.</p>}
             </>
           )}
-          <div style={s.pied}>
-            <Btn variant="ghost" onClick={autreBon} style={s.btn}>Lire un autre bon</Btn>
-            {etat === 'actif' && !deja && (
-              <Btn variant="primary" disabled={!valable} onClick={() => onRegler(bon.code, saisi)} style={s.btn}>
-                <span>Régler</span> <span style={s.num}>{chf(saisi || 0)}</span> <span>CHF avec le bon</span>
-              </Btn>
-            )}
-          </div>
-        </>
+        </div>
       )}
     </Fenetre>
   );
 }
 
 const s = {
-  carte: { display: 'flex', flexDirection: 'column', gap: 3, padding: 16, borderRadius: 'var(--r-lg)', background: 'var(--piste)' },
+  carte: { display: 'flex', flexDirection: 'column', gap: 3 },
   ligneHaut: { display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' },
   code: { fontFamily: 'var(--font-num)', fontSize: 'var(--t4)', letterSpacing: '0.06em', color: 'var(--text)' },
   nom: { fontSize: 'var(--t3)', fontWeight: 'var(--g2)', color: 'var(--text)' },
@@ -117,10 +125,7 @@ const s = {
   devise: { fontSize: 'var(--t2)', color: 'var(--text2)' },
   detail: { fontSize: 'var(--t2)', color: 'var(--text2)' },
   num: { fontFamily: 'var(--font-num)', fontWeight: 'var(--g-chiffre)' },
-  champLabel: { display: 'flex', flexDirection: 'column', gap: 4 },
   champ: { width: '100%', boxSizing: 'border-box' },
   aide: { margin: 0, fontSize: 'var(--t1)', color: 'var(--text2)', lineHeight: 1.45 },
   erreur: { margin: 0, fontSize: 'var(--t2)', color: 'var(--danger-text)', lineHeight: 1.45 },
-  pied: { display: 'flex', gap: 8, justifyContent: 'flex-end', flexWrap: 'wrap' },
-  btn: { minHeight: 44 },
 };

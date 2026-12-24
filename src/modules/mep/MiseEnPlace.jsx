@@ -9,11 +9,12 @@ import { Anneau, CarteRepere, Panneau } from '../../components/ui/index.jsx';
 import './mep.css';
 import AccueilModule from '../../components/parcours/AccueilModule.jsx';
 import { useEcranModule } from '../../components/parcours/useEcranModule.js';
+import { usePageActive } from '../../components/parcours/pageActive.js';
 import { zurichToday } from '../../utils/zurichTime.js';
 import MepDetail from './MepDetail.jsx';
 import MepEditor from './MepEditor.jsx';
 import PreparerDemain from './PreparerDemain.jsx';
-import { s, formatDateService } from './MiseEnPlace.styles.js';
+import { s, formatDateService, jourEnLettres } from './MiseEnPlace.styles.js';
 import { messageErreur } from '../../utils/messageErreur.js';
 import BoutonRegler from '../../components/ui/BoutonRegler.jsx';
 
@@ -101,12 +102,13 @@ const MiseEnPlace = ({ user, etablissement }) => {
 
   // Échap ne quitte pas l'éditeur : la saisie en cours serait perdue (le
   // crochet partagé ignore un Échap déjà annulé).
+  const pageActive = usePageActive();
   React.useEffect(() => {
-    if (ecran !== 'editeur') return undefined;
+    if (!pageActive || ecran !== 'editeur') return undefined;
     const garde = (e) => { if (e.key === 'Escape') e.preventDefault(); };
     document.addEventListener('keydown', garde, true);
     return () => document.removeEventListener('keydown', garde, true);
-  }, [ecran]);
+  }, [ecran, pageActive]);
 
   const openDetail = (id) => { setActiveId(id); setEcran('detail'); };
   const servirDemande = React.useCallback((d) => {
@@ -178,9 +180,9 @@ const MiseEnPlace = ({ user, etablissement }) => {
 
   return (
     <div className="mep-page">
-      <div className="mep-grille">
-        <div className="mep-entete">
-          <div style={s.sub}>Grosse production congelable et préparations urgentes non congelables</div>
+      <div className="pile mep-pile">
+        <div className="pile-tete">
+          <span className="couleur-sous" data-no-translate>{jourEnLettres(zurichToday())}</span>
           <div style={s.moduleActions} className="module-actions">
             <SearchToggle value={search} onChange={setSearch} placeholder="Rechercher une liste…" />
             {/* Postes et modèles de liste : Réglages > Mise en place. */}
@@ -188,7 +190,6 @@ const MiseEnPlace = ({ user, etablissement }) => {
           </div>
         </div>
 
-        <div className="mep-haut">
           {/* Les autres tâches, en gros boutons au-dessus des listes ; « Nouvelle
               liste » remplace aussi l'appel de la liste vide (un seul bouton principal). */}
           {tuiles.some(t => t.visible) && <div className="mep-tuiles"><AccueilModule tuiles={tuiles} /></div>}
@@ -211,7 +212,6 @@ const MiseEnPlace = ({ user, etablissement }) => {
               <CarteRepere Icone={ClipboardList} valeur={listesVues.length} libelle={listesVues.length > 1 ? 'listes' : 'liste'} />
             </div>
           )}
-        </div>
 
         {loading ? (
           <Panneau style={s.empty}>Chargement des listes…</Panneau>
@@ -220,20 +220,20 @@ const MiseEnPlace = ({ user, etablissement }) => {
             {q ? 'Aucune liste pour cette recherche.' : 'Aucune liste de mise en place pour le moment.'}
           </Panneau>
         ) : (
-          <div style={s.cardsGrid}>
+          <div className="grille">
             {filtered.map(l => {
               const total = l.itemsCount || 0;
               const faits = l.itemsFaits || 0;
               return (
-                <button key={l.id} type="button" className="ui-card ui-card--clickable" data-cadre="" style={s.listeCard} onClick={() => openDetail(l.id)}>
+                <button key={l.id} type="button" data-cadre="" style={s.listeCard} onClick={() => openDetail(l.id)}>
+                  {total > 0 && <Anneau part={faits / total} />}
                   <span style={s.listeTexte}>
                     <span style={s.listeNom}>{l.nom}</span>
                     <span style={s.listeDate}>{formatDateService(l.dateService)}</span>
                     {total > 0
-                      ? <span style={s.progressLabel}>{faits} / {total} préparation{total > 1 ? 's' : ''} faite{faits > 1 ? 's' : ''}</span>
+                      ? <span style={s.progressLabel}><span data-no-translate="">{faits} / {total}</span> <span>{total > 1 ? 'préparations faites' : 'préparation faite'}</span></span>
                       : <span style={s.progressLabel}>Préparer la liste</span>}
                   </span>
-                  {total > 0 && <Anneau part={faits / total} />}
                 </button>
               );
             })}

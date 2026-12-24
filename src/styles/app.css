@@ -5,11 +5,12 @@
 }
 
 :root {
-  /* Direction Galet (13.11.2026, remplace la direction Office) : fond gris
-     froid, cartes blanches à grand rayon et ombre douce, boutons et onglets en
-     pilules, aplat sombre (le pétrole de la marque) pour l'action principale
-     et pour l'élément choisi, cartes de mise en avant. Les polices ne changent
-     pas. La règle durable est dans .claude/rules/direction-galet.md. */
+  /* Direction en bandeaux (22.12.2026, remplace les cartes de Galet) : sur une
+     page gris froid, des bandeaux unis de toute la largeur, sans contour, sans
+     ombre et sans grand arrondi. Un geste s'écrit en texte ; un seul bouton
+     plein par écran, au pétrole de la marque. De temps en temps, un bandeau de
+     couleur. Les polices ne changent pas. La règle durable est dans
+     .claude/rules/direction-galet.md. */
   /* IBM Plex Sans pour toute l'app, module Spa compris. Fichiers servis par
      l'app (public/fonts/ui, déclarés dans src/styles/fonts.css), précachés par
      le service worker. Les titres sont sans serif : --font-serif renvoie sur
@@ -20,12 +21,12 @@
      quantités) : la même famille que le texte. Les chiffres de Plex sont
      tabulaires par défaut ; la règle « Chiffres » garde la largeur égale. */
   --font-num: "IBM Plex Sans", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
-  /* Fond gris froid sous des cartes blanches : l'écart de fond et une ombre
-     douce (--sh) détachent les cartes en mode clair. Neutres froids, teintés
-     vers le pétrole de la marque : jamais de crème.
+  /* Fond gris froid sous des bandeaux blancs : l'écart de fond suffit à les
+     détacher. Neutres froids, teintés vers le pétrole de la marque : jamais de
+     crème.
      --surface2 vaut la surface : un état (survol, ligne choisie) se pose sur
-     --selection, jamais sur --surface2. --piste est le fond d'un groupe de
-     pilules, d'une tuile intérieure, du cercle d'un picto. */
+     --selection, jamais sur --surface2. --piste est le fond d'une tuile
+     intérieure, de la piste d'une jauge, du survol d'une touche. */
   --bg: #e8ebee;
   --bg2: #eaeef1;
   --surface: #ffffff;
@@ -38,12 +39,16 @@
      doit se voir sur le blanc d'une carte comme sur le gris de la page. Une
      vue capturée en PDF le reprend sur le filet de marque (règle
      .pdf-render-root, même endroit). */
-  --rule-soft: #d6dce0;
+  --rule-soft: transparent;
   --text: oklch(19% 0.012 235);
   --text2: #47535a;
   --text3: #57636a;
   --accent: #003042;
   --accent2: #2e6d84;
+  /* --accent-encre : l'accent quand il écrit un chiffre ou trace un repère
+     (onglet ouvert, anneau de focus). En sombre l'aplat est moyen, l'encre
+     est claire. */
+  --accent-encre: var(--accent);
   --accent-light: #dfe5e9;
   --accent-bd: #b7c1c7;
   /* Texte posé sur un aplat accent (bouton principal) : blanc sur le pétrole
@@ -76,16 +81,22 @@
   /* Rayons, du plus petit au plus grand : petits éléments (case, pastille
      carrée), champs et tuiles intérieures, cartes et tuiles d'accueil,
      fenêtres flottantes. Depuis le 02.12.2026 : 8 px pour les fiches, les
-     panneaux, les champs et les tuiles, 12 px pour une fenêtre. La pilule
-     (--r-full) reste la forme des boutons, des onglets et des étiquettes. Ils
-     ne changent pas avec le thème ; une vue capturée en PDF garde ses 8 px
-     (règle .pdf-render-root, en fin de feuille). La barre latérale, le KDS et
-     les tables du plan de la caisse gardent leurs rayons d'avant. */
+     panneaux, les champs et les tuiles, 12 px pour une fenêtre. Depuis le
+     22.12.2026, les boutons, les onglets, les étiquettes et les pictos
+     (--r-full) prennent le même angle : une pilule posée à côté d'un
+     rectangle jurait. Reste rond (--r-rond) ce qui est rond par nature : une
+     personne, un compteur, un interrupteur, une chaise du plan, un graphique.
+     --r-btn est l'angle des boutons écrits à la main (béquille en fin de
+     feuille). Ils ne changent pas avec le thème ; une vue capturée en PDF
+     garde ses formes d'avant (règle .pdf-render-root). La barre latérale et la
+     FAQ, en pause, gardent les leurs. */
   --r-sm: 6px;
   --r: 8px;
   --r-lg: 8px;
   --r-xl: 12px;
-  --r-full: 999px;
+  --r-full: 8px;
+  --r-btn: 8px;
+  --r-rond: 999px;
 
   /* ─── Échelle d'élévation (teintée pétrole-ardoise, jamais noir pur) ──
      --sh-lg est l'ombre de ce qui flotte (fenêtre, menu, tiroir). Une carte
@@ -133,7 +144,7 @@
   --marge: 24px;
 
   /* ─── Mouvement (ne change pas avec le thème) ─────────────────────────
-     Trois durées, trois courbes et deux ampleurs, lues par tout ce qui
+     Trois durées, quatre courbes et deux ampleurs, lues par tout ce qui
      bouge (section « Mouvement (socle) », src/utils/mouvement.js) :
      --mvt-1  retour d'un toucher (bouton qui s'enfonce, ligne choisie)
      --mvt-2  changement d'état (pilule qui glisse, ligne qui naît)
@@ -141,6 +152,7 @@
      --courbe          arrivée douce, pour ce qui entre ou se déplace
      --courbe-depart   accélération, pour ce qui sort
      --courbe-ressort  arrivée avec un léger dépassement (pose d'un objet)
+     --courbe-ample    longue glissade, pour ce qui traverse l'écran
      --mvt-enfonce     échelle la plus creuse d'un bouton sous le doigt
      --mvt-creux       ce qu'un bouton perd sur son plus grand côté quand il
                        s'enfonce : un grand bouton se creuse d'autant de
@@ -158,6 +170,7 @@
   --courbe: cubic-bezier(0.2, 0.8, 0.2, 1);
   --courbe-depart: cubic-bezier(0.4, 0, 1, 1);
   --courbe-ressort: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --courbe-ample: cubic-bezier(0.32, 0.72, 0, 1);
   --mvt-enfonce: 0.94;
   --mvt-creux: 8px;
   --mvt-trajet: 16px;
@@ -184,6 +197,11 @@
   --btn-texte: #10191d;
   --btn-bord: #c2cad0;
   --selection: #dae1e6;
+  /* --zone-demi : un fond entre la carte et la page (colonnes qui se suivent). */
+  --zone-demi: #f1f3f5;
+  /* --damier : la seconde teinte du damier des allergènes, le seul damier de
+     l'app ; la première est --zone ou --zone-demi. */
+  --damier: #e0e4e7;
   --zone: #ffffff;
   --champ-bord: #b4bdc4;
   --onglet: #10191d;
@@ -197,6 +215,21 @@
   --toast-danger: #fb8f8f;
   --toast-alerte: #f5a524;
   --logo-fond: #032a3a;
+  /* ─── Bandeaux (22.12.2026) ─── Panneau, repère, picto et ligne de liste
+     lisent ces jetons : rien à l'écran (section « Bandeaux », en fin de
+     feuille), la carte d'avant dans un export PDF (.pdf-render-root). */
+  --pan-fond: transparent;
+  --pan-trait: 0px;
+  --pan-bord: transparent;
+  --pan-rayon: 0px;
+  --pan-ombre: none;
+  --pan-retrait: var(--pan-haut, 22px) 0;
+  --rep-fond: transparent;
+  --rep-ombre: none;
+  --picto-fond: transparent;
+  --trait-liste: transparent;
+  /* Le second ton des bandeaux, celui du tableau de bord. */
+  --ton-doux: var(--selection);
   /* Barre des quatre espaces (nav/espaces.css), et elle seule. */
   --barre-fond: #003042;
   --barre-texte: #dfebee;
@@ -206,16 +239,29 @@
   --barre-actif-texte: #fff6e5;
   --barre-actif-icone: #f3ab76;
   --barre-filet: #ffffff24;
+  --barre-pastille: #fff6e5;
+  --barre-pastille-texte: #003042;
+  /* Le bouton Caisse : clair sur la barre ; en sombre, un gris plus clair
+     qu'elle, où un aplat blanc serait le seul point vif de l'écran. */
+  --barre-rapide: #fff6e5;
+  --barre-rapide-texte: #003042;
   --carte-nuit: #06222d;
   --carte-nuit-texte: #ffffff;
   --carte-nuit-doux: #a9c0c9;
   --carte-nuit-tuile: #123a48;
+  --carte-nuit-piste: #2d5868;
   --carte-nuit-danger: #fb8f8f;
   --carte-nuit-alerte: #f5a524;
   --carte-nuit-succes: #86d6a0;
   --carte-nuit-info: #a9c8f7;
+  /* Le bouton plein posé sur ce bandeau : à l'encre inversée en clair, de la
+     couleur des actions en sombre. */
+  --carte-nuit-action: var(--carte-nuit-texte);
+  --carte-nuit-action-texte: var(--carte-nuit);
   --carte-soleil: #f5e4a8;
   --carte-soleil-texte: #2b2408;
+  /* Les barres d'un graphique posé sur la carte soleil. */
+  --carte-soleil-trait: var(--carte-soleil-texte);
   --carte-ciel: #d2deee;
   --carte-ciel-texte: #10233a;
   /* Dégradés légers des cartes de mise en avant (19.11.2026, pour un visuel
@@ -245,11 +291,47 @@
   --grad-scrim: linear-gradient(180deg, rgba(0, 22, 32, 0) 30%, rgba(0, 22, 32, 0.42) 60%, rgba(0, 22, 32, 0.85) 100%);
   --grad-accent-wash: var(--accent-light);
 
+  /* Lumière des photos : baissée en sombre, où une assiette blanche éblouit. */
+  --filtre-photo: none;
+  /* Le voile derrière une fenêtre, et sa valeur sans flou possible. */
+  --voile-fond: rgba(0, 22, 32, 0.45);
+  --voile-fond-plein: rgba(0, 22, 32, 0.6);
+  /* La page de connexion (modules/auth/connexion.css), aux couleurs de ses
+     maquettes. Les six teintes des initiales ne changent pas en sombre. */
+  --cx-fond: #ffffff;
+  --cx-marque: #003042;
+  --cx-marque-encre: #efe8dd;
+  --cx-titre: #003042;
+  --cx-encre: #082938;
+  --cx-encre2: #476a7b;
+  --cx-champ: #ffffff;
+  --cx-bord: #b6c4ca;
+  --cx-bord-doux: #cddae1;
+  --cx-filet: #d0dde1;
+  --cx-action: #003042;
+  --cx-sur-action: #ffffff;
+  --cx-doux: #f4f7f8;
+  --cx-halo: #e1ecef;
+  --cx-teinte-1: #e3eff2;
+  --cx-teinte-1-encre: #144f62;
+  --cx-teinte-2: #f2ebde;
+  --cx-teinte-2-encre: #7b562d;
+  --cx-teinte-3: #e1eee9;
+  --cx-teinte-3-encre: #24594e;
+  --cx-teinte-4: #e9e9f1;
+  --cx-teinte-4-encre: #464d74;
+  --cx-teinte-5: #ede6e1;
+  --cx-teinte-5-encre: #764937;
+  --cx-teinte-6: #dbe8ef;
+  --cx-teinte-6-encre: #2c4f68;
+  /* Un QR se lit au téléphone : encre foncée sur fond clair, en sombre aussi. */
+  --qr-fond: var(--surface);
+  --qr-encre: var(--text);
   /* Ambiance de page (lue par body, sous tout le contenu) : deux lueurs très
      légères en haut de page, le sable de la marque à gauche et l'aqua à
      droite, comme l'écran de chargement. Tailles en vw et vh : elles ne
      s'étirent pas avec la longueur de la page. */
-  --ambient: radial-gradient(70vw 60vh at 0% 0%, rgba(201, 188, 163, 0.22), rgba(201, 188, 163, 0) 70%), radial-gradient(70vw 70vh at 100% 0%, rgba(116, 174, 195, 0.16), rgba(116, 174, 195, 0) 70%);
+  --ambient: none;
 
   /* ─── Tokens sémantiques de statut (light mode) ─────────────────────────
      bg = fond pâle pour badges/cards d'alerte
@@ -275,6 +357,10 @@
      littéral sur un aplat : npm run lint:on-color. */
   --danger-fill: #dc2626;
   --on-danger: #ffffff;
+  /* Ce qu'un client ne peut pas manger : la tête du groupe et l'alerte d'une
+     fiche (Fiches salle). Un aplat profond dans les deux thèmes. */
+  --interdit: #a11616;
+  --sur-interdit: #ffffff;
   --success-fill: #15803d;
   --on-success: #ffffff;
 
@@ -365,8 +451,7 @@
    - Coque tactile sous 768 px (téléphone) : la marge d'avant, 14 px. À 24 px,
      une bande de sept jours passait sous 44 px par bouton et le comptage
      d'inventaire coûtait un défilement de plus.
-   - Pages nommées par AppLayout (data-marge="serree" : le Spa, dont le
-     dernier contrôle coûtait un défilement à 32 px, et la caisse, dont la
+   - Page nommée par AppLayout (data-marge="serree" : la caisse, dont la
      grille des produits perdait une colonne) : 14 px en coque tactile à
      toute largeur. */
 @media (min-width: 768px) {
@@ -385,74 +470,96 @@
    ─────────────────────────────────────────────────────────────────────────── */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    /* Sombre : neutres à la teinte de la marque, mêmes formes qu'en clair. Les
-       cartes sont à la surface, un ton au-dessus du fond de page ; le menu est
-       posé sur le fond de page ; l'aplat du choix est l'aqua de l'accent. Ce
-       bloc et html[data-theme="dark"] restent identiques, jeton pour jeton. */
-    --bg: #0e1619;
-    --bg2: #121d22;
-    --surface: #172429;
-    --surface2: #172429;
-    --piste: #25353a;
-    --border: #41555c;
-    --border2: #41555c;
-    --rule-soft: #2c3d44;
-    --text: #eceeec;
-    --text2: #b1bdc1;
-    --text3: #97a6ab;
-    --accent: #87b6bc;
-    --accent2: #9cc3c8;
-    --accent-light: #1f373e;
-    --accent-bd: #374950;
-    --on-accent: #142022;
-    --nav: #071319;
+    /* Sombre (22.12.2026) : un graphite presque neutre, en marches rapprochées
+       (page, colonne, carte, damier, relief) ; des encres jamais blanches ;
+       une seule couleur d'action, un pétrole moyen à texte clair, là où
+       l'aqua d'avant brillait ; des statuts et des services peu saturés ; des
+       photos un peu baissées. --accent est un aplat : une encre ou un trait
+       lit --accent-encre. Ce bloc et html[data-theme="dark"] restent
+       identiques, jeton pour jeton. */
+    --bg: #16181b;
+    --bg2: #1a1d20;
+    --surface: #212529;
+    --surface2: #212529;
+    --piste: #2c3136;
+    --border: #3f464b;
+    --border2: #3f464b;
+    --rule-soft: transparent;
+    --text: #dfe2e4;
+    --text2: #aeb5ba;
+    --text3: #9aa2a7;
+    --accent: #447681;
+    --accent2: #98bac2;
+    --accent-encre: var(--accent2);
+    --ton-doux: var(--selection);
+    --accent-light: #29343a;
+    --accent-bd: #3c4a50;
+    --on-accent: #fafcfc;
+    --nav: #101215;
     --nav-grad: var(--nav);
-    --nav-text: #b5c5cc;
-    --nav-text-active: #06202b;
-    --nav-active: #74aec3;
-    --nav-border: #223a45;
-    --nav-accent: #e9f1f4;
+    --nav-text: #aeb5ba;
+    --nav-text-active: #fafcfc;
+    --nav-active: #447681;
+    --nav-border: #2e3338;
+    --nav-accent: #e6e9eb;
     --nav-glow: none;
-    --glass-bg: #0e1619;
-    --glass-border: #2c3d44;
-    --glass-hover: rgba(255, 255, 255, 0.08);
+    --glass-bg: #16181b;
+    --glass-border: #2e3338;
+    --glass-hover: rgba(255, 255, 255, 0.06);
     --sh-xs: none;
     --sh-sm: none;
     --sh: 0 0 0 0 transparent;
-    --sh-lg: 0 12px 32px rgba(0, 0, 0, 0.6);
-    --glow-accent: 0 0 0 1px rgba(116, 174, 195, 0.30);
+    --sh-lg: 0 16px 40px rgba(0, 0, 0, 0.45);
+    --glow-accent: 0 0 0 1px rgba(152, 186, 194, 0.28);
     --glow-soft: none;
-    --focus-ring: #87b6bc;
-    --btn-fond: #1f2d32;
-    --btn-texte: #eceeec;
-    --btn-bord: #576d74;
-    --selection: #24353c;
-    --zone: #172429;
-    --champ-bord: #697f86;
-    --onglet: #eceeec;
-    --lien: #eceeec;
-    --icone: #b1bdc1;
-    --coche: #eceeec;
-    --nav-marque: #e9f1f4;
-    --toast-fond: #e9f1f4;
-    --toast-texte: #0b181e;
-    --toast-succes: #116530;
-    --toast-danger: #a11616;
-    --toast-alerte: #8a4a08;
+    --focus-ring: #98bac2;
+    --btn-fond: #2d3237;
+    --btn-texte: #dfe2e4;
+    --btn-bord: #40474c;
+    --selection: #30363b;
+    --zone-demi: #1c1f23;
+    --damier: #2a2f34;
+    --zone: #212529;
+    --champ-bord: #717a80;
+    --onglet: #dfe2e4;
+    --lien: #dfe2e4;
+    --icone: #aeb5ba;
+    --coche: #dfe2e4;
+    --nav-marque: #e6e9eb;
+    --toast-fond: #394045;
+    --toast-texte: #eef0f1;
+    --toast-succes: #a5ccb2;
+    --toast-danger: #ecaea7;
+    --toast-alerte: #e1c08b;
     --logo-fond: #04222f;
-    --barre-fond: #09222b;
-    --carte-nuit: #17404f;
-    --carte-nuit-texte: #e9f1f4;
-    --carte-nuit-doux: #a9c0c9;
-    --carte-nuit-tuile: #0c1c24;
-    --carte-nuit-danger: #fb8f8f;
-    --carte-nuit-alerte: #f5a524;
-    --carte-nuit-succes: #86d6a0;
-    --carte-nuit-info: #a9c8f7;
-    --carte-soleil: #3a3216;
-    --carte-soleil-texte: #f3e7b5;
-    --carte-ciel: #1c3146;
-    --carte-ciel-texte: #d6e3f2;
+    --barre-fond: #101215;
+    --barre-pastille: #4a5257;
+    --barre-pastille-texte: #f0ece3;
+    --barre-rapide: #3d474c;
+    --barre-rapide-texte: #f0ece3;
+    --barre-texte: #cdd2d5;
+    --barre-icone: #a4abb0;
+    --barre-survol: #ffffff0d;
+    --barre-actif: #ffffff14;
+    --barre-actif-texte: #f0ece3;
+    --barre-actif-icone: #dcad85;
+    --barre-filet: #ffffff1a;
+    --carte-nuit: #25343c;
+    --carte-nuit-texte: #e6ebec;
+    --carte-nuit-doux: #abb8be;
+    --carte-nuit-tuile: #1b262c;
+    --carte-nuit-piste: #4d5f69;
+    --carte-nuit-danger: #ecaea7;
+    --carte-nuit-alerte: #e1c08b;
+    --carte-nuit-succes: #a5ccb2;
+    --carte-nuit-info: #b0c6e0;
+    --carte-nuit-action: var(--accent);
+    --carte-nuit-action-texte: var(--on-accent);
+    --carte-soleil: #282c30;
+    --carte-soleil-texte: #dfe2e4;
+    --carte-soleil-trait: #bfb18a;
+    --carte-ciel: #1d2227;
+    --carte-ciel-texte: #dfe2e4;
     --degrade-nuit: var(--carte-nuit);
     --degrade-soleil: var(--carte-soleil);
     --degrade-ciel: var(--carte-ciel);
@@ -462,151 +569,215 @@
     --medaille-texte: #10161a;
     --medaille-ruban: #6f93a6;
     --ambient: none;
-    --success-bg: oklch(28% 0.06 150);
-    --success-bg-soft: oklch(22% 0.04 150);
-    --success-text: #86d6a0;
-    --success-bd: oklch(40% 0.10 150);
-    --success-strong: #4fb873;
-    --danger-bg: oklch(28% 0.08 25);
-    --danger-bg-soft: oklch(22% 0.05 25);
-    --danger-text: #fb8f8f;
-    --danger-bd: oklch(40% 0.12 25);
-    --danger-strong: #e06c6c;
-    --danger-fill: oklch(68% 0.15 25);
-    --on-danger: #06202b;
-    --success-fill: oklch(70% 0.13 152);
-    --on-success: #06202b;
-    --warning-bg: oklch(28% 0.06 75);
-    --warning-bg-soft: oklch(22% 0.04 75);
-    --warning-text: #f5a524;
-    --warning-bd: oklch(45% 0.12 75);
-    --warning-strong: #d9a11f;
-    --info-bg: oklch(28% 0.06 250);
-    --info-bg-soft: oklch(22% 0.04 250);
-    --info-text: oklch(81% 0.085 250);
-    --info-bd: oklch(45% 0.10 250);
-    --info-strong: oklch(70% 0.12 250);
-    --ai-bg-soft: oklch(26% 0.05 305);
-  --ai-text: oklch(82% 0.10 305);
-  --ai-bd: oklch(42% 0.10 305);
-  --controle-bg: oklch(28% 0.07 300);
-  --controle-text: oklch(82% 0.10 300);
-  --controle-bd: oklch(45% 0.11 300);
-    --svc-midi: oklch(80% 0.12 55);
-    --svc-midi-bg: oklch(23% 0.05 50);
-    --svc-midi-bd: oklch(45% 0.11 50);
-    --svc-soir: oklch(81% 0.085 250);
-    --svc-soir-bg: oklch(22% 0.04 250);
-    --svc-soir-bd: oklch(45% 0.10 250);
-    --svc-brunch: oklch(66% 0.14 165);
-  --serie-1: #74aec3;
-  --serie-2: oklch(80% 0.12 55);
-  --serie-3: oklch(81% 0.085 250);
-  --serie-4: oklch(66% 0.14 165);
-  --serie-5: oklch(76% 0.13 305);
-  --serie-6: oklch(83% 0.105 82);
+    --cx-fond: #0e1619;
+    --cx-marque: #003042;
+    --cx-marque-encre: #efe8dd;
+    --cx-titre: #eaf2f4;
+    --cx-encre: #eaf2f4;
+    --cx-encre2: #aec1c7;
+    --cx-champ: #172429;
+    --cx-bord: #495f68;
+    --cx-bord-doux: #374b53;
+    --cx-filet: #374b53;
+    --cx-action: #87b6bc;
+    --cx-sur-action: #142022;
+    --cx-doux: #1e3138;
+    --cx-halo: #21353c;
+    --qr-fond: #dfe2e4;
+    --qr-encre: #16181b;
+    --voile-fond: rgba(9, 11, 13, 0.58);
+    --voile-fond-plein: rgba(9, 11, 13, 0.74);
+    --filtre-photo: brightness(0.88) saturate(0.95);
+    --success-bg: #23332a;
+    --success-bg-soft: #1f2923;
+    --success-text: #a5ccb2;
+    --success-bd: #3c5b49;
+    --success-strong: #76b28c;
+    --danger-bg: #3c2826;
+    --danger-bg-soft: #2c2322;
+    --danger-text: #ecaea7;
+    --danger-bd: #643f3b;
+    --danger-strong: #d68a82;
+    --danger-fill: #ad4f48;
+    --on-danger: #fdf6f5;
+    --interdit: #82332e;
+    --sur-interdit: #fbeeed;
+    --success-fill: #3f7c58;
+    --on-success: #f8fcf9;
+    --warning-bg: #372f21;
+    --warning-bg-soft: #2a271f;
+    --warning-text: #e1c08b;
+    --warning-bd: #655433;
+    --warning-strong: #cfa863;
+    --info-bg: #253141;
+    --info-bg-soft: #212830;
+    --info-text: #b0c6e0;
+    --info-bd: #435870;
+    --info-strong: #8aaad0;
+    --ai-bg-soft: #2b2832;
+  --ai-text: #cfbfe0;
+  --ai-bd: #524860;
+  --controle-bg: #2d2937;
+  --controle-text: #cdbee3;
+  --controle-bd: #564c6a;
+    --svc-midi: #dcad85;
+    --svc-midi-bg: #302a24;
+    --svc-midi-bd: #6a5440;
+    --svc-soir: #b0c6e0;
+    --svc-soir-bg: #252d36;
+    --svc-soir-bd: #485c74;
+    --svc-brunch: #88baa3;
+  --serie-1: #8ab1bb;
+  --serie-2: #dcad85;
+  --serie-3: #a8bdd9;
+  --serie-4: #88baa3;
+  --serie-5: #bea8d3;
+  --serie-6: #d7c292;
 
     /* Palette caisse en sombre : memes teintes, fonds assombris
        (--text sombre passe 6,6:1 au moins sur chacun). */
-    --caisse-rouge: oklch(32% 0.055 25);
-    --caisse-orange: oklch(32% 0.055 60);
-    --caisse-jaune: oklch(32% 0.055 95);
-    --caisse-anis: oklch(32% 0.055 125);
-    --caisse-vert: oklch(32% 0.055 145);
-    --caisse-turquoise: oklch(32% 0.055 185);
-    --caisse-ciel: oklch(32% 0.055 215);
-    --caisse-bleu: oklch(32% 0.055 240);
-    --caisse-indigo: oklch(32% 0.055 270);
-    --caisse-violet: oklch(32% 0.055 300);
-    --caisse-fuchsia: oklch(32% 0.055 325);
-    --caisse-rose: oklch(32% 0.055 350);
-    --caisse-rouge-vif: oklch(42% 0.09 25);
-    --caisse-orange-vif: oklch(42% 0.09 60);
-    --caisse-jaune-vif: oklch(42% 0.085 95);
-    --caisse-anis-vif: oklch(42% 0.09 125);
-    --caisse-vert-vif: oklch(42% 0.09 145);
-    --caisse-turquoise-vif: oklch(42% 0.073 185);
-    --caisse-ciel-vif: oklch(42% 0.073 215);
-    --caisse-bleu-vif: oklch(42% 0.09 240);
-    --caisse-indigo-vif: oklch(42% 0.09 270);
-    --caisse-violet-vif: oklch(42% 0.09 300);
-    --caisse-fuchsia-vif: oklch(42% 0.09 325);
-    --caisse-rose-vif: oklch(42% 0.09 350);
+    --caisse-rouge: oklch(31% 0.036 25);
+    --caisse-orange: oklch(31% 0.036 60);
+    --caisse-jaune: oklch(31% 0.036 95);
+    --caisse-anis: oklch(31% 0.036 125);
+    --caisse-vert: oklch(31% 0.036 145);
+    --caisse-turquoise: oklch(31% 0.036 185);
+    --caisse-ciel: oklch(31% 0.036 215);
+    --caisse-bleu: oklch(31% 0.036 240);
+    --caisse-indigo: oklch(31% 0.036 270);
+    --caisse-violet: oklch(31% 0.036 300);
+    --caisse-fuchsia: oklch(31% 0.036 325);
+    --caisse-rose: oklch(31% 0.036 350);
+    --caisse-rouge-vif: oklch(40% 0.06 25);
+    --caisse-orange-vif: oklch(40% 0.06 60);
+    --caisse-jaune-vif: oklch(40% 0.058 95);
+    --caisse-anis-vif: oklch(40% 0.06 125);
+    --caisse-vert-vif: oklch(40% 0.06 145);
+    --caisse-turquoise-vif: oklch(40% 0.052 185);
+    --caisse-ciel-vif: oklch(40% 0.052 215);
+    --caisse-bleu-vif: oklch(40% 0.06 240);
+    --caisse-indigo-vif: oklch(40% 0.06 270);
+    --caisse-violet-vif: oklch(40% 0.06 300);
+    --caisse-fuchsia-vif: oklch(40% 0.06 325);
+    --caisse-rose-vif: oklch(40% 0.06 350);
     --caisse-gris: oklch(32% 0 0);
     --caisse-ardoise: oklch(42% 0.015 250);
-    --caisse-sable: oklch(32% 0.03 80);
-    --caisse-caramel: oklch(42% 0.05 65);
+    --caisse-sable: oklch(31% 0.02 80);
+    --caisse-caramel: oklch(40% 0.036 65);
 
   color-scheme: dark;
   }
 }
 
+/* Couleurs venues des données : un rôle a sa teinte, vive et foncée, pensée
+   pour une page claire. En sombre, la pastille d'initiales se ternit et la
+   bande d'une carte s'éclaircit. */
+html[data-theme="dark"] [data-role-couleur="initiales"]:not(.pdf-render-root *) { filter: saturate(0.5); }
+html[data-theme="dark"] [data-role-couleur="bande"]:not(.pdf-render-root *) { filter: brightness(1.9) saturate(0.45); }
+/* La couleur choisie pour un établissement peut être un bleu très foncé : un
+   anneau clair la détache du fond, sans la changer. */
+html[data-theme="dark"] [data-couleur-maison]:not(.pdf-render-root *) { box-shadow: 0 0 0 1.5px var(--text2); }
+/* Une chambre d'Étages est une carte entière à la couleur de son état : en
+   sombre, le ton doux suffit, le mot et le filet disent le reste. */
+html[data-theme="dark"] [data-chambre] {
+  --success-bg: var(--success-bg-soft);
+  --danger-bg: var(--danger-bg-soft);
+  --warning-bg: var(--warning-bg-soft);
+  --info-bg: var(--info-bg-soft);
+}
+:is(html[data-theme="dark"], .jouanet-service) [data-plan-element]:not(.pdf-render-root *) { --plan-trait: var(--champ-bord); }
+
+/* La coque du service au téléphone (caisse) est sombre dans les deux thèmes :
+   en clair, elle et les fenêtres ouvertes depuis elle (posées au bout du
+   document) prennent ce bloc ; en sombre, elles héritent de la page, réglages
+   d'apparence compris. */
+html:not([data-theme="dark"]) .jouanet-service,
+html:not([data-theme="dark"]) body:has(.jouanet-service) > :not([id="root"], .pdf-render-root),
 html[data-theme="dark"] {
   /* Contenu identique au bloc @media ci-dessus, voir le commentaire là-haut. */
-  --bg: #0e1619;
-  --bg2: #121d22;
-  --surface: #172429;
-  --surface2: #172429;
-  --piste: #25353a;
-  --border: #41555c;
-  --border2: #41555c;
-  --rule-soft: #2c3d44;
-  --text: #eceeec;
-  --text2: #b1bdc1;
-  --text3: #97a6ab;
-  --accent: #87b6bc;
-  --accent2: #9cc3c8;
-  --accent-light: #1f373e;
-  --accent-bd: #374950;
-  --on-accent: #142022;
-  --nav: #071319;
+  --bg: #16181b;
+  --bg2: #1a1d20;
+  --surface: #212529;
+  --surface2: #212529;
+  --piste: #2c3136;
+  --border: #3f464b;
+  --border2: #3f464b;
+  --rule-soft: transparent;
+  --text: #dfe2e4;
+  --text2: #aeb5ba;
+  --text3: #9aa2a7;
+  --accent: #447681;
+  --accent2: #98bac2;
+  --accent-encre: var(--accent2);
+  --ton-doux: var(--selection);
+  --accent-light: #29343a;
+  --accent-bd: #3c4a50;
+  --on-accent: #fafcfc;
+  --nav: #101215;
   --nav-grad: var(--nav);
-  --nav-text: #b5c5cc;
-  --nav-text-active: #06202b;
-  --nav-active: #74aec3;
-  --nav-border: #223a45;
-  --nav-accent: #e9f1f4;
+  --nav-text: #aeb5ba;
+  --nav-text-active: #fafcfc;
+  --nav-active: #447681;
+  --nav-border: #2e3338;
+  --nav-accent: #e6e9eb;
   --nav-glow: none;
-  --glass-bg: #0e1619;
-  --glass-border: #2c3d44;
-  --glass-hover: rgba(255, 255, 255, 0.08);
+  --glass-bg: #16181b;
+  --glass-border: #2e3338;
+  --glass-hover: rgba(255, 255, 255, 0.06);
   --sh-xs: none;
   --sh-sm: none;
   --sh: 0 0 0 0 transparent;
-  --sh-lg: 0 12px 32px rgba(0, 0, 0, 0.6);
-  --glow-accent: 0 0 0 1px rgba(116, 174, 195, 0.30);
+  --sh-lg: 0 16px 40px rgba(0, 0, 0, 0.45);
+  --glow-accent: 0 0 0 1px rgba(152, 186, 194, 0.28);
   --glow-soft: none;
-  --focus-ring: #87b6bc;
-  --btn-fond: #1f2d32;
-  --btn-texte: #eceeec;
-  --btn-bord: #576d74;
-  --selection: #24353c;
-  --zone: #172429;
-  --champ-bord: #697f86;
-  --onglet: #eceeec;
-  --lien: #eceeec;
-  --icone: #b1bdc1;
-  --coche: #eceeec;
-  --nav-marque: #e9f1f4;
-  --toast-fond: #e9f1f4;
-  --toast-texte: #0b181e;
-  --toast-succes: #116530;
-  --toast-danger: #a11616;
-  --toast-alerte: #8a4a08;
+  --focus-ring: #98bac2;
+  --btn-fond: #2d3237;
+  --btn-texte: #dfe2e4;
+  --btn-bord: #40474c;
+  --selection: #30363b;
+  --zone-demi: #1c1f23;
+  --damier: #2a2f34;
+  --zone: #212529;
+  --champ-bord: #717a80;
+  --onglet: #dfe2e4;
+  --lien: #dfe2e4;
+  --icone: #aeb5ba;
+  --coche: #dfe2e4;
+  --nav-marque: #e6e9eb;
+  --toast-fond: #394045;
+  --toast-texte: #eef0f1;
+  --toast-succes: #a5ccb2;
+  --toast-danger: #ecaea7;
+  --toast-alerte: #e1c08b;
   --logo-fond: #04222f;
-  --barre-fond: #09222b;
-  --carte-nuit: #17404f;
-  --carte-nuit-texte: #e9f1f4;
-  --carte-nuit-doux: #a9c0c9;
-  --carte-nuit-tuile: #0c1c24;
-  --carte-nuit-danger: #fb8f8f;
-  --carte-nuit-alerte: #f5a524;
-  --carte-nuit-succes: #86d6a0;
-  --carte-nuit-info: #a9c8f7;
-  --carte-soleil: #3a3216;
-  --carte-soleil-texte: #f3e7b5;
-  --carte-ciel: #1c3146;
-  --carte-ciel-texte: #d6e3f2;
+  --barre-fond: #101215;
+  --barre-pastille: #4a5257;
+  --barre-pastille-texte: #f0ece3;
+  --barre-rapide: #3d474c;
+  --barre-rapide-texte: #f0ece3;
+  --barre-texte: #cdd2d5;
+  --barre-icone: #a4abb0;
+  --barre-survol: #ffffff0d;
+  --barre-actif: #ffffff14;
+  --barre-actif-texte: #f0ece3;
+  --barre-actif-icone: #dcad85;
+  --barre-filet: #ffffff1a;
+  --carte-nuit: #25343c;
+  --carte-nuit-texte: #e6ebec;
+  --carte-nuit-doux: #abb8be;
+  --carte-nuit-tuile: #1b262c;
+  --carte-nuit-piste: #4d5f69;
+  --carte-nuit-danger: #ecaea7;
+  --carte-nuit-alerte: #e1c08b;
+  --carte-nuit-succes: #a5ccb2;
+  --carte-nuit-info: #b0c6e0;
+  --carte-nuit-action: var(--accent);
+  --carte-nuit-action-texte: var(--on-accent);
+  --carte-soleil: #282c30;
+  --carte-soleil-texte: #dfe2e4;
+  --carte-soleil-trait: #bfb18a;
+  --carte-ciel: #1d2227;
+  --carte-ciel-texte: #dfe2e4;
   --degrade-nuit: var(--carte-nuit);
   --degrade-soleil: var(--carte-soleil);
   --degrade-ciel: var(--carte-ciel);
@@ -616,89 +787,110 @@ html[data-theme="dark"] {
   --medaille-texte: #10161a;
   --medaille-ruban: #6f93a6;
   --ambient: none;
+  --cx-fond: #0e1619;
+  --cx-marque: #003042;
+  --cx-marque-encre: #efe8dd;
+  --cx-titre: #eaf2f4;
+  --cx-encre: #eaf2f4;
+  --cx-encre2: #aec1c7;
+  --cx-champ: #172429;
+  --cx-bord: #495f68;
+  --cx-bord-doux: #374b53;
+  --cx-filet: #374b53;
+  --cx-action: #87b6bc;
+  --cx-sur-action: #142022;
+  --cx-doux: #1e3138;
+  --cx-halo: #21353c;
+  --qr-fond: #dfe2e4;
+  --qr-encre: #16181b;
+  --voile-fond: rgba(9, 11, 13, 0.58);
+  --voile-fond-plein: rgba(9, 11, 13, 0.74);
+  --filtre-photo: brightness(0.88) saturate(0.95);
 
   /* ─── Tokens sémantiques (dark mode) ─────────────────────────────────
      Fonds nettement plus sombres (saturation faible, luminosité ~22-26%)
      Texte plus clair pour contraste WCAG AA sur le bg sombre
      ──────────────────────────────────────────────────────────────────── */
-  --success-bg: oklch(28% 0.06 150);
-  --success-bg-soft: oklch(22% 0.04 150);
-  --success-text: #86d6a0;
-  --success-bd: oklch(40% 0.10 150);
-  --success-strong: #4fb873;
+  --success-bg: #23332a;
+  --success-bg-soft: #1f2923;
+  --success-text: #a5ccb2;
+  --success-bd: #3c5b49;
+  --success-strong: #76b28c;
 
-  --danger-bg: oklch(28% 0.08 25);
-  --danger-bg-soft: oklch(22% 0.05 25);
-  --danger-text: #fb8f8f;
-  --danger-bd: oklch(40% 0.12 25);
-  --danger-strong: #e06c6c;
-  --danger-fill: oklch(68% 0.15 25);
-  --on-danger: #06202b;
-  --success-fill: oklch(70% 0.13 152);
-  --on-success: #06202b;
+  --danger-bg: #3c2826;
+  --danger-bg-soft: #2c2322;
+  --danger-text: #ecaea7;
+  --danger-bd: #643f3b;
+  --danger-strong: #d68a82;
+  --danger-fill: #ad4f48;
+  --on-danger: #fdf6f5;
+  --interdit: #82332e;
+  --sur-interdit: #fbeeed;
+  --success-fill: #3f7c58;
+  --on-success: #f8fcf9;
 
-  --warning-bg: oklch(28% 0.06 75);
-  --warning-bg-soft: oklch(22% 0.04 75);
-  --warning-text: #f5a524;
-  --warning-bd: oklch(45% 0.12 75);
-  --warning-strong: #d9a11f;
+  --warning-bg: #372f21;
+  --warning-bg-soft: #2a271f;
+  --warning-text: #e1c08b;
+  --warning-bd: #655433;
+  --warning-strong: #cfa863;
 
-  --info-bg: oklch(28% 0.06 250);
-  --info-bg-soft: oklch(22% 0.04 250);
-  --info-text: oklch(81% 0.085 250);
-  --info-bd: oklch(45% 0.10 250);
-  --info-strong: oklch(70% 0.12 250);
+  --info-bg: #253141;
+  --info-bg-soft: #212830;
+  --info-text: #b0c6e0;
+  --info-bd: #435870;
+  --info-strong: #8aaad0;
 
-  --ai-bg-soft: oklch(26% 0.05 305);
-  --ai-text: oklch(82% 0.10 305);
-  --ai-bd: oklch(42% 0.10 305);
-  --controle-bg: oklch(28% 0.07 300);
-  --controle-text: oklch(82% 0.10 300);
-  --controle-bd: oklch(45% 0.11 300);
-    --svc-midi: oklch(80% 0.12 55);
-    --svc-midi-bg: oklch(23% 0.05 50);
-    --svc-midi-bd: oklch(45% 0.11 50);
-    --svc-soir: oklch(81% 0.085 250);
-    --svc-soir-bg: oklch(22% 0.04 250);
-    --svc-soir-bd: oklch(45% 0.10 250);
-    --svc-brunch: oklch(66% 0.14 165);
-  --serie-1: #74aec3;
-  --serie-2: oklch(80% 0.12 55);
-  --serie-3: oklch(81% 0.085 250);
-  --serie-4: oklch(66% 0.14 165);
-  --serie-5: oklch(76% 0.13 305);
-  --serie-6: oklch(83% 0.105 82);
+  --ai-bg-soft: #2b2832;
+  --ai-text: #cfbfe0;
+  --ai-bd: #524860;
+  --controle-bg: #2d2937;
+  --controle-text: #cdbee3;
+  --controle-bd: #564c6a;
+    --svc-midi: #dcad85;
+    --svc-midi-bg: #302a24;
+    --svc-midi-bd: #6a5440;
+    --svc-soir: #b0c6e0;
+    --svc-soir-bg: #252d36;
+    --svc-soir-bd: #485c74;
+    --svc-brunch: #88baa3;
+  --serie-1: #8ab1bb;
+  --serie-2: #dcad85;
+  --serie-3: #a8bdd9;
+  --serie-4: #88baa3;
+  --serie-5: #bea8d3;
+  --serie-6: #d7c292;
 
     /* Palette caisse en sombre : memes teintes, fonds assombris
        (--text sombre passe 6,6:1 au moins sur chacun). */
-    --caisse-rouge: oklch(32% 0.055 25);
-    --caisse-orange: oklch(32% 0.055 60);
-    --caisse-jaune: oklch(32% 0.055 95);
-    --caisse-anis: oklch(32% 0.055 125);
-    --caisse-vert: oklch(32% 0.055 145);
-    --caisse-turquoise: oklch(32% 0.055 185);
-    --caisse-ciel: oklch(32% 0.055 215);
-    --caisse-bleu: oklch(32% 0.055 240);
-    --caisse-indigo: oklch(32% 0.055 270);
-    --caisse-violet: oklch(32% 0.055 300);
-    --caisse-fuchsia: oklch(32% 0.055 325);
-    --caisse-rose: oklch(32% 0.055 350);
-    --caisse-rouge-vif: oklch(42% 0.09 25);
-    --caisse-orange-vif: oklch(42% 0.09 60);
-    --caisse-jaune-vif: oklch(42% 0.085 95);
-    --caisse-anis-vif: oklch(42% 0.09 125);
-    --caisse-vert-vif: oklch(42% 0.09 145);
-    --caisse-turquoise-vif: oklch(42% 0.073 185);
-    --caisse-ciel-vif: oklch(42% 0.073 215);
-    --caisse-bleu-vif: oklch(42% 0.09 240);
-    --caisse-indigo-vif: oklch(42% 0.09 270);
-    --caisse-violet-vif: oklch(42% 0.09 300);
-    --caisse-fuchsia-vif: oklch(42% 0.09 325);
-    --caisse-rose-vif: oklch(42% 0.09 350);
+    --caisse-rouge: oklch(31% 0.036 25);
+    --caisse-orange: oklch(31% 0.036 60);
+    --caisse-jaune: oklch(31% 0.036 95);
+    --caisse-anis: oklch(31% 0.036 125);
+    --caisse-vert: oklch(31% 0.036 145);
+    --caisse-turquoise: oklch(31% 0.036 185);
+    --caisse-ciel: oklch(31% 0.036 215);
+    --caisse-bleu: oklch(31% 0.036 240);
+    --caisse-indigo: oklch(31% 0.036 270);
+    --caisse-violet: oklch(31% 0.036 300);
+    --caisse-fuchsia: oklch(31% 0.036 325);
+    --caisse-rose: oklch(31% 0.036 350);
+    --caisse-rouge-vif: oklch(40% 0.06 25);
+    --caisse-orange-vif: oklch(40% 0.06 60);
+    --caisse-jaune-vif: oklch(40% 0.058 95);
+    --caisse-anis-vif: oklch(40% 0.06 125);
+    --caisse-vert-vif: oklch(40% 0.06 145);
+    --caisse-turquoise-vif: oklch(40% 0.052 185);
+    --caisse-ciel-vif: oklch(40% 0.052 215);
+    --caisse-bleu-vif: oklch(40% 0.06 240);
+    --caisse-indigo-vif: oklch(40% 0.06 270);
+    --caisse-violet-vif: oklch(40% 0.06 300);
+    --caisse-fuchsia-vif: oklch(40% 0.06 325);
+    --caisse-rose-vif: oklch(40% 0.06 350);
     --caisse-gris: oklch(32% 0 0);
     --caisse-ardoise: oklch(42% 0.015 250);
-    --caisse-sable: oklch(32% 0.03 80);
-    --caisse-caramel: oklch(42% 0.05 65);
+    --caisse-sable: oklch(31% 0.02 80);
+    --caisse-caramel: oklch(40% 0.036 65);
 
   color-scheme: dark;
 }
@@ -763,19 +955,26 @@ html[data-theme="dark"]:not([data-accent]) :is(.sc-menu, .sc-barre-laterale) {
   --accent2: #90bfd0;
   --on-accent: #06202b;
   --focus-ring: #74aec3;
+  --nav-active: #74aec3;
+  --nav-text-active: #06202b;
 }
 
 /* ─── Fenêtres au premier plan, thème sombre ──────────────────────────────
    Une fenêtre modale (et un menu flottant) se pose un ton au-dessus des
-   fiches : sa surface, ses champs et ses lignes relisent ces valeurs. Le Spa
-   et le KDS gardent leur système. */
-html[data-theme="dark"] :is([role="dialog"], [role="alertdialog"], [role="menu"], .modal-sheet, .modal-full):not(.spa, .spa *, .kds *, .pdf-render-root *) {
-  --surface: #1f2d32;
-  --surface2: #1f2d32;
-  --zone: #1f2d32;
-  --piste: #26363c;
-  --btn-fond: #26363c;
-  --selection: #2a3b40;
+   fiches : sa surface, ses champs et ses lignes relisent ces valeurs. */
+html:not([data-theme="dark"]) body:has(.jouanet-service) > :not([id="root"], .pdf-render-root) { color: var(--text); }
+html:not([data-theme="dark"]) body:has(.jouanet-service) > :not([id="root"], .pdf-render-root) :is([role="dialog"], [role="alertdialog"], [role="menu"], .modal-sheet, .modal-full),
+html[data-theme="dark"] :is([role="dialog"], [role="alertdialog"], [role="menu"], .modal-sheet, .modal-full):not(.pdf-render-root *) {
+  --surface: #292e33;
+  --surface2: #292e33;
+  --zone: #292e33;
+  --zone-demi: #24292d;
+  --piste: #343a3f;
+  --btn-fond: #353b40;
+  --btn-bord: #4a5257;
+  --selection: #394045;
+  --rule-soft: transparent;
+  --champ-bord: #7a848a;
 }
 
 /* ─── Préférences de l'appareil ────────────────────────────────────────────
@@ -810,18 +1009,19 @@ html[data-densite="aeree"] { --controle: 46px; --ligne: 50px; --ligne-aeree: 56p
 
 /* Couleur des actions : l'aplat de l'action principale, de la pilule choisie
    et de l'entrée choisie du menu. Pétrole (la marque) n'a pas d'attribut.
-   Contrastes mesurés : texte sur l'aplat de 8,0 à 13,2 en clair et de 8,1 à
-   10,8 en sombre ; aplat sur le fond de 6,7 à 11,3. */
+   Contrastes mesurés : texte sur l'aplat de 8,0 à 13,2 en clair et de 4,8 à
+   6,9 en sombre, où l'aplat est moyen et son texte clair ; --accent2 y est
+   l'encre de la teinte. */
 html[data-accent="bleu"] { --accent: #1f4e8c; --accent2: #3d6aa8; --on-accent: #ffffff; --nav-active: #1f4e8c; --nav-text-active: #ffffff; }
 html[data-accent="vert"] { --accent: #1d5639; --accent2: #3b7656; --on-accent: #ffffff; --nav-active: #1d5639; --nav-text-active: #ffffff; }
 html[data-accent="brique"] { --accent: #8c3519; --accent2: #a65538; --on-accent: #ffffff; --nav-active: #8c3519; --nav-text-active: #ffffff; }
 html[data-accent="prune"] { --accent: #5b2a63; --accent2: #7a4a82; --on-accent: #ffffff; --nav-active: #5b2a63; --nav-text-active: #ffffff; }
 html[data-accent="graphite"] { --accent: #2b3135; --accent2: #4c555a; --on-accent: #ffffff; --nav-active: #2b3135; --nav-text-active: #ffffff; }
-html[data-theme="dark"][data-accent="bleu"] { --accent: #8db6ea; --accent2: #a6c6ef; --on-accent: #0a1d36; --nav-active: #8db6ea; --nav-text-active: #0a1d36; }
-html[data-theme="dark"][data-accent="vert"] { --accent: #86c6a0; --accent2: #a0d3b4; --on-accent: #0a2416; --nav-active: #86c6a0; --nav-text-active: #0a2416; }
-html[data-theme="dark"][data-accent="brique"] { --accent: #eea486; --accent2: #f2b8a0; --on-accent: #3a1205; --nav-active: #eea486; --nav-text-active: #3a1205; }
-html[data-theme="dark"][data-accent="prune"] { --accent: #d4a5dc; --accent2: #ddb9e3; --on-accent: #2a0f2f; --nav-active: #d4a5dc; --nav-text-active: #2a0f2f; }
-html[data-theme="dark"][data-accent="graphite"] { --accent: #c2cacf; --accent2: #d2d8db; --on-accent: #14181a; --nav-active: #c2cacf; --nav-text-active: #14181a; }
+html[data-theme="dark"][data-accent="bleu"] { --accent: #4a6d9e; --accent2: #adc3e2; --on-accent: #fafcfc; --nav-active: #4a6d9e; --nav-text-active: #fafcfc; }
+html[data-theme="dark"][data-accent="vert"] { --accent: #3f775a; --accent2: #a3cab2; --on-accent: #fafcfc; --nav-active: #3f775a; --nav-text-active: #fafcfc; }
+html[data-theme="dark"][data-accent="brique"] { --accent: #a05a45; --accent2: #e3b4a2; --on-accent: #fafcfc; --nav-active: #a05a45; --nav-text-active: #fafcfc; }
+html[data-theme="dark"][data-accent="prune"] { --accent: #7d5b87; --accent2: #cdb3d6; --on-accent: #fafcfc; --nav-active: #7d5b87; --nav-text-active: #fafcfc; }
+html[data-theme="dark"][data-accent="graphite"] { --accent: #59646a; --accent2: #bfc7ca; --on-accent: #fafcfc; --nav-active: #59646a; --nav-text-active: #fafcfc; }
 
 /* Pastilles du choix de couleur (section Apparence) : chacune montre l'aplat
    qu'elle donnera, dans le thème en cours. */
@@ -831,18 +1031,18 @@ html[data-theme="dark"][data-accent="graphite"] { --accent: #c2cacf; --accent2: 
 .pref-teinte[data-teinte="brique"] { background-color: #8c3519; }
 .pref-teinte[data-teinte="prune"] { background-color: #5b2a63; }
 .pref-teinte[data-teinte="graphite"] { background-color: #2b3135; }
-html[data-theme="dark"] .pref-teinte[data-teinte="petrole"] { background-color: #87b6bc; }
-html[data-theme="dark"] .pref-teinte[data-teinte="bleu"] { background-color: #8db6ea; }
-html[data-theme="dark"] .pref-teinte[data-teinte="vert"] { background-color: #86c6a0; }
-html[data-theme="dark"] .pref-teinte[data-teinte="brique"] { background-color: #eea486; }
-html[data-theme="dark"] .pref-teinte[data-teinte="prune"] { background-color: #d4a5dc; }
-html[data-theme="dark"] .pref-teinte[data-teinte="graphite"] { background-color: #c2cacf; }
+html[data-theme="dark"] .pref-teinte[data-teinte="petrole"] { background-color: #447681; }
+html[data-theme="dark"] .pref-teinte[data-teinte="bleu"] { background-color: #4a6d9e; }
+html[data-theme="dark"] .pref-teinte[data-teinte="vert"] { background-color: #3f775a; }
+html[data-theme="dark"] .pref-teinte[data-teinte="brique"] { background-color: #a05a45; }
+html[data-theme="dark"] .pref-teinte[data-teinte="prune"] { background-color: #7d5b87; }
+html[data-theme="dark"] .pref-teinte[data-teinte="graphite"] { background-color: #59646a; }
 
 /* Contraste renforcé : encres secondaires plus foncées (plus claires en
    sombre), filets et contours plus marqués. text2 sur la carte : 11,7 en
    clair, 11,9 en sombre. */
-html[data-contraste="renforce"] { --text2: #2f3a40; --text3: #3a464c; --rule-soft: #b7c1c7; --border: #8d9aa1; --border2: #8d9aa1; --champ-bord: #7d8a91; --btn-bord: #8d9aa1; }
-html[data-theme="dark"][data-contraste="renforce"] { --text2: #d5dde0; --text3: #c4ced1; --rule-soft: #41555c; --border: #62777e; --border2: #62777e; --champ-bord: #859aa1; --btn-bord: #728890; }
+html[data-contraste="renforce"] { --text2: #2f3a40; --text3: #3a464c; --rule-soft: #b7c1c7; --border: #8d9aa1; --border2: #8d9aa1; --champ-bord: #7d8a91; --btn-bord: #8d9aa1; --cx-encre2: #2f4a57; --cx-bord: #7d8a91; --cx-bord-doux: #8d9aa1; --cx-filet: #b7c1c7; }
+html[data-theme="dark"][data-contraste="renforce"] { --text: #f1f4f4; --text2: #d6dcdd; --text3: #c6ced0; --rule-soft: #485356; --border: #6b787c; --border2: #6b787c; --champ-bord: #929ea2; --btn-bord: #7d8a8e; --cx-encre2: #d6dcdd; --cx-bord: #929ea2; --cx-bord-doux: #7d8a8e; --cx-filet: #6b787c; }
 
 /* Animations réduites, comme la préférence du système (durées quasi nulles
    plutôt qu'absentes : les fins d'animation attendues par le code arrivent). */
@@ -860,6 +1060,10 @@ html[data-texte] .pdf-render-root,
 html[data-densite] .pdf-render-root {
   --t1: 12px; --t2: 14px; --t3: 17px; --t4: 20px; --t5: 24px; --t6: 29px;
   --controle: 40px; --ligne: 44px; --ligne-aeree: 48px;
+}
+.pdf-render-root {
+  --pan-fond: var(--zone); --pan-trait: 1px; --pan-bord: var(--rule-soft); --pan-rayon: var(--r-lg); --pan-ombre: var(--sh); --pan-retrait: 16px 18px;
+  --rep-fond: var(--zone); --rep-ombre: inset 0 0 0 1px var(--rule-soft), var(--sh); --picto-fond: var(--piste); --trait-liste: var(--rule-soft);
 }
 html[data-contraste] .pdf-render-root { --rule-soft: #d6dce0; --champ-bord: #b4bdc4; --btn-bord: #c2cad0; }
 html[data-theme="dark"][data-contraste] .pdf-render-root { --rule-soft: #223a45; --champ-bord: #66838f; --btn-bord: #4f6d79; }
@@ -928,7 +1132,6 @@ html[data-mouvement="reduit"],
 }
 .mvt-pilule:not([data-posee]),
 .pdf-render-root .mvt-pilule,
-.caisse-modes .mvt-pilule { display: none; }
 
 /* Pastille qui vole d'un point à un autre (voler() de mouvement.js) : posée
    sur le corps de la page, hors de tout écran, elle ne reçoit aucun toucher. */
@@ -1154,7 +1357,9 @@ html[data-mouvement="reduit"],
 
   /* Tous les types de champs saisis dans l'app doivent figurer ici : un type
      oublié garde sa taille de police d'origine et Safari zoome automatiquement
-     au tap (month = relevé CCNT, tel = réservations et paramètres). */
+     au tap (month = relevé CCNT, tel = réservations et paramètres). Un champ
+     sans type est un champ de texte. */
+  input:not([type]),
   input[type="text"],
   input[type="email"],
   input[type="password"],
@@ -1177,7 +1382,8 @@ html[data-mouvement="reduit"],
     -webkit-tap-highlight-color: rgba(0, 0, 0, 0.05);
   }
 
-  [role="dialog"],
+  /* Une feuille montée du bas et un plein écran vont d'un bord à l'autre. */
+  [role="dialog"]:not(.modal-sheet, .modal-full),
   .modal {
     margin: 8px !important;
     max-width: calc(100vw - 16px) !important;
@@ -1189,6 +1395,8 @@ html[data-mouvement="reduit"],
   .mobile-module-content {
     padding-bottom: calc(24px + env(safe-area-inset-bottom)) !important;
   }
+  /* Le pied de la coque (les espaces) est déjà au-dessus de cette zone. */
+  [data-pied] .mobile-module-content { padding-bottom: 24px !important; }
 }
 
 /* ─── Modales mobiles ────────────────────────────────────────────────────────
@@ -1219,8 +1427,8 @@ html[data-mouvement="reduit"],
    classes partagées (.modal-sheet-overlay, .modal-full-overlay, .voile-fenetre
    pour un voile écrit à la main), et les voiles d'avant écrits en ligne avec
    leurs fonds sombres d'origine (de 0,4 à 0,6), que la règle reprend sans une
-   ligne dans les modules. Les visionneuses de photo (fond presque noir), le
-   Spa et le KDS gardent leur fond. Sans backdrop-filter, le voile fonce un
+   ligne dans les modules. Les visionneuses de photo (fond presque noir)
+   gardent leur fond. Sans backdrop-filter, le voile fonce un
    peu pour garder la même séparation. Les menus, les infobulles et les
    éditeurs posés dans la page n'ont pas de voile. */
 :is(
@@ -1235,8 +1443,8 @@ html[data-mouvement="reduit"],
     [style*="background: rgba(20, 16, 12, 0.6)"],
     [style*="background: rgba(0, 22, 32, 0.45)"]
   )
-):not(.spa-voile, .spa *, .kds *, .pdf-render-root *) {
-  background: rgba(0, 22, 32, 0.45) !important;
+):not(.pdf-render-root *) {
+  background: var(--voile-fond) !important;
   -webkit-backdrop-filter: blur(3px);
   backdrop-filter: blur(3px);
 }
@@ -1253,10 +1461,20 @@ html[data-mouvement="reduit"],
       [style*="background: rgba(20, 16, 12, 0.6)"],
       [style*="background: rgba(0, 22, 32, 0.45)"]
     )
-  ):not(.spa-voile, .spa *, .kds *, .pdf-render-root *) {
-    background: rgba(0, 22, 32, 0.6) !important;
+  ):not(.pdf-render-root *) {
+    background: var(--voile-fond-plein) !important;
   }
 }
+/* Une longue fenêtre défile entre son titre et ses gestes, qui restent en vue.
+   Les marges négatives reprennent celles du cadre (st.fenetre, Fenetres.jsx). */
+.fenetre { --fen-bas: 18px; scroll-padding-block: 64px 76px; }
+.fenetre-tete { position: sticky; top: -20px; z-index: 2; flex: none; margin: -20px -18px -2px; padding: 20px 18px 8px; background: inherit; }
+.fenetre-pied { position: sticky; bottom: calc(-1 * var(--fen-bas)); z-index: 2; flex: none; margin: -4px -18px calc(-1 * var(--fen-bas)); padding: 10px 18px var(--fen-bas) !important; background: inherit; }
+@media (max-width: 767px) { .fenetre { --fen-bas: max(16px, env(safe-area-inset-bottom)); } }
+/* Une fenêtre translucide (fond d'écran personnel) garde ses pièces à leur place. */
+/* Dans une fenêtre, une liste en bandeaux va jusqu'aux bords de la fenêtre. */
+.fenetre-bandes { --debord: 18px; min-width: 0; }
+[data-jouanet-verre-fenetre] :is(.fenetre-tete, .fenetre-pied) { position: static; background: transparent; }
 /* La fenêtre qui reçoit le focus à son ouverture (focusFenetres.js) ne se
    cerne pas : le contour reste aux contrôles qu'elle contient. */
 [data-focus-fenetre]:focus { outline: none; }
@@ -1292,7 +1510,7 @@ html[data-mouvement="reduit"],
     max-height: 100dvh !important;
     border-radius: 0 !important;
     overflow-y: auto !important;
-    padding-bottom: calc(80px + env(safe-area-inset-bottom)) !important;
+    padding-bottom: max(16px, env(safe-area-inset-bottom)) !important;
   }
 }
 
@@ -1347,25 +1565,24 @@ html[data-mouvement="reduit"],
 .carte-tab-bar--scroll::-webkit-scrollbar { display: none; }
 .carte-tab-bar--scroll > * { flex-shrink: 0; }
 
-/* ─── SegmentedTabs - onglets de module compacts, 1 ligne scrollable ───────
-   Direction Galet : une rangée de pilules posée sur la page. L'onglet choisi
-   est un aplat sombre (--accent, texte --on-accent), les autres sont en texte
-   --text2, sans contour ni filet sous la rangée. Le contour transparent garde
-   la hauteur d'avant. Sur mobile la barre défile horizontalement au lieu
-   d'empiler les onglets sur plusieurs lignes. Tokens CSS uniquement -
-   s'adapte automatiquement au dark mode. La barre de modes de la caisse
-   (.caisse-modes, plus bas) a ses propres règles : elle est exclue par écrit
-   de la règle de l'onglet choisi. */
+/* ─── SegmentedTabs : les onglets d'un module, sur une ligne ──────────────
+   Des mots écrits à même la page (22.12.2026, à la demande de Jérémy : plus de
+   bulles) : l'onglet choisi se lit à son encre pleine et à un trait court sous
+   son nom, qui glisse de l'un à l'autre (.mvt-pilule). Le même dessin que les
+   espaces de la barre du haut et que les choix de RangeeChoix. Sur mobile la
+   rangée défile au lieu de s'empiler. La barre de modes de la caisse
+   (.caisse-modes, plus bas) a ses propres règles. */
 .segmented-tabs {
   display: flex;
   align-items: center;
-  gap: 3px;
-  padding: 3px 3px 3px 0;
+  gap: 0;
+  /* Le premier mot s'aligne sur la marge : son retrait déborde à gauche. */
+  margin-left: -12px;
+  padding: 0;
   background: transparent;
-  border: 1px solid transparent;
-  border-radius: var(--r);
+  border: 0;
   overflow-x: auto;
-  max-width: 100%;
+  max-width: calc(100% + 12px);
   /* Permet à la barre de rétrécir (donc de coulisser) même imbriquée dans un
      parent flex : sans ça, min-width:auto la fait déborder hors cadre. */
   min-width: 0;
@@ -1398,44 +1615,48 @@ html[data-mouvement="reduit"],
   align-items: center;
   justify-content: center;
   gap: 6px;
-  padding: 7px 14px;
+  min-height: 44px;
+  padding: 8px 12px;
   border: none;
   background: transparent;
   color: var(--text2);
   font-family: var(--font);
-  font-size: 13px;
-  font-weight: 500;
+  font-size: calc(var(--t2) + 1px);
+  font-weight: var(--g2);
   line-height: 1.2;
-  border-radius: var(--r-full);
+  border-radius: 0;
   cursor: pointer;
   white-space: nowrap;
-  transition: background 0.15s, color var(--mvt-2) var(--courbe), box-shadow 0.15s, scale var(--mvt-1) var(--courbe-ressort);
+  transition: color var(--mvt-2) var(--courbe), scale var(--mvt-1) var(--courbe-ressort);
   -webkit-tap-highlight-color: transparent;
   /* Posé : l'onglet passe devant la pilule qui glisse. */
   position: relative;
 }
-.segmented-tabs--sm .segmented-tab { padding: 5px 11px; font-size: 12px; }
+/* La petite taille a un retrait plus court : la rangée déborde d'autant, sinon
+   le premier mot sort à gauche et sa première lettre est rognée. */
+.segmented-tabs--sm { margin-left: -10px; max-width: calc(100% + 10px); }
+.segmented-tabs--sm .segmented-tab { padding: 6px 10px; font-size: var(--t2); }
 
-.segmented-tab:hover:not(.is-active) { color: var(--text); background: rgba(125, 145, 155, 0.10); }
+.segmented-tab:hover:not(.is-active) { color: var(--text); }
 
-.segmented-tab.is-active:not(.caisse-modes .segmented-tab) {
-  background: var(--accent);
-  color: var(--on-accent);
+.segmented-tab.is-active { color: var(--text); font-weight: var(--g3); }
+.segmented-tabs .mvt-pilule { background: none; }
+.segmented-tabs .mvt-pilule::after,
+.segmented-tabs:not([data-pilule]) .segmented-tab.is-active::after {
+  content: '';
+  position: absolute;
+  inset: auto 12px 3px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--accent-encre);
 }
-/* Pilule posée : elle porte l'aplat de l'onglet choisi et glisse de l'un à
-   l'autre. */
-.segmented-tabs[data-pilule]:not(.pdf-render-root *) .segmented-tab.is-active:not(.caisse-modes .segmented-tab) {
-  background: transparent;
-}
-/* Focus clavier : un anneau plein, posé dans la pilule (la rangée défile et
-   rognerait un anneau extérieur). Sur l'aplat de l'onglet choisi, l'anneau
-   est à l'encre du texte, décollé du bord. */
+.segmented-tabs--sm :is(.mvt-pilule, .segmented-tab)::after { inset-inline: 10px !important; }
+/* Focus clavier : un anneau plein, posé dans l'onglet (la rangée défile et
+   rognerait un anneau extérieur). */
 .segmented-tab:focus-visible {
   outline: none;
+  border-radius: var(--r);
   box-shadow: inset 0 0 0 2px var(--focus-ring);
-}
-.segmented-tab.is-active:focus-visible {
-  box-shadow: inset 0 0 0 2px var(--accent), inset 0 0 0 4px var(--on-accent);
 }
 
 .segmented-tab-icon {
@@ -1446,21 +1667,17 @@ html[data-mouvement="reduit"],
 /* Séparateur vertical entre groupes d'onglets ({ divider: true }) */
 .segmented-tabs-divider {
   flex: 0 0 auto;
-  width: 1px;
-  height: 18px;
-  background: var(--border);
-  margin: 0 5px;
+  width: 16px;
 }
 
-/* ─── Pilule déroulante (PiluleDeroulante, SegmentedTabs replié) ───────────
-   Une rangée de pilules qui s'allonge (cartes, salles, listes de la commande)
-   devient une seule pilule : le choix en cours et un chevron. La pilule est
-   un bouton secondaire ; la liste est un menu flottant, le choix en cours en
-   --selection avec sa coche, comme la liste des établissements. Le survol
-   des lignes passe par .sc-pop-item (barre latérale et titre, plus bas).
+/* ─── Liste déroulante (PiluleDeroulante, SegmentedTabs replié) ────────────
+   Une rangée d'onglets qui s'allonge (cartes, salles, listes de la commande)
+   devient un seul mot : le choix en cours et son chevron, sans case ni
+   contour. La liste est un menu flottant, le choix en cours en --selection
+   avec sa coche. Le survol des lignes passe par .sc-pop-item.
    L'enveloppe d'une rangée repliée faute de place prend la place de la
    rangée (toute la largeur qui reste) : c'est elle qui dit quand la place
-   revient. Une pilule toujours repliée (--fixe) garde sa largeur propre et
+   revient. Une liste toujours repliée (--fixe) garde sa largeur propre et
    laisse la ligne aux contrôles voisins. */
 .segmented-tabs-replie {
   display: flex;
@@ -1478,32 +1695,29 @@ html[data-mouvement="reduit"],
   min-width: 0;
   max-width: 100%;
   min-height: var(--controle);
-  padding: 0 12px 0 16px;
-  background: var(--btn-fond);
-  color: var(--btn-texte);
-  border-width: 1px;
-  border-style: solid;
-  border-color: var(--btn-bord);
-  border-radius: var(--r-full);
+  padding: 0;
+  background: transparent;
+  color: var(--text);
+  border: 0;
+  border-radius: var(--r-sm);
   font-family: var(--font);
-  font-size: var(--t2);
-  font-weight: var(--g2);
+  font-size: calc(var(--t2) + 1px);
+  font-weight: var(--g3);
   line-height: 1.2;
   white-space: nowrap;
   cursor: pointer;
   transition: background-color var(--mvt-1) var(--courbe), scale var(--mvt-1) var(--courbe-ressort);
   -webkit-tap-highlight-color: transparent;
 }
-.pilule-deroulante--sm { min-height: 32px; padding: 0 10px 0 13px; font-size: var(--t1); gap: 6px; }
+.pilule-deroulante--sm { min-height: 32px; font-size: var(--t2); gap: 6px; }
 @media (max-width: 767.98px), (max-width: 1399.98px) and (any-pointer: coarse), (pointer: coarse) {
   .pilule-deroulante { min-height: max(var(--controle), 44px); }
 }
 @media (hover: hover) {
-  .pilule-deroulante:hover { background: var(--selection); }
+  .pilule-deroulante:hover .pilule-deroulante-chevron { color: var(--text); }
 }
-.pilule-deroulante[aria-expanded="true"] { background: var(--selection); }
 .pilule-deroulante:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
-.pilule-deroulante-intitule { flex-shrink: 0; color: var(--text3); }
+.pilule-deroulante-intitule { flex-shrink: 0; color: var(--text2); font-weight: var(--g1); }
 .pilule-deroulante-valeur { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--text); }
 .pilule-deroulante-chevron { flex-shrink: 0; color: var(--text2); }
 
@@ -1595,6 +1809,30 @@ html[data-mouvement="reduit"],
   }
   .module-actions::-webkit-scrollbar { display: none; }
   .module-actions > * { flex: 0 0 auto; }
+  /* Quand la rangée défile, l'action principale reste au bout, toujours vue. */
+  .module-actions > .ui-btn--primary { position: sticky; right: 0; z-index: 1; box-shadow: -10px 0 var(--bg); }
+
+  /* Tête d'un écran de tâche : la flèche seule, le titre en face de sa première
+     ligne, les actions calées à droite. */
+  .ecran-tete > .ecran-tete-gauche { align-items: flex-start !important; gap: 4px !important; }
+  .ecran-tete-retour { width: 44px; flex: 0 0 44px; margin-top: -8px !important; }
+  .ecran-tete-retour > span { display: none; }
+  /* Un long nom de plat ou de client se lit en entier, sur deux lignes. */
+  .ecran-tete h2 { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal !important; }
+  .ecran-tete > .module-actions { margin-left: auto; }
+  /* Des gestes en mots se lisent sur la ligne du titre. */
+  .ecran-tete:has(> .module-actions):not(:has(> .module-actions > .ui-btn--primary)) { align-items: flex-start !important; }
+  .ecran-tete > .module-actions:not(:has(> .ui-btn--primary)) { margin-top: -10px; }
+  /* « + Nouveau… » tient à côté du titre, ou au bout d'une rangée d'onglets
+     (.tete-courte) : son signe seul, le mot reste pour le lecteur d'écran. Un
+     bouton plein sans signe garde son mot. */
+  .tete-courte > .ui-btn--primary { margin-left: auto; }
+  .tete-courte > .champ-recherche { flex-basis: 160px; }
+  /* Le « … » au bout d'une rangée s'aligne sur la marge par ses points. */
+  .module-actions:has(> .picto:last-child), .pile-tete > .picto:last-child { margin-right: -11px; }
+  .ecran-tete:has(> .module-actions > .ui-btn--primary > svg:first-child, > .module-actions > .choix-filtre) > .ecran-tete-gauche { flex-basis: 190px !important; }
+  :is(.ecran-tete > .module-actions, .tete-courte) > .ui-btn--primary:has(> svg:first-child):has(> span:last-child) { width: 44px; min-width: 44px; min-height: 44px !important; padding: 0 !important; justify-content: center; }
+  :is(.ecran-tete > .module-actions, .tete-courte) > .ui-btn--primary:has(> svg:first-child) > span:last-child { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 }
 
 /* ─── Normalisation des boutons de barre d'actions ─────────────────────────
@@ -1609,9 +1847,9 @@ html[data-mouvement="reduit"],
 .module-actions > select,
 .module-toolbar > button,
 .module-toolbar > label {
-  min-height: 38px;
-  border-radius: var(--r-full) !important;
-  font-size: 13px !important;
+  min-height: 40px;
+  border-radius: var(--r) !important;
+  font-size: var(--t2) !important;
   font-weight: 500;
   line-height: 1.2;
   white-space: nowrap;
@@ -1628,11 +1866,6 @@ html[data-mouvement="reduit"],
   gap: 6px;
 }
 
-/* Un champ ou une liste posés dans une barre gardent le rayon des champs. */
-.module-actions > input,
-.module-actions > select {
-  border-radius: var(--r) !important;
-}
 
 /* ─── Barres d'actions : la cible tactile prime sur la compacité ────────────
    La normalisation ci-dessus pose 38px. Elle a la même spécificité que la
@@ -1664,13 +1897,19 @@ html[data-mouvement="reduit"],
   width: 36px;
   height: 36px;
   flex: 0 0 auto;
-  border: 1px solid var(--btn-bord);
-  border-radius: 50%;
-  background: var(--btn-fond);
-  color: var(--text2);
+  border: 0;
+  border-radius: var(--r);
+  background: transparent;
+  color: var(--text);
   cursor: pointer;
 }
-.search-toggle-btn:hover { color: var(--text); }
+@media (hover: hover) {
+  .search-toggle-btn:hover { background: var(--selection); }
+}
+/* Au bord d'une rangée, la loupe s'aligne sur la marge par son trait, pas par
+   sa cible. */
+.search-toggle-btn:first-child { margin-left: -11px; }
+:is(.ligne-choix, .pile-tete, .pile-tete > .module-actions) > .search-toggle-btn:last-child { margin-right: -11px; }
 
 /* ─── Entrées d'un menu déroulant « ⋯ » ────────────────────────────────────
    Le survol et l'état désactivé ne s'expriment pas en style inline : sans
@@ -1688,11 +1927,11 @@ html[data-mouvement="reduit"],
   min-width: 0;
   max-width: 320px;
   border: 1px solid var(--champ-bord);
-  border-radius: var(--r-full);
+  border-radius: var(--r);
   background: var(--surface);
   color: var(--text2);
 }
-.search-toggle:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--focus-ring); }
+.search-toggle:focus-within { border-color: var(--accent-encre); }
 
 .search-toggle-input {
   flex: 1;
@@ -1724,6 +1963,8 @@ html[data-mouvement="reduit"],
 
 @media (max-width: 768px) {
   .search-toggle-btn { width: 44px; min-height: 44px; }
+  .search-toggle-btn:first-child { margin-left: -15px; }
+  :is(.ligne-choix, .pile-tete, .pile-tete > .module-actions) > .search-toggle-btn:last-child { margin-right: -15px; }
   .search-toggle { min-height: 44px; }
   .search-toggle-input { font-size: 16px; } /* évite le zoom auto iOS */
 }
@@ -1731,6 +1972,8 @@ html[data-mouvement="reduit"],
    règle tactile des boutons ne lui donnait que la hauteur (36 x 44). */
 @media (pointer: coarse) {
   .search-toggle-btn { width: 44px; height: 44px; }
+  .search-toggle-btn:first-child { margin-left: -15px; }
+  :is(.ligne-choix, .pile-tete, .pile-tete > .module-actions) > .search-toggle-btn:last-child { margin-right: -15px; }
   .search-toggle { min-height: 44px; }
 }
 
@@ -1859,6 +2102,7 @@ input[type="number"] {
     min-height: 44px;
   }
 
+  input:not([type]),
   input[type="text"],
   input[type="email"],
   input[type="password"],
@@ -1931,16 +2175,10 @@ input:focus,
 select:focus,
 textarea:focus {
   outline: none;
-  border-color: var(--accent) !important;
+  border-color: var(--accent-encre) !important;
   /* Anneau sur token : suit le thème (pétrole en light, aqua en dark ;
      l'ancien rgba(0,48,66,…) était invisible sur fond sombre). */
   box-shadow: 0 0 0 3px var(--focus-ring);
-}
-
-[style*="tableRow"]:hover,
-[style*="planItem"]:hover,
-[style*="recetteRow"]:hover {
-  background: var(--bg) !important;
 }
 
 button {
@@ -1948,9 +2186,10 @@ button {
 }
 
 a {
-  color: var(--accent);
-  font-weight: 700;
+  color: var(--accent-encre);
+  font-weight: var(--g3);
 }
+.pdf-render-root a { font-weight: 700; }
 
 /* Écrans de la coquille (compte désactivé, démarrage impossible, erreur de
    rendu) : un message posé sur la page, au style de l'app, sans cadre ni
@@ -1969,39 +2208,26 @@ a {
 }
 
 .migration-panel h1 {
-  font-family: var(--font-serif);
-  font-size: 26px;
-  font-weight: 500;
+  font-family: var(--font);
+  font-size: var(--t6);
+  font-weight: var(--g2);
   line-height: 1.25;
   color: var(--text);
-}
-
-.compact-panel {
-  max-width: 560px;
-}
-
-.eyebrow {
-  margin: 0 0 8px;
-  color: var(--text2);
-  font-size: 14px;
-  font-weight: 500;
-  letter-spacing: 0;
-  text-transform: none;
 }
 
 /* Bouton de l'écran d'erreur de rendu (main.jsx) : celui de Btn, en CSS, car
    l'écran doit s'afficher même si les composants de l'app ne le peuvent plus. */
 .migration-bouton {
   margin-top: 20px;
-  min-height: 38px;
-  padding: 8px 14px;
-  border: 1px solid var(--accent);
-  border-radius: var(--r-sm);
+  min-height: 44px;
+  padding: 8px 18px;
+  border: none;
+  border-radius: var(--r);
   background: var(--accent);
   color: var(--on-accent);
   font-family: var(--font);
-  font-size: 13px;
-  font-weight: 700;
+  font-size: var(--t2);
+  font-weight: var(--g3);
   cursor: pointer;
 }
 
@@ -2016,81 +2242,8 @@ h1 {
   max-width: 720px;
   margin: 12px 0 0;
   color: var(--text);
-  font-size: 15px;
-  line-height: 1.55;
-}
-
-.error-box {
-  overflow: auto;
-  margin-top: 18px;
-  border-radius: var(--r-sm);
-  background: var(--toast-fond);
-  color: var(--toast-texte);
-  padding: 16px;
-}
-
-.primary-action,
-.ghost-button {
-  min-height: 40px;
-  border-radius: var(--r-sm);
-  cursor: pointer;
-}
-
-.primary-action {
-  border: 0;
-  background: var(--accent);
-  color: var(--on-accent);
-  font-weight: 700;
-  padding: 0 16px;
-}
-
-.primary-action.inline {
-  margin-top: 20px;
-}
-
-.primary-action:disabled {
-  cursor: wait;
-  opacity: 0.65;
-}
-
-.form-alert {
-  margin-bottom: 14px;
-  border-radius: 8px;
-  padding: 11px 12px;
-  font-size: 13px;
-  line-height: 1.45;
-}
-
-.form-alert.error {
-  border: 1px solid var(--danger-bd);
-  background: var(--danger-bg-soft);
-  color: var(--danger-text);
-}
-
-.form-alert.info {
-  border: 1px solid var(--info-bd);
-  background: var(--info-bg-soft);
-  color: var(--info-text);
-}
-
-.form-alert.warning {
-  border: 1px solid var(--warning-bd);
-  background: var(--warning-bg-soft);
-  color: var(--warning-text);
-}
-
-.ghost-button {
-  border: 1px solid var(--border);
-  background: var(--surface);
-  color: var(--text2);
-  padding: 0 14px;
-  font-size: 13px;
-  font-weight: 700;
-}
-
-.ghost-button.compact {
-  min-height: 36px;
-  padding: 0 10px;
+  font-size: var(--t3);
+  line-height: 1.5;
 }
 
 .module-placeholder {
@@ -2099,26 +2252,24 @@ h1 {
   max-width: 920px;
 }
 
-.module-placeholder h2 {
-  margin: 0;
-  font-size: 36px;
-}
-
 .module-placeholder p {
   max-width: 720px;
   margin: 0;
   color: var(--text);
-  font-size: 15px;
-  line-height: 1.55;
+  font-size: var(--t3);
+  line-height: 1.5;
 }
 
-.drawer-backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: 30;
-  border: 0;
-  background: rgba(0, 0, 0, 0.45);
-}
+/* Bande de la coque, au-dessus de l'écran (BandeCoque) : un rappel, ou un état
+   de l'app (hors ligne, mise à jour prête, Lightspeed déconnecté). Le texte,
+   puis ses gestes en mots, à l'encre de la bande. */
+.bande-coque { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0 18px; flex-shrink: 0; min-height: 36px; padding: 2px 14px; background: var(--selection); color: var(--text); font-family: var(--font); font-size: var(--t2); line-height: 1.4; text-align: center; }
+.bande-coque[data-ton="info"] { background: var(--info-bg-soft); color: var(--info-text); }
+.bande-coque[data-ton="warning"] { background: var(--warning-bg-soft); color: var(--warning-text); }
+.bande-coque[data-ton="danger"] { background: var(--danger-bg-soft); color: var(--danger-text); }
+.bande-coque > span:first-child { max-width: 96ch; padding-block: 6px; }
+.bande-coque-gestes { display: inline-flex; align-items: center; gap: 8px; flex-shrink: 0; }
+.bande-coque:not([data-ton="neutre"]) .ui-btn { color: inherit !important; }
 
 /* Voile d'une installation (src/pwa/registerPwa.js) : l'app repart sur la même
    page, l'écran dit pourquoi il s'efface une seconde. */
@@ -2126,9 +2277,11 @@ h1 {
 .maj-voile-part { color: var(--text2); font-family: var(--font-num); font-size: var(--t2); }
 .maj-voile-part:empty { display: none; }
 
+/* En bas à gauche, à côté du menu : l'action principale d'un écran et d'une
+   fenêtre est toujours à droite, un message ne la couvre pas. */
 .toast-stack {
   position: fixed;
-  right: 18px;
+  left: calc(var(--place-menu, 0px) + 18px);
   bottom: 18px;
   z-index: 10000;
   display: grid;
@@ -2176,7 +2329,7 @@ h1 {
 .toast-icon,
 .toast-dismiss {
   flex: 0 0 auto;
-  font-weight: 700;
+  font-weight: var(--g3);
 }
 
 .toast-message {
@@ -2191,11 +2344,23 @@ h1 {
     place-items: stretch;
   }
 
+  /* Au téléphone, les gestes sont en bas : le message arrive en haut, il ne
+     couvre jamais le bouton qu'on vient de toucher. */
   .toast-stack {
-    right: 12px;
-    bottom: 12px;
+    top: calc(12px + env(safe-area-inset-top, 0px));
+    left: 12px;
+    bottom: auto;
     width: calc(100vw - 24px);
   }
+  .toast-entre { animation-name: toast-descend; }
+}
+@keyframes toast-descend { from { opacity: 0; transform: translateY(calc(-1 * var(--mvt-trajet))); } }
+/* À la caisse, la colonne de droite porte « Envoyer » et « Encaisser » : le
+   message se pose au milieu. */
+@media (min-width: 761px) {
+  body:has([data-module="caisse"][style*="contents"]) .toast-stack { left: 0; right: 0; margin-inline: auto; }
+  /* Au passe, le bon le plus ancien est à gauche : le message va à droite. */
+  body:has([data-module="kds"][style*="contents"]) .toast-stack { left: auto; right: 18px; }
 }
 
 /* ─── Affordance cliquable généralisée ──────────────────────────────────────
@@ -2228,12 +2393,12 @@ button:not(:disabled):active {
 }
 
 html[data-theme="dark"] button:not(:disabled):active {
-  filter: brightness(1.3);
+  filter: brightness(1.12);
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) button:not(:disabled):active {
-    filter: brightness(1.3);
+    filter: brightness(1.12);
   }
 }
 
@@ -2243,7 +2408,7 @@ html[data-theme="dark"] button:not(:disabled):active {
   }
 
   html[data-theme="dark"] button:not(:disabled):hover {
-    filter: brightness(1.16);
+    filter: brightness(1.08);
   }
 
   /* Les boutons des barres de module gagnent en plus un léger décollement. */
@@ -2262,7 +2427,7 @@ html[data-theme="dark"] button:not(:disabled):active {
 
 @media (hover: hover) and (pointer: fine) and (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) button:not(:disabled):hover {
-    filter: brightness(1.16);
+    filter: brightness(1.08);
   }
 }
 
@@ -2301,13 +2466,6 @@ html[data-mouvement="reduit"] .ui-card--clickable:active,
   outline: none;
   box-shadow: 0 0 0 3px var(--focus-ring);
 }
-/* Le contour du bouton secondaire est une ombre posée en !important (règle
-   des boutons secondaires, plus bas) : sans cette ligne elle passait devant
-   l'anneau, et le focus clavier d'un secondaire ne se voyait plus. */
-.ui-btn--ghost:focus-visible {
-  box-shadow: inset 0 0 0 1px var(--btn-bord), 0 0 0 3px var(--focus-ring) !important;
-}
-
 .ui-card {
   transition: box-shadow 0.18s ease, transform 0.18s ease, border-color 0.18s ease, scale var(--mvt-1) var(--courbe-ressort);
 }
@@ -2363,14 +2521,12 @@ html[data-mouvement="reduit"] .ui-card--clickable:active,
   min-width: 20px;
   height: 20px;
   padding: 0 5px;
-  border: 1px solid var(--border);
-  border-bottom-width: 2px;
-  border-radius: 5px;
-  background: var(--surface2);
+  border: 1px solid var(--btn-bord);
+  border-radius: 4px;
   color: var(--text2);
   font-family: var(--font);
-  font-size: 11px;
-  font-weight: 500;
+  font-size: var(--t1);
+  font-weight: var(--g2);
   line-height: 1;
   white-space: nowrap;
 }
@@ -2386,13 +2542,13 @@ html[data-mouvement="reduit"] .ui-card--clickable:active,
 /* Boutons du header (langue, recherche, thème, messages, alertes, repli,
    accueil, menu d'affichage du téléphone) : transparents au repos (02.12.2026,
    à la demande de Jérémy : plus de pastille permanente). Le survol peint un
-   cercle de 40 px dans la cible de 44 px du bouton (2 px de retrait, 1 px
+   carré de 40 px dans la cible de 44 px du bouton (2 px de retrait, 1 px
    quand le bouton porte une bordure d'un pixel) ; le clavier le cerne d'un
    contour net. !important : fond, retrait et rayon sont inline ; .is-active
-   (langue traduite) garde son fond d'état, peint dans le même cercle. */
+   (langue traduite) garde son fond d'état, peint dans le même carré. */
 .app-bar-btn {
   padding: 2px !important;
-  border-radius: 50% !important;
+  border-radius: var(--r-full) !important;
   background-clip: content-box !important;
   transition: background-color var(--mvt-1) var(--courbe), color var(--mvt-1) var(--courbe), scale var(--mvt-1) var(--courbe-ressort);
 }
@@ -2497,9 +2653,8 @@ html[data-mouvement="reduit"] .ui-card--clickable:active,
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 0 14px;
-  border-bottom: 1px solid var(--border);
-  color: var(--text3);
+  padding: 4px 18px;
+  color: var(--text2);
   flex-shrink: 0;
 }
 .cmdk-input {
@@ -2524,24 +2679,22 @@ html[data-mouvement="reduit"] .ui-card--clickable:active,
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: 6px;
+  padding: 0 0 8px;
 }
 .cmdk-group {
-  padding: 10px 10px 4px;
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0;
-  color: var(--text3);
+  padding: 14px 18px 6px;
+  font-size: var(--t2);
+  font-weight: var(--g3);
+  color: var(--text2);
 }
 .cmdk-item {
   display: flex;
   align-items: center;
   gap: 10px;
   min-height: 40px;
-  padding: 0 10px;
-  border-radius: var(--r);
+  padding: 0 18px;
   color: var(--text);
-  font-size: 14px;
+  font-size: var(--t2);
   cursor: pointer;
 }
 /* Ligne choisie d'une liste : --selection, sans trait d'accent. */
@@ -2550,28 +2703,17 @@ html[data-mouvement="reduit"] .ui-card--clickable:active,
 }
 .cmdk-icon { color: var(--text3); flex-shrink: 0; }
 .cmdk-item.is-active .cmdk-icon { color: var(--text); }
-.cmdk-dot { width: 16px; display: inline-flex; justify-content: center; }
-.cmdk-dot::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; opacity: 0.6; }
 .cmdk-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.cmdk-badge {
-  font-size: 11px;
-  font-weight: 700;
-  padding: 2px 7px;
-  border-radius: 99px;
-  color: var(--accent);
-  background: var(--accent-light);
-  border: 1px solid var(--accent-bd);
-}
-.cmdk-hint { font-size: 11px; color: var(--text3); white-space: nowrap; }
-.cmdk-empty { padding: 28px 12px; text-align: center; color: var(--text2); font-size: 13px; }
+.cmdk-badge,
+.cmdk-hint { color: var(--text2); font-size: var(--t1); white-space: nowrap; }
+.cmdk-empty { padding: 28px 18px; color: var(--text2); font-size: var(--t2); }
 
 .cmdk-footer {
   display: flex;
   gap: 16px;
-  padding: 9px 14px;
-  border-top: 1px solid var(--border);
-  font-size: 12px;
-  color: var(--text3);
+  padding: 10px 18px 14px;
+  font-size: var(--t1);
+  color: var(--text2);
   flex-shrink: 0;
 }
 .cmdk-footer > span { display: inline-flex; align-items: center; gap: 4px; }
@@ -2580,42 +2722,15 @@ html[data-mouvement="reduit"] .ui-card--clickable:active,
   .cmdk-item { min-height: 48px; }
 }
 
-.shortcuts-panel { padding: 0 0 6px; }
-.shortcuts-head {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 14px 16px;
-  border-bottom: 1px solid var(--border);
-  color: var(--text2);
-}
-.shortcuts-head h2 {
-  flex: 1;
-  margin: 0;
-  font-family: var(--font-serif);
-  font-size: 17px;
-  color: var(--text);
-}
-.shortcuts-close {
-  background: none;
-  border: none;
-  padding: 4px;
-  cursor: pointer;
-  border-radius: var(--r-sm);
-}
-.shortcuts-close:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--focus-ring); }
-.shortcuts-list { margin: 0; padding: 6px 16px; overflow-y: auto; }
-.shortcuts-row {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  padding: 9px 0;
-  border-bottom: 1px solid var(--border);
-}
-.shortcuts-row:last-child { border-bottom: none; }
+.shortcuts-panel { padding: 0; }
+.shortcuts-head { display: flex; align-items: center; gap: 10px; padding: 14px 8px 6px 18px; }
+.shortcuts-head h2 { flex: 1; margin: 0; font-family: var(--font); font-size: var(--t4); font-weight: var(--g2); line-height: 1.25; color: var(--text); }
+.shortcuts-list { margin: 0; padding: 4px 0; overflow-y: auto; }
+.shortcuts-row { display: flex; align-items: center; gap: 16px; min-height: 44px; padding: 6px 18px; }
+.shortcuts-row:nth-child(even) { background: var(--ton-doux); }
 .shortcuts-row dt { display: flex; gap: 4px; width: 104px; flex-shrink: 0; }
-.shortcuts-row dd { margin: 0; font-size: 14px; color: var(--text); }
-.shortcuts-note { margin: 4px 16px 10px; font-size: 12px; color: var(--text2); line-height: 1.5; }
+.shortcuts-row dd { margin: 0; font-size: var(--t2); color: var(--text); }
+.shortcuts-note { margin: 0; padding: 10px 18px 16px; font-size: var(--t2); color: var(--text2); line-height: 1.5; }
 
 /* Pastille qui suit le doigt pendant le glissé depuis le bord (retour). */
 .edge-swipe-indicator {
@@ -2638,12 +2753,12 @@ html[data-mouvement="reduit"] .ui-card--clickable:active,
 .edge-swipe-indicator.is-ready {
   background: var(--accent);
   border-color: var(--accent);
-  color: var(--surface);
+  color: var(--on-accent);
 }
 
 /* Éléments de liste rendus actionnables au clavier (alertes de la cloche). */
 [role="button"][tabindex="0"]:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--accent-encre);
   outline-offset: -2px;
 }
 
@@ -2714,7 +2829,7 @@ html[data-mouvement="reduit"] .ui-card--clickable:active,
   height: 44px;
   flex-shrink: 0;
   box-sizing: border-box;
-  border-radius: 50%;
+  border-radius: var(--r-full);
   background: var(--surface);
   color: inherit;
   transition: background-color var(--mvt-1) var(--courbe), border-color var(--mvt-menu) var(--courbe);
@@ -2883,7 +2998,7 @@ html[data-mouvement="reduit"] .ui-card--clickable:active,
 /* Ligne d'une catégorie sur l'accueil tactile (AccueilTactile). */
 .accueil-categorie:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 .sc-pop-item:focus-visible,
-.sc-title-switch:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.sc-title-switch:focus-visible { outline: 2px solid var(--accent-encre); outline-offset: -2px; }
 
 /* ─── Ranger le menu (NavOrganizer, 02.12.2026) ─────────────────────────────
    Monté dans la page des réglages (« Mon menu », « Menu de l'établissement »),
@@ -2925,7 +3040,7 @@ html[data-mouvement="reduit"] .ui-card--clickable:active,
   border-width: 2px;
   border-style: solid;
   border-color: transparent;
-  border-radius: 50%;
+  border-radius: var(--r-full);
   background: var(--piste);
   color: var(--text);
   cursor: pointer;
@@ -3018,7 +3133,7 @@ html[data-mouvement="reduit"] .ui-card--clickable:active,
   padding: 0;
   background: none;
   border: none;
-  border-radius: 50%;
+  border-radius: var(--r-full);
   color: var(--text2);
   cursor: pointer;
   transition: background .15s, color .15s, scale var(--mvt-1) var(--courbe-ressort);
@@ -3091,8 +3206,7 @@ html[data-mouvement="reduit"] .ui-card--clickable:active,
 /* ─── Plus de carrés ─────────────────────────────────────────────────────────
    Un bloc posé dans un cadre arrondi, sur un fond à part, à chaque niveau de
    la page, fait interface générée. Les conteneurs en style inline qui portent
-   un cadre ou un fond de surface (`--surface`, `--surface2`, `--bg`, et leurs
-   équivalents du module Spa) perdent fond, contour, coins arrondis, ombre et
+   un cadre ou un fond de surface (`--surface`, `--surface2`, `--bg`) perdent fond, contour, coins arrondis, ombre et
    retrait latéral : le contenu se pose sur la page, aligné sur les titres.
    Les sections se séparent par l'espace et leur titre ; seul un bloc imbriqué
    dans un autre (une ligne de liste) garde un filet bas, adouci.
@@ -3102,7 +3216,7 @@ html[data-mouvement="reduit"] .ui-card--clickable:active,
    menus, les jauges et pastilles à hauteur fixe, les aplats à texte blanc, et
    tout élément marqué `data-cadre`. Sans :has() (navigateur ancien), la règle
    entière est ignorée et l'écran garde ses cadres. */
-:is(div, section, article, aside, li, ul, header, footer, form, fieldset, details, figure):is([style*="border: 1px solid var(--border)"], [style*="border-color: var(--border)"], [style*="border: 1px solid var(--spa-line)"], [style*="background: var(--surface)"], [style*="background: var(--surface2)"], [style*="background: var(--bg)"], [style*="background: var(--spa-surface"])[style*="border-radius"]:is([style*="padding: "], [style*="padding-top: "], [style*="overflow: hidden"]):not([style*="position: absolute"]):not([style*="position: fixed"]):not([style*="position: sticky"]):not([style*="box-shadow: rgba"]):not([style*="box-shadow: var(--sh-lg)"]):not([style*="box-shadow: var(--sh)"]):not([style*="box-shadow: var(--spa-shadow)"]):not([style*="color: rgb(255, 255, 255)"]):not([style*="color: var(--on-"]):not([style^="height: "]):not([style*="; height: "]):not([role="dialog"]):not([role="menu"]):not([role="listbox"]):not([role="tooltip"]):not(.modal, .modal-sheet, .modal-full, [data-cadre]):not([style*="position: fixed"] > *, [style*="position: absolute"] > *, .modal-sheet-overlay > *, .modal-full-overlay > *):not(:has(> input, > select, > textarea)) {
+:is(div, section, article, aside, li, ul, header, footer, form, fieldset, details, figure):is([style*="border: 1px solid var(--border)"], [style*="border-color: var(--border)"], [style*="background: var(--surface)"], [style*="background: var(--surface2)"], [style*="background: var(--bg)"])[style*="border-radius"]:is([style*="padding: "], [style*="padding-top: "], [style*="overflow: hidden"]):not([style*="position: absolute"]):not([style*="position: fixed"]):not([style*="position: sticky"]):not([style*="box-shadow: rgba"]):not([style*="box-shadow: var(--sh-lg)"]):not([style*="box-shadow: var(--sh)"]):not([style*="color: rgb(255, 255, 255)"]):not([style*="color: var(--on-"]):not([style^="height: "]):not([style*="; height: "]):not([role="dialog"]):not([role="menu"]):not([role="listbox"]):not([role="tooltip"]):not(.modal, .modal-sheet, .modal-full, [data-cadre]):not([style*="position: fixed"] > *, [style*="position: absolute"] > *, .modal-sheet-overlay > *, .modal-full-overlay > *):not(:has(> input, > select, > textarea)) {
   background: transparent !important;
   border-color: transparent !important;
   border-bottom-color: transparent !important;
@@ -3111,8 +3225,8 @@ html[data-mouvement="reduit"] .ui-card--clickable:active,
   padding-left: 0 !important;
   padding-right: 0 !important;
 }
-:is(div, section, article, aside, li, ul, header, footer, form, fieldset, details, figure):is([style*="border: 1px solid var(--border)"], [style*="border-color: var(--border)"], [style*="border: 1px solid var(--spa-line)"], [style*="background: var(--surface)"], [style*="background: var(--surface2)"], [style*="background: var(--bg)"], [style*="background: var(--spa-surface"])[style*="border-radius"]:is([style*="padding: "], [style*="padding-top: "], [style*="overflow: hidden"]):not([style*="position: absolute"]):not([style*="position: fixed"]):not([style*="position: sticky"]):not([style*="box-shadow: rgba"]):not([style*="box-shadow: var(--sh-lg)"]):not([style*="box-shadow: var(--sh)"]):not([style*="box-shadow: var(--spa-shadow)"]):not([style*="color: rgb(255, 255, 255)"]):not([style*="color: var(--on-"]):not([style^="height: "]):not([style*="; height: "]):not([role="dialog"]):not([role="menu"]):not([role="listbox"]):not([role="tooltip"]):not(.modal, .modal-sheet, .modal-full, [data-cadre]):not([style*="position: fixed"] > *, [style*="position: absolute"] > *, .modal-sheet-overlay > *, .modal-full-overlay > *):not(:has(> input, > select, > textarea))
-:is(div, section, article, aside, li, ul, header, footer, form, fieldset, details, figure):is([style*="border: 1px solid var(--border)"], [style*="border-color: var(--border)"], [style*="border: 1px solid var(--spa-line)"], [style*="background: var(--surface)"], [style*="background: var(--surface2)"], [style*="background: var(--bg)"], [style*="background: var(--spa-surface"])[style*="border-radius"]:is([style*="padding: "], [style*="padding-top: "], [style*="overflow: hidden"]):not([style*="position: absolute"]):not([style*="position: fixed"]):not([style*="position: sticky"]):not([style*="box-shadow: rgba"]):not([style*="box-shadow: var(--sh-lg)"]):not([style*="box-shadow: var(--sh)"]):not([style*="box-shadow: var(--spa-shadow)"]):not([style*="color: rgb(255, 255, 255)"]):not([style*="color: var(--on-"]):not([style^="height: "]):not([style*="; height: "]):not([role="dialog"]):not([role="menu"]):not([role="listbox"]):not([role="tooltip"]):not(.modal, .modal-sheet, .modal-full, [data-cadre]):not([style*="position: fixed"] > *, [style*="position: absolute"] > *, .modal-sheet-overlay > *, .modal-full-overlay > *):not(:has(> input, > select, > textarea)) {
+:is(div, section, article, aside, li, ul, header, footer, form, fieldset, details, figure):is([style*="border: 1px solid var(--border)"], [style*="border-color: var(--border)"], [style*="background: var(--surface)"], [style*="background: var(--surface2)"], [style*="background: var(--bg)"])[style*="border-radius"]:is([style*="padding: "], [style*="padding-top: "], [style*="overflow: hidden"]):not([style*="position: absolute"]):not([style*="position: fixed"]):not([style*="position: sticky"]):not([style*="box-shadow: rgba"]):not([style*="box-shadow: var(--sh-lg)"]):not([style*="box-shadow: var(--sh)"]):not([style*="color: rgb(255, 255, 255)"]):not([style*="color: var(--on-"]):not([style^="height: "]):not([style*="; height: "]):not([role="dialog"]):not([role="menu"]):not([role="listbox"]):not([role="tooltip"]):not(.modal, .modal-sheet, .modal-full, [data-cadre]):not([style*="position: fixed"] > *, [style*="position: absolute"] > *, .modal-sheet-overlay > *, .modal-full-overlay > *):not(:has(> input, > select, > textarea))
+:is(div, section, article, aside, li, ul, header, footer, form, fieldset, details, figure):is([style*="border: 1px solid var(--border)"], [style*="border-color: var(--border)"], [style*="background: var(--surface)"], [style*="background: var(--surface2)"], [style*="background: var(--bg)"])[style*="border-radius"]:is([style*="padding: "], [style*="padding-top: "], [style*="overflow: hidden"]):not([style*="position: absolute"]):not([style*="position: fixed"]):not([style*="position: sticky"]):not([style*="box-shadow: rgba"]):not([style*="box-shadow: var(--sh-lg)"]):not([style*="box-shadow: var(--sh)"]):not([style*="color: rgb(255, 255, 255)"]):not([style*="color: var(--on-"]):not([style^="height: "]):not([style*="; height: "]):not([role="dialog"]):not([role="menu"]):not([role="listbox"]):not([role="tooltip"]):not(.modal, .modal-sheet, .modal-full, [data-cadre]):not([style*="position: fixed"] > *, [style*="position: absolute"] > *, .modal-sheet-overlay > *, .modal-full-overlay > *):not(:has(> input, > select, > textarea)) {
   border-bottom-color: var(--rule-soft) !important;
 }
 /* Les éléments d'une même liste (frères aplatis : lignes de produits, tuiles
@@ -3120,8 +3234,8 @@ html[data-mouvement="reduit"] .ui-card--clickable:active,
    le texte flotte. Tous les membres du groupe le reçoivent, le premier compris.
    (Sans :has() imbriqué : la variante du sélecteur sans l'exclusion des champs
    sert ici ; un groupe de champ garde de toute façon son cadre.) */
-:is(div, section, article, aside, li, ul, header, footer, form, fieldset, details, figure):is([style*="border: 1px solid var(--border)"], [style*="border-color: var(--border)"], [style*="border: 1px solid var(--spa-line)"], [style*="background: var(--surface)"], [style*="background: var(--surface2)"], [style*="background: var(--bg)"], [style*="background: var(--spa-surface"])[style*="border-radius"]:is([style*="padding: "], [style*="padding-top: "], [style*="overflow: hidden"]):not([style*="position: absolute"]):not([style*="position: fixed"]):not([style*="position: sticky"]):not([style*="box-shadow: rgba"]):not([style*="box-shadow: var(--sh-lg)"]):not([style*="box-shadow: var(--sh)"]):not([style*="box-shadow: var(--spa-shadow)"]):not([style*="color: rgb(255, 255, 255)"]):not([style*="color: var(--on-"]):not([style^="height: "]):not([style*="; height: "]):not([role="dialog"]):not([role="menu"]):not([role="listbox"]):not([role="tooltip"]):not(.modal, .modal-sheet, .modal-full, [data-cadre]):not([style*="position: fixed"] > *, [style*="position: absolute"] > *, .modal-sheet-overlay > *, .modal-full-overlay > *):has(~ :is(div, section, article, aside, li, ul, header, footer, form, fieldset, details, figure):is([style*="border: 1px solid var(--border)"], [style*="border-color: var(--border)"], [style*="border: 1px solid var(--spa-line)"], [style*="background: var(--surface)"], [style*="background: var(--surface2)"], [style*="background: var(--bg)"], [style*="background: var(--spa-surface"])[style*="border-radius"]:is([style*="padding: "], [style*="padding-top: "], [style*="overflow: hidden"]):not([style*="position: absolute"]):not([style*="position: fixed"]):not([style*="position: sticky"]):not([style*="box-shadow: rgba"]):not([style*="box-shadow: var(--sh-lg)"]):not([style*="box-shadow: var(--sh)"]):not([style*="box-shadow: var(--spa-shadow)"]):not([style*="color: rgb(255, 255, 255)"]):not([style*="color: var(--on-"]):not([style^="height: "]):not([style*="; height: "]):not([role="dialog"]):not([role="menu"]):not([role="listbox"]):not([role="tooltip"]):not(.modal, .modal-sheet, .modal-full, [data-cadre]):not([style*="position: fixed"] > *, [style*="position: absolute"] > *, .modal-sheet-overlay > *, .modal-full-overlay > *)),
-:is(div, section, article, aside, li, ul, header, footer, form, fieldset, details, figure):is([style*="border: 1px solid var(--border)"], [style*="border-color: var(--border)"], [style*="border: 1px solid var(--spa-line)"], [style*="background: var(--surface)"], [style*="background: var(--surface2)"], [style*="background: var(--bg)"], [style*="background: var(--spa-surface"])[style*="border-radius"]:is([style*="padding: "], [style*="padding-top: "], [style*="overflow: hidden"]):not([style*="position: absolute"]):not([style*="position: fixed"]):not([style*="position: sticky"]):not([style*="box-shadow: rgba"]):not([style*="box-shadow: var(--sh-lg)"]):not([style*="box-shadow: var(--sh)"]):not([style*="box-shadow: var(--spa-shadow)"]):not([style*="color: rgb(255, 255, 255)"]):not([style*="color: var(--on-"]):not([style^="height: "]):not([style*="; height: "]):not([role="dialog"]):not([role="menu"]):not([role="listbox"]):not([role="tooltip"]):not(.modal, .modal-sheet, .modal-full, [data-cadre]):not([style*="position: fixed"] > *, [style*="position: absolute"] > *, .modal-sheet-overlay > *, .modal-full-overlay > *) ~ :is(div, section, article, aside, li, ul, header, footer, form, fieldset, details, figure):is([style*="border: 1px solid var(--border)"], [style*="border-color: var(--border)"], [style*="border: 1px solid var(--spa-line)"], [style*="background: var(--surface)"], [style*="background: var(--surface2)"], [style*="background: var(--bg)"], [style*="background: var(--spa-surface"])[style*="border-radius"]:is([style*="padding: "], [style*="padding-top: "], [style*="overflow: hidden"]):not([style*="position: absolute"]):not([style*="position: fixed"]):not([style*="position: sticky"]):not([style*="box-shadow: rgba"]):not([style*="box-shadow: var(--sh-lg)"]):not([style*="box-shadow: var(--sh)"]):not([style*="box-shadow: var(--spa-shadow)"]):not([style*="color: rgb(255, 255, 255)"]):not([style*="color: var(--on-"]):not([style^="height: "]):not([style*="; height: "]):not([role="dialog"]):not([role="menu"]):not([role="listbox"]):not([role="tooltip"]):not(.modal, .modal-sheet, .modal-full, [data-cadre]):not([style*="position: fixed"] > *, [style*="position: absolute"] > *, .modal-sheet-overlay > *, .modal-full-overlay > *) {
+:is(div, section, article, aside, li, ul, header, footer, form, fieldset, details, figure):is([style*="border: 1px solid var(--border)"], [style*="border-color: var(--border)"], [style*="background: var(--surface)"], [style*="background: var(--surface2)"], [style*="background: var(--bg)"])[style*="border-radius"]:is([style*="padding: "], [style*="padding-top: "], [style*="overflow: hidden"]):not([style*="position: absolute"]):not([style*="position: fixed"]):not([style*="position: sticky"]):not([style*="box-shadow: rgba"]):not([style*="box-shadow: var(--sh-lg)"]):not([style*="box-shadow: var(--sh)"]):not([style*="color: rgb(255, 255, 255)"]):not([style*="color: var(--on-"]):not([style^="height: "]):not([style*="; height: "]):not([role="dialog"]):not([role="menu"]):not([role="listbox"]):not([role="tooltip"]):not(.modal, .modal-sheet, .modal-full, [data-cadre]):not([style*="position: fixed"] > *, [style*="position: absolute"] > *, .modal-sheet-overlay > *, .modal-full-overlay > *):has(~ :is(div, section, article, aside, li, ul, header, footer, form, fieldset, details, figure):is([style*="border: 1px solid var(--border)"], [style*="border-color: var(--border)"], [style*="background: var(--surface)"], [style*="background: var(--surface2)"], [style*="background: var(--bg)"])[style*="border-radius"]:is([style*="padding: "], [style*="padding-top: "], [style*="overflow: hidden"]):not([style*="position: absolute"]):not([style*="position: fixed"]):not([style*="position: sticky"]):not([style*="box-shadow: rgba"]):not([style*="box-shadow: var(--sh-lg)"]):not([style*="box-shadow: var(--sh)"]):not([style*="color: rgb(255, 255, 255)"]):not([style*="color: var(--on-"]):not([style^="height: "]):not([style*="; height: "]):not([role="dialog"]):not([role="menu"]):not([role="listbox"]):not([role="tooltip"]):not(.modal, .modal-sheet, .modal-full, [data-cadre]):not([style*="position: fixed"] > *, [style*="position: absolute"] > *, .modal-sheet-overlay > *, .modal-full-overlay > *)),
+:is(div, section, article, aside, li, ul, header, footer, form, fieldset, details, figure):is([style*="border: 1px solid var(--border)"], [style*="border-color: var(--border)"], [style*="background: var(--surface)"], [style*="background: var(--surface2)"], [style*="background: var(--bg)"])[style*="border-radius"]:is([style*="padding: "], [style*="padding-top: "], [style*="overflow: hidden"]):not([style*="position: absolute"]):not([style*="position: fixed"]):not([style*="position: sticky"]):not([style*="box-shadow: rgba"]):not([style*="box-shadow: var(--sh-lg)"]):not([style*="box-shadow: var(--sh)"]):not([style*="color: rgb(255, 255, 255)"]):not([style*="color: var(--on-"]):not([style^="height: "]):not([style*="; height: "]):not([role="dialog"]):not([role="menu"]):not([role="listbox"]):not([role="tooltip"]):not(.modal, .modal-sheet, .modal-full, [data-cadre]):not([style*="position: fixed"] > *, [style*="position: absolute"] > *, .modal-sheet-overlay > *, .modal-full-overlay > *) ~ :is(div, section, article, aside, li, ul, header, footer, form, fieldset, details, figure):is([style*="border: 1px solid var(--border)"], [style*="border-color: var(--border)"], [style*="background: var(--surface)"], [style*="background: var(--surface2)"], [style*="background: var(--bg)"])[style*="border-radius"]:is([style*="padding: "], [style*="padding-top: "], [style*="overflow: hidden"]):not([style*="position: absolute"]):not([style*="position: fixed"]):not([style*="position: sticky"]):not([style*="box-shadow: rgba"]):not([style*="box-shadow: var(--sh-lg)"]):not([style*="box-shadow: var(--sh)"]):not([style*="color: rgb(255, 255, 255)"]):not([style*="color: var(--on-"]):not([style^="height: "]):not([style*="; height: "]):not([role="dialog"]):not([role="menu"]):not([role="listbox"]):not([role="tooltip"]):not(.modal, .modal-sheet, .modal-full, [data-cadre]):not([style*="position: fixed"] > *, [style*="position: absolute"] > *, .modal-sheet-overlay > *, .modal-full-overlay > *) {
   border-bottom-color: var(--rule-soft) !important;
 }
 /* Vue capturée en PDF (pdf.js monte la zone dans .pdf-render-root) : le filet
@@ -3142,6 +3256,7 @@ html[data-mouvement="reduit"] .ui-card--clickable:active,
   --r-sm: 8px;
   --r-lg: 8px;
   --r-xl: 8px;
+  --r-full: 999px;
 }
 
 /* Bouton de fermeture « × », le même partout que celui de Fenetre
@@ -3169,20 +3284,6 @@ html[data-mouvement="reduit"] .ui-card--clickable:active,
   color: var(--text) !important;
 }
 
-/* « Supprimer » posé sur chaque ligne d'une liste (HACCP, Inventaire) :
-   discret au repos, sans contour, il ne rougit qu'au survol et au focus.
-   L'action reste à sa place ; les !important passent devant le style inline. */
-.btn-suppr-discret {
-  background: transparent !important;
-  border-color: transparent !important;
-  color: var(--text3) !important;
-}
-.btn-suppr-discret:hover,
-.btn-suppr-discret:focus-visible {
-  background: var(--danger-bg-soft) !important;
-  color: var(--danger-text) !important;
-}
-
 /* Bibliothèque des recettes : une ligne de plat n'est pas une alerte, elle
    s'éclaire seulement au survol. */
 .recette-plat-ligne:hover,
@@ -3190,56 +3291,97 @@ html[data-mouvement="reduit"] .ui-card--clickable:active,
   background: var(--selection) !important;
 }
 
-/* ─── Page d'accueil tactile (AccueilTactile.jsx) ───────────────────────────
-   Colonnes de la grille des modules selon la largeur : 2 sur téléphone, 3 sur
-   iPad en portrait, 4 dès 1024 px (paysage). La tuile dit elle-même le reste
-   en style inline (carte blanche, hauteur minimale 72 px, rayon --r-lg,
-   ombre --sh) dans ses trois fichiers : AccueilTactile.jsx,
-   AccueilModule.jsx, ImportDocumentsAchats.jsx. Son picto est posé dans un
-   cercle --piste (.accueil-tuile-picto) de 40 px, 36 px au téléphone. Ses
-   marges négatives gardent à la tuile sa hauteur d'avant ; le retrait et
-   l'écart de la tuile (10 et 8 px, 10 et 12 px au téléphone) gardent au
-   libellé sa largeur d'avant, au pixel. Survol sous (hover: hover)
-   seulement : pas d'état collé après un tap ; !important car le fond est
-   inline. */
-.accueil-grille { display: grid; gap: 10px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+/* ─── Tuiles d'accueil : un bandeau uni (23.12.2026) ────────────────────────
+   Les tâches d'un module (AccueilModule.jsx), l'accueil tactile
+   (AccueilTactile.jsx) et l'import des achats posent la même tuile dans la
+   même grille : un seul fond, de toute la largeur de la page. L'espace et
+   l'alignement des pictos séparent les tuiles, jamais deux tons qui se
+   croisent (« fais attention à tous ces damiers », Jérémy, 23.12.2026). 2
+   colonnes au téléphone, 3 à la tablette debout, 4 dès 1024 px au plus.
+   La première colonne s'aligne sur la marge de la page. !important : le reste
+   du style de la tuile est inline. Survol sous (hover: hover) seulement. */
+.accueil-grille {
+  display: grid;
+  gap: 0;
+  margin-inline: calc(-1 * var(--debord, 0px));
+  padding-block: 10px;
+  background: var(--ton, var(--zone));
+}
+.accueil-tuile {
+  --tuile: transparent;
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+  border: 0;
+  color: var(--text);
+  font-family: var(--font);
+  font-size: calc(var(--t2) + 1px);
+  font-weight: var(--g3);
+  line-height: 1.25;
+  text-align: left;
+  overflow-wrap: break-word;
+  cursor: pointer;
+  min-height: 72px !important;
+  padding: 12px max(14px, var(--debord, 16px)) !important;
+  border-radius: 0 !important;
+  background: var(--tuile) !important;
+  box-shadow: none !important;
+}
+/* Le nombre de colonnes suit le nombre de tuiles, pour qu'une rangée n'ait pas
+   de trou quand c'est possible : 2 ou 4 tuiles, 2 ou 4 de front ; 3, 5, 6 ou 9,
+   trois ; au-delà, quatre. */
+.accueil-grille { --cols: 2; }
+.accueil-grille:has(> :only-child) { --cols: 1; }
 @media (min-width: 768px) {
-  .accueil-grille { gap: 12px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .accueil-grille:has(> :nth-child(3)) { --cols: 3; }
+  .accueil-grille:has(> :nth-child(4):last-child) { --cols: 2; }
+  .accueil-tuile { gap: 14px !important; }
 }
 @media (min-width: 1024px) {
-  .accueil-grille { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .accueil-grille:has(> :nth-child(7)), .accueil-grille:has(> :nth-child(4):last-child) { --cols: 4; }
+  .accueil-grille:has(> :nth-child(9):last-child) { --cols: 3; }
 }
+.accueil-grille { grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); }
 .accueil-tuile-picto {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  width: 40px;
-  height: 40px;
-  margin: -6px 0;
-  border-radius: 50%;
-  background: var(--piste);
+  color: var(--icone);
 }
 @media (max-width: 767.98px) {
   .accueil-tuile { gap: 12px !important; }
-  .accueil-tuile-picto { width: 36px; height: 36px; margin: -4px 0; }
   .accueil-tuile-picto svg { width: 22px; height: 22px; }
 }
+/* Très petit téléphone : un long mot (« Photographier ») tient sans se couper. */
+@media (max-width: 359.98px) {
+  .accueil-tuile { gap: 8px !important; padding-right: 6px !important; }
+  .accueil-tuile-picto svg { width: 20px; height: 20px; }
+}
 @media (hover: hover) {
-  .accueil-tuile:hover,
+  .accueil-tuile:hover { background: var(--piste) !important; }
   .sc-accueil-account:hover { background: var(--selection) !important; }
 }
-.accueil-tuile:focus-visible,
+.accueil-tuile:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: -4px; z-index: 1; }
 .sc-accueil-account:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 
-/* Carte de repère (CarteRepere, src/components/ui/index.jsx) : son retrait
-   est ici, pas en style inline, pour qu'un écran puisse le régler par largeur
-   de conteneur. En bouton, elle n'a ni bord ni retrait d'agent utilisateur. */
-.ui-repere { padding: 14px 16px; }
+/* Repère (CarteRepere) : un chiffre et sa phrase, sans case. En bouton, il n'a
+   ni bord ni retrait d'agent utilisateur ; le survol souligne sa phrase. */
+.ui-repere { padding: 0 !important; }
 button.ui-repere { border: 0; }
+@media (hover: hover) {
+  button.ui-repere:hover .ui-repere-valeur + span { text-decoration: underline; text-underline-offset: 3px; }
+}
 .ui-repere:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
-/* Bouton rond à flèche d'une carte (BoutonFleche) : l'anneau de focus se pose
-   hors du cercle ; sur la carte nuit, il prend l'encre claire de la carte. */
+/* Flèche d'un panneau (BoutonFleche) : le picto seul, à l'encre du panneau, au
+   bout de la ligne du titre. Sa cible garde 44 px. L'anneau de focus se pose
+   hors de la cible ; sur la carte nuit, il prend l'encre claire de la carte. */
+.ui-fleche { margin: -10px -12px -10px 0; }
+@media (hover: hover) {
+  .ui-fleche:hover { opacity: 0.7; }
+}
 .ui-fleche:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 [data-carte-avant="nuit"] .ui-fleche:focus-visible { outline-color: var(--carte-nuit-texte); }
 
@@ -3253,44 +3395,71 @@ button.ui-repere { border: 0; }
 button:is([style*="border: 1px solid var(--border)"], [style*="border-color: var(--border)"])[style*="width: 100%"][style*="text-align: left"]:not([data-cadre]) {
   background: transparent !important;
   border-color: transparent !important;
-  border-bottom-color: var(--border) !important;
   border-radius: 0 !important;
   padding-left: 0 !important;
   padding-right: 0 !important;
 }
 
-/* Boutons secondaires (direction Galet) : une pilule, fond, contour et texte
-   par les jetons --btn-*. Le contour est une ombre intérieure, la bordure
-   d'origine devient transparente : la hauteur ne bouge pas. Les boutons
-   d'action pleins (accent, danger, succès), les états actifs et les lignes de
-   liste pleine largeur ne sont pas concernés. */
+/* Boutons secondaires (22.12.2026, à la demande de Jérémy : plus de bulles
+   dans toute l'application). Une action qui n'est pas la principale s'écrit à
+   même la page, en gras, avec son picto quand elle en a un : ni fond, ni
+   contour. Le fond ne vient qu'au survol. Un seul bouton plein par écran.
+   Écrits à la main dans les modules (contour --border), par Btn, ou par les
+   styles partagés de Fenetres.jsx (contour --btn-bord), ils suivent tous la
+   même règle. Les boutons d'action pleins (accent, danger, succès) et les
+   lignes de liste pleine largeur ne sont pas concernés. */
 button:is([style*="border: 1px solid var(--border)"], [style*="border-color: var(--border)"]):is([style*="background: var(--surface)"], [style*="background: var(--bg)"], [style*="background: var(--surface2)"], [style*="background: transparent"], [style*="background: none"]):not([data-cadre]):not([style*="position: absolute"]):not([style*="width: 100%"]),
+button[style*="border-color: var(--btn-bord)"]:not([data-cadre]),
 .ui-btn--ghost {
-  background: var(--btn-fond) !important;
+  background: transparent !important;
   border-color: transparent !important;
-  border-radius: var(--r-full) !important;
-  box-shadow: inset 0 0 0 1px var(--btn-bord) !important;
-  color: var(--btn-texte) !important;
+  border-radius: var(--r) !important;
+  box-shadow: none !important;
+  color: var(--lien) !important;
+  font-weight: var(--g3) !important;
+}
+.ui-btn:is(.ui-btn--ghost, .ui-btn--danger, .ui-btn--success):not(.pdf-render-root *) { padding-inline: 8px !important; }
+/* Un choix (Btn choisi) : le mot, souligné quand il est retenu. La cible
+   déborde du mot de part et d'autre, le trait non. */
+.ui-btn:is(.ui-btn--tab, .ui-btn--tabActive):not(.pdf-render-root *) { position: relative; margin-right: 14px; padding-inline: 0 !important; border-radius: 0 !important; font-size: max(var(--t2), 14px); }
+.ui-btn--tabActive:not(.pdf-render-root *) { box-shadow: inset 0 -3px 0 var(--accent-encre) !important; }
+:is(.ui-btn:is(.ui-btn--tab, .ui-btn--tabActive), .mots > button):not(.pdf-render-root *)::after { content: ''; position: absolute; inset: 0 -10px; }
+button[style*="border-color: var(--btn-bord)"]:not([data-cadre], [style*=" width: "], [style^="width: "], [style*="flex-direction: column"], [style*="text-align: left"], [style*="aspect-ratio"], .pdf-render-root *) { padding-inline: 8px !important; }
+/* Un bouton texte au bord d'une rangée s'aligne sur la marge du texte : son
+   retrait ne sert qu'au doigt et au survol. */
+:is(.ui-btn:is(.ui-btn--ghost, .ui-btn--danger, .ui-btn--success), button[style*="border-color: var(--btn-bord)"]:not([data-cadre], [style*=" width: "], [style^="width: "], [style*="flex-direction: column"], [style*="text-align: left"], [style*="aspect-ratio"])):not(.pdf-render-root *) {
+  &:first-child { margin-left: -8px; }
+  &:last-child { margin-right: -8px; }
+}
+@media (hover: hover) {
+  button:is([style*="border: 1px solid var(--border)"], [style*="border-color: var(--border)"]):is([style*="background: var(--surface)"], [style*="background: var(--bg)"], [style*="background: var(--surface2)"], [style*="background: transparent"], [style*="background: none"]):not([data-cadre]):not([style*="position: absolute"]):not([style*="width: 100%"]):not(:disabled):hover,
+  button[style*="border-color: var(--btn-bord)"]:not([data-cadre], :disabled):hover,
+  .ui-btn:is(.ui-btn--ghost, .ui-btn--danger, .ui-btn--success):not(:disabled):hover { background: var(--selection) !important; }
+}
+/* Éteint : le texte s'efface, le bouton garde sa place. */
+button:is([style*="border: 1px solid var(--border)"], [style*="border-color: var(--border)"]):is([style*="background: var(--surface)"], [style*="background: var(--bg)"], [style*="background: var(--surface2)"], [style*="background: transparent"], [style*="background: none"]):not([data-cadre]):not([style*="position: absolute"]):not([style*="width: 100%"]):disabled,
+button[style*="border-color: var(--btn-bord)"]:not([data-cadre]):disabled,
+.ui-btn--ghost:disabled { color: var(--text3) !important; }
+.ui-btn--ghost:focus-visible { box-shadow: 0 0 0 3px var(--focus-ring) !important; }
+/* Un secondaire en bloc (picto au-dessus du libellé, plusieurs lignes, case
+   d'une grille) n'est pas une action en texte : il prend le fond doux d'une
+   case, sans contour. */
+button:is([style*="border: 1px solid var(--border)"], [style*="border-color: var(--border)"]):is([style*="background: var(--surface)"], [style*="background: var(--bg)"], [style*="background: var(--surface2)"], [style*="background: transparent"], [style*="background: none"]):not([data-cadre]):not([style*="position: absolute"]):not([style*="width: 100%"]):is([style*="flex-direction: column"], [style*="text-align: left"], [style*="aspect-ratio"]) {
+  background: var(--piste) !important;
   font-weight: var(--g2) !important;
 }
-/* Éteint : texte et contour s'effacent, le bouton garde sa place. */
-button:is([style*="border: 1px solid var(--border)"], [style*="border-color: var(--border)"]):is([style*="background: var(--surface)"], [style*="background: var(--bg)"], [style*="background: var(--surface2)"], [style*="background: transparent"], [style*="background: none"]):not([data-cadre]):not([style*="position: absolute"]):not([style*="width: 100%"]):disabled,
-.ui-btn--ghost:disabled {
-  color: var(--text3) !important;
-  box-shadow: inset 0 0 0 1px var(--rule-soft) !important;
-}
-/* Un secondaire en bloc (picto au-dessus du libellé, texte aligné à gauche)
-   n'est pas une pilule : il prend le rayon des tuiles intérieures. */
-button:is([style*="border: 1px solid var(--border)"], [style*="border-color: var(--border)"]):is([style*="background: var(--surface)"], [style*="background: var(--bg)"], [style*="background: var(--surface2)"], [style*="background: transparent"], [style*="background: none"]):not([data-cadre]):not([style*="position: absolute"]):not([style*="width: 100%"]):is([style*="flex-direction: column"], [style*="text-align: left"], [style*="aspect-ratio"]) {
-  border-radius: var(--r) !important;
-}
-/* Un secondaire écrit à la source (contour --btn-bord en style inline : les
-   styles partagés de Fenetres.jsx) s'éteint de la même façon. Un état ne peut
-   pas s'écrire en inline, il vit ici. Btn a sa propre règle, juste au-dessus. */
-button[style*="border-color: var(--btn-bord)"]:not(.ui-btn):disabled {
-  color: var(--text3) !important;
-  border-color: var(--rule-soft) !important;
-}
+/* Un choix écrit à la main (motif, formule, langue) : choisiStyle de
+   src/components/ui, un mot à l'encre pleine et son trait court. */
+[style*="--choisi"][style*="--choisi"][style*="--choisi"] { border-color: transparent !important; border-radius: 0 !important; background: transparent !important; color: var(--text) !important; font-weight: var(--g3) !important; box-shadow: inset 0 -3px 0 var(--accent-encre) !important; }
+/* Les autres mots de la rangée restent en retrait. */
+button:is([aria-pressed="false"], [aria-checked="false"], [aria-selected="false"]):is([style*="border-color: var(--btn-bord)"], [style*="background: var(--btn-fond)"]):not([data-cadre], .pdf-render-root *) { color: var(--text2) !important; font-weight: var(--g2) !important; }
+/* La même chose pour une rangée entière : .mots porte les boutons, l'état se
+   lit sur aria-pressed, aria-checked ou aria-selected. */
+.mots { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 22px; min-width: 0; }
+.mots > button { position: relative; display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0; border: 0; border-radius: 0; background: transparent; color: var(--text2); font: inherit; font-size: var(--t2); font-weight: var(--g2); text-align: left; cursor: pointer; }
+.mots > button:is([aria-pressed="true"], [aria-checked="true"], [aria-selected="true"]) { color: var(--text); font-weight: var(--g3); box-shadow: inset 0 -3px 0 var(--accent-encre); }
+.mots > button:disabled { opacity: 0.6; cursor: default; }
+@media (hover: hover) { .mots > button:not(:disabled):hover { color: var(--text); } }
 /* Cases d'ajout en pointillés : le « + » suffit. */
 div[style*="border: 1px dashed var(--border)"]:not([data-cadre]) {
   border-color: transparent !important;
@@ -3308,35 +3477,12 @@ div[style*="border: 1px dashed var(--border)"]:not([data-cadre]) {
   letter-spacing: normal !important;
 }
 
-/* ─── Caisse v4 : barre de modes et onglets de catégories ────────────────────
+/* ─── Caisse : barre de modes ───────────────────────────────────────────────
    La barre de modes (En direct, À suivre...) décide où tombe chaque produit
-   touché : le mode actif se lit de loin, en aplat d'accent, et les modes
-   inactifs gardent un contour, là où les onglets ordinaires sont en texte.
-   Cibles de 48 px (modes) et de 44 px (catégories), à la souris comme au
-   doigt. */
-.caisse-modes { gap: 6px; flex-shrink: 0; }
-.caisse-modes .segmented-tab {
-  min-height: 48px;
-  padding: 10px 18px;
-  font-size: 15px;
-  font-weight: 600;
-  color: var(--text);
-  background: var(--surface2);
-  border-radius: var(--r-full);
-}
-/* Un mode inactif a le contour du bouton secondaire (--surface2 vaut la
-   surface, il n'aurait plus de limite). */
-.caisse-modes .segmented-tab:not(.is-active) {
-  box-shadow: inset 0 0 0 1px var(--btn-bord) !important;
-}
-.caisse-modes .segmented-tab.is-active {
-  background: var(--accent) !important;
-  color: var(--on-accent) !important;
-  box-shadow: none !important;
-  border-radius: var(--r-full) !important;
-}
-.caisse-onglets { flex-shrink: 0; }
-.caisse-onglets .segmented-tab { min-height: 44px; padding: 8px 14px; font-size: 14px; }
+   touché : mêmes onglets que partout, un cran plus grands. Cibles de 48 px
+   (modes) et de 44 px (catégories), à la souris comme au doigt. */
+.caisse-modes { gap: 24px; flex-shrink: 0; }
+.caisse-modes .segmented-tab { min-height: 48px; font-size: 16px; }
 
 /* ─── Pastilles en texte ─────────────────────────────────────────────────────
    Une étiquette de statut (span arrondi à petit rembourrage sur fond teinté)
@@ -3351,18 +3497,7 @@ span:is([style*="padding: 0px "], [style*="padding: 1px "], [style*="padding: 2p
   padding-right: 0 !important;
 }
 
-/* ─── Tablette partagée (mode PIN) ───────────────────────────────────────────
-   Écran « Qui êtes-vous ? » et pavé de chiffres (src/modules/auth/) : survol
-   et focus que le style en ligne ne sait pas dire. */
-.pin-touche:not(:disabled):hover,
-.pin-personne:hover { background: var(--selection) !important; }
-.pin-lien:not(:disabled):hover { text-decoration: underline; }
-.pin-touche:focus-visible,
-.pin-personne:focus-visible,
-.pin-lien:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
-.pin-touche:disabled, .pin-lien:disabled { cursor: default; }
-
-/* ─── Direction Galet (béquilles) ────────────────────────────────────────────
+/* ─── Béquilles ──────────────────────────────────────────────────────────────
    Les familles de la direction qui n'ont pas de règle d'origine. Les autres
    sont posées à leur place, plus haut : boutons secondaires, onglets, toasts,
    barre du haut, survol du menu, chiffres, tuiles ; le panneau du tableau de
@@ -3411,7 +3546,7 @@ span:is([style*="padding: 0px "], [style*="padding: 1px "], [style*="padding: 2p
    768 px, un champ de saisie garde ses 16 px, quelle que soit sa taille en
    ligne (mêmes types que les deux règles tactiles plus haut). */
 @media (max-width: 768px), (pointer: coarse) {
-  :is(input[type="text"], input[type="email"], input[type="password"], input[type="number"], input[type="date"], input[type="time"], input[type="month"], input[type="tel"], textarea, select)[style*="font-size"]:not(.pdf-render-root *) {
+  :is(input:not([type]), input[type="text"], input[type="email"], input[type="password"], input[type="number"], input[type="date"], input[type="time"], input[type="month"], input[type="tel"], textarea, select)[style*="font-size"]:not(.pdf-render-root *) {
     font-size: 16px !important;
   }
 }
@@ -3449,13 +3584,13 @@ th:not(.pdf-render-root *) {
    Les primitives (Btn, onglets, entrées du menu) écrivent --r-full à la
    source et ne passent pas par ces règles. */
 :is(button, a):is([style*="border-radius: 6px"], [style*="border-radius: 7px"], [style*="border-radius: 8px"], [style*="border-radius: 10px"], [style*="border-radius: 12px"], [style*="border-radius: var(--r)"], [style*="border-radius: var(--r-sm)"]):not(.pdf-render-root *) {
-  border-radius: var(--r-xl) !important;
+  border-radius: var(--r-btn) !important;
 }
 :is(button, a):is([style*="border-radius: 6px"], [style*="border-radius: 7px"], [style*="border-radius: 8px"], [style*="border-radius: 10px"], [style*="border-radius: 12px"], [style*="border-radius: var(--r)"], [style*="border-radius: var(--r-sm)"]):is([style*="flex-direction: column"], [style*="text-align: left"], [style*="width: 100%"], [style*="aspect-ratio"], [data-cadre]):not(.pdf-render-root *) {
   border-radius: var(--r) !important;
 }
 span:is([style*="border-radius: 6px"], [style*="border-radius: 7px"], [style*="border-radius: 8px"], [style*="border-radius: 10px"], [style*="border-radius: 12px"]):not(.pdf-render-root *) {
-  border-radius: var(--r-xl) !important;
+  border-radius: var(--r-btn) !important;
 }
 :is(input, select, textarea, img, label, [role="button"], [role="menu"], [role="listbox"]):is([style*="border-radius: 6px"], [style*="border-radius: 7px"], [style*="border-radius: 8px"], [style*="border-radius: 10px"], [style*="border-radius: 12px"]):not(.pdf-render-root *) {
   border-radius: var(--r) !important;
@@ -3464,10 +3599,10 @@ span:is([style*="border-radius: 6px"], [style*="border-radius: 7px"], [style*="b
   border-radius: var(--r-xl) !important;
 }
 
-/* Blocs : un élément marqué data-cadre prend le rayon des cartes, et son
-   filet neutre s'adoucit. Un filet d'état (accent, statut, service, teinte en
+/* Blocs : un élément marqué data-cadre prend le rayon des cartes (un tableau ou
+   une liste d'un bord à l'autre reste droit), et son filet neutre s'adoucit. Un filet d'état (accent, statut, service, teinte en
    dur) garde sa couleur, même posé sur un seul côté. */
-:is(div, section, article, li)[data-cadre]:not(.pdf-render-root *) {
+:is(div, section, article, li)[data-cadre]:not(.ui-card, .grid-table-scroll, .tableau, .bandes, .grille, .haccp-histo, .pdf-render-root *) {
   border-radius: var(--r-lg) !important;
 }
 :is(div, section, article, li)[data-cadre]:is([style*="solid var(--border)"], [style*="solid var(--border2)"], [style*="border-color: var(--border)"], [style*="border-color: var(--border2)"]):not([style*="solid var(--accent)"], [style*="solid var(--danger"], [style*="solid var(--success"], [style*="solid var(--warning"], [style*="solid var(--info"], [style*="solid var(--svc"], [style*="solid var(--ai"], [style*="solid var(--caisse"], [style*="solid rgb"], [style*="solid #"]):not(.pdf-render-root *) {
@@ -3484,14 +3619,14 @@ span:is([style*="border-radius: 6px"], [style*="border-radius: 7px"], [style*="b
 
 /* Contrôles : hauteur minimale --controle ; au doigt et sous 768 px, le plus
    grand de --controle et de 44 px. La barre de modes de la caisse garde ses
-   48 px (.caisse-modes) : elle est exclue par écrit. */
+   48 px (.caisse-modes) : elle l'écrit elle-même. */
 .ui-btn,
 :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"], [type="button"], [type="submit"], [type="hidden"]), select, textarea):not(.pdf-render-root *) {
   min-height: var(--controle);
 }
 @media (max-width: 767.98px), (max-width: 1399.98px) and (any-pointer: coarse), (pointer: coarse) {
   .ui-btn,
-  .segmented-tab:not(.caisse-modes .segmented-tab),
+  .segmented-tab,
   :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"], [type="button"], [type="submit"], [type="hidden"]), select, textarea):not(.pdf-render-root *) {
     min-height: max(var(--controle), 44px);
   }
@@ -3513,15 +3648,521 @@ span:is([style*="border-radius: 6px"], [style*="border-radius: 7px"], [style*="b
 [style*="background: var(--surface); opacity: 0.6;"]:not(.pdf-render-root *) { opacity: 0.66 !important; }
 [style*="transition: background 0.12s; opacity: 0.5;"]:not(.pdf-render-root *) { opacity: 0.56 !important; }
 
-.sc-badge-beta {
-  display: inline-block;
-  margin-inline-start: 6px;
-  padding: 2px 6px;
-  vertical-align: middle;
-  border-radius: 999px;
-  background: #ffad60;
-  color: #482000;
-  font-size: 10px;
-  font-weight: 700;
-  line-height: 1.2;
+/* « Bêta », à la suite d'un titre : un mot, pas une étiquette. */
+.sc-badge-beta { margin-inline-start: 8px; color: var(--text2); font-size: var(--t1); font-weight: var(--g2); }
+
+/* ─── Bandeaux (22.12.2026) ─────────────────────────────────────────────────
+   Tous les écrans suivent le tableau de bord, validé par Jérémy : des
+   rectangles de toute la largeur de l'écran, à l'ordinateur, à la tablette et
+   au téléphone. Ni contour, ni ombre, ni angle arrondi, ni filet : le fond dit
+   où un groupe s'arrête, l'espace et l'alignement font le reste.
+   --debord (AppLayout.jsx) est la distance entre le contenu et le bord de
+   l'écran. Un panneau garde sa place et sa largeur dans la page ; seul son
+   fond, peint derrière lui, va jusqu'aux bords. Son contenu reste donc aligné
+   sur le titre.
+   Trois outils pour un module :
+   .bandeaux  une pile de groupes jointifs ; un sur deux prend le second ton
+   .paire     deux groupes côte à côte, au même ton ; la rangée suivante prend
+              l'autre. Une colonne sous 700 px de conteneur
+   --ton      le fond d'un groupe, quand un écran veut le choisir lui-même */
+/* La pile d'un module : une tête posée sur la page, puis ses bandeaux. .pile
+   est l'enfant d'un conteneur de requêtes (.x-page) ; l'ordre par largeur est
+   dans la feuille du module. .doux donne le second ton à un bandeau ; .bande
+   est un bandeau qui n'est pas un panneau. */
+.pile { display: flex; flex-direction: column; gap: 0; min-width: 0; }
+.pile-tete { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; min-width: 0; padding-bottom: 18px; }
+/* Au téléphone, le bouton qui passe à la ligne reste au bout. */
+.pile-tete > .ui-btn:last-child { margin-left: auto !important; }
+.pile-tete > :is(.module-actions, .picto:last-child) { margin-left: auto; }
+/* Une rangée de choix : les mots à gauche, la recherche ou un geste au bout. */
+.ligne-choix { display: flex; align-items: center; gap: 0 16px; min-width: 0; }
+.ligne-choix > :first-child { flex: 1 1 auto; min-width: 0; }
+.ligne-choix > :last-child:not(:first-child) { margin-left: auto; }
+/* Les tuiles sont un bandeau de la pile : elles touchent leurs voisins. Après
+   une rangée de couleur, dont la case du milieu est blanche, elles prennent le
+   second ton ; les autres voisinages se règlent dans la feuille du module. */
+.pile > .couleurs + .accueil-grille { --ton: var(--ton-doux); }
+.doux { --ton: var(--ton-doux); --ton2: var(--zone); }
+
+/* Repères : quatre de front au plus, deux au téléphone, sans leur picto. */
+:where(:has(> .ui-repere):not(.tdb *)) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 24px; align-items: start; min-width: 0; }
+@container (max-width: 559.98px) {
+  .ui-repere:not(.tdb *) .ui-repere-icone { display: none !important; }
 }
+@container (min-width: 560px) {
+  :where(:has(> .ui-repere):not(.tdb *)) { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+}
+@container (min-width: 760px) {
+  :where(:has(> .ui-repere):not(.tdb *)) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  :where(:has(> .ui-repere:nth-child(3):last-child):not(.tdb *)) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  :where(:has(> .ui-repere:nth-child(2):last-child):not(.tdb *)) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  :where(:has(> .ui-repere:nth-child(5)):not(.tdb *)) { grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); }
+}
+
+/* L'état du moment (CarteAvant « nuit » d'une pile) : la phrase et son geste à
+   gauche, le détail par heure, par zone ou par personne à droite. */
+.pile [data-carte-avant="nuit"] [style*="--carte-nuit-tuile"] { padding: 0 !important; background: transparent !important; }
+@container (min-width: 760px) {
+  .pile [data-carte-avant="nuit"]:has(> .detail) { display: grid !important; grid-template-columns: minmax(0, 4fr) minmax(0, 7fr); grid-template-rows: repeat(3, auto) 1fr; gap: 10px 48px !important; align-items: start; }
+  .pile [data-carte-avant="nuit"] > .detail { grid-column: 2; grid-row: 1 / -1; }
+}
+
+/* .paire : deux panneaux de front, au même ton ; la rangée suivante prend
+   l'autre. Le ton change d'un bandeau à l'autre, jamais d'une case à l'autre.
+   .paire--large attend 1000 px pour passer à deux de front (lignes à champs). */
+.bandeaux, .paire { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0 !important; min-width: 0; }
+.bandeaux > * { --ton: var(--zone); --ton2: var(--ton-doux); }
+.bandeaux > :nth-child(even) { --ton: var(--ton-doux); --ton2: var(--zone); }
+/* La rangée de repères est un seul bandeau de chiffres. :where() : ces bords
+   se redisent plus bas (.paire) et dans les modules, sans surenchère. */
+:where(.ui-card, .bandeau, [data-carte-avant]:not(.tdb *), :has(> .ui-repere):not(.tdb *)):where(:not(.pdf-render-root *)) {
+  --bord-g: calc(-1 * var(--debord, 0px));
+  --bord-d: calc(-1 * var(--debord, 0px));
+  position: relative;
+}
+:is(.ui-card, .bandeau, [data-carte-avant]:not(.tdb *), :has(> .ui-repere):not(.tdb *)):not(.pdf-render-root *)::before {
+  content: '';
+  position: absolute;
+  inset: 0 var(--bord-d) 0 var(--bord-g);
+  z-index: -1;
+  background: var(--ton, var(--zone));
+  pointer-events: none;
+}
+.bandeau:where(:not(.pdf-render-root *)) { padding-block: var(--pan-haut, 22px); }
+:has(> .ui-repere):not(.tdb *, .pdf-render-root *) { padding-block: var(--pan-haut, 22px); }
+.ui-card[style*="overflow: hidden"]:not(.pdf-render-root *) { overflow: visible !important; }
+/* Un panneau posé dans un autre, ou dans une fenêtre, n'a pas de fond à lui. */
+:is(.ui-card, .bandeau, [data-carte-avant], [role="dialog"], .modal-sheet, .modal-full) :is(.ui-card, .bandeau, [data-carte-avant]):not(.tdb *)::before { content: none; }
+:is(.ui-card, .bandeau, [data-carte-avant]) :is(.ui-card, .bandeau):not(.pdf-render-root *) { padding-block: 0 !important; }
+:is([role="dialog"], .modal-sheet, .modal-full, .modal-sheet-overlay, .modal-full-overlay) { --debord: 0px; }
+
+/* Une colonne : un panneau par bandeau, un ton sur deux. */
+@container (max-width: 699.98px) {
+  .paire:not(.paire--large) > :nth-child(even) { --ton: var(--ton2, var(--ton-doux)); }
+}
+@container (max-width: 999.98px) {
+  .paire--large > :nth-child(even) { --ton: var(--ton2, var(--ton-doux)); }
+}
+@container (min-width: 700px) {
+  .paire:not(.paire--large) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .paire:not(.paire--large) > :is(:nth-child(4n + 3), :nth-child(4n + 4)) { --ton: var(--ton2, var(--ton-doux)); }
+  .paire:not(.paire--large) > :nth-child(odd):last-child { grid-column: 1 / -1; }
+  .paire:not(.paire--large) > :nth-child(odd):not(:last-child) { --bord-d: 0px; padding-right: 28px !important; }
+  .paire:not(.paire--large) > :nth-child(even) { --bord-g: 0px; padding-left: 28px !important; }
+}
+@container (min-width: 1000px) {
+  .paire--large { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .paire--large > :is(:nth-child(4n + 3), :nth-child(4n + 4)) { --ton: var(--ton2, var(--ton-doux)); }
+  .paire--large > :nth-child(odd):not(:last-child) { --bord-d: 0px; padding-right: 28px !important; }
+  .paire--large > :nth-child(even) { --bord-g: 0px; padding-left: 28px !important; }
+}
+
+/* Grands tableaux (.grid-table-scroll et ses .grid-table-row) : de toute la
+   largeur, une ligne sur deux au second ton, ni cadre ni filet. L'impression
+   et l'export gardent leurs styles en ligne. */
+@media screen {
+  .grid-table-scroll:not(.pdf-render-root *) { margin-inline: calc(-1 * var(--debord, 0px)); border-color: transparent !important; border-width: 0 !important; border-radius: 0 !important; background: transparent !important; box-shadow: none !important; }
+  .grid-table-scroll .grid-table-row:not(.pdf-render-root *) { padding-inline: max(14px, var(--debord, 14px)) !important; }
+  .grid-table-scroll > .grid-table-row:first-child:not(.pdf-render-root *) { background: transparent !important; }
+  .grid-table-scroll > .grid-table-row:nth-child(even):not(.pdf-render-root *) { background: var(--zone); }
+  .grid-table-scroll > .grid-table-row:nth-child(odd):not(:first-child, .pdf-render-root *) { background: var(--ton-doux); }
+  /* Les initiales en pastille répètent le prénom écrit à côté. */
+  .grid-table-scroll [data-role-couleur="initiales"]:not(.pdf-render-root *) { display: none !important; }
+}
+/* Au téléphone et à la tablette debout, un tableau dont les cellules se nomment
+   (data-col) devient une liste : le nom et le chiffre sur la première ligne, le
+   reste dessous. */
+@media screen and (max-width: 899.98px) {
+  .grid-table-scroll--fiches:not(.pdf-render-root *) { overflow: visible !important; }
+  .grid-table-scroll--fiches > .grid-table-row:first-child:not(.pdf-render-root *) { display: none !important; }
+  .grid-table-scroll--fiches > .grid-table-row:not(.pdf-render-root *) {
+    display: flex !important; flex-wrap: wrap; align-items: baseline !important; gap: 4px 12px !important; min-width: 0 !important; padding-block: 12px !important; position: relative;
+    &:has(> [data-col="chiffre"], > [data-col="action-fin"]:not(:empty)) { padding-right: calc(max(14px, var(--debord, 14px)) + 92px) !important; }
+    & > [data-col] { min-width: 0; text-align: left !important; }
+    & > [data-col="choix"] { flex: 0 0 auto; order: 0; align-self: center; }
+    & > [data-col="nom"] { flex: 1 1 70% !important; order: 1; }
+    &::after { content: ''; order: 2; flex: 0 0 100%; }
+    & > [data-col="chiffre"] { position: absolute; top: 12px; right: max(14px, var(--debord, 14px)); white-space: nowrap; }
+    & > [data-col="detail"] { flex: 0 1 auto; order: 3; }
+    & > [data-col="action"] { flex: 0 0 auto; order: 5; }
+    & > [data-col="action"]:empty { display: none; }
+    & > [data-col="action-fin"] { position: absolute; right: max(14px, var(--debord, 14px)); bottom: 2px; }
+    & > [data-col="action-fin"]:empty { display: none; }
+  }
+}
+
+/* Liste à bandes : une ligne par élément, de toute la largeur, un ton sur
+   deux. Pour une liste longue, ou dont chaque ligne porte un geste. */
+.bandes:not(.pdf-render-root *) { min-width: 0; margin-inline: calc(-1 * var(--debord, 0px)); }
+.bandes:not(.pdf-render-root *) > * { --bande: var(--zone); min-width: 0; padding-inline: max(14px, var(--debord, 14px)) !important; border-color: transparent !important; border-radius: 0 !important; background: var(--bande) !important; box-shadow: none !important; }
+.bandes:not(.pdf-render-root *) > :nth-child(even) { --bande: var(--ton-doux); }
+
+/* Ce qui ne se lit que sur le papier (un titre que la barre du haut porte). */
+@media screen { .papier-seul { display: none !important; } }
+
+/* Un état : un point de couleur et son mot (Etat de src/components/ui). */
+.etat { display: inline-flex; align-items: baseline; gap: 7px; min-width: 0; color: var(--text2); font-size: var(--t2); font-weight: var(--g2); line-height: 1.3; }
+.etat::before { content: ''; flex: none; align-self: center; width: 9px; height: 9px; border-radius: 50%; background: var(--point, var(--text3)); }
+.etat[data-ton="danger"] { --point: var(--danger-strong); color: var(--danger-text); }
+.etat[data-ton="warning"] { --point: var(--warning-strong); }
+.etat[data-ton="success"] { --point: var(--success-strong); }
+.etat[data-ton="info"] { --point: var(--info-strong); }
+
+/* Les données d'une fiche : le mot à gauche, sa valeur à droite, sans filet. */
+.donnees { display: grid; grid-template-columns: minmax(84px, auto) minmax(0, 1fr); align-items: baseline; gap: 10px 20px; margin: 0; font-size: var(--t2); line-height: 1.45; }
+.donnees > dt { color: var(--text2); }
+.donnees > dd { margin: 0; min-width: 0; color: var(--text); font-weight: var(--g2); overflow-wrap: anywhere; }
+/* Un numéro garde sa cible de 44 px sans écarter les lignes. */
+.donnees > dd > a { margin-block: -12px; }
+
+/* Une liste et son titre (GroupeListe de src/components/ui). */
+.groupe { min-width: 0; padding-top: 24px; }
+.groupe-tete { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 20px; min-width: 0; padding-bottom: 10px; }
+.groupe-titre { margin: 0; min-width: 0; color: var(--text); font-size: var(--t3); font-weight: var(--g3); line-height: 1.3; }
+.bandes > p { margin: 0; padding-block: 14px; color: var(--text2); font-size: var(--t2); line-height: 1.45; }
+
+/* Un champ de recherche toujours visible (ChampRecherche). 16 px : en dessous,
+   Safari agrandit la page au toucher du champ. */
+.champ-recherche { position: relative; display: inline-flex; align-items: center; flex: 1 1 240px; min-width: 0; max-width: 420px; color: var(--text2); }
+.champ-recherche > svg { position: absolute; left: 13px; pointer-events: none; }
+.champ-recherche > input { width: 100%; min-width: 0; min-height: 44px; box-sizing: border-box; padding: 8px 12px 8px 40px; border: 1px solid var(--champ-bord); border-radius: var(--r) !important; background: var(--surface); color: var(--text); font-family: var(--font); font-size: 16px; }
+.champ-recherche > input::placeholder { color: var(--text2); opacity: 1; }
+
+/* La barre d'action au pied d'un écran, d'un bord à l'autre de la page : ce qui
+   est choisi, puis le geste. Elle reste en vue quand la page défile. */
+.barre-bas { position: sticky; bottom: calc(-1 * var(--bas-page, 0px)); z-index: 4; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; min-width: 0; margin-inline: calc(-1 * var(--debord, 0px)); margin-bottom: calc(-1 * var(--bas-page, 0px)); padding: 12px max(14px, var(--debord, 14px)) calc(12px + env(safe-area-inset-bottom, 0px)); background: var(--surface); box-shadow: var(--sh-lg); clip-path: inset(-40px 0 0 0); }
+.barre-bas > :first-child { flex: 1 1 120px; min-width: 0; }
+
+/* Des cases à cocher (ou des boutons ronds) et leur nom, deux ou trois de front :
+   le choix de plusieurs choses dans un formulaire. */
+/* Ce que l'on fait des lignes cochées : un ton à part, collé en haut quand la
+   liste défile. */
+.bandeau-geste { position: sticky; top: calc(-1 * var(--marge, 24px)); z-index: 4; display: flex; flex-wrap: wrap; align-items: center; gap: 0 18px; min-width: 0; margin-inline: calc(-1 * var(--debord, 0px)); padding: 6px max(14px, var(--debord, 14px)); background: var(--ton-doux); color: var(--text); font-size: var(--t2); }
+.bandeau-geste > .ui-btn { margin-inline: 0 !important; }
+.cases { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 190px), 1fr)); gap: 0 20px; min-width: 0; }
+.cases--une { grid-template-columns: minmax(0, 1fr); }
+.cases > label { display: flex; align-items: flex-start; gap: 11px; min-width: 0; min-height: 44px; padding-block: 11px; box-sizing: border-box; color: var(--text); font-size: var(--t2); line-height: 1.45; cursor: pointer; overflow-wrap: anywhere; }
+.cases > label > input { flex: none; width: 20px; height: 20px; margin: 0; accent-color: var(--accent); cursor: inherit; }
+.cases-aide { display: block; color: var(--text2); }
+
+/* Une ligne de liste (Rangee de src/components/ui) : le nom et son détail, ce
+   qui se compte à droite, puis un geste. */
+.rangee { display: flex; align-items: center; gap: 4px 20px; min-width: 0; min-height: 56px; padding-block: 9px; box-sizing: border-box; color: var(--text); font-size: var(--t2); line-height: 1.35; }
+button.rangee, .rangee-bouton { width: 100%; margin: 0; border-width: 0; background: transparent; font-family: var(--font); text-align: left; cursor: pointer; }
+.rangee-bouton { display: flex; flex: 1 1 auto; align-items: center; gap: 4px 20px; min-width: 0; min-height: 44px; padding: 0; color: inherit; font-size: inherit; line-height: inherit; }
+.rangee-corps { display: flex; flex: 1 1 auto; flex-direction: column; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+.rangee-titre { font-size: calc(var(--t2) + 1px); font-weight: var(--g3); text-wrap: pretty; }
+.rangee-titre [style*="--font-num"] { font-weight: inherit !important; }
+.rangee-detail { color: var(--text2); }
+.rangee-droite { flex: none; margin-left: auto; font-variant-numeric: tabular-nums; text-align: right; }
+/* Sous le montant, ce qui le précise (une date, une périodicité). */
+.rangee-droite > .rangee-detail { display: block; }
+.rangee > button:last-child:not(.rangee-bouton), .rangee-gestes > button:last-child { flex: none; margin-right: -8px; }
+/* Deux gestes sur une ligne : au téléphone, ils passent dessous. */
+.rangee-gestes { flex: none; display: flex; align-items: center; justify-content: flex-end; gap: 0 12px; }
+@container (max-width: 639.98px) {
+  .rangee:has(> .rangee-gestes) { flex-wrap: wrap; }
+  .rangee:has(> .rangee-gestes) > .rangee-corps { flex-basis: 55%; }
+  .rangee-gestes { flex: 1 1 100%; }
+}
+/* La même chose par l'écran : une section de réglage n'est pas un conteneur. */
+@media screen and (max-width: 639.98px) {
+  .rangee:has(> .rangee-gestes) { flex-wrap: wrap; }
+  .rangee:has(> .rangee-gestes) > .rangee-corps { flex-basis: 55%; }
+  .rangee-gestes { flex: 1 1 100%; }
+  /* Un état long à côté d'un geste passe sous le texte, qui garde sa place. */
+  .rangee-bouton:not(:last-child):has(> .rangee-droite) { flex-wrap: wrap; }
+  .rangee-bouton:not(:last-child) > .rangee-corps { flex-basis: 140px; }
+  .rangee-bouton:not(:last-child) > .rangee-droite { margin-left: 0; text-align: left; }
+  .rangee > .rangee-corps { min-width: 104px; }
+  .rangee > .rangee-droite:not(:last-child) { flex: 0 1 auto; }
+}
+/* Une liste au bout d'une ligne : le choix se lit comme un texte, son chevron
+   dit qu'il s'ouvre (comme dans un tableau). */
+.rangee > select { flex: none; width: auto; max-width: 56%; min-height: 44px; padding: 4px 0 4px 8px !important; border-color: transparent !important; background-color: transparent !important; color: var(--text); font-size: var(--t2); text-align: right; text-align-last: right; cursor: pointer; }
+.rangee:focus-visible, .rangee-bouton:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
+@media (hover: hover) { :is(button.rangee, .rangee-bouton):hover .rangee-titre { text-decoration: underline; text-underline-offset: 3px; } }
+
+/* Une phrase posée sur la page : ce qui se charge, ce qui manque, un vide. */
+/* Un lien qui se touche comme un geste : le mot, à la couleur des liens. */
+.lien-geste { display: inline-flex; align-items: center; gap: 8px; min-width: 0; min-height: 44px; color: var(--lien); font-size: var(--t2); font-weight: var(--g3); text-decoration: none; overflow-wrap: anywhere; }
+.lien-geste:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; border-radius: var(--r); }
+@media (hover: hover) { .lien-geste:hover { text-decoration: underline; text-underline-offset: 3px; } }
+/* Alertes de la barre du haut (AppLayout) : une par ligne, un ton sur deux. */
+.cloche { --ton: var(--surface); box-sizing: border-box; width: 360px; max-width: calc(100vw - 24px); overflow-y: auto; overscroll-behavior: contain; border-radius: var(--r); background: var(--surface); box-shadow: var(--sh-lg); text-align: left; transform-origin: top right; animation: mvt-menu var(--mvt-1) var(--courbe) backwards; }
+.cloche-tete { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 54px; padding: 4px 18px; }
+.cloche-tete > .ui-btn { margin-right: -8px; }
+.cloche > .phrase { padding: 0 18px 18px; }
+.cloche-ligne { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; padding: 0 6px 0 0; }
+.cloche-ligne:nth-child(even) { background: var(--ton-doux); }
+.cloche-ouvrir { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; min-width: 0; padding: 13px 6px 13px 18px; border: 0; background: none; color: var(--text); font-family: var(--font); text-align: left; cursor: pointer; }
+.cloche-ouvrir > .etat { color: var(--text); font-weight: var(--g3); }
+.cloche-texte { padding-left: 16px; color: var(--text2); font-size: var(--t2); line-height: 1.4; overflow-wrap: anywhere; }
+.cloche-ligne > .picto { margin-top: 3px; color: var(--text3); }
+.cloche-geste { grid-column: 1 / -1; padding: 0 0 8px 26px; }
+.phrase { margin: 0; padding-block: 12px; max-width: 78ch; color: var(--text2); font-size: var(--t2); line-height: 1.5; }
+.phrase[data-ton="danger"] { color: var(--danger-text); }
+.phrase[data-ton="warning"] { color: var(--warning-text); }
+
+/* Une lecture qui a échoué alors que l'écran tient encore : un bandeau de
+   toute la largeur, son geste au bout. */
+.bandeau-alerte { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 16px; min-width: 0; margin-inline: calc(-1 * var(--debord, 0px)); padding: 6px max(14px, var(--debord, 14px)); background: var(--warning-bg-soft); color: var(--warning-text); font-size: var(--t2); line-height: 1.4; }
+.choix-filtre:focus-within { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+
+/* D'où vient un chiffre (Precisions) : une ligne à toucher, son texte dessous. */
+.precisions { min-width: 0; padding-top: 16px; }
+.precisions > summary { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; color: var(--text2); font-size: var(--t2); font-weight: var(--g2); cursor: pointer; list-style: none; }
+.precisions > summary::-webkit-details-marker { display: none; }
+.precisions > summary::after { content: ''; width: 7px; height: 7px; margin-top: -4px; border: 0 solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.precisions[open] > summary::after { margin-top: 4px; transform: rotate(225deg); }
+.precisions > summary:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+.precisions > div { display: grid; gap: 8px; max-width: 78ch; padding-block: 4px 12px; color: var(--text2); font-size: var(--t2); line-height: 1.5; }
+.precisions p { margin: 0; }
+@media (hover: hover) { .precisions > summary:hover { color: var(--text); } }
+
+/* Tableau de données (<table>) : les mêmes bandes, les titres de colonne posés
+   sur la page. .tableau est la boîte qui défile, son <table> l'enfant. */
+.tableau:not(.pdf-render-root *) { min-width: 0; max-width: none !important; margin-inline: calc(-1 * var(--debord, 0px)); overflow-x: auto; border-width: 0 !important; border-radius: 0 !important; background: transparent !important; }
+.tableau:not(.pdf-render-root *) > table { width: 100%; border-collapse: collapse; color: var(--text); font-size: var(--t2); line-height: 1.4; }
+.tableau:not(.pdf-render-root *) :is(th, td) { border-width: 0 !important; }
+.tableau:not(.pdf-render-root *) thead th { padding-block: 8px !important; background: transparent !important; color: var(--text2); font-size: var(--t2) !important; font-weight: var(--g2) !important; }
+.tableau:not(.pdf-render-root *) tbody tr:nth-child(odd) { background: var(--zone); }
+.tableau:not(.pdf-render-root *) tbody tr:nth-child(even) { background: var(--ton-doux); }
+.tableau:not(.pdf-render-root *) tr > :first-child { padding-left: max(14px, var(--debord, 14px)) !important; }
+.tableau:not(.pdf-render-root *) tr > :last-child { padding-right: max(14px, var(--debord, 14px)) !important; }
+/* .num : une colonne de montants ; .total : la dernière ligne. */
+.tableau :is(th, td) { padding: 12px 10px; text-align: left; vertical-align: baseline; }
+.tableau .num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.tableau td > .picto { vertical-align: middle; }
+.tableau tr.total > td, .tableau tr.total > td [style*="--font-num"] { font-weight: var(--g3) !important; }
+/* Une liste dans une cellule : le choix se lit comme un texte, son chevron dit
+   qu'il s'ouvre. */
+.tableau:not(.pdf-render-root *) td > select { max-width: 100%; padding: 4px 0 !important; border-color: transparent !important; background-color: transparent !important; color: inherit; font-size: var(--t2) !important; cursor: pointer; }
+
+/* Cases à toucher (montants, couverts, moyens de paiement) : jointives, sans
+   contour ni arrondi. --n est le nombre de cases de front. */
+.touches { display: grid; grid-template-columns: repeat(var(--n, 3), minmax(0, 1fr)); gap: 2px; min-width: 0; }
+.touches--libres { grid-template-columns: repeat(auto-fit, minmax(var(--case, 120px), 1fr)); }
+.touches > button:not(.pdf-render-root *) { min-height: 60px; min-width: 0; margin: 0 !important; padding: 8px 10px !important; border-width: 0 !important; border-radius: 0 !important; font-family: var(--font); font-size: var(--t3) !important; font-weight: var(--g3) !important; white-space: normal !important; cursor: pointer; }
+.touches > button:not(.ui-btn--primary, .pdf-render-root *) { background: var(--case-fond, var(--ton-doux)) !important; color: var(--text) !important; box-shadow: none !important; }
+.touches > button:is(.ui-btn--tabActive, [aria-pressed="true"]):not(.pdf-render-root *) { box-shadow: inset 0 -4px 0 var(--accent-encre) !important; }
+.touches > button:disabled { opacity: 0.6; cursor: default; }
+.touches > button:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
+@media (hover: hover) { .touches > button:not(.ui-btn--primary, :disabled):hover { background: var(--piste) !important; } }
+
+/* Un geste sans texte (modifier, supprimer) : le picto seul, dans sa cible. */
+.picto { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 40px; height: 40px; padding: 0; border: 0; border-radius: var(--r); background: transparent; color: var(--text2); cursor: pointer; }
+/* Une corbeille ou une croix répétée sur chaque ligne reste grise : le rouge
+   vient au survol et au clavier. */
+.picto--danger { color: var(--text3); }
+.picto--danger:focus-visible { color: var(--danger-text); }
+.picto:disabled { opacity: 0.5; cursor: default; }
+.picto:focus-visible { outline: 2px solid var(--focus-ring); }
+@media (hover: hover) { .picto:not(:disabled):hover { background: var(--piste); color: var(--text); } .picto--danger:not(:disabled):hover { color: var(--danger-text); } }
+
+/* Changer de période (NavPeriode) : deux flèches nues, le nom de la période,
+   le retour à aujourd'hui. */
+.periode { display: flex; flex-wrap: wrap; align-items: center; gap: 0 16px; min-width: 0; min-height: 44px; }
+.periode-nav { display: flex; align-items: center; min-width: 0; margin-left: -11px; }
+.periode-fleche { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: var(--r); background: transparent; color: var(--text); cursor: pointer; }
+.periode-fleche:disabled { color: var(--text3); opacity: 0.5; cursor: default; }
+.periode-titre { min-width: 0; padding-left: 4px; color: var(--text); font-size: var(--t4); font-weight: var(--g2); line-height: 1.25; }
+.periode-titre > small { color: var(--text2); font-size: var(--t2); font-weight: var(--g1); }
+.periode-date { position: relative; flex: none; display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; margin-left: 4px; border-radius: var(--r); color: var(--text2); cursor: pointer; }
+.periode-date > input { position: absolute; inset: 0; width: 100%; height: 100%; min-width: 0; margin: 0; padding: 0; border: 0; opacity: 0; cursor: pointer; }
+.periode-date:focus-within { outline: 2px solid var(--focus-ring); }
+.periode-retour { min-height: 44px; padding: 0 8px; border: 0; border-radius: var(--r); background: transparent; color: var(--lien); font: inherit; font-size: var(--t2); font-weight: var(--g3); cursor: pointer; }
+@media (hover: hover) { :is(.periode-fleche:not(:disabled), .periode-retour, .periode-date):hover { background: var(--piste); } }
+:is(.periode-fleche, .periode-retour):focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 0; }
+
+/* Tableau de la semaine : une rangée par jour, une case par service, un ton par
+   rangée. .quadrille porte les rangées ; .q-rang est la ligne de cases
+   (--colonnes), .q-case une case. .q-tete nomme les colonnes, posée sur la
+   page. */
+.quadrille { min-width: 0; margin-inline: calc(-1 * var(--debord, 0px)); }
+.quadrille > * { --a: var(--zone); min-width: 0; }
+.quadrille > :nth-child(even) { --a: var(--ton-doux); }
+.q-rang, .q-tete { display: grid; grid-template-columns: var(--colonnes, calc(118px + var(--debord, 14px)) repeat(2, minmax(0, 1fr))); min-width: 0; }
+.q-tete { margin-inline: calc(-1 * var(--debord, 0px)); padding-bottom: 8px; color: var(--text2); font-size: var(--t2); font-weight: var(--g3); }
+.q-case, .q-tete > * { min-width: 0; padding: 14px 16px; }
+.q-tete > * { display: flex; align-items: center; gap: 8px; padding-block: 0; }
+/* 1 px de sa couleur à droite : aucun trait fin entre deux cases d'une rangée. */
+.q-case { background: var(--a); box-shadow: 1px 0 var(--a); }
+:is(.q-rang, .q-tete) > :first-child { padding-left: max(16px, var(--debord, 16px)); }
+:is(.q-rang, .q-tete) > :last-child { padding-right: max(16px, var(--debord, 16px)); }
+.q-point { flex: none; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+/* Le jour qu'on lit : son nom souligné, comme un choix. */
+.q-jour { align-self: flex-start; padding-bottom: 3px; color: var(--text); font-size: var(--t3); font-weight: var(--g3); line-height: 1.2; }
+.q-jour > span { margin-left: 4px; color: var(--text2); font-size: var(--t2); font-weight: var(--g1); }
+[data-aujourdhui] .q-jour { box-shadow: inset 0 -3px 0 var(--accent-encre); }
+
+/* Grille de fiches : des fiches d'une même liste (procédures, chambres,
+   dossiers) sur un seul bandeau uni, de toute la largeur. L'espace les sépare
+   et leurs gestes se rangent à gauche, sous leur texte. 1, 2, 3 ou 4 de front
+   selon l'écran ; .grille--serre pour de petites fiches, 2, 3 ou 4. Le damier
+   est réservé aux allergènes (.al-case, .choix-al). */
+.grille { display: grid; gap: 0; min-width: 0; grid-template-columns: repeat(var(--cols, 1), minmax(0, 1fr)); margin-inline: calc(-1 * var(--debord, 0px)); padding-block: 6px; background: var(--zone); }
+.grille:not(.pdf-render-root *) > * {
+  --tuile: transparent;
+  min-width: 0;
+  padding: 16px max(14px, var(--debord, 16px)) !important;
+  border-width: 0 !important;
+  border-radius: 0 !important;
+  background: var(--tuile) !important;
+  box-shadow: none !important;
+}
+.grille--serre { --cols: 2; }
+/* Une seule de front (téléphone) : une fiche par bandeau, un ton sur deux. */
+@media (max-width: 767.98px) {
+  .grille:not(.grille--serre) { padding-block: 0; background: transparent; }
+  .grille:not(.grille--serre) > * { --tuile: var(--zone); }
+  .grille:not(.grille--serre) > :nth-child(even) { --tuile: var(--ton-doux); }
+}
+/* Dans une fenêtre, les fiches se calent sur le texte de la fenêtre. */
+:is([role="dialog"], .modal-sheet, .modal-full) .grille { column-gap: 36px; margin-inline: 0; padding-block: 0; background: transparent; }
+:is([role="dialog"], .modal-sheet, .modal-full) .grille > * { --tuile: transparent !important; padding-inline: 0 !important; }
+/* Une ou deux fiches : elles prennent toute la largeur. */
+.grille:not(.grille--serre):has(> :only-child) { --cols: 1 !important; }
+@media (min-width: 768px) {
+  .grille:not(.grille--serre):has(> :nth-child(2):last-child) { --cols: 2 !important; }
+}
+@media (min-width: 768px) and (max-width: 1023.98px) {
+  .grille:not(.grille--serre) { --cols: 2; }
+  .grille--serre { --cols: 3; }
+}
+@media (min-width: 1024px) {
+  .grille:not(.grille--serre) { --cols: 3; }
+  .grille--serre { --cols: 4; }
+}
+
+/* Bandeaux de couleur (CarteAvant), les mêmes qu'au tableau de bord, gardés de
+   temps en temps dans les modules à la demande de Jérémy (22.12.2026) : jaune
+   pour un volume, bleu pour une répartition, pétrole pour ce qui attend un
+   geste. Une rangée de couleur par écran au plus, jamais dans une fenêtre. */
+[data-carte-avant]:not(.tdb *, .pdf-render-root *) {
+  padding: var(--pan-haut, 22px) 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+/* .ton-soleil, .ton-ciel et .ton-nuit donnent la même couleur à un panneau, à
+   un bandeau ou à une fiche d'une grille. */
+:is([data-carte-avant="soleil"], .ton-soleil):not(.tdb *, .pdf-render-root *) { --ton: var(--degrade-soleil, var(--carte-soleil)) !important; --tuile: var(--ton) !important; }
+:is([data-carte-avant="ciel"], .ton-ciel):not(.tdb *, .pdf-render-root *) { --ton: var(--degrade-ciel, var(--carte-ciel)) !important; --tuile: var(--ton) !important; }
+:is([data-carte-avant="nuit"], .ton-nuit):not(.tdb *, .pdf-render-root *, :is([role="dialog"], .modal-sheet, .modal-full) *) {
+  --ton: var(--degrade-nuit, var(--carte-nuit)) !important;
+  --tuile: var(--ton) !important;
+  --text: var(--carte-nuit-texte);
+  --text2: var(--carte-nuit-doux);
+  --text3: var(--carte-nuit-doux);
+  --lien: var(--carte-nuit-texte);
+  --icone: var(--carte-nuit-texte);
+  --piste: var(--carte-nuit-tuile);
+  --selection: var(--carte-nuit-tuile);
+  --accent: var(--carte-nuit-texte);
+  --on-accent: var(--carte-nuit);
+  --accent-encre: var(--carte-nuit-texte);
+  --danger-text: var(--carte-nuit-danger);
+  --warning-text: var(--carte-nuit-alerte);
+  --success-text: var(--carte-nuit-succes);
+  --info-text: var(--carte-nuit-info);
+  --danger-strong: var(--carte-nuit-danger);
+  --warning-strong: var(--carte-nuit-alerte);
+  --success-strong: var(--carte-nuit-succes);
+  --info-strong: var(--carte-nuit-info);
+  --focus-ring: var(--carte-nuit-texte);
+  color: var(--text);
+}
+:is([data-carte-avant="nuit"], .ton-nuit):not(.tdb *, .pdf-render-root *, :is([role="dialog"], .modal-sheet, .modal-full) *) .ui-btn--primary {
+  --accent: var(--carte-nuit-action);
+  --on-accent: var(--carte-nuit-action-texte);
+}
+/* Dans une fenêtre, la carte reprend l'encre de la page. */
+:is([role="dialog"], .modal-sheet, .modal-full) [data-carte-avant]:not(.tdb *, .pdf-render-root *) {
+  --carte-nuit: var(--zone);
+  --carte-nuit-texte: inherit;
+  --carte-soleil-texte: inherit;
+  --carte-ciel-texte: inherit;
+}
+
+/* Une rangée de cartes de couleur (BandeCouleurs) : trois de front, puis deux.
+   Chaque fond s'arrête à sa case ; les deux du bord vont jusqu'à celui de
+   l'écran. Au téléphone, les chiffres seuls, deux de front. */
+/* --arc-libre : ce qui reste libre dans un arc (places, chambres). */
+.couleurs { --arc-libre: var(--surface); display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); min-width: 0; }
+html[data-theme="dark"] .couleurs { --arc-libre: var(--btn-bord); }
+.couleurs > * { min-width: 0; }
+.couleurs > :not(:first-child) { --bord-g: 0px !important; padding-left: 16px !important; }
+.couleurs > :not(:last-child) { --bord-d: 0px !important; padding-right: 16px !important; }
+@container (max-width: 559.98px) {
+  .couleurs { --pan-haut: 16px; }
+  .couleurs :is(.couleur-graphe, .couleur-lignes) { display: none; }
+  .couleurs:has(> :nth-child(3)) > [data-carte-avant="neutre"]:not(:first-child, :last-child) { display: none !important; }
+  .couleurs > :only-child { grid-column: 1 / -1; }
+  .couleurs.couleurs--pile { grid-template-columns: minmax(0, 1fr); }
+  .couleurs.couleurs--pile > * { display: flex !important; --bord-g: calc(-1 * var(--debord, 0px)) !important; --bord-d: calc(-1 * var(--debord, 0px)) !important; padding-right: 0 !important; padding-left: 0 !important; }
+  .couleurs.couleurs--pile :is(.couleur-graphe, .couleur-lignes) { display: flex; }
+  .couleurs.couleurs--pile .couleur-chiffre--arc { display: none; }
+  .couleurs.couleurs--pile > :nth-child(3) { --ton: var(--ton-doux) !important; }
+}
+@container (min-width: 560px) {
+  .couleurs { grid-template-columns: repeat(var(--couleurs-n, 3), minmax(0, 1fr)); }
+  .couleurs > :not(:first-child) { padding-left: 26px !important; }
+  .couleurs > :not(:last-child) { padding-right: 26px !important; }
+  .couleur-chiffre--arc { display: none !important; }
+}
+/* La troisième carte blanche de la rangée prend le second ton. */
+.couleurs > [data-carte-avant="neutre"]:nth-child(3) { --ton: var(--ton-doux) !important; }
+/* Trois cartes sur une tablette étroite : deux de front, la troisième prend
+   sa ligne. */
+@container (min-width: 560px) and (max-width: 819.98px) {
+  .couleurs:has(> :nth-child(3)) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .couleurs > :nth-child(3) { grid-column: 1 / -1; --bord-g: calc(-1 * var(--debord, 0px)) !important; padding-left: 0 !important; }
+  .couleurs > :nth-child(2):not(:last-child) { --bord-d: calc(-1 * var(--debord, 0px)) !important; padding-right: 0 !important; }
+}
+.couleur-graphe { min-width: 0; margin-top: auto; }
+.couleur-graphe--arc { display: flex; flex-direction: column; gap: 12px; }
+.couleur-tete { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; min-width: 0; }
+.couleur-tete > .ui-fleche { margin: -10px -12px -10px 0; }
+.couleur-titre { margin: 0; color: inherit; font-size: var(--t3); font-weight: var(--g3); line-height: 1.25; }
+.couleur-sous { margin: 2px 0 0; color: inherit; font-size: var(--t2); line-height: 1.35; }
+[data-carte-avant="neutre"] :is(.couleur-sous, .couleur-unite) { color: var(--text2); }
+.couleur-chiffre { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; margin: 0; }
+.couleur-valeur { font-family: var(--font-num); font-size: calc(var(--t6) * 1.15); font-weight: var(--g-chiffre); line-height: 1; font-variant-numeric: tabular-nums; }
+.couleur-unite { font-size: var(--t2); }
+.couleur-lignes { display: grid; gap: 10px; min-width: 0; margin: 0; padding: 0; list-style: none; }
+.couleur-lignes > li { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; min-width: 0; font-size: var(--t2); line-height: 1.35; }
+.couleur-lignes > li > button { display: flex; flex: 1 1 auto; align-items: baseline; justify-content: space-between; gap: 12px; width: 100%; min-width: 0; margin: -6px 0; padding: 6px 0; border-width: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.couleur-lignes > li > button:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+@media (hover: hover) { .couleur-lignes > li > button:hover b { text-decoration: underline; text-underline-offset: 3px; } }
+.couleur-lignes b { display: block; font-size: var(--t2); overflow-wrap: anywhere; }
+.couleur-lignes small { display: block; color: var(--text2); font-size: var(--t2); }
+.couleur-lignes .couleur-droite { flex: none; font-family: var(--font-num); font-variant-numeric: tabular-nums; }
+.couleur-legende { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 20px; margin: 0; padding: 0; list-style: none; }
+.couleur-legende > li { display: inline-flex; align-items: baseline; gap: 7px; font-size: var(--t2); line-height: 1.3; }
+.couleur-legende > li > span:first-child { flex: none; align-self: center; width: 8px; height: 8px; border-radius: 50%; }
+.couleur-legende b { font-family: var(--font-num); font-size: var(--t3); }
+
+/* Ce qui attend un geste, dans un bandeau pétrole de toute la largeur : deux
+   colonnes dès que la place le permet, lues de gauche à droite. */
+@container (min-width: 760px) {
+  .deux-colonnes { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px 48px; align-items: start; }
+  /* D'une colonne à l'autre, les titres tombent sur la même ligne. */
+  .deux-colonnes > button { align-items: baseline !important; }
+}
+/* Deux colonnes serrées : deux gestes sur une ligne passent sous le texte. */
+@container (min-width: 760px) and (max-width: 1099.98px) {
+  .deux-colonnes > .rangee:has(> .rangee-gestes) { flex-wrap: wrap; align-content: flex-start; }
+  .deux-colonnes > .rangee > .rangee-gestes { flex: 1 1 100%; justify-content: flex-start; }
+  .deux-colonnes > .rangee > .rangee-gestes > button:first-child { margin-left: -8px; }
+}
+.ui-repere-icone:not(.tdb *, .pdf-render-root *) { width: auto !important; height: auto !important; }
+/* Le tableau de bord garde ses pictos et ses repères. Les jetons se posent sur
+   la pièce, pas sur .tdb : son bandeau sombre redéfinit --piste et --zone. */
+.tdb [style*="--picto-fond"] { --picto-fond: var(--piste); }
+.tdb .ui-repere { --rep-fond: var(--zone); --rep-ombre: inset 0 0 0 1px var(--rule-soft), var(--sh); }
+
+/* Filets écrits en ligne dans les modules : l'espace sépare les lignes. Un
+   export PDF garde les siens. Un grand tableau alterne deux tons. */
+:is([style*="border-bottom: 1px solid var(--border)"], [style*="border-bottom: 1px solid var(--rule-soft)"]):not(.pdf-render-root *) { border-bottom-color: transparent !important; }
+:is([style*="border-top: 1px solid var(--border)"], [style*="border-top: 1px solid var(--rule-soft)"]):not(.pdf-render-root *) { border-top-color: transparent !important; }

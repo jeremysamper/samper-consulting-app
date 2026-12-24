@@ -1,0 +1,27 @@
+/* ─────────────────────────────────────────────────────────────────────────────
+   Messagerie : deux volets de toute la hauteur, sans cadre ni trait. La liste
+   est blanche, le fil se lit sur le gris de la page ; la ligne ouverte prend
+   ce gris et se prolonge dans le fil. Les lignes servent aussi au panneau de
+   la barre du haut, où --debord et --msg-bord n'existent pas.
+   ───────────────────────────────────────────────────────────────────────────── */
+.msg-page { min-width: 0; margin-top: calc(-1 * var(--marge, 24px)); }
+.msg-cadre { --msg-bord: max(14px, var(--debord, 14px)); display: flex; flex-direction: column; min-width: 0; min-height: 0; margin-inline: calc(-1 * var(--debord, 0px)); margin-bottom: calc(-1 * var(--bas-page, 0px)); }
+.msg-cadre--deux { display: grid; grid-template-columns: calc(var(--debord, 0px) + clamp(246px, 29%, 318px)) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
+.msg-volet { display: flex; flex: 1; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; }
+
+/* La tête de la liste : le choix de la vue et la loupe ; dépliée, la recherche
+   prend la ligne. Même hauteur que la tête du fil. */
+.msg-tete { display: flex; flex: none; align-items: center; justify-content: space-between; gap: 12px; min-width: 0; min-height: 60px; padding-inline: var(--msg-bord) 10px; box-sizing: border-box; }
+.msg-tete > .search-toggle { flex: 1 1 auto; }
+.msg-rubrique { flex: none; margin: 0; padding: 18px max(14px, var(--debord, 14px)) 4px; color: var(--text2); font-size: var(--t2); font-weight: var(--g2); }
+.msg-rubrique:first-child { padding-top: 12px; }
+
+.msg-ligne { display: flex; flex: none; align-items: center; width: 100%; min-height: 60px; margin: 0; padding: 8px 14px 8px max(14px, var(--debord, 14px)); border-width: 0; border-radius: 0; background: transparent; box-sizing: border-box; color: var(--text); font-family: var(--font); text-align: left; cursor: pointer; }
+.msg-nom { display: inline-block; max-width: 100%; padding-bottom: 4px; margin-bottom: -4px; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; }
+.msg-ligne[aria-current="true"] { background: var(--bg); }
+.msg-ligne[aria-current="true"] .msg-nom { box-shadow: inset 0 -3px 0 var(--accent-encre); }
+.msg-ligne:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -3px; }
+@media (hover: hover) { .msg-ligne:hover { background: var(--zone-demi); } .msg-ligne[aria-current="true"]:hover { background: var(--bg); } }
+
+/* Sur un grand écran, les messages gardent une largeur de lecture. */
+@media (min-width: 1200px) { .msg-cadre--deux > .msg-volet:not(.msg-volet--liste) > :is([role="log"], [data-zone-vocale]) { padding-right: max(var(--msg-bord), calc(100% - 900px)) !important; } }

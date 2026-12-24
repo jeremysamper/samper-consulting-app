@@ -13,6 +13,8 @@
 // JavaScript du déclencheur SQL.
 // ─────────────────────────────────────────────────────────────────────────────
 
+import { ALLERGENES, valeurTagAllergene } from '../utils/allergenes.js';
+
 export const LIMITES = Object.freeze({ questions: 2, choixMin: 2, choixMax: 6, longueur: 40 });
 
 const ID_OK = /^[a-z0-9-]{1,24}$/;
@@ -90,6 +92,18 @@ export function lignesReponses(questions, reponses) {
   return (questions || [])
     .filter((q) => typeof r[q.id] === 'string' && q.choix.includes(r[q.id]))
     .map((q) => `${q.libelle}${SEPARATEUR}${r[q.id]}`);
+}
+
+// Ligne des allergènes cochés, en tête du message (forme lue par le
+// déclencheur resa_tags_allergenes_en_ligne) ; vide sans allergène. Quand la
+// base ne connaît un allergène que sous son ancien nom (« lactose » pour le
+// lait), la ligne donne les deux : sans lui, aucune étiquette n'est posée.
+export function ligneAllergies(ids) {
+  const noms = ALLERGENES.filter((a) => (ids || []).includes(a.id)).flatMap((a) => {
+    const valeur = valeurTagAllergene(a.id);
+    return valeur === a.label.toLowerCase() ? [a.label] : [a.label, valeur];
+  });
+  return noms.length ? `Allergies : ${noms.join(', ')}` : '';
 }
 
 // Le message envoyé au restaurant : la ligne des allergènes d'abord (forme

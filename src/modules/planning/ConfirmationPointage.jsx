@@ -4,7 +4,7 @@ import { textesConfirmation } from './gestePointage.js';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Confirmation de chaque pointage d'arrivée ou de départ (19.12.2026), partagée
-// par la carte « Votre service » du tableau de bord et tous les pointages du
+// par la carte « Mon service du jour » du tableau de bord et tous les pointages du
 // module Planning (accueil, Pointage du jour, détail d'un horaire).
 // La fenêtre dit qui pointe (utile sur une tablette partagée ou en mode PIN),
 // et si c'est une arrivée ou un départ. Les deux cas limites du lot D

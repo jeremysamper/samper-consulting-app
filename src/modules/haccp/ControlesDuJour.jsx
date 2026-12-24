@@ -1,17 +1,18 @@
 import React from 'react';
+import { Trash2 } from 'lucide-react';
 import { userDisplay } from '../../utils/userDisplay.js';
 import { zurichAjouterJours } from '../../utils/zurichTime.js';
 import { useIsMobile } from '../../hooks/useIsMobile.js';
 import { etatControle } from './haccpJour.js';
-import { hcfg, hs } from './HACCP.styles.js';
+import { hs } from './HACCP.styles.js';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Les contrôles d'hygiène d'une journée, rangés par ce qu'il reste à faire :
 //   À faire aujourd'hui : les contrôles dus pas encore faits, chacun avec
-//     « C'est fait » (écrit tout de suite : aujourd'hui, heure réelle, bon) et
+//     « Fait » (écrit tout de suite : aujourd'hui, heure réelle, bon) et
 //     « Un problème » (le formulaire, statut problème, heure pré-remplie) ;
 //   Déjà fait : qui, quand, et le résultat ; « Annuler » deux minutes sur
-//     ce qu'on vient de noter par « C'est fait », pour qui gère le HACCP
+//     ce qu'on vient de noter par « Fait », pour qui gère le HACCP
 //     (annuler supprime : même droit que la suppression) ;
 //   Quand il y a lieu : à chaque livraison, sur demande, jamais « à faire »,
 //     avec la dernière fois (qui, résultat) et ses boutons, même déjà fait
@@ -21,11 +22,11 @@ import { hcfg, hs } from './HACCP.styles.js';
 //
 // Plus bas, HistoriqueControles : tout l'historique, 30 jours à la fois.
 //
-// Crochets du banc : data-controle-fait sur chaque « C'est fait »,
+// Crochets du banc : data-controle-fait sur chaque « Fait »,
 // data-controle-annuler sur chaque « Annuler ».
-// Chaque section est une carte blanche à l'écran, par la classe
-// haccp-controles-section (haccp.css) : la zone est capturée par l'export,
-// ses styles en ligne ne changent pas.
+// À l'écran, chaque section est un bandeau et ses gestes sont des mots, par
+// les classes bandeau et haccp-gestes (haccp.css) : la zone est capturée par
+// l'export, ses styles en ligne ne changent pas.
 // ─────────────────────────────────────────────────────────────────────────────
 
 const N = ({ children }) => <span data-no-translate="">{children}</span>;
@@ -63,18 +64,18 @@ export default function ControlesDuJour({
   const occasionnels = lignes.filter(l => !l.du);
 
   const boutons = (tpl) => aujourdhui && (
-    <div style={st.boutons}>
-      <button type="button" data-controle-fait="" data-cadre="" disabled={enCours.has(tpl.id)} style={st.fait} onClick={() => onFait(tpl)}>
-        {enCours.has(tpl.id) ? 'Enregistrement…' : "C'est fait"}
+    <div className="haccp-gestes" style={st.boutons}>
+      <button type="button" data-controle-fait="" disabled={enCours.has(tpl.id)} style={st.fait} onClick={() => onFait(tpl)}>
+        {enCours.has(tpl.id) ? 'Enregistrement…' : "Fait"}
       </button>
-      <button type="button" data-cadre="" style={st.probleme} onClick={() => onProbleme(tpl)}>Un problème</button>
+      <button type="button" style={st.probleme} onClick={() => onProbleme(tpl)}>Problème</button>
     </div>
   );
-  // « Annuler » sur ce qu'on vient de noter par « C'est fait » (deux
+  // « Annuler » sur ce qu'on vient de noter par « Fait » (deux
   // minutes, qui gère le HACCP) : un toucher sur le mauvais bouton se rattrape.
   const annuler = (dernier) => aujourdhui && dernier && annulables?.has(dernier.id) && (
     <button
-      type="button" data-cadre="" data-controle-annuler="" disabled={!!annulationEnCours}
+      type="button" className="haccp-geste" data-controle-annuler="" disabled={!!annulationEnCours}
       style={st.annuler} onClick={() => onAnnuler(dernier.id)}
     >{annulationEnCours === dernier.id ? 'Annulation…' : 'Annuler'}</button>
   );
@@ -83,9 +84,9 @@ export default function ControlesDuJour({
   );
 
   return (
-    <div style={st.racine}>
+    <div className="haccp-controles" style={st.racine}>
       {aFaire.length > 0 && (
-        <section className="haccp-controles-section" style={st.section}>
+        <section className="bandeau haccp-controles-section" style={st.section}>
           <div style={st.titre}>{aujourdhui ? <>À faire aujourd'hui</> : <>Pas fait</>}</div>
           {aFaire.map(({ tpl }) => (
             <div key={tpl.id} style={st.ligne}>
@@ -103,7 +104,7 @@ export default function ControlesDuJour({
       )}
 
       {faits.length > 0 && (
-        <section className="haccp-controles-section" style={st.section}>
+        <section className="bandeau haccp-controles-section" style={st.section}>
           <div style={st.titre}>Déjà fait</div>
           {faits.map(({ tpl, dernier }) => (
             <div key={tpl.id} style={st.ligne}>
@@ -124,7 +125,7 @@ export default function ControlesDuJour({
       )}
 
       {occasionnels.length > 0 && (
-        <section className="haccp-controles-section" style={st.section}>
+        <section className="bandeau haccp-controles-section" style={st.section}>
           <div style={st.titre}>Quand il y a lieu</div>
           {occasionnels.map(({ tpl, dernier }) => (
             <div key={tpl.id} style={st.ligne}>
@@ -179,17 +180,17 @@ export function HistoriqueControles({ tpls, controls, today, canManage, onSuppri
   ));
   const colonnes = '2fr 90px 60px 120px 130px 2fr' + (canManage ? ' 90px' : '');
   const supprimer = (c) => canManage && (
-    <button className="btn-suppr-discret no-print" style={{ ...hcfg.deleteBtn, minHeight: 44 }} onClick={() => onSupprimer(c.id)}>Supprimer</button>
+    <button type="button" className="picto picto--danger no-print" aria-label="Supprimer" title="Supprimer" onClick={() => onSupprimer(c.id)}><Trash2 size={18} strokeWidth={1.75} aria-hidden="true" /></button>
   );
 
   return (
-    <div data-cadre="" style={hs.tableCard} className={etroit ? undefined : 'grid-table-scroll'}>
-      <div style={hs.tableCardHeader}>Tout l'historique</div>
-      {!tous.length && <div style={hs.empty}>Aucun contrôle enregistré.</div>}
+    <div data-cadre="" style={hs.tableCard} className={etroit ? 'haccp-histo' : 'grid-table-scroll'}>
+      <div className="haccp-tete-table" style={hs.tableCardHeader}>Tout l'historique</div>
+      {!tous.length && <div className="haccp-vide" style={hs.empty}>Aucun contrôle enregistré.</div>}
       {!etroit && visibles.length > 0 && (
         <div className="grid-table-row" style={{ ...hs.relHead, gridTemplateColumns: colonnes }}>
           <span>Contrôle</span><span>Date</span><span>Heure</span><span>Par</span><span>Résultat</span><span>Notes</span>
-          {canManage && <span className="no-print">Action</span>}
+          {canManage && <span className="no-print" />}
         </div>
       )}
       {visibles.map(c => {

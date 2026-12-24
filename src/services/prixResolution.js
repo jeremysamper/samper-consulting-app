@@ -130,31 +130,34 @@ export function computeCoutMatiere(ingredients, index) {
 // « Filet de boeuf » même si le produit s'appelle « FILET BOEUF IRL 2KG VAC ».
 // Un nom de recette est du vocabulaire de cuisine, pas une référence fournisseur.
 //
-// L'unité de l'ingrédient est conservée quand elle est convertible, et `prixUnit`
-// est aligné dessus comme repli hors-ligne. Le calcul de coût, lui, repasse par
-// le catalogue via `produitId`.
+// L'unité de l'ingrédient n'est jamais remplacée : sa quantité est écrite dans
+// cette unité, « 200 g de concombre » ne devient pas 200 pièces parce que le
+// produit se compte à la pièce. `prixUnit` est aligné dessus comme repli
+// hors-ligne quand les unités se convertissent ; sinon il reste ce qu'il était
+// (absent s'il l'était), et describePrixIngredient dit la ligne « incompatible ».
+// Exception : le prix d'une ligne liée à un AUTRE produit était celui de cet
+// autre produit, il tombe avec lui.
+// Le calcul de coût, lui, repasse par le catalogue via `produitId`.
 export function applyProductToIngredient(ing, product) {
   if (!product) return ing;
   const uniteCat = product.uniteRef || 'g';
-  const prixCat = resolvePrixProduit(product);
+  const unite = ing?.unite || uniteCat;
+  const converti = convertPrix(resolvePrixProduit(product), uniteCat, unite);
 
-  let unite = uniteCat;
-  let prixUnit = prixCat;
-  if (ing?.unite && ing.unite !== uniteCat) {
-    const converti = convertPrix(prixCat, uniteCat, ing.unite);
-    if (converti !== null) {
-      unite = ing.unite;
-      prixUnit = converti;
-    }
-  }
-
-  const next = {
-    ...ing,
-    unite,
-    prixUnit: Math.round(prixUnit * 1e6) / 1e6,
-    produitId: product.id,
-  };
+  const next = { ...ing, unite, produitId: product.id };
+  if (converti !== null) next.prixUnit = Math.round(converti * 1e6) / 1e6;
+  else if (ing?.produitId && ing.produitId !== product.id) next.prixUnit = 0;
   delete next.needsReview;
   delete next.matchSuggestions;
   return next;
+}
+
+// Ligne recopiée vers une autre maison : ni lien, ni propositions, ni prix, qui
+// désignent tous le catalogue de départ. Elle y arrive « à relier ».
+export function detacherIngredient(ing) {
+  const copie = { ...ing, prixUnit: 0 };
+  delete copie.produitId;
+  delete copie.needsReview;
+  delete copie.matchSuggestions;
+  return copie;
 }

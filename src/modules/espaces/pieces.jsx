@@ -4,7 +4,7 @@ import { zurichNowMinutes, zurichToday } from '../../utils/zurichTime.js';
 import { demanderEcran } from '../../services/demandeEcran.js';
 import { navigateToPage } from '../../services/navigationService.js';
 
-// Pièces communes aux accueils des quatre espaces : la carte et ses états
+// Pièces communes aux accueils des quatre espaces : le bandeau et ses états
 // (en cours de lecture, en échec avec reprise, vide), la ligne qui ouvre sa
 // fiche, le point de couleur d'un état.
 
@@ -35,11 +35,12 @@ export function etatDesLectures(...statuts) {
   return 'pret';
 }
 
-export function Carte({ titre, compte = null, onOuvrir, libelleOuvrir, etat = 'pret', onReessayer, vide = null, className = '', children, ...props }) {
+export function Carte({ titre, compte = null, onOuvrir, libelleOuvrir, etat = 'pret', onReessayer, echec = 'La lecture n\'a pas abouti.', vide = null, ton = null, className = '', children, ...props }) {
   const id = React.useId();
+  // Un bandeau de couleur garde la sienne quand il a quelque chose à dire.
+  const couleur = ton && etat === 'pret' && !vide ? ` ton-${ton}` : '';
   return (
-    <section className={`esp-carte ${className}`} aria-labelledby={id} {...props}>
-      <Panneau>
+    <Panneau as="section" className={`esp-carte${couleur} ${className}`} aria-labelledby={id} {...props}>
       <div className="esp-carte-tete">
         <h3 id={id} className="esp-carte-titre">
           <span>{titre}</span>
@@ -47,18 +48,27 @@ export function Carte({ titre, compte = null, onOuvrir, libelleOuvrir, etat = 'p
         </h3>
         <BoutonFleche onClick={onOuvrir} libelle={libelleOuvrir} />
       </div>
-      {etat === 'lecture' && <p className="esp-muet" role="status">Chargement…</p>}
-      {etat === 'erreur' && (
-        <div className="esp-echec" role="alert">
-          <p className="esp-muet">La lecture n'a pas abouti.</p>
-          {onReessayer && <Btn small onClick={onReessayer}>Réessayer</Btn>}
-        </div>
-      )}
-      {etat === 'pret' && (vide ? <p className="esp-muet">{vide}</p> : children)}
-      </Panneau>
-    </section>
+      <div className="esp-corps">
+        {etat === 'lecture' && <p className="esp-muet" role="status">Chargement…</p>}
+        {etat === 'erreur' && (
+          <div className="esp-echec" role="alert">
+            <p className="esp-muet">{echec}</p>
+            {onReessayer && <Btn small onClick={onReessayer}>Réessayer</Btn>}
+          </div>
+        )}
+        {etat === 'pret' && (vide ? <p className="esp-muet">{vide}</p> : children)}
+      </div>
+    </Panneau>
   );
 }
+
+// Un chiffre et son mot, dans la rangée de chiffres d'un bandeau.
+export const Chiffre = ({ valeur, libelle, total = false, ...props }) => (
+  <span className={total ? 'esp-chiffre esp-chiffre--total' : 'esp-chiffre'}>
+    <span className="esp-chiffre-valeur" data-no-translate="" {...props}>{valeur}</span>
+    {libelle && <span>{libelle}</span>}
+  </span>
+);
 
 // Une ligne : un bouton quand elle ouvre une fiche, sinon un simple rang.
 export function Ligne({ onClick, repere, titre, detail, droite, ...props }) {
@@ -76,7 +86,7 @@ export function Ligne({ onClick, repere, titre, detail, droite, ...props }) {
   return <li className="esp-rang" {...props}><button type="button" className="esp-ligne esp-ligne--bouton" onClick={onClick}>{contenu}</button></li>;
 }
 
-export const Liste = ({ children }) => <ul className="esp-liste">{children}</ul>;
+export const Liste = ({ children, className = '' }) => <ul className={`esp-liste ${className}`}>{children}</ul>;
 
 // Un état se dit par un point de couleur et un mot.
 export function Etat({ ton = 'neutre', children }) {

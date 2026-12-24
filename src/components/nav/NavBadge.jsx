@@ -21,7 +21,7 @@ export default function NavBadge({ itemId, badges, style }) {
     return (
       <span
         ref={pastille}
-        title="Groupes à préparer dans les 14 prochains jours"
+        title="Groupes à préparer et demandes à suivre"
         /* Texte foncé sur ambre clair : du blanc sur --warning-strong tombait
            à ~2:1 de contraste, illisible de loin sur l'iPad du passe. */
         style={{

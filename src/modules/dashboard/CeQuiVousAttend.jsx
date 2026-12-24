@@ -1,24 +1,26 @@
 import React from 'react';
 import { metaMotif, periodeAbsence } from '../../utils/absences.js';
-import { userDisplay } from '../../utils/userDisplay.js';
 import { libelleMenuGroupe } from '../groupes/typesGroupe.js';
 import {
-  couvertsDu, dateLongue, decaler, equipeDu, heureParlee, jourRelatif, nbAllergies,
+  absencesAVenir as absencesQuiCommencent, couvertsDu, dateLongue, decaler, heureParlee, jourRelatif, nbAllergies,
 } from './tableauLogique.js';
 import {
-  EtatEquipier, LienModule, Mots, Personne, Section, SousSection, StatutGroupe, Vide, b,
+  EtatEquipier, LienModule, Personne, Section, SousSection, StatutGroupe, Vide, b,
 } from './tableauBriques.jsx';
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Ce qui vous attend : aujourd'hui, demain et les sept prochains jours.
-//   Jour     réservations (couverts par service), groupes ; demain, l'équipe
-//            et ses absences (celle d'aujourd'hui est dans « Qui travaille »)
+// Récapitulatif : aujourd'hui, demain et les sept prochains jours.
+//   Jour     réservations (couverts par service), groupes
 //   Semaine  couverts des sept jours en barres, groupes et absences à venir
-// Téléphone : un onglet par colonne pour tous les rôles, l'équipe du jour en
-// tête de l'onglet Aujourd'hui (enTeteAujourdhui) ; les couverts du jour n'y
-// sont pas répétés, le repère de l'en-tête les donne par service, juste au
-// dessus. Tablette : Aujourd'hui et Demain côte à côte, la semaine dessous.
-// Ordinateur : trois colonnes.
+//            (celles de demain comprises)
+// L'équipe de demain n'y est plus (22.12.2026, demandé par Jérémy) : elle se
+// lit au planning.
+// Les couverts du jour y sont, même quand une carte du haut les porte : un
+// récapitulatif sans eux laissait la case d'aujourd'hui vide.
+// Téléphone : un onglet par colonne pour tous les rôles ; l'équipe du jour en
+// tête de l'onglet Aujourd'hui (enTeteAujourdhui) seulement quand « Qui
+// travaille » n'est pas déjà à l'écran. Tablette : Aujourd'hui et Demain côte à côte, la semaine dessous.
+// Ordinateur : trois colonnes. Les colonnes se touchent, chacune sur son fond.
 // Une lecture en échec qui n'a jamais abouti le dit, au lieu d'un « aucun ».
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -49,15 +51,15 @@ export default function CeQuiVousAttend(props) {
   // colonne du jour, et les barres de la semaine ne refont pas le premier lien.
   // En onglets, chaque bloc garde les siens.
   const panneau = (id, colonnes = false) => {
-    if (id === 'aujourdhui') return <Jour {...props} date={props.aujourdhui} titre="Aujourd'hui" sansCouverts={mobile || props.couvertsJourAilleurs} />;
+    if (id === 'aujourdhui') return <Jour {...props} date={props.aujourdhui} titre="Aujourd'hui" />;
     if (id === 'demain') return <Jour {...props} date={decaler(props.aujourdhui, 1)} titre="Demain" estDemain sansLiens={colonnes} />;
     return <Semaine {...props} sansLienCouverts={colonnes} />;
   };
 
   if (mobile) {
     return (
-      <Section id="tdb-attend" titre="Ce qui vous attend">
-        <div role="tablist" aria-label="Ce qui vous attend" className="tdb-onglets" onKeyDown={auClavier}>
+      <Section id="tdb-attend" titre="Récapitulatif">
+        <div role="tablist" aria-label="Récapitulatif" className="tdb-onglets" onKeyDown={auClavier}>
           {ONGLETS.map((o) => {
             const actif = onglet === o.id;
             return (
@@ -86,28 +88,28 @@ export default function CeQuiVousAttend(props) {
     );
   }
 
-  // Sans panneau autour : chaque colonne est le sien, pour qu'Aujourd'hui,
+  // Sans panneau autour : chaque colonne est une case, pour qu'Aujourd'hui,
   // Demain et Cette semaine se lisent comme trois blocs distincts.
   return (
-    <Section id="tdb-attend" titre="Ce qui vous attend" panneau={false}>
+    <Section id="tdb-attend" titre="Récapitulatif" panneau={false}>
       <div className="tdb-jours">
         <Colonne titre="Aujourd'hui" date={props.aujourdhui} actuel>{panneau('aujourdhui')}</Colonne>
-        <Colonne titre="Demain" date={decaler(props.aujourdhui, 1)}>{panneau('demain', true)}</Colonne>
-        <Colonne titre="Cette semaine" sousTitre="Les sept prochains jours" semaine>{panneau('semaine', true)}</Colonne>
+        <Colonne titre="Demain" date={decaler(props.aujourdhui, 1)} demain>{panneau('demain', true)}</Colonne>
+        <Colonne titre="Cette semaine" sousTitre="Sept prochains jours" semaine>{panneau('semaine', true)}</Colonne>
       </div>
     </Section>
   );
 }
 
-// Colonne titrée (tablette et ordinateur) : « Demain », samedi 31 octobre, en
-// panneau ; la colonne du jour porte un liseré d'accent (tableau.css).
-function Colonne({ titre, date, sousTitre, semaine = false, actuel = false, children }) {
-  const classes = ['tdb-jour', 'tdb-panneau', semaine && 'tdb-jour-semaine', actuel && 'tdb-jour--actuel'].filter(Boolean).join(' ');
+// Colonne titrée (tablette et ordinateur) : « Demain », samedi 31 octobre. Le
+// fond dit laquelle, du plus clair au plus soutenu (tableau.css).
+function Colonne({ titre, date, sousTitre, semaine = false, actuel = false, demain = false, children }) {
+  const classes = ['tdb-jour', semaine && 'tdb-jour-semaine', actuel && 'tdb-jour--actuel', demain && 'tdb-jour--demain'].filter(Boolean).join(' ');
   return (
     <div className={classes} style={{ minWidth: 0 }}>
       <div className="tdb-tete">
         <h3 style={{ ...s.colTitre, color: actuel ? 'var(--onglet)' : s.colTitre.color }}>{titre}</h3>
-        <p style={s.colDate}>{date ? <Mots texte={dateLongue(date)} /> : sousTitre}</p>
+        <p style={s.colDate}>{date ? dateLongue(date) : sousTitre}</p>
       </div>
       {children}
     </div>
@@ -116,37 +118,27 @@ function Colonne({ titre, date, sousTitre, semaine = false, actuel = false, chil
 
 // ── Un jour ───────────────────────────────────────────────────────────────
 function Jour({
-  date, estDemain = false, sansCouverts = false, sansLiens = false, couverts, groupes, shifts, absences, telephones, avecCouverts, avecGroupes, avecPlanning,
-  avecAbsences, nonLu, peutOuvrir, ouvrir,
+  date, estDemain = false, sansLiens = false, couverts, groupes, avecCouverts, avecGroupes,
+  nonLu, peutOuvrir, ouvrir,
 }) {
   const vers = (page) => (peutOuvrir(page) ? () => ouvrir(page) : null);
   const c = couvertsDu(couverts, date);
   const gJour = (groupes || []).filter((g) => g.dateEvenement === date);
   return (
     <div style={s.pile}>
-      {avecCouverts && !sansCouverts && (
-        <SousSection titre="Réservations" niveau={4} teteHaute={sansLiens} action={sansLiens ? null : <LienModule onClick={vers('previsions')}>Voir les réservations</LienModule>}>
+      {avecCouverts && (
+        <SousSection titre="Réservations" niveau={4} teteHaute={sansLiens && peutOuvrir('previsions')} action={sansLiens ? null : <LienModule onClick={vers('previsions')}>Voir les réservations</LienModule>}>
           {nonLu('couverts') ? <Vide>Réservations indisponibles pour l&apos;instant</Vide>
             : !c.total ? <Vide>Aucune réservation pour l&apos;instant.</Vide>
               : <CouvertsParService c={c} />}
         </SousSection>
       )}
       {avecGroupes && (
-        <SousSection titre="Groupes" niveau={4} teteHaute={sansLiens} action={sansLiens ? null : <LienModule onClick={vers('groupes')}>Voir les groupes</LienModule>}>
+        <SousSection titre="Groupes" niveau={4} teteHaute={sansLiens && peutOuvrir('groupes')} action={sansLiens ? null : <LienModule onClick={vers('groupes')}>Voir les groupes</LienModule>}>
           {nonLu('groupes') ? <Vide>Groupes indisponibles pour l&apos;instant</Vide>
             : !gJour.length ? <Vide>{estDemain ? 'Aucun groupe demain.' : "Aucun groupe aujourd'hui."}</Vide>
               : gJour.map((g) => <LigneGroupe key={g.id} g={g} onClick={vers('groupes')} />)}
         </SousSection>
-      )}
-      {estDemain && avecPlanning && (
-        <EquipeDemain
-          date={date}
-          shifts={shifts}
-          absences={avecAbsences ? absences : []}
-          telephones={telephones}
-          echec={nonLu('shifts')}
-          lien={vers('planning')}
-        />
       )}
     </div>
   );
@@ -218,46 +210,10 @@ function LigneGroupe({ g, onClick, quand }) {
   );
 }
 
-// L'équipe de demain : une ligne par personne et ses heures (le téléphone
-// sous le nom pour la direction), puis les absences de demain en une phrase
-// (« Absences : Nadia Rochat (Congé) »).
-function EquipeDemain({ date, shifts, absences, telephones = {}, echec, lien }) {
-  const equipe = equipeDu(shifts, date);
-  const absents = (absences || []).filter((a) => a.dateDebut <= date && a.dateFin >= date);
-  const absenceDe = (userId) => absents.find((a) => a.userId === userId);
-  return (
-    <SousSection titre="L'équipe de demain" niveau={4} action={<LienModule onClick={lien}>Ouvrir le planning</LienModule>}>
-      {echec && <Vide>Le planning n&apos;a pas pu être lu pour l&apos;instant.</Vide>}
-      {!echec && !equipe.length && <Vide>Personne au planning demain.</Vide>}
-      {!echec && equipe.map(({ userId, shifts: liste }) => (
-        <Personne
-          key={userId}
-          compact
-          userId={userId}
-          tel={(telephones || {})[userId]}
-          detail={<span data-no-translate>{liste.map((sh) => `${sh.debut} à ${sh.fin}`).join(', ')}</span>}
-          droite={absenceDe(userId) ? <EtatEquipier motif={absenceDe(userId).motif} /> : null}
-        />
-      ))}
-      {absents.length > 0 && (
-        <p style={s.absencesDemain}>
-          <span style={{ fontWeight: 'var(--g3)', color: 'var(--text)' }}>Absences :</span>{' '}
-          {absents.map((a, i) => (
-            <React.Fragment key={a.id}>
-              {i ? ', ' : ''}
-              <span data-no-translate>{userDisplay(a.userId).name}</span>{' '}
-              <span style={{ color: metaMotif(a.motif).id === 'vacances' ? 'var(--text2)' : metaMotif(a.motif).texte, fontWeight: 'var(--g3)' }}>({metaMotif(a.motif).label})</span>
-            </React.Fragment>
-          ))}
-        </p>
-      )}
-    </SousSection>
-  );
-}
-
 // ── La semaine ────────────────────────────────────────────────────────────
-// Cinq groupes à venir au plus ; la suite est annoncée (la lecture couvre
-// quinze jours), avec le lien vers les groupes quand le rôle peut l'ouvrir.
+// Cinq groupes à venir au plus ; la suite est annoncée, avec le lien vers les
+// groupes quand le rôle peut l'ouvrir. Sept jours quand « Groupes à venir »
+// est affiché (il porte la suite, sur quatre semaines), quatorze sinon.
 const GROUPES_MAX = 5;
 
 function AutresGroupes({ n, onClick }) {
@@ -278,7 +234,7 @@ function AutresGroupes({ n, onClick }) {
 
 function Semaine({
   aujourdhui, couverts, groupes, absences, avecCouverts: avecCouvertsLus, avecGroupes, avecAbsences, nonLu, peutOuvrir, ouvrir, sansLienCouverts = false,
-  couvertsSemaineAilleurs = false,
+  couvertsSemaineAilleurs = false, groupesAilleurs = false,
 }) {
   // Les couverts de la semaine déjà portés par un autre widget affiché (carte
   // de la semaine, chiffre de gestion) ne sont pas redits ici.
@@ -289,10 +245,9 @@ function Semaine({
   const max = Math.max(1, ...totaux);
   const total = totaux.reduce((a, n) => a + n, 0);
   const apresDemain = decaler(aujourdhui, 2);
-  const groupesAVenir = (groupes || []).filter((g) => g.dateEvenement >= apresDemain);
-  const absencesAVenir = (absences || [])
-    .filter((a) => a.dateDebut >= apresDemain && a.dateDebut <= decaler(aujourdhui, 7))
-    .sort((a, b2) => a.dateDebut.localeCompare(b2.dateDebut));
+  const finSemaine = decaler(aujourdhui, 7);
+  const groupesAVenir = (groupes || []).filter((g) => g.dateEvenement >= apresDemain && (!groupesAilleurs || g.dateEvenement <= finSemaine));
+  const absencesAVenir = absencesQuiCommencent(absences, aujourdhui);
   const echecCouverts = avecCouverts && nonLu('couverts');
   const rien = !groupesAVenir.length && !absencesAVenir.length && (!avecCouverts || (!echecCouverts && !total));
 
@@ -373,7 +328,6 @@ const s = {
   panneau: { display: 'flex', flexDirection: 'column', gap: 18, marginTop: 12, minWidth: 0 },
   pile: { display: 'flex', flexDirection: 'column', gap: 18, minWidth: 0 },
   groupeTete: { display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 10, minWidth: 0 },
-  absencesDemain: { margin: '8px 0 0', fontSize: 'var(--t2)', lineHeight: 1.5, color: 'var(--text2)' },
   colTitre: { margin: 0, fontFamily: 'var(--font)', fontWeight: 'var(--g3)', fontSize: 'var(--t3)', lineHeight: 1.25, color: 'var(--text)' },
   colDate: { margin: '2px 0 0', fontSize: 'var(--t2)', lineHeight: 1.4, color: 'var(--text2)' },
   services: { display: 'flex', flexWrap: 'wrap', gap: '8px 28px' },

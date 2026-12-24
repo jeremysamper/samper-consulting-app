@@ -1,5 +1,5 @@
 import React from 'react';
-import { ArrowLeft, Moon, Users } from 'lucide-react';
+import { ArrowLeft } from 'lucide-react';
 import { Btn } from '../../components/ui/index.jsx';
 import { formatDay, formatTime, fullName } from './conversations.js';
 import { MAX_MESSAGE_EQUIPE } from './filsEquipe.js';
@@ -15,18 +15,14 @@ import { sm } from './messagerie.styles.js';
 // l'équipe. La base vérifie que chaque nom est une personne de la maison.
 // ─────────────────────────────────────────────────────────────────────────────
 
-const ICONES = { soir: Moon };
-
-// Ligne d'un fil : picto du groupe dans sa pastille, nom du fil, dernier
-// message, compteur de non-lus. Même pas que la ligne d'une personne.
-export function LigneFil({ libelle, apercu, apercuDonnee = false, date, nonLus = 0, actif = false, onClick, icone = 'equipe' }) {
-  const Icone = ICONES[icone] || Users;
+// Ligne d'un fil : son nom, son dernier message, ses non-lus. Même pas que la
+// ligne d'une personne.
+export function LigneFil({ libelle, apercu, apercuDonnee = false, date, nonLus = 0, actif = false, onClick }) {
   return (
-    <button type="button" style={{ ...sm.ligne, ...(actif ? sm.ligneActive : null) }} onClick={onClick} aria-current={actif ? 'true' : undefined} data-fil-equipe="">
-      <span style={sm.pastille} aria-hidden="true"><Icone size={18} strokeWidth={1.75} /></span>
+    <button type="button" className="msg-ligne" onClick={onClick} aria-current={actif ? 'true' : undefined} data-fil-equipe="">
       <span style={sm.corps}>
         <span style={sm.haut}>
-          <span style={sm.nom}>{libelle}</span>
+          <span style={sm.nom}><span className="msg-nom">{libelle}</span></span>
           {date ? <span style={sm.date}>{date}</span> : null}
         </span>
         <span style={sm.bas}>
@@ -42,7 +38,7 @@ export function LigneFil({ libelle, apercu, apercuDonnee = false, date, nonLus =
 
 export default function FilEquipe({
   libelle, detail, messages, profileById, userId, filRef, composerRef, draft, onDraft, onSend, sending,
-  mentions = [], onRetirerMentions, onRetour, cible = 44, aide = false,
+  mentions = [], onRetirerMentions, onRetour, cible = 44,
 }) {
   const nom = (id) => fullName(profileById.get(id)) || 'Ancien compte';
   const nomsMentions = mentions.map(nom);
@@ -56,7 +52,6 @@ export default function FilEquipe({
             <span>Retour</span>
           </Btn>
         )}
-        <span style={sm.pastille} aria-hidden="true"><Users size={18} strokeWidth={1.75} /></span>
         <span style={{ minWidth: 0, flex: 1 }}>
           <span style={sm.filNom}>{libelle}</span>
           {detail && <span style={sm.filRole}>{detail}</span>}
@@ -64,7 +59,7 @@ export default function FilEquipe({
       </div>
 
       <div style={sm.messages} ref={filRef} role="log" aria-live="polite" aria-label={libelle}>
-        {messages.length === 0 && <div style={sm.vide}>Aucun message pour l'instant. Écrivez le premier.</div>}
+        {messages.length === 0 && <p style={sm.filRole}>Aucun message pour l'instant. Écrivez le premier.</p>}
         {messages.map((m) => {
           const mine = m.createdBy === userId;
           const day = formatDay(m.createdAt);
@@ -75,7 +70,7 @@ export default function FilEquipe({
             <React.Fragment key={m.id}>
               {showDay && <div style={sm.jour}>{day}</div>}
               <div style={{ ...sm.bulleRang, justifyContent: mine ? 'flex-end' : 'flex-start' }}>
-                <div data-cadre="" style={{ ...sm.bulle, ...(mine ? sm.bulleMoi : sm.bulleAutre), maxWidth: 'min(78%, 560px)' }}>
+                <div style={{ ...sm.bulle, ...(mine ? sm.bulleMoi : sm.bulleAutre), maxWidth: 'min(78%, 560px)' }}>
                   {!mine && <div style={st.auteur} data-no-translate>{nom(m.createdBy)}</div>}
                   {pour.length > 0 && (
                     <div style={st.pour}><span>Pour</span>{' '}<span data-no-translate>{pour.join(', ')}</span></div>
@@ -115,18 +110,17 @@ export default function FilEquipe({
             maxLength={MAX_MESSAGE_EQUIPE}
             rows={2}
           />
-          <Btn variant="primary" onClick={onSend} disabled={!draft.trim() || sending} style={{ flexShrink: 0, minHeight: cible }}>
+          <Btn variant="primary" onClick={onSend} disabled={!draft.trim() || sending} title="Ctrl + Entrée" style={{ flexShrink: 0, minHeight: cible }}>
             {sending ? 'Envoi…' : 'Envoyer'}
           </Btn>
         </div>
-        {aide && <span style={sm.aide}>Ctrl/⌘ + Entrée pour envoyer</span>}
       </div>
     </>
   );
 }
 
 const st = {
-  auteur: { fontSize: 'var(--t1)', fontWeight: 'var(--g3)', color: 'var(--text2)', marginBottom: 2 },
+  auteur: { fontSize: 'var(--t2)', fontWeight: 'var(--g3)', color: 'var(--text2)', marginBottom: 2 },
   pour: { fontSize: 'var(--t1)', color: 'var(--text2)', marginBottom: 2 },
-  mentions: { display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', fontSize: 'var(--t1)', color: 'var(--text2)', minWidth: 0 },
+  mentions: { display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', fontSize: 'var(--t2)', color: 'var(--text2)', minWidth: 0 },
 };

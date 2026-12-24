@@ -3,24 +3,28 @@ import { Anneau, Arc, Barres, BoutonFleche, CarteAvant, carteAvantStyles } from 
 import { couvertsDu, decaler, equipeDu, etatShift, jourRelatif, serviceDuShift, serviceEnVue, shiftsDu } from './tableauLogique.js';
 
 // ───────────────────────────────────────────────────────────────────────────
-// Cartes de mise en avant du tableau de bord (direction Galet) : une carte
-// sombre à tuiles et deux cartes pastel, chacune avec un graphique simple
+// Cartes à chiffres du tableau de bord (direction Galet) : l'équipe en tuiles,
+// deux cartes pastel et les groupes, chacune avec un graphique simple
 // (primitives Anneau, Barres et Arc, src/components/ui/Graphiques.jsx). Elles
 // ne lisent rien de plus que le reste du tableau de bord :
 // les horaires et les couverts déjà chargés par useDonneesTableau, comptés
 // par les fonctions de tableauLogique.js. Une carte sans donnée n'est pas
 // rendue par l'appelant ; aucune n'invente un chiffre.
 //
-//   CarteEquipe (nuit)     l'équipe du jour par état de pointage, en tuiles
+//   CarteEquipe            l'équipe du jour par état de pointage, en tuiles
+//                          (claire depuis le 22.12.2026 : la seule bande
+//                          sombre est « À faire maintenant »)
 //   CarteSemaine (soleil)  les couverts réservés des sept prochains jours
 //   CarteCouverts (ciel)   les couverts du jour par service
+//   CarteGroupes           les groupes des quatre prochaines semaines, le
+//                          nombre puis les plus proches
 //
 // Traduction : chaque nombre dans son nœud (data-no-translate), chaque texte
 // fixe dans le sien ; tous les textes existent déjà ailleurs dans l'app.
 // ───────────────────────────────────────────────────────────────────────────
 
 // État d'une personne aujourd'hui : son horaire en cours, sinon le prochain,
-// sinon le dernier (la règle de « Qui travaille aujourd'hui »). Un horaire
+// sinon le dernier (la règle de « Équipe du jour »). Un horaire
 // prévu plus tard dans la journée compte avec « Attendu ».
 function etatDeLaPersonne(liste, maintenant) {
   const actif = liste.find((sh) => sh.pointageDebut && !sh.pointageFin)
@@ -31,10 +35,10 @@ function etatDeLaPersonne(liste, maintenant) {
 }
 
 const TUILES = [
-  { id: 'en_poste', label: 'En poste', couleur: 'var(--carte-nuit-succes)' },
-  { id: 'attendu', label: 'Attendu', couleur: 'var(--carte-nuit-info)' },
-  { id: 'en_retard', label: 'Pas pointé', couleur: 'var(--carte-nuit-alerte)' },
-  { id: 'termine', label: 'Terminé', couleur: 'var(--carte-nuit-doux)' },
+  { id: 'en_poste', label: 'En poste', couleur: 'var(--success-strong)' },
+  { id: 'attendu', label: 'Attendu', couleur: 'var(--info-strong)' },
+  { id: 'en_retard', label: 'Pas pointé', couleur: 'var(--warning-strong)' },
+  { id: 'termine', label: 'Terminé', couleur: 'var(--text3)' },
 ];
 
 const TITRES_SERVICE = { midi: 'Ce midi', soir: 'Ce soir' };
@@ -42,7 +46,7 @@ const TITRES_SERVICE = { midi: 'Ce midi', soir: 'Ce soir' };
 // La carte parle d'un seul service, nommé dans son titre (« Ce soir ») :
 // celui en cours, sinon le prochain, sinon le dernier (serviceEnVue).
 export function CarteEquipe({ shifts, aujourdhui, maintenant, onOuvrir }) {
-  const st = carteAvantStyles('nuit');
+  const st = carteAvantStyles('neutre');
   const service = serviceEnVue(shifts, aujourdhui, maintenant);
   const equipe = service
     ? equipeDu(shiftsDu(shifts, aujourdhui).filter((sh) => serviceDuShift(sh) === service), aujourdhui)
@@ -50,15 +54,15 @@ export function CarteEquipe({ shifts, aujourdhui, maintenant, onOuvrir }) {
   const comptes = { en_poste: 0, attendu: 0, en_retard: 0, termine: 0 };
   equipe.forEach((p) => { const e = etatDeLaPersonne(p.shifts, maintenant); if (e in comptes) comptes[e] += 1; });
   const total = equipe.length;
-  // Personne au planning : la carte se compacte, le titre et la phrase sur
-  // une ligne, sans tuiles à zéro (data-vide : une demi-rangée de la grille).
+  // Personne au planning : le titre et la phrase sur une ligne, sans tuiles à
+  // zéro (data-vide).
   if (total === 0) {
-    const sv = carteAvantStyles('neutre');
+    const sv = st;
     return (
       <CarteAvant ton="neutre" data-carte="equipe" data-vide="">
         <div style={s.tete}>
           <div style={{ minWidth: 0, flex: '1 1 auto' }}>
-            <h2 style={{ ...sv.titre, ...s.titre }}>L&apos;équipe aujourd&apos;hui</h2>
+            <h2 style={{ ...sv.titre, ...s.titre }}>Équipe du jour</h2>
             <span style={{ ...sv.libelle, display: 'block', marginTop: 2 }}>Personne au planning aujourd&apos;hui</span>
           </div>
           <BoutonFleche onClick={onOuvrir} libelle="Ouvrir le planning" />
@@ -67,16 +71,15 @@ export function CarteEquipe({ shifts, aujourdhui, maintenant, onOuvrir }) {
     );
   }
   return (
-    <CarteAvant ton="nuit" data-carte="equipe">
+    <CarteAvant ton="neutre" data-carte="equipe">
       <div style={s.tete}>
         <div style={{ minWidth: 0, flex: '1 1 auto' }}>
-          <h2 style={{ ...st.titre, ...s.titre }}>{service ? TITRES_SERVICE[service] : "L'équipe aujourd'hui"}</h2>
+          <h2 style={{ ...st.titre, ...s.titre }}>{service ? TITRES_SERVICE[service] : 'Équipe du jour'}</h2>
+          <p style={{ ...st.libelle, ...s.sous }}>
+            <span data-no-translate>{total}</span>{' '}<span>{total > 1 ? 'personnes au planning' : 'personne au planning'}</span>
+          </p>
         </div>
-        <div style={s.total}>
-          <span style={{ ...st.chiffre, ...s.totalValeur }} data-no-translate>{total}</span>
-          <span style={st.libelle}>{total > 1 ? 'personnes au planning' : 'personne au planning'}</span>
-        </div>
-        <BoutonFleche onClick={onOuvrir} libelle="Ouvrir le planning" ton="nuit" />
+        <BoutonFleche onClick={onOuvrir} libelle="Ouvrir le planning" />
       </div>
       <div className="tdb-tuiles">
         {TUILES.map((t) => (
@@ -85,7 +88,7 @@ export function CarteEquipe({ shifts, aujourdhui, maintenant, onOuvrir }) {
               <span style={{ ...st.chiffre, display: 'block' }} data-no-translate>{comptes[t.id]}</span>
               <span style={{ ...st.libelle, display: 'block', marginTop: 6 }}>{t.label}</span>
             </span>
-            <Anneau part={total ? comptes[t.id] / total : 0} couleur={t.couleur} piste="var(--carte-nuit)" />
+            <Anneau part={total ? comptes[t.id] / total : 0} couleur={t.couleur} piste="var(--rule-soft)" />
           </div>
         ))}
       </div>
@@ -115,7 +118,7 @@ export function CarteSemaine({ couverts, aujourdhui, onOuvrir }) {
       <div style={s.tete}>
         <div style={{ minWidth: 0, flex: '1 1 auto' }}>
           <h2 style={{ ...st.titre, ...s.titre }}>Couverts réservés</h2>
-          <p style={{ ...st.libelle, ...s.sous }}>Les sept prochains jours</p>
+          <p style={{ ...st.libelle, ...s.sous }}>Sept prochains jours</p>
         </div>
         <BoutonFleche onClick={onOuvrir} libelle="Voir les réservations" ton="soleil" />
       </div>
@@ -125,7 +128,7 @@ export function CarteSemaine({ couverts, aujourdhui, onOuvrir }) {
       </p>
       {/* La barre du jour en aplat sombre ; les totaux jour par jour sont dits
           par les nombres posés sous chaque barre. */}
-      <Barres valeurs={totaux} libelles={libelles} fort={0} encre="var(--carte-soleil-texte)" />
+      <Barres valeurs={totaux} libelles={libelles} fort={0} encre="var(--carte-soleil-trait)" />
     </CarteAvant>
   );
 }
@@ -144,7 +147,7 @@ export function CarteCouverts({ couverts, aujourdhui, onOuvrir, compacte = false
   const total = c.total || 0;
   const parts = SERVICES.filter((x) => c[x.id] > 0);
   // Aucune réservation : la carte se compacte, le titre et la phrase sur une
-  // ligne, sans arc vide (data-vide : une demi-rangée de la grille).
+  // ligne, sans arc vide (data-vide).
   if (total === 0) {
     const sv = carteAvantStyles('neutre');
     return (
@@ -200,13 +203,55 @@ export function CarteCouverts({ couverts, aujourdhui, onOuvrir, compacte = false
   );
 }
 
+// Les groupes des quatre prochaines semaines : combien, puis les plus proches.
+export function CarteGroupes({ groupes, aujourdhui, lignes = 3, onOuvrir }) {
+  const st = carteAvantStyles('neutre');
+  const liste = groupes || [];
+  return (
+    <CarteAvant ton="neutre" data-carte="groupes">
+      <div style={s.tete}>
+        <div style={{ minWidth: 0, flex: '1 1 auto' }}>
+          <h2 style={{ ...st.titre, ...s.titre }}>Groupes à venir</h2>
+          <p style={{ ...st.libelle, ...s.sous }}>Ces prochaines semaines</p>
+        </div>
+        <BoutonFleche onClick={onOuvrir} libelle="Voir les groupes" />
+      </div>
+      {!liste.length ? <p style={{ ...st.libelle, margin: 0, fontSize: 'var(--t2)' }}>Aucun groupe dans les quatre prochaines semaines.</p> : (
+        <>
+          <p style={s.ligneChiffre}>
+            <span style={st.chiffre} data-no-translate>{liste.length}</span>
+            <span style={st.libelle}>{liste.length > 1 ? 'groupes' : 'groupe'}</span>
+          </p>
+          <div style={s.groupes}>
+            {liste.slice(0, lignes).map((g) => {
+              const quand = jourRelatif(g.dateEvenement, aujourdhui);
+              return (
+                <span key={g.id} style={{ minWidth: 0 }}>
+                  <span style={s.groupeNom} data-no-translate>{g.nom}</span>
+                  <span style={{ ...st.libelle, display: 'block' }}>
+                    <span>{quand.charAt(0).toUpperCase() + quand.slice(1)}</span>
+                    {g.nbPax ? <>{', '}<span data-no-translate>{g.nbPax}</span>{' '}<span>{Number(g.nbPax) > 1 ? 'couverts' : 'couvert'}</span></> : null}
+                  </span>
+                </span>
+              );
+            })}
+            {liste.length > lignes && (
+              <span style={st.libelle}><span data-no-translate>{liste.length - lignes}</span>{' '}<span>{liste.length - lignes > 1 ? 'autres groupes' : 'autre groupe'}</span></span>
+            )}
+          </div>
+        </>
+      )}
+    </CarteAvant>
+  );
+}
+
 const s = {
+  groupes: { display: 'flex', flexDirection: 'column', gap: 10, minWidth: 0 },
+  groupeNom: { display: 'block', fontSize: 'var(--t2)', fontWeight: 'var(--g3)', lineHeight: 1.35, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
   tete: { display: 'flex', alignItems: 'center', gap: 14, minWidth: 0 },
   titre: { margin: 0, fontSize: 'var(--t3)', lineHeight: 1.25 },
   sous: { margin: '2px 0 0' },
-  total: { display: 'flex', alignItems: 'baseline', gap: 8, flexShrink: 0 },
-  totalValeur: { fontSize: 'var(--t5)' },
-  tuile: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
+  tuile: { background: 'var(--tdb-tuile, var(--piste))', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
   ligneChiffre: { display: 'flex', alignItems: 'baseline', gap: 8, margin: 0 },
   services: { display: 'flex', justifyContent: 'space-around', gap: 12, flexWrap: 'wrap', minWidth: 0 },
   service: { display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4, minWidth: 0 },

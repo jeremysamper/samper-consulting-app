@@ -35,7 +35,7 @@ export default function PanneauMesures({ familles, mesures, cochees, onChange, o
     <div data-stat-cases="">
       {refus ? (
         <div style={st.refus} role="status">
-          {refus === 'etat' ? <span>Une valeur d'aujourd'hui ne se trace qu'avec des valeurs d'aujourd'hui des mêmes plats ou fiches.</span> : null}
+          {refus === 'etat' ? <span>Une valeur d&apos;aujourd&apos;hui se combine seulement avec d&apos;autres valeurs d&apos;aujourd&apos;hui.</span> : null}
           {refus === 'series'
             ? <span><span>Un graphique porte</span> <span data-no-translate>{MAX_SERIES}</span> <span>séries au plus.</span></span>
             : refus === 'etat' ? null : <span><span>Un graphique porte</span> <span data-no-translate>{MAX_UNITES}</span> <span>unités au plus, une par axe.</span></span>}
@@ -64,7 +64,7 @@ export default function PanneauMesures({ familles, mesures, cochees, onChange, o
           </div>
         );
       })}
-      {!familles.length ? <div style={st.etat}>Aucune famille de chiffres ne vous est ouverte dans cet établissement.</div> : null}
+      {!familles.length ? <div style={st.etat}>Aucun chiffre accessible pour vous dans cet établissement.</div> : null}
     </div>
   );
 }

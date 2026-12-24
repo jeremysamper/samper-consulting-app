@@ -1,0 +1,123 @@
+/* ─────────────────────────────────────────────────────────────
+   La mosaïque des plats (MosaiquePlats.jsx) : des tuiles jointives sur toute
+   la largeur, sous la tête de colonnes.css. Une rangée de plats, un bandeau, un
+   ton sur deux : ni damier, ni filet, ni ombre. La couleur vient des photos,
+   d'elles seules.
+   --mo-colonnes (posé par le composant) règle la hauteur des photos et la
+   taille des noms qui tiennent lieu de photo : les mêmes dans toute la page.
+   --mo-retrait aligne la première colonne sur le nom de la carte.
+   ───────────────────────────────────────────────────────────── */
+.mo {
+  --mo-bord: 18px;
+  --mo-photo: 160px;
+  --mo-titre: var(--t5);
+  --mo-rangee: 150px;
+  --mo-retrait: max(0px, calc(var(--marge) - var(--mo-bord)));
+  color: var(--text);
+}
+@supports (width: 1cqw) {
+  .mo {
+    --mo-photo: clamp(120px, calc(66cqw / var(--mo-colonnes)), 300px);
+    --mo-titre: clamp(var(--t4), calc(11.5cqw / var(--mo-colonnes)), calc(var(--t6) * 1.1));
+    --mo-rangee: clamp(116px, calc(32cqw / var(--mo-colonnes)), 220px);
+  }
+}
+.mo :is(h2, h3, p, ul) { margin: 0; }
+.mo-categorie { padding: 28px var(--marge) 12px; font-family: var(--font); font-size: var(--t5); font-weight: var(--g2); line-height: 1.2; }
+section:first-child > .mo-categorie { padding-top: 10px; }
+.mo-plats {
+  overflow-x: clip;
+  display: grid;
+  grid-template-columns: repeat(var(--mo-colonnes), minmax(0, 1fr));
+  grid-auto-rows: minmax(var(--mo-rangee), auto);
+  padding-left: var(--mo-retrait);
+}
+
+.mo-plat { --fond: var(--zone); position: relative; min-width: 0; background: var(--fond); box-shadow: 1px 0 var(--fond); }
+.mo-plat[data-teinte="1"] { --fond: var(--ton-doux); }
+/* Une rangée incomplète va jusqu'au bord. */
+.mo-plat:last-child::before { content: ''; position: absolute; top: 0; bottom: 0; left: 100%; width: 100vw; background: var(--fond); pointer-events: none; }
+.mo-plat[data-bord] { margin-left: calc(-1 * var(--mo-retrait)); }
+.mo-photo { display: block; width: 100%; height: var(--mo-photo); object-fit: cover; filter: var(--filtre-photo); }
+.mo-texte { padding: 14px var(--mo-bord) 20px; }
+.mo-plat[data-bord] .mo-texte { padding-left: var(--marge); }
+/* Sans photo, le nom en grand tient lieu d'image. */
+.mo-plat:not([data-photo]) .mo-texte { padding-block: 20px 24px; }
+
+.mo-nom { font-family: var(--font); font-weight: var(--g3); font-size: var(--t4); line-height: 1.18; text-wrap: balance; overflow-wrap: break-word; }
+.mo-plat:not([data-photo]) .mo-nom { font-size: var(--mo-titre); font-weight: var(--g2); line-height: 1.14; }
+.mo-ouvrir, .mo-lien {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 2px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  text-wrap: inherit;
+  /* « anywhere », et non « break-word » : un bouton garde la largeur de son mot le plus long. */
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+:lang(de) .mo-nom { -webkit-hyphens: auto; hyphens: auto; }
+.mo-ouvrir { display: inline; }
+/* Toute la tuile ouvre le plat ; les sous-recettes passent au-dessus. */
+.mo-ouvrir::after { content: ''; position: absolute; inset: 0; }
+.mo-ouvrir:active, .mo-lien:active { scale: none; }
+/* Une sous-recette par ligne : elles se lisent d'un regard, de haut en bas. */
+.mo-sous { margin-top: 6px !important; font-size: calc(var(--t2) + 1px); line-height: 1.25; color: var(--text2); }
+.mo-lien { position: relative; z-index: 1; display: block; max-width: 100%; padding: 3px 0; text-wrap: balance; }
+/* Au doigt, toute la ligne répond, pas seulement les lettres. */
+@media (pointer: coarse) {
+  .mo-lien { width: 100%; padding-block: 5.5px; }
+}
+
+.mo-ouvrir:focus-visible { outline: none; }
+.mo-plat:has(.mo-ouvrir:focus-visible) { outline: 3px solid var(--accent-encre); outline-offset: -4px; z-index: 1; }
+.mo-lien:focus-visible, .mo-crayon:focus-visible { outline: 2px solid var(--accent-encre); outline-offset: 2px; }
+@media (hover: hover) {
+  .mo-lien:hover { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
+  .mo-plat:has(.mo-ouvrir:hover) .mo-ouvrir { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; }
+}
+
+.mo-crayon {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r);
+  background: var(--ton-doux);
+  color: var(--text);
+  opacity: 0;
+  pointer-events: none;
+  cursor: pointer;
+}
+.mo-plat:is([data-photo], [data-teinte="1"]) .mo-crayon { background: var(--zone); }
+.mo-crayon:focus-visible, .mo[data-crayons] .mo-crayon { opacity: 1; pointer-events: auto; }
+.mo[data-crayons] .mo-plat:not([data-photo]) .mo-nom { padding-right: 44px; }
+@media (hover: hover) {
+  .mo-plat:hover .mo-crayon { opacity: 1; pointer-events: auto; }
+}
+
+@container cf (max-width: 619px) {
+  .mo { --mo-bord: 14px; }
+  .mo-categorie { padding-block: 22px 10px; font-size: var(--t4); }
+  .mo-texte { padding-block: 11px 14px; }
+  .mo-plat:not([data-photo]) .mo-texte { padding-block: 14px 18px; }
+  .mo-nom { font-size: var(--t3); }
+}
+
+@media print {
+  .mo-plat, .mo-plat[data-teinte="1"] { background: none; break-inside: avoid; }
+  .mo-photo, .mo-crayon { display: none; }
+  .mo-plats { grid-auto-rows: auto; }
+  .mo-plat:not([data-photo]) .mo-nom { font-size: var(--t4); }
+}

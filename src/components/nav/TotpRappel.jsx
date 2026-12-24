@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { authService } from '../../services/supabase.js';
 import { readText, UI_STORAGE_KEYS, writeText } from '../../utils/storage.js';
 import { zurichAjouterJours, zurichToday } from '../../utils/zurichTime.js';
+import { Btn } from '../ui/index.jsx';
+import BandeCoque from '../BandeCoque.jsx';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Rappel d'activation du code à usage unique (double authentification) pour
@@ -92,40 +94,16 @@ export default function TotpRappel({ user, onActiver, compteOuvert = false }) {
   };
 
   return (
-    <div role="status" className="sc-totp-rappel" style={s.band}>
-      <span style={s.text}>{TEXTE}</span>
-      <span style={s.actions}>
-        <button type="button" style={s.activer} onClick={onActiver}>Activer</button>
-        <button type="button" style={s.plusTard} onClick={plusTard}>Plus tard</button>
-      </span>
-    </div>
+    <BandeCoque
+      className="sc-totp-rappel"
+      gestes={(
+        <>
+          <Btn onClick={onActiver}>Activer</Btn>
+          <Btn style={{ color: 'var(--text2)' }} onClick={plusTard}>Plus tard</Btn>
+        </>
+      )}
+    >
+      {TEXTE}
+    </BandeCoque>
   );
 }
-
-// Mêmes tons que les bandeaux d'état (OfflineBanner, HomeScreenIconBanner) :
-// fond info doux, filet, texte info ; les boutons restent sur fond transparent
-// (jamais un token -text en fond sous un texte clair).
-const s = {
-  band: {
-    display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center',
-    gap: '2px 14px', padding: '4px 12px',
-    background: 'var(--info-bg-soft, var(--info-bg))',
-    borderBottom: '1.5px solid var(--info-bd, var(--info-text))',
-    flexShrink: 0,
-  },
-  text: {
-    fontSize: 12, fontWeight: 500, color: 'var(--info-text)', fontFamily: 'var(--font)',
-    lineHeight: 1.4, textAlign: 'center',
-  },
-  actions: { display: 'flex', alignItems: 'center', gap: 4, flexShrink: 0 },
-  activer: {
-    padding: '0 14px', minHeight: 32, borderRadius: 'var(--r)', border: '1px solid var(--info-text)',
-    background: 'transparent', color: 'var(--info-text)', fontSize: 12, fontWeight: 'var(--g3)',
-    cursor: 'pointer', fontFamily: 'var(--font)', whiteSpace: 'nowrap',
-  },
-  plusTard: {
-    padding: '0 12px', minHeight: 32, borderRadius: 'var(--r)', border: '1px solid transparent',
-    background: 'transparent', color: 'var(--info-text)', fontSize: 12, fontWeight: 500,
-    cursor: 'pointer', fontFamily: 'var(--font)', whiteSpace: 'nowrap',
-  },
-};

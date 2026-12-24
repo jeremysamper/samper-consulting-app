@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { HeartPulse, NotebookPen } from 'lucide-react';
+import { HeartPulse } from 'lucide-react';
+import { Btn } from '../../components/ui/index.jsx';
 import { notify } from '../../components/toast/index.js';
 import { zurichToday } from '../../utils/zurichTime.js';
-import { Champ, Modale, dateLongue, decalerJour, nomClient, st } from './spaUi.jsx';
+import { Champ, Encart, Modale, dateLongue, decalerJour, nomClient, st } from './spaUi.jsx';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Compte rendu de fin de séance. Rédigé par le praticien en sortant de cabine,
@@ -58,27 +59,27 @@ export default function SeanceForm({ client, reservation = null, seance = null, 
 
   return (
     <Modale
-      surTitre={seance ? 'Compte rendu' : 'Fin de séance'}
-      titre={nomClient(client)}
-      titreBrut
-      sousTitre={[form.soin, form.dateSeance ? dateLongue(form.dateSeance) : ''].filter(Boolean).join(', ')}
+      titre={seance || !reservation ? 'Compte rendu' : 'Fin de séance'}
+      sousTitre={(
+        <>
+          <span data-no-translate>{nomClient(client)}</span>
+          {form.soin && <span>, {form.soin}</span>}
+          {form.dateSeance && <><span>, </span><span data-no-translate>{dateLongue(form.dateSeance)}</span></>}
+        </>
+      )}
       onClose={onClose}
       largeur={600}
       pied={(
         <>
-          <button type="button" onClick={onClose} style={st.discret}>Fermer</button>
-          <button type="button" onClick={enregistrer} disabled={enCours} style={{ ...st.principal, opacity: enCours ? 0.6 : 1 }}>
-            <NotebookPen size={17} strokeWidth={1.8} aria-hidden="true" />
+          <Btn onClick={onClose}>Fermer</Btn>
+          <Btn variant="primary" onClick={enregistrer} disabled={enCours}>
             {enCours ? 'Enregistrement…' : (reservation && !seance ? 'Enregistrer et terminer' : 'Enregistrer')}
-          </button>
+          </Btn>
         </>
       )}
     >
       {client?.notesSante && (
-        <div style={st.encartSante}>
-          <HeartPulse size={18} strokeWidth={1.8} color="var(--spa-sakura)" aria-hidden="true" style={{ flexShrink: 0, marginTop: 2 }} />
-          <span><strong>Santé :</strong> {client.notesSante}</span>
-        </div>
+        <Encart icone={HeartPulse} ton="danger"><b>Santé :</b> <span data-no-translate>{client.notesSante}</span></Encart>
       )}
       <div style={st.grille2}>
         <Champ label="Soin effectué" htmlFor="seance-soin">
@@ -99,7 +100,7 @@ export default function SeanceForm({ client, reservation = null, seance = null, 
           <textarea id="seance-produits" style={st.zone} value={form.produits} onChange={(e) => set('produits', e.target.value)} placeholder="Huiles, masques, soins…" />
         </Champ>
         <Champ label="Ressenti du client" htmlFor="seance-ressenti">
-          <textarea id="seance-ressenti" style={st.zone} value={form.ressenti} onChange={(e) => set('ressenti', e.target.value)} placeholder="Ce qu'il ou elle a dit" />
+          <textarea id="seance-ressenti" style={st.zone} value={form.ressenti} onChange={(e) => set('ressenti', e.target.value)} placeholder="Mots du client" />
         </Champ>
       </div>
       <Champ label="Conseils et recommandations" htmlFor="seance-reco">
@@ -108,21 +109,19 @@ export default function SeanceForm({ client, reservation = null, seance = null, 
 
       <div>
         <span style={st.label}>Prochaine venue conseillée</span>
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
-          {RAPPELS.map(({ jours, label }) => {
-            const cible = decalerJour(form.dateSeance || zurichToday(), jours);
-            const actif = form.prochaineSeance === cible;
-            return (
-              <button key={jours} type="button" aria-pressed={actif} onClick={() => set('prochaineSeance', actif ? '' : cible)} style={{ ...st.choix, minHeight: 38, ...(actif ? st.choixActif : null) }}>
-                {label}
-              </button>
-            );
-          })}
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px 24px', alignItems: 'center' }}>
+          <div className="mots">
+            {RAPPELS.map(({ jours, label }) => {
+              const cible = decalerJour(form.dateSeance || zurichToday(), jours);
+              const actif = form.prochaineSeance === cible;
+              return <button key={jours} type="button" aria-pressed={actif} onClick={() => set('prochaineSeance', actif ? '' : cible)}>{label}</button>;
+            })}
+          </div>
           <input
             type="date"
             aria-label="Date de la prochaine venue"
             min={form.dateSeance || undefined}
-            style={{ ...st.champ, width: 'auto', minHeight: 38, borderRadius: 999 }}
+            style={{ ...st.champ, width: 'auto' }}
             value={form.prochaineSeance}
             onChange={(e) => set('prochaineSeance', e.target.value)}
           />

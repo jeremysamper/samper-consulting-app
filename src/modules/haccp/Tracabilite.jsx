@@ -2,6 +2,8 @@ import React from 'react';
 import { notifyLegacy } from '../../legacy/legacyApi.js';
 import { readText, writeText } from '../../utils/storage.js';
 import { hs } from './HACCP.styles.js';
+import { fen } from '../../components/ui/fenetreStyles.js';
+import { Btn } from '../../components/ui/index.jsx';
 import {
   ACCEPTED_MIME, HEIC_EXTENSIONS, MAX_FILE_SIZE_MB, COMPRESSION_THRESHOLD_MB,
   getExtension, convertHeicToJpeg, maybeCompress,
@@ -34,19 +36,27 @@ function groupByDate(items) {
 const gStyles = {
   crumb: { display: 'flex', alignItems: 'center', gap: 6, fontSize: 'var(--t2)', color: 'var(--text2)', marginBottom: 4 },
   crumbBtn: { background: 'none', border: 'none', cursor: 'pointer', color: 'var(--lien)', fontWeight: 'var(--g2)', fontSize: 'var(--t2)', padding: 0, fontFamily: 'var(--font)' },
-  tileGrid: { display: 'grid', gridTemplateColumns: 'repeat(auto-fill,minmax(140px,1fr))', gap: 10 },
-  tile: { background: 'var(--zone)', borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--rule-soft)', borderRadius: 'var(--r-lg)', boxShadow: 'var(--sh)', padding: '16px 12px', textAlign: 'center', cursor: 'pointer', fontWeight: 'var(--g2)', color: 'var(--text)', fontFamily: 'var(--font)' },
-  tileCount: { fontSize: 'var(--t1)', color: 'var(--text2)', fontWeight: 'var(--g1)', marginTop: 4 },
-  photoGrid: { display: 'grid', gridTemplateColumns: 'repeat(auto-fill,minmax(130px,1fr))', gap: 10 },
-  photoTile: { position: 'relative', borderRadius: 'var(--r)', overflow: 'hidden', border: '1px solid var(--border)', cursor: 'pointer', aspectRatio: '1', background: 'var(--bg)' },
+  // Photos jointives, jusqu'aux bords de la page.
+  photoGrid: { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', gap: 2, marginInline: 'calc(-1 * var(--debord, 0px))' },
+  photoTile: { position: 'relative', overflow: 'hidden', padding: 0, borderWidth: 0, borderRadius: 0, cursor: 'pointer', aspectRatio: '1', background: 'var(--zone)' },
   photoImg: { width: '100%', height: '100%', objectFit: 'cover', display: 'block' },
   photoLabel: { position: 'absolute', bottom: 0, left: 0, right: 0, background: 'rgba(0,0,0,0.55)', color: '#fff', fontSize: 'var(--t1)', padding: '4px 6px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' },
   lightboxImg: { width: '100%', maxHeight: '55vh', objectFit: 'contain', background: 'var(--bg)', borderRadius: 'var(--r)' },
   // Aperçu de VALIDATION : grand format pour juger la netteté de l'étiquette
   // avant d'enregistrer (un 140px ne permettait pas de voir si c'était flou).
-  preview: { width: '100%', maxHeight: '42vh', objectFit: 'contain', borderRadius: 'var(--r)', border: '1px solid var(--border)', background: 'var(--bg)', display: 'block', margin: '0 auto 10px' },
+  preview: { width: '100%', maxHeight: '42vh', objectFit: 'contain', borderRadius: 'var(--r)', background: 'var(--bg)', display: 'block', margin: '0 auto 10px' },
   previewHint: { fontSize: 'var(--t1)', color: 'var(--text2)', textAlign: 'center', marginBottom: 14 },
 };
+
+// Une année, un mois, un jour : son nom, puis le nombre de ses photos.
+function TuileDate({ titre, n, onClick }) {
+  return (
+    <button type="button" className="tuile-date" onClick={onClick}>
+      <span className="tuile-date-titre">{titre}</span>
+      <span className="tuile-date-n"><span data-no-translate>{n}</span> <span>{n > 1 ? 'photos' : 'photo'}</span></span>
+    </button>
+  );
+}
 
 export default function Tracabilite({ etabId, legacySB, user, demoData, canWrite, canManage, registerCaptureTrigger }) {
   const [items, setItems] = React.useState([]);
@@ -250,15 +260,10 @@ export default function Tracabilite({ etabId, legacySB, user, demoData, canWrite
       {/* ── Niveau Année ── */}
       {!year && (
         years.length === 0 ? <div style={hs.empty}>Aucune photo de traçabilité pour le moment.</div> : (
-          <div style={gStyles.tileGrid}>
+          <div className="grille grille--serre">
             {years.map(y => {
               const count = Object.values(grouped[y]).reduce((s, days) => s + Object.values(days).reduce((s2, arr) => s2 + arr.length, 0), 0);
-              return (
-                <div key={y} data-cadre="" style={gStyles.tile} onClick={() => setYear(y)}>
-                  {y}
-                  <div style={gStyles.tileCount}>{count} photo{count > 1 ? 's' : ''}</div>
-                </div>
-              );
+              return <TuileDate key={y} titre={y} n={count} onClick={() => setYear(y)} />;
             })}
           </div>
         )
@@ -266,27 +271,19 @@ export default function Tracabilite({ etabId, legacySB, user, demoData, canWrite
 
       {/* ── Niveau Mois ── */}
       {year && !month && (
-        <div style={gStyles.tileGrid}>
+        <div className="grille grille--serre">
           {Object.keys(grouped[year] || {}).sort((a, b) => b.localeCompare(a)).map(m => {
             const count = Object.values(grouped[year][m]).reduce((s, arr) => s + arr.length, 0);
-            return (
-              <div key={m} data-cadre="" style={gStyles.tile} onClick={() => setMonth(m)}>
-                {MOIS[Number(m) - 1]}
-                <div style={gStyles.tileCount}>{count} photo{count > 1 ? 's' : ''}</div>
-              </div>
-            );
+            return <TuileDate key={m} titre={MOIS[Number(m) - 1]} n={count} onClick={() => setMonth(m)} />;
           })}
         </div>
       )}
 
       {/* ── Niveau Jour ── */}
       {year && month && !day && (
-        <div style={gStyles.tileGrid}>
+        <div className="grille grille--serre">
           {Object.keys(grouped[year]?.[month] || {}).sort((a, b) => b.localeCompare(a)).map(d => (
-            <div key={d} data-cadre="" style={gStyles.tile} onClick={() => setDay(d)}>
-              {d} {MOIS[Number(month) - 1]}
-              <div style={gStyles.tileCount}>{grouped[year][month][d].length} photo{grouped[year][month][d].length > 1 ? 's' : ''}</div>
-            </div>
+            <TuileDate key={d} titre={<>{d} {MOIS[Number(month) - 1]}</>} n={grouped[year][month][d].length} onClick={() => setDay(d)} />
           ))}
         </div>
       )}
@@ -295,10 +292,10 @@ export default function Tracabilite({ etabId, legacySB, user, demoData, canWrite
       {year && month && day && (
         <div style={gStyles.photoGrid}>
           {(grouped[year]?.[month]?.[day] || []).map(entry => (
-            <div key={entry.id} style={gStyles.photoTile} onClick={() => setLightbox(entry)}>
+            <button key={entry.id} type="button" style={gStyles.photoTile} onClick={() => setLightbox(entry)}>
               <img src={entry.photoUrl} alt={entry.produit || 'Photo traçabilité'} style={gStyles.photoImg} />
-              {entry.produit && <div style={gStyles.photoLabel}>{entry.produit}</div>}
-            </div>
+              {entry.produit && <span style={gStyles.photoLabel}>{entry.produit}</span>}
+            </button>
           ))}
         </div>
       )}
@@ -313,7 +310,7 @@ export default function Tracabilite({ etabId, legacySB, user, demoData, canWrite
             </div>
             <div style={hs.modalBody}>
               <img src={pending.previewUrl} alt="Aperçu de la photo à valider" style={gStyles.preview} />
-              <div style={gStyles.previewHint}>Vérifiez que l'étiquette est nette et lisible avant d'enregistrer.</div>
+              <div style={gStyles.previewHint}>Vérifiez que l&apos;étiquette est lisible.</div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
                 <div style={hs.field}>
                   <label style={hs.fLabel}>Date</label>
@@ -328,12 +325,10 @@ export default function Tracabilite({ etabId, legacySB, user, demoData, canWrite
                   <input type="text" style={hs.fInput} value={form.notes} onChange={e => setForm(f => ({ ...f, notes: e.target.value }))} disabled={busy} />
                 </div>
               </div>
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 18, flexWrap: 'wrap' }}>
-                <button style={hs.cancelBtn} onClick={cancelPending} disabled={busy}>Annuler</button>
-                <button style={hs.cancelBtn} onClick={retakePending} disabled={busy}>
-                  <Camera size={13} style={{ verticalAlign: 'middle', marginRight: 5 }} />Reprendre la photo
-                </button>
-                <button style={hs.saveBtn} onClick={savePending} disabled={busy}>{busy ? (busyLabel || '…') : 'Valider et enregistrer'}</button>
+              <div style={hs.pied}>
+                <Btn onClick={cancelPending} disabled={busy}>Annuler</Btn>
+                <Btn onClick={retakePending} disabled={busy}><Camera size={16} strokeWidth={1.75} aria-hidden="true" /><span>Reprendre la photo</span></Btn>
+                <Btn variant="primary" onClick={savePending} disabled={busy}>{busy ? (busyLabel || '…') : 'Valider et enregistrer'}</Btn>
               </div>
             </div>
           </div>
@@ -349,25 +344,15 @@ export default function Tracabilite({ etabId, legacySB, user, demoData, canWrite
               <button type="button" className="ui-fermer" aria-label="Fermer" style={hs.closeBtn} onClick={() => setShowCameraInfo(false)}>×</button>
             </div>
             <div style={hs.modalBody}>
-              <div style={{ display: 'flex', justifyContent: 'center', margin: '6px 0 14px' }}>
-                <div style={{ width: 52, height: 52, borderRadius: '50%', background: 'var(--selection)', color: 'var(--lien)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                  <Camera size={26} />
-                </div>
+              <div style={fen.texte}>
+                L&apos;appareil photo sert à photographier les étiquettes des produits.
               </div>
-              <div style={{ fontSize: 'var(--t2)', color: 'var(--text)', lineHeight: 1.55, textAlign: 'center' }}>
-                Pour la traçabilité HACCP, l'application utilise l'appareil photo afin de
-                photographier les étiquettes des produits.
+              <div style={{ ...fen.sousTitre, marginTop: 10 }}>
+                Elle ne fonctionne que pendant la prise de photo. Autorisez l&apos;accès si votre appareil le demande.
               </div>
-              <div style={{ fontSize: 'var(--t1)', color: 'var(--text2)', lineHeight: 1.55, textAlign: 'center', marginTop: 10 }}>
-                La caméra n'est sollicitée que lorsque vous prenez une photo depuis ce module,
-                jamais en arrière-plan. Votre appareil peut vous demander d'autoriser l'accès :
-                acceptez pour continuer.
-              </div>
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 20, flexWrap: 'wrap' }}>
-                <button style={hs.cancelBtn} onClick={() => setShowCameraInfo(false)}>Annuler</button>
-                <button style={hs.saveBtn} onClick={acceptCameraInfo}>
-                  <Camera size={13} style={{ verticalAlign: 'middle', marginRight: 6 }} />Autoriser et prendre une photo
-                </button>
+              <div style={hs.pied}>
+                <Btn onClick={() => setShowCameraInfo(false)}>Annuler</Btn>
+                <Btn variant="primary" onClick={acceptCameraInfo}><Camera size={16} strokeWidth={1.75} aria-hidden="true" /><span>Autoriser et prendre une photo</span></Btn>
               </div>
             </div>
           </div>
@@ -385,13 +370,13 @@ export default function Tracabilite({ etabId, legacySB, user, demoData, canWrite
             <div style={hs.modalBody}>
               <img src={lightbox.photoUrl} alt="" style={gStyles.lightboxImg} />
               <div style={{ marginTop: 12, fontSize: 'var(--t1)', color: 'var(--text2)', display: 'flex', flexDirection: 'column', gap: 4 }}>
-                <span>Date : {lightbox.date}</span>
-                {lightbox.operateur && <span>Opérateur : {userDisplayName(lightbox.operateur)}</span>}
-                {lightbox.notes && <span>Notes : {lightbox.notes}</span>}
+                <span>Date&nbsp;: {lightbox.date}</span>
+                {lightbox.operateur && <span>Opérateur&nbsp;: <span data-no-translate="">{userDisplayName(lightbox.operateur)}</span></span>}
+                {lightbox.notes && <span>Notes&nbsp;: {lightbox.notes}</span>}
               </div>
               {canManage && (
-                <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 18 }}>
-                  <button style={hs.cancelBtn} onClick={() => deleteEntry(lightbox)}><Trash2 size={13} style={{ verticalAlign: 'middle', marginRight: 4 }} />Supprimer</button>
+                <div style={{ ...hs.pied, justifyContent: 'flex-start' }}>
+                  <Btn variant="danger" onClick={() => deleteEntry(lightbox)}><Trash2 size={16} strokeWidth={1.75} aria-hidden="true" /><span>Supprimer</span></Btn>
                 </div>
               )}
             </div>

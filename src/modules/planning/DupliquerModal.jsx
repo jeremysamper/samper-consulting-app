@@ -1,4 +1,5 @@
 import React from 'react';
+import { Btn } from '../../components/ui/index.jsx';
 import { Choix, Fenetre, Options, st } from './planningUi.jsx';
 import { ajouterJours } from './planningModeles.js';
 import { libellePeriode } from './planningExport.js';
@@ -127,9 +128,9 @@ export default function DupliquerModal({ semaine, existants, employees, estAbsen
   // raison écrite, le résumé grisé le dit (« 0 horaire …, 4 jours passés sautés »).
   const raisonDe = (plan, vide) => (nonActualise ? NON_ACTUALISE
     : plan.sources.length === 0 ? vide
-      : plan.aCreer.length === 0 && !plan.joursPasses ? 'Tout est déjà en place, rien ne sera copié.' : null);
-  const raisonReprendre = raisonDe(reprendre, 'Rien à reprendre : cette semaine-là est vide.');
-  const raisonSuivante = raisonDe(suivante, 'Cette semaine est vide, rien à copier.');
+      : plan.aCreer.length === 0 && !plan.joursPasses ? 'Déjà en place, rien à copier.' : null);
+  const raisonReprendre = raisonDe(reprendre, 'Semaine vide, rien à copier.');
+  const raisonSuivante = raisonDe(suivante, 'Semaine vide, rien à copier.');
 
   // Jours proposés comme cibles d'une journée : les deux semaines qui suivent le jour source.
   const joursProposes = Array.from({ length: 14 }, (_, i) => ajouterJours(jourSource, i + 1));
@@ -183,24 +184,24 @@ export default function DupliquerModal({ semaine, existants, employees, estAbsen
           onClick={() => lancer('suivante', suivante)}
           disabled={Boolean(raisonSuivante) || !suivante.aCreer.length || Boolean(enCours)}
         />
-        <div style={st.remarque}>Rien n'est effacé : un horaire déjà prévu reste en place, un jour passé ou d'absence est sauté, les pointages ne sont jamais copiés.</div>
+        <div style={st.remarque}>Les horaires déjà prévus restent. Les jours passés et les absences sont sautés.</div>
       </div>
 
-      <button type="button" style={{ ...st.secondaire, alignSelf: 'flex-start' }} onClick={() => setAutres(v => !v)} aria-expanded={autres}>
+      <Btn style={{ alignSelf: 'flex-start', marginLeft: -8 }} onClick={() => setAutres(v => !v)} aria-expanded={autres}>
         {autres ? 'Moins d\'options' : 'Autres copies'}
-      </button>
+      </Btn>
 
       {autres && (
         <>
           <div>
-            <div style={st.label}>Quoi</div>
+            <div style={st.label}>Contenu à copier</div>
             <Options
               nom="dupliquer-quoi"
               valeur={quoi}
               onChange={setQuoi}
               options={[
-                { v: 'personne', label: 'La semaine d\'une personne' },
-                { v: 'jour', label: 'Une journée', detail: 'Les horaires de toute l\'équipe ce jour-là, vers d\'autres jours.' },
+                { v: 'personne', label: 'Semaine d\'une personne' },
+                { v: 'jour', label: 'Journée', detail: 'Horaires de toute l\'équipe, vers d\'autres jours.' },
                 { v: 'semaine', label: 'Toute la semaine' },
               ]}
             />
@@ -210,7 +211,7 @@ export default function DupliquerModal({ semaine, existants, employees, estAbsen
             <div>
               <label style={st.label} htmlFor="dupliquer-personne">Personne</label>
               <select id="dupliquer-personne" style={{ ...st.champ, marginTop: 4 }} value={personneId} onChange={e => setPersonneId(e.target.value)}>
-                {employees.map(e => <option key={e.id} value={e.id}>{e.prenom} {e.nom}</option>)}
+                {employees.map(e => <option data-no-translate="" key={e.id} value={e.id}>{e.prenom} {e.nom}</option>)}
               </select>
             </div>
           )}
@@ -244,7 +245,7 @@ export default function DupliquerModal({ semaine, existants, employees, estAbsen
             <div>
               <label style={st.label} htmlFor="dupliquer-nb">Vers</label>
               <select id="dupliquer-nb" style={{ ...st.champ, marginTop: 4 }} value={nbSemaines} onChange={e => setNbSemaines(Number(e.target.value))}>
-                <option value={1}>La semaine suivante</option>
+                <option value={1}>Semaine suivante</option>
                 {[2, 3, 4, 6, 8].map(n => <option key={n} value={n}>Les {n} semaines suivantes</option>)}
               </select>
             </div>
@@ -271,7 +272,7 @@ export default function DupliquerModal({ semaine, existants, employees, estAbsen
               : autre.aCreer.length === 0
                 ? (quoi === 'jour' && joursCibles.size === 0 ? 'Choisissez au moins un jour.'
                   : autre.joursPasses ? <Resume parts={resumeDuplication(autre, { copies: CREES, remplaces: REMPLACES })} />
-                    : 'Tout est déjà en place, rien ne sera copié.')
+                    : 'Déjà en place, rien à copier.')
                 : <ApercuAutre plan={autre} />}
           </div>
         </>

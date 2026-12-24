@@ -1,6 +1,7 @@
 import React from 'react';
 import FenetreDetail from './FenetreDetail.jsx';
 import { Fenetre } from './planningUi.jsx';
+import { Btn } from '../../components/ui/index.jsx';
 import ATraiter from './ATraiter.jsx';
 import FenetreHoraire from './FenetreHoraire.jsx';
 import { FenetreRemplacer } from '../remplacements/index.js';
@@ -135,22 +136,12 @@ export default function FenetresPlanning({
       {/* ═════════ BARRE D'ACTION SÉLECTION MULTIPLE (Axe 2) ═════════ */}
       {selectionMode && activeTab === 'planning' && (
         <div className="no-print barre-selection-planning" style={pls.selectionBar}>
-          <button style={pls.selectionGhostBtn} onClick={toggleSelectAllVisible}>
-            {allVisibleSelected ? 'Tout désélectionner' : 'Tout sélectionner'}
-          </button>
-          <span style={pls.selectionCount}>{selectedIds.size} sélectionné{selectedIds.size > 1 ? 's' : ''}</span>
+          <Btn onClick={toggleSelectAllVisible}>{allVisibleSelected ? 'Tout désélectionner' : 'Tout sélectionner'}</Btn>
+          <span style={pls.selectionCount}>{selectedIds.size > 1 ? `${selectedIds.size} sélectionnés` : `${selectedIds.size} sélectionné`}</span>
           <div style={{ flex: 1 }} />
-          <button style={pls.selectionGhostBtn} onClick={toggleSelectionMode}>Annuler</button>
-          <button
-            style={{ ...pls.selectionGhostBtn, opacity: selectedIds.size === 0 ? 0.5 : 1 }}
-            disabled={selectedIds.size === 0}
-            onClick={openDuplicateSelection}
-          >Dupliquer vers…</button>
-          <button
-            style={{ ...pls.selectionDeleteBtn, opacity: selectedIds.size === 0 ? 0.5 : 1 }}
-            disabled={selectedIds.size === 0}
-            onClick={() => setShowBulkDeleteConfirm(true)}
-          >Supprimer ({selectedIds.size})</button>
+          <Btn onClick={toggleSelectionMode}>Annuler</Btn>
+          <Btn disabled={selectedIds.size === 0} onClick={openDuplicateSelection}>Dupliquer vers…</Btn>
+          <Btn variant="danger" disabled={selectedIds.size === 0} onClick={() => setShowBulkDeleteConfirm(true)}>Supprimer</Btn>
         </div>
       )}
 
@@ -228,7 +219,7 @@ export default function FenetresPlanning({
       {showMasques && (
         <Fenetre id="planning-masques" titre="Personnes masquées" onClose={() => setShowMasques(false)} largeur={520}>
           {masquesEtab.status === 'loading'
-            ? <p style={{ margin: 0, padding: 18, fontSize: 'var(--t2)', color: 'var(--text2)' }}>Chargement…</p>
+            ? <p style={{ margin: 0, fontSize: 'var(--t2)', color: 'var(--text2)' }}>Chargement…</p>
             : (
               <MasquesModal
                 employees={equipe}
@@ -259,15 +250,11 @@ export default function FenetresPlanning({
         <Fenetre id="planning-supprimer-selection" titre="Supprimer les horaires sélectionnés ?" onClose={() => setShowBulkDeleteConfirm(false)} largeur={420}>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
               <div style={{ fontSize: 'var(--t2)', color: 'var(--text2)', lineHeight: 1.5 }}>
-                Cette action est <strong>définitive</strong>. {selectedIds.size} horaire{selectedIds.size > 1 ? 's' : ''} {selectedIds.size > 1 ? 'seront supprimés' : 'sera supprimé'} en une seule opération.
+                <strong>{selectedIds.size > 1 ? `${selectedIds.size} horaires seront supprimés.` : `${selectedIds.size} horaire sera supprimé.`}</strong> <span>Cette action est définitive.</span>
               </div>
-              <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
-                <button style={pls.exportBtn} onClick={() => setShowBulkDeleteConfirm(false)}>{bulkDeleting ? 'Fermer' : 'Annuler'}</button>
-                <button
-                  style={{ ...pls.addBtn, background: 'var(--danger-fill)', borderColor: 'var(--danger-fill)', color: 'var(--on-danger)', opacity: bulkDeleting ? 0.5 : 1 }}
-                  onClick={doBulkDelete}
-                  disabled={bulkDeleting}
-                >{bulkDeleting ? 'Suppression…' : `Supprimer (${selectedIds.size})`}</button>
+              <div style={pls.pied}>
+                <Btn onClick={() => setShowBulkDeleteConfirm(false)}>{bulkDeleting ? 'Fermer' : 'Annuler'}</Btn>
+                <Btn variant="danger" onClick={doBulkDelete} disabled={bulkDeleting}>{bulkDeleting ? 'Suppression…' : `Supprimer (${selectedIds.size})`}</Btn>
               </div>
             </div>
         </Fenetre>

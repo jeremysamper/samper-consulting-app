@@ -1,65 +1,50 @@
 /* ════════════════════════════════════════════════════════════════════════════
    Comptabilité
    ────────────────────────────────────────────────────────────────────────────
-   Feuille limitée à .compta, chargée avec le chunk du module (modèle :
-   dashboard/tableau.css). Elle ne porte que ce que les styles inline ne savent
-   pas faire : mise en page par largeur réellement disponible (requêtes de
-   conteneur, barre latérale ouverte ou non), survol, focus clavier. Le reste
-   est en objets de style dans les composants, sur les jetons de app.css.
+   Feuille limitée à .compta, chargée avec le chunk du module. Les bandeaux, les
+   listes et les tableaux viennent d'app.css (.pile, .bandes, .rangee,
+   .tableau, .couleurs) : il ne reste ici que ce qui est propre au module, par
+   largeur réellement disponible (requêtes de conteneur).
    ════════════════════════════════════════════════════════════════════════════ */
 
-.compta { container-type: inline-size; container-name: compta; overflow-x: hidden; }
+.compta { container-type: inline-size; container-name: compta; }
+.compta button:focus-visible,
+.compta input:focus-visible,
+.compta select:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 
-/* ── Barre de période ─────────────────────────────────────────────────────── */
-.compta-barre {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px 14px;
-  min-width: 0;
-}
-.compta-barre-onglets { flex: 1 1 100%; min-width: 0; }
-.compta-barre-nav { display: flex; align-items: center; gap: 6px; min-width: 0; flex: 1 1 auto; }
+/* ── Barre de période : les types, la période, les actions au bout ────────── */
+.compta-barre { justify-content: flex-start; gap: 4px 36px; }
 .compta-barre-actions { display: flex; align-items: center; gap: 8px; margin-left: auto; }
-.compta-large { display: none; }
-.compta-etroit { display: inline-flex; }
-@container compta (min-width: 600px) {
-  .compta-large { display: inline-flex; }
-  .compta-etroit { display: none; }
-  .compta-barre-onglets { flex: 0 1 auto; }
+/* Au téléphone, l'action reste au bout de la ligne de la période. */
+@container compta (max-width: 479.98px) {
+  .compta-barre { column-gap: 12px; }
+  .compta-barre > .periode { flex: 1 1 180px; }
+  .compta-barre-actions { align-self: flex-start; }
+}
+/* Au plus petit téléphone, elle remonte à côté du choix de la période, qui se
+   replie en un mot : la période garde toute sa ligne. */
+@container compta (max-width: 299.98px) {
+  .compta-barre-actions { order: 1; }
+  .compta-barre > .periode { order: 2; flex: 1 1 100%; }
 }
 
-/* ── Grandes cartes : 2 x 2, puis 4 sur une ligne ─────────────────────────── */
-/* 900 px : un ordinateur de 1280 px avec la barre latérale ouverte laisse
-   environ 1 000 px au module ; un iPad en portrait reste en 2 x 2. */
-.compta-cartes {
-  display: grid;
-  gap: 10px;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-@container compta (min-width: 900px) {
-  .compta-cartes { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
-}
-/* Le picto de la grande carte se retire quand la carte est étroite
-   (!important : le cercle pose son display en style inline). */
-.compta-carte-picto { display: none !important; }
-.compta-carte-valeur { font-size: var(--t5); }
-@container compta (min-width: 600px) {
-  .compta-carte-valeur { font-size: var(--t6); }
-  .compta-carte-picto { display: inline-flex !important; }
-}
+/* ── Un montant seul dans son bandeau ─────────────────────────────────────── */
+.compta-montant { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 32px; }
+.compta-montant > .phrase { flex: 1 1 100%; padding-block: 0; }
 
-/* ── Tableau de la vue d'ensemble : 4 colonnes, 2 sur téléphone ───────────── */
-.compta-tableau { display: flex; flex-direction: column; min-width: 0; }
+/* Les lignes d'une liste dépliée, en retrait sous son nom. */
+.compta-sous > .rangee-corps { padding-left: 38px; }
+
+/* ── Vue d'ensemble : quatre colonnes, deux au téléphone ──────────────────── */
 .compta-rang {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: baseline;
   gap: 4px 16px;
-  padding: 10px 0;
-  border-bottom: 1px solid var(--rule-soft);
+  padding-block: 12px;
 }
-.compta-rang--fort { font-weight: var(--g2); }
+.compta-rang--fort { font-weight: var(--g3); }
+.compta-rang-tete { padding-block: 0 8px; }
 .compta-col-prec, .compta-col-ecart, .compta-rang-tete { display: none; }
 .compta-sous-prec { grid-column: 1 / -1; }
 @container compta (min-width: 600px) {
@@ -69,26 +54,50 @@
   .compta-sous-prec { display: none; }
 }
 
-/* ── Saisie du chiffre du jour : libellé et champ côte à côte, puis empilés ─ */
-.compta-champ-taux {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 6px;
-  align-items: center;
+/* ── Chiffre du jour : les champs à gauche, le total et son bouton à droite ─ */
+.compta-saisie { display: grid; gap: 24px 48px; }
+.compta-saisie-champs { display: grid; gap: 14px; align-content: start; }
+.compta-champ-taux { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; align-items: center; font-size: var(--t2); }
+.compta-champ-taux > span:last-child { display: flex; align-items: center; gap: 8px; min-width: 0; color: var(--text2); }
+.compta-champ-taux input { flex: 1 1 auto; min-width: 0; padding: 10px 12px; border: 1px solid var(--champ-bord); border-radius: var(--r); background: var(--surface); color: var(--text); font-family: var(--font-num); font-size: 16px; text-align: right; box-sizing: border-box; }
+.compta-champ-taux input[aria-invalid="true"] { border-color: var(--danger-bd); }
+.compta-saisie-total { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; min-width: 0; }
+.compta-saisie-total > p { margin: 0; color: var(--text2); font-size: var(--t2); line-height: 1.45; }
+@container compta (min-width: 480px) {
+  .compta-champ-taux { grid-template-columns: minmax(0, 1fr) minmax(0, 220px); }
 }
-@container compta (min-width: 600px) {
-  .compta-champ-taux { grid-template-columns: minmax(0, 220px) minmax(0, 240px) auto; gap: 12px; }
+@container compta (min-width: 760px) {
+  .compta-saisie { grid-template-columns: minmax(0, 5fr) minmax(0, 4fr); }
 }
 
-/* ── Marges : nom puis chiffres sur téléphone ; colonnes sur un conteneur large ─ */
-.compta-marges { display: flex; flex-direction: column; min-width: 0; }
+/* Les quatorze derniers jours : aujourd'hui d'abord au téléphone, deux jours
+   par bandeau ; une semaine par bandeau, de gauche à droite, dès que la place
+   le permet. */
+.compta-jours { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin-inline: calc(-1 * var(--debord, 0px)); }
+.compta-jours > button { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; min-width: 0; min-height: 88px; padding: 14px 16px; border: 0; border-radius: 0; --fond: var(--zone); background: var(--fond); box-shadow: 1px 0 var(--fond); color: var(--text2); font-family: var(--font); font-size: var(--t2); line-height: 1.3; text-align: left; cursor: pointer; }
+.compta-jours b { padding-bottom: 3px; color: var(--text); font-weight: var(--g3); }
+.compta-jours [data-chiffre] { color: var(--text); font-family: var(--font-num); font-size: var(--t3); font-variant-numeric: tabular-nums; }
+.compta-jours > button[aria-pressed="true"] b { box-shadow: inset 0 -3px 0 var(--accent-encre); }
+@media (hover: hover) { .compta-jours > button:hover b { text-decoration: underline; text-underline-offset: 3px; } }
+.compta-jours > button:focus-visible { outline-offset: -2px; }
+@container compta (max-width: 699.98px) {
+  .compta-jours > :is(:nth-child(4n + 3), :nth-child(4n + 4)) { --fond: var(--ton-doux); }
+  .compta-jours > :nth-child(odd) { padding-left: max(16px, var(--debord, 16px)); }
+}
+@container compta (min-width: 700px) {
+  .compta-jours { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+  .compta-jours > button { order: calc(-1 * var(--rang)); }
+  .compta-jours > :nth-child(n + 8) { --fond: var(--ton-doux); }
+  .compta-jours > :nth-child(7n) { padding-left: max(16px, var(--debord, 16px)); }
+}
+
+/* ── Marges : le nom puis ses chiffres au téléphone, des colonnes ensuite ── */
 .compta-marge {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   align-items: baseline;
   gap: 4px 12px;
-  padding: 10px 0;
-  border-bottom: 1px solid var(--rule-soft);
+  padding-block: 12px;
 }
 .compta-marge-nom { font-size: var(--t2); color: var(--text); min-width: 0; overflow-wrap: anywhere; }
 .compta-marge-chiffres { display: flex; flex-wrap: wrap; gap: 2px 14px; font-size: var(--t2); color: var(--text); min-width: 0; }
@@ -96,7 +105,7 @@
 .compta-marge-lib { color: var(--text2); }
 .compta-marge-mot { font-size: var(--t1); }
 .compta-marge-tete { display: none; }
-.compta-marge--total { font-weight: var(--g2); border-bottom: none; }
+.compta-marge--total { font-weight: var(--g3); }
 @container compta (min-width: 600px) {
   .compta-marge { grid-template-columns: minmax(0, 1fr) repeat(4, minmax(84px, 110px)); }
   .compta-marges--fiches .compta-marge { grid-template-columns: minmax(0, 1fr) repeat(3, minmax(96px, 130px)); }
@@ -104,22 +113,6 @@
   .compta-marge-cell { text-align: right; font-size: var(--t2); }
   .compta-marge-lib { display: none; }
   .compta-marge-mot { display: block; }
-  .compta-marge-tete { display: grid; padding: 4px 0; }
-  .compta-marge-tete .compta-marge-cell { font-size: var(--t1); color: var(--text2); white-space: normal; }
-}
-
-/* ── Interactions ─────────────────────────────────────────────────────────── */
-.compta-carte { transition: background-color 150ms ease; }
-@media (hover: hover) {
-  .compta-carte[data-cliquable]:hover { background: var(--selection) !important; }
-  .compta-jour:hover { background: var(--selection); }
-}
-.compta button:focus-visible,
-.compta input:focus-visible,
-.compta select:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
-@media (prefers-reduced-motion: reduce) {
-  .compta-carte { transition: none; }
+  .compta-marge-tete { display: grid; padding-block: 0 8px; }
+  .compta-marge-tete .compta-marge-cell { font-size: var(--t2); color: var(--text2); white-space: normal; }
 }

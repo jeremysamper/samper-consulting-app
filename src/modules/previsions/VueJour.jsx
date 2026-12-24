@@ -1,190 +1,82 @@
-import { useState } from 'react';
-import { Btn } from '../../components/ui/index.jsx';
+import { useMemo, useState } from 'react';
+import EcranTache from '../../components/parcours/EcranTache.jsx';
+import { Btn, Etat, GroupeListe, Rangee } from '../../components/ui/index.jsx';
 import SegmentedTabs from '../../components/ui/SegmentedTabs.jsx';
-import { useIsMobile } from '../../hooks/useIsMobile.js';
 import { formatDateLongue } from '../../utils/dateHelpers.js';
+import { libelleTagAllergene } from '../../utils/allergenes.js';
 import { metaStatut, estPresent, SERVICES_AFFICHES, SERVICE_META, serviceAffiche } from './statutsReservation.js';
+import { useLargeur } from '../caisse/mesures.js';
 import { useReservationsJour } from './useReservationsJour.js';
 import BandeauNonActualise from './BandeauNonActualise.jsx';
 import ReservationDetailModal from './ReservationDetailModal.jsx';
 import ReservationForm from './ReservationForm.jsx';
-import PlanSalle from './PlanSalle.jsx';
-import { TAG_COLORS } from './couleursTags.js';
+import PlanSalle, { VOLETS_SOUS } from './PlanSalle.jsx';
+import { dateResumee } from './SaisieMobile.jsx';
+import './reservations.css';
 
-// ── Carte réservation ──────────────────────────────────────
-function ResaCard({ resa, isMobile, onClick, onStatut, onTraiter, canEdit }) {
-  const [hovered, setHovered] = useState(false);
-  const tags = Array.isArray(resa.reservation_tags) ? resa.reservation_tags : [];
+const N = ({ children }) => <span data-no-translate="">{children}</span>;
+const couverts = (n) => (n > 1 ? 'couverts' : 'couvert');
+const TON_STATUT = { demande: 'warning', arrive: 'success', no_show: 'danger' };
+
+// ── Une réservation du jour ────────────────────────────────
+// L'heure, le nom, la tablée, puis ce que la salle doit savoir : l'allergie en
+// rouge avant tout. À droite, un seul geste : la confirmer si elle vient du
+// site, l'installer si elle est attendue. Le reste des états vit dans sa fiche.
+function LigneResa({ resa, onOuvrir, onStatut, onTraiter, canEdit }) {
   const statut = resa.statut || 'confirme';
-  const meta   = metaStatut(statut);
-  const traite = statut !== 'confirme';
   const passeport = !!resa.passeport_gourmand;
+  const tags = (Array.isArray(resa.reservation_tags) ? resa.reservation_tags : []).filter((t) => t.valeur);
+  const allergies = tags.filter((t) => t.type_tag === 'allergene').map((t) => libelleTagAllergene(t.valeur));
+  const autres = tags.filter((t) => t.type_tag !== 'allergene').map((t) => String(t.valeur).replace(/_/g, ' '));
+  const nb = Number(resa.nb_couverts) || 0;
+
+  let geste = null;
+  if (canEdit && statut === 'demande' && onTraiter) geste = <Btn variant="success" onClick={() => onTraiter(resa, 'confirmation')}>Confirmer</Btn>;
+  else if (canEdit && statut === 'confirme') geste = <Btn variant="success" onClick={() => onStatut?.(resa, 'arrive')}>Arrivé</Btn>;
+
+  const details = [
+    allergies.length > 0 && <span key="al" className="resa-allergie">{allergies.join(', ')}</span>,
+    passeport && <span key="pg" className="resa-passeport">Passeport gourmand</span>,
+    resa.est_groupe && <span key="gr">Groupe</span>,
+    autres.length > 0 && <span key="tg">{autres.join(', ')}</span>,
+    resa.notes_libres && <span key="no" data-no-translate="">{resa.notes_libres}</span>,
+  ].filter(Boolean);
 
   return (
-    <div
-      role="button" tabIndex={0}
-      onClick={onClick} onKeyDown={(e) => e.key === 'Enter' && onClick()}
-      onMouseEnter={() => setHovered(true)} onMouseLeave={() => setHovered(false)}
-      style={{
-        padding: '10px 14px', borderRadius: 'var(--r)',
-        // Passeport gourmand : cadre vert, comme dans l'agenda.
-        borderWidth: passeport ? 2 : 1, borderStyle: 'solid',
-        borderColor: passeport ? 'var(--success-text)' : 'var(--border)',
-        // Un liseré de statut plutôt qu'un fond teinté : la carte reste
-        // lisible et l'état se lit d'un coup d'œil en balayant la colonne.
-        borderLeftWidth: 3,
-        borderLeftColor: traite ? meta.bordure : passeport ? 'var(--success-text)' : 'transparent',
-        background: passeport ? 'var(--success-bg-soft)' : hovered ? 'var(--bg)' : 'var(--surface)',
-        opacity: statut === 'parti' || statut === 'no_show' ? 0.6 : 1,
-        cursor: 'pointer', transition: 'background 0.1s',
-        display: 'grid',
-        gridTemplateColumns: isMobile ? '1fr' : '60px 1fr auto',
-        gap: isMobile ? 3 : 12, alignItems: 'center',
-      }}
-    >
-      {/* Heure */}
-      <div style={{
-        fontSize: isMobile ? 'var(--t1)' : 'var(--t2)', fontWeight: 'var(--g3)',
-        color: 'var(--lien)', fontFamily: 'var(--font-num)',
-      }}>
-        {(resa.heure_arrivee || '').slice(0, 5)}
-      </div>
-
-      {/* Infos principales */}
-      <div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 7, flexWrap: 'wrap' }}>
-          <span style={{ fontWeight: 'var(--g3)', fontSize: 'var(--t2)', color: 'var(--text)' }} data-no-translate>
-            {resa.nom}
-          </span>
-          <span style={{ fontSize: 'var(--t1)', color: 'var(--text2)' }}>
-            {resa.nb_couverts} pax
-          </span>
-          {resa.est_groupe && (
-            <span style={{
-              fontSize: 'var(--t1)', fontWeight: 'var(--g3)', padding: '1px 6px', borderRadius: 'var(--r-full)',
-              background: 'var(--info-bg-soft)', color: 'var(--info-text)',
-              borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--info-bd)',
-            }}>
-              Groupe
-            </span>
-          )}
-          {passeport && (
-            <span style={{
-              fontSize: 'var(--t1)', fontWeight: 'var(--g3)', padding: '1px 6px', borderRadius: 'var(--r-full)',
-              background: 'var(--success-bg-soft)', color: 'var(--success-text)',
-              borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--success-bd)',
-            }}>
-              Passeport gourmand
-            </span>
-          )}
-        </div>
-        {tags.length > 0 && (
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, marginTop: 4 }}>
-            {tags.map((t) => {
-              const c = TAG_COLORS[t.type_tag] || TAG_COLORS.autre;
-              return (
-                <span
-                  key={`${t.type_tag}-${t.valeur}`}
-                  style={{
-                    padding: '1px 7px', borderRadius: 'var(--r-full)', fontSize: 'var(--t1)', fontWeight: 'var(--g2)',
-                    background: c.bg, color: c.color, border: `1px solid ${c.border}`,
-                    fontFamily: 'var(--font)',
-                  }}
-                >
-                  {t.valeur}
-                </span>
-              );
-            })}
-          </div>
-        )}
-        {resa.notes_libres && (
-          <div style={{
-            fontSize: 'var(--t1)', color: 'var(--text3)', fontStyle: 'italic', marginTop: 3,
-            overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
-            maxWidth: isMobile ? 220 : 380,
-          }} data-no-translate>
-            {resa.notes_libres}
-          </div>
-        )}
-      </div>
-
-      {/* Statut : un tap suffit pour asseoir la table, le reste des états
-          (parti, no-show) vit dans la fiche détail. Pendant le coup de feu on
-          n'ouvre pas une modale pour cocher une arrivée. */}
-      <div style={{
-        display: 'flex', alignItems: 'center', gap: 6,
-        justifySelf: isMobile ? 'start' : 'end',
-        marginTop: isMobile ? 4 : 0,
-      }}>
-        {/* Demande venue du site : on la confirme d'ici (le client est
-            prévenu par e-mail) ; le refus passe par la fiche. */}
-        {canEdit && statut === 'demande' && onTraiter && (
-          <button
-            type="button"
-            onClick={(e) => { e.stopPropagation(); onTraiter(resa, 'confirmation'); }}
-            style={{
-              padding: '6px 12px', borderRadius: 'var(--r)', minHeight: 32,
-              borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--success-bd)',
-              background: 'var(--success-bg-soft)', color: 'var(--success-text)',
-              fontSize: 'var(--t1)', fontWeight: 'var(--g3)', cursor: 'pointer', fontFamily: 'var(--font)',
-              whiteSpace: 'nowrap',
-            }}>
-            Confirmer
-          </button>
-        )}
-        {canEdit && statut === 'confirme' && (
-          <button
-            type="button"
-            onClick={(e) => { e.stopPropagation(); onStatut?.(resa, 'arrive'); }}
-            style={{
-              padding: '6px 12px', borderRadius: 'var(--r)', minHeight: 32,
-              borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--success-bd)',
-              background: 'var(--success-bg-soft)', color: 'var(--success-text)',
-              fontSize: 'var(--t1)', fontWeight: 'var(--g3)', cursor: 'pointer', fontFamily: 'var(--font)',
-              whiteSpace: 'nowrap',
-            }}>
-            Arrivé
-          </button>
-        )}
-        {traite && (
-          <span style={{
-            padding: '3px 9px', borderRadius: 'var(--r-full)', fontSize: 'var(--t1)', fontWeight: 'var(--g3)',
-            borderWidth: 1, borderStyle: 'solid', borderColor: meta.bordure,
-            background: meta.bg, color: meta.texte, fontFamily: 'var(--font)',
-            whiteSpace: 'nowrap',
-          }}>
-            {meta.court}
-          </span>
-        )}
-        {!isMobile && <span style={{ fontSize: 'var(--t3)', color: 'var(--text3)' }}>›</span>}
-      </div>
-    </div>
+    <Rangee
+      className="resa-ligne" data-etat={statut} data-passeport={passeport ? '' : undefined}
+      avant={<span className="resa-heure" data-no-translate="">{(resa.heure_arrivee || '').slice(0, 5)}</span>}
+      titre={<><N>{resa.nom}</N> <span className="resa-nb"><N>{nb}</N> <span>{couverts(nb)}</span></span></>}
+      detail={details.length > 0 && <span className="resa-details">{details}</span>}
+      droite={statut !== 'confirme' && !geste ? <Etat ton={TON_STATUT[statut]}>{metaStatut(statut).court}</Etat> : null}
+      geste={geste}
+      onClick={onOuvrir}
+    />
   );
 }
 
 // ── Composant principal ────────────────────────────────────
-// vueInitiale : « plan » pour l'écran Le plan de salle, qui s'ouvre sur le plan
-// du jour. onBack absent : pas de « Retour à la semaine » (l'écran a déjà son
-// Retour vers l'accueil du module).
-// boutonNouvelle faux : l'écran hôte porte déjà « Je réserve une table »
-// (barre du planning), l'en-tête du jour ne rend pas le sien.
-// compact (écran Le plan de salle) : Liste / Plan, la date et les chiffres du
-// jour sur une seule ligne, sans « Mode service » ni « Nouvelle réservation »
-// (les tuiles Ce soir et Je réserve une table de l'accueil, un geste plus
-// loin) ; le plan range service et salle sur une seule ligne. Le plan se voit
-// sans descendre la page, téléphone compris.
+// vueInitiale : « plan » pour l'écran Plan du jour, qui s'ouvre
+// sur le plan du jour. retour : le mot du bouton qui en sort.
+// onNouvelle : l'état vide propose une réservation ; ailleurs l'écran hôte porte
+// déjà « Nouvelle réservation ».
+// compact (écran Plan du jour) : au téléphone, la barre bascule
+// du plan à ses réservations, et la liste du plan remplace la liste du jour.
 export default function VueJour({
-  etablissementId, date, onBack = null, onResaUpdated, refreshKey, canEdit = true, onModeService, onNouvelle = null,
-  vueInitiale = 'liste', compact = false, boutonNouvelle = true,
+  etablissementId, date, onBack = null, retour, onResaUpdated, refreshKey, canEdit = true, onNouvelle = null,
+  vueInitiale = 'liste', compact = false,
 }) {
-  const isMobile    = useIsMobile();
   const {
     resas, loading, error, nonActualise, load, changerStatut, traiter: traiterJour,
   } = useReservationsJour(etablissementId, date, { refreshKey, onChange: onResaUpdated });
   const [selectedResa, setSelectedResa] = useState(null);
   const [editingResa,  setEditingResa]  = useState(null);
   const [vue,          setVue]          = useState(vueInitiale); // 'liste' | 'plan'
-  const [creating,     setCreating]     = useState(false);
+  const [volet,        setVolet]        = useState('plan');      // écran étroit : 'plan' | 'liste'
+  const [infoPlan,     setInfoPlan]     = useState(null);        // { vide, aPlacer }
+  const [racine,       setRacine]       = useState(null);
+  const largeur = useLargeur(useMemo(() => ({ current: racine }), [racine]));
+  const parVolets = compact && vue === 'plan' && largeur > 0 && largeur < VOLETS_SOUS && !infoPlan?.vide;
 
   // Une demande refusée ferme la fiche qui la montrait, par identité : une
   // autre fiche ouverte entre-temps reste ouverte.
@@ -199,137 +91,57 @@ export default function VueJour({
   // jour et 10 à la semaine pour le même service. Les no-shows restent
   // visibles dans la liste - c'est le total qui les ignore.
   const comptees      = actives.filter((r) => r.statut !== 'no_show');
-  const totalCouverts = comptees.reduce((s, r) => s + (r.nb_couverts || 0), 0);
+  const somme = (liste) => liste.reduce((s, r) => s + (r.nb_couverts || 0), 0);
+  const totalCouverts = somme(comptees);
   const totalGroupes  = comptees.filter((r) => r.est_groupe).length;
-  const attables      = actives.filter((r) => r.statut === 'arrive')
-    .reduce((s, r) => s + (r.nb_couverts || 0), 0);
-  const resteAVenir   = actives.filter((r) => r.statut === 'confirme')
-    .reduce((s, r) => s + (r.nb_couverts || 0), 0);
+  const attables      = somme(actives.filter((r) => r.statut === 'arrive'));
+  const resteAVenir   = somme(actives.filter((r) => r.statut === 'confirme'));
   const serviceEnCours = actives.some((r) => !estPresent(r.statut) || r.statut === 'arrive');
 
-  const dateDuJour = (
-    <div style={{ fontSize: 'var(--t2)', fontWeight: 'var(--g3)', color: 'var(--text)', fontFamily: 'var(--font)' }}>
-      {formatDateLongue(date)}
-    </div>
-  );
-  const chiffresDuJour = !loading && actives.length > 0 && (
-    <div style={{ fontSize: 'var(--t1)', color: 'var(--text2)', marginTop: 1 }}>
-      {totalCouverts} couvert{totalCouverts > 1 ? 's' : ''}
-      {totalGroupes > 0 ? `, ${totalGroupes} groupe${totalGroupes > 1 ? 's' : ''}` : ''}
-      {serviceEnCours && attables > 0 && (
-        <>
-          {', '}
-          <span style={{ color: 'var(--success-text)', fontWeight: 'var(--g3)' }}>
-            {attables} à table
-          </span>
-          {resteAVenir > 0 ? `, ${resteAVenir} attendu${resteAVenir > 1 ? 's' : ''}` : ''}
-        </>
-      )}
-    </div>
-  );
-  const listeOuPlan = (style) => (
+  // Une seule barre : le jour et ses chiffres, puis la liste ou le plan.
+  const onglets = parVolets ? (
     <SegmentedTabs
       tabs={[
-        { id: 'liste', label: 'Liste' },
-        { id: 'plan',  label: 'Plan de salle' },
+        { id: 'plan', label: 'Plan' },
+        { id: 'liste', label: infoPlan?.aPlacer ? <><span>Liste</span> <N>{`(${infoPlan.aPlacer})`}</N></> : 'Liste' },
       ]}
-      active={vue}
-      onChange={setVue}
-      size="sm"
-      style={style}
+      active={volet} onChange={setVolet} deroulant={false}
+    />
+  ) : (
+    <SegmentedTabs
+      tabs={[{ id: 'liste', label: 'Liste' }, { id: 'plan', label: 'Plan de salle' }]}
+      active={vue} onChange={setVue} deroulant={false}
     />
   );
+  // Au téléphone, le jour s'écrit court pour tenir à côté des onglets.
+  const jour = parVolets && largeur < 560 ? dateResumee(date) : formatDateLongue(date);
 
   return (
-    <div>
-      {compact && (
-        <div style={{
-          display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', minWidth: 0,
-          marginTop: 12, marginBottom: 10,
-        }}>
-          {listeOuPlan()}
-          <div style={{ minWidth: 0 }}>
-            {dateDuJour}
-            {chiffresDuJour}
-          </div>
-        </div>
-      )}
-
-      {/* ── Header ── */}
-      {!compact && (
-      <>
-      <div style={{
-        display: 'flex', alignItems: 'center', gap: 10,
-        marginTop: 16, marginBottom: 14, flexWrap: 'wrap',
-      }}>
-        {onBack && <Btn small onClick={onBack}>Retour à la semaine</Btn>}
-        <div style={{ flex: 1, minWidth: 0 }}>
-          {dateDuJour}
-          {chiffresDuJour}
-        </div>
-        {/* Plan de salle et réservations côte à côte, en plein écran, pour
-            le jour affiché. */}
-        {onModeService && (
-          <button
-            type="button"
-            onClick={() => onModeService(date)}
-            title="Plan de salle et réservations attendues, côte à côte"
-            style={{
-              padding: '9px 16px', borderRadius: 'var(--r)', minHeight: 44,
-              borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--btn-bord)',
-              background: 'var(--btn-fond)', color: 'var(--btn-texte)',
-              fontSize: 'var(--t2)', fontWeight: 'var(--g2)', fontFamily: 'var(--font)',
-              cursor: 'pointer', flexShrink: 0,
-            }}>
-            Mode service
-          </button>
+    <div ref={setRacine}>
+      <EcranTache
+        titre={<span className="resa-jour">{jour}</span>} onRetour={onBack} retour={retour} actions={onglets}
+        etat={!loading && actives.length > 0 && (
+          <span className="resa-jour-etat">
+            <N>{totalCouverts}</N> <span>{couverts(totalCouverts)}</span>
+            {totalGroupes > 0 && <>, <N>{totalGroupes}</N> <span>{totalGroupes > 1 ? 'groupes' : 'groupe'}</span></>}
+            {serviceEnCours && attables > 0 && <>, <strong><N>{attables}</N> <span>à table</span></strong></>}
+            {serviceEnCours && attables > 0 && resteAVenir > 0 && <>, <N>{resteAVenir}</N> <span>{resteAVenir > 1 ? 'attendus' : 'attendu'}</span></>}
+          </span>
         )}
-        {/* Ajout depuis le jour affiché : le bouton du bandeau de module
-            ouvrait toujours le formulaire sur aujourd'hui, obligeant à
-            resaisir la date qu'on avait justement sous les yeux. */}
-        {canEdit && boutonNouvelle && (
-          <button
-            type="button"
-            onClick={() => setCreating(true)}
-            style={{
-              padding: '9px 16px', borderRadius: 'var(--r)', border: 'none', minHeight: 44,
-              background: 'var(--accent)', color: 'var(--on-accent)',
-              fontSize: 'var(--t2)', fontWeight: 'var(--g2)', fontFamily: 'var(--font)',
-              cursor: 'pointer', flexShrink: 0,
-            }}>
-            Nouvelle réservation
-          </button>
-        )}
-      </div>
+      />
 
-      {/* ── Liste ↔ plan de salle ── */}
-      {listeOuPlan({ marginBottom: 12 })}
-      </>
-      )}
-
-      {/* ── Erreur ── */}
       {error && (
-        <div style={{
-          padding: '10px 0 10px 12px',  
-          borderLeft: '2px solid var(--danger-bd)', color: 'var(--danger-text)', fontSize: 'var(--t2)',
-          marginBottom: 12, display: 'flex', alignItems: 'center',
-          justifyContent: 'space-between', gap: 12,
-        }}>
+        <div className="bandeau-alerte" role="alert">
           <span>{error}</span>
-          <Btn small variant="danger" onClick={load}>Réessayer</Btn>
+          <Btn onClick={load}>Réessayer</Btn>
         </div>
       )}
 
-      {/* ── Relecture en échec : la liste affichée reste en place. En vue
-             plan, c'est PlanSalle qui porte l'unique bandeau. ── */}
+      {/* Relecture en échec : la liste affichée reste en place. En vue plan,
+          c'est PlanSalle qui porte l'unique bandeau. */}
       {nonActualise && vue !== 'plan' && <BandeauNonActualise onRetry={load} />}
 
-      {/* ── Loading ── */}
-      {loading && (
-        <div style={{ textAlign: 'center', padding: '32px 0', color: 'var(--text3)', fontSize: 'var(--t2)' }}>
-          Chargement…
-        </div>
-      )}
+      {loading && <p className="phrase">Chargement…</p>}
 
       {/* ── Plan de salle ── */}
       {vue === 'plan' && !loading && !error && (
@@ -344,78 +156,53 @@ export default function VueJour({
           onStatut={canEdit ? changerStatut : undefined}
           onTraiter={canEdit ? traiter : undefined}
           onResasModifiees={() => { load(); onResaUpdated?.(); }}
-          compact={compact}
+          volet={volet}
+          onVolet={parVolets ? setVolet : null}
+          onInfo={setInfoPlan}
         />
       )}
 
       {/* ── État vide ── */}
       {vue === 'liste' && !loading && !error && actives.length === 0 && (
-        <div style={{ textAlign: 'center', padding: '48px 24px' }}>
-          <div style={{ fontSize: 'var(--t2)', fontWeight: 'var(--g3)', color: 'var(--text)', fontFamily: 'var(--font)', marginBottom: 6 }}>
-            Aucune réservation ce jour
-          </div>
-          {/* Un seul « Nouvelle réservation » par écran : quand l'en-tête du
-              jour porte le sien, l'état vide n'en rend pas un second. */}
-          <div style={{ fontSize: 'var(--t2)', color: 'var(--text2)' }}>
-            {!onNouvelle
-              ? 'Revenez à la semaine pour voir les autres jours.'
-              : (compact || !canEdit) && <Btn variant="ghost" onClick={onNouvelle} style={{ marginTop: 6 }}>Nouvelle réservation</Btn>}
-          </div>
+        <div className="bandes">
+          <p>
+            <span>Aucune réservation ce jour.</span>
+            {onNouvelle && canEdit && <> <Btn onClick={onNouvelle}>Nouvelle réservation</Btn></>}
+          </p>
         </div>
       )}
 
-      {/* ── Résas regroupées par service ── */}
-      {vue === 'liste' && !loading && actives.length > 0 && SERVICES_AFFICHES.map((svc) => {
+      {/* ── Les réservations, service par service ── */}
+      {vue === 'liste' && !loading && SERVICES_AFFICHES.map((svc) => {
         const groupe = actives
           // Le brunch est listé avec le midi : c'est le midi du dimanche.
           .filter((r) => serviceAffiche(r.service) === svc)
           .sort((a, b) => (a.heure_arrivee || '').localeCompare(b.heure_arrivee || ''));
         if (!groupe.length) return null;
         // Même règle que le total du jour : le no-show ne compte pas.
-        const sub  = groupe.filter((r) => r.statut !== 'no_show')
-          .reduce((s, r) => s + (r.nb_couverts || 0), 0);
-        const meta = SERVICE_META[svc];
-
+        const sub  = somme(groupe.filter((r) => r.statut !== 'no_show'));
         return (
-          <div key={svc} style={{ marginBottom: 20 }}>
-            {/* En-tête de section */}
-            <div style={{
-              display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-              marginBottom: 7, paddingBottom: 5,
-              borderBottom: `2px solid ${meta.bordure}`,
-            }}>
-              <span style={{
-                fontSize: 'var(--t1)', fontWeight: 'var(--g3)', color: meta.couleur,
-              }}>
-                {meta.label}
-              </span>
-              <span style={{ fontSize: 'var(--t1)', color: 'var(--text3)' }}>
-                {sub} pax
-              </span>
-            </div>
-            {/* Cartes */}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-              {groupe.map((resa) => (
-                <ResaCard
-                  key={resa.id}
-                  resa={resa}
-                  isMobile={isMobile}
-                  canEdit={canEdit}
-                  onStatut={changerStatut}
-                  onTraiter={traiter}
-                  onClick={() => setSelectedResa(resa)}
-                />
-              ))}
-            </div>
-          </div>
+          <GroupeListe
+            key={svc}
+            titre={<span className="resa-service"><span aria-hidden="true" className="q-point" style={{ color: SERVICE_META[svc].couleur }} /><span>{SERVICE_META[svc].label}</span></span>}
+            outils={<span className="couleur-sous"><N>{sub}</N> <span>{couverts(sub)}</span></span>}
+          >
+            {groupe.map((resa) => (
+              <LigneResa
+                key={resa.id} resa={resa} canEdit={canEdit}
+                onStatut={changerStatut} onTraiter={traiter}
+                onOuvrir={() => setSelectedResa(resa)}
+              />
+            ))}
+          </GroupeListe>
         );
       })}
 
-      {/* ── Modal détail ──
+      {/* ── Fiche ouverte ──
           onResaUpdated / onSaved relisent sans refermer à l'aveugle : c'est la
-          modale qui se ferme elle-même, et seulement si elle est encore
+          fenêtre qui se ferme elle-même, et seulement si elle est encore
           ouverte. Fermée pendant l'écriture, son écriture aboutit quand même,
-          et refermer ici fermerait la modale ouverte entre-temps. Seule
+          et refermer ici fermerait la fenêtre ouverte entre-temps. Seule
           exception : une fiche rouverte sur la résa que l'on vient d'annuler. */}
       {selectedResa && (
         <ReservationDetailModal
@@ -436,17 +223,7 @@ export default function VueJour({
         />
       )}
 
-      {/* ── Création pour le jour affiché ── */}
-      {canEdit && creating && (
-        <ReservationForm
-          etablissementId={etablissementId}
-          initialDate={date}
-          onClose={() => setCreating(false)}
-          onSaved={() => { load(); onResaUpdated?.(); }}
-        />
-      )}
-
-      {/* ── Formulaire modification (rôles éditeurs uniquement) ── */}
+      {/* ── Modifier (rôles éditeurs uniquement) ── */}
       {canEdit && editingResa && (
         <ReservationForm
           etablissementId={etablissementId}

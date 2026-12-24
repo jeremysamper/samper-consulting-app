@@ -51,7 +51,7 @@ export default function SectionReglagesKds({ etablissement }) {
             ecrire({ retard_minutes: n });
           }} />
       </Ligne>
-      <Ligne derniere titre="Postes" aide="Chaud, froid, pâtisserie, bar : chaque catégorie de la caisse porte son poste. Ils se règlent dans les réglages de la Caisse.">
+      <Ligne titre="Postes" aide="Chaque catégorie de la caisse a son poste : chaud, froid, pâtisserie, bar.">
         <Btn variant="ghost" style={ui.btn44} onClick={() => ouvrirCompte('caisse')}>Ouvrir les catégories</Btn>
       </Ligne>
     </div>

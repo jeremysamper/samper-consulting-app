@@ -2,8 +2,8 @@ import React from 'react';
 import { matriceQr } from '../../../services/qrFacture.js';
 import { lienDuBon } from './codeBon.js';
 
-// Le QR d'un bon, en SVG : il porte le lien du bon (lienDuBon). Encre du texte sur la
-// surface : en thème sombre il s'inverse, et le lecteur de la caisse lit les
+// Le QR d'un bon, en SVG : il porte le lien du bon (lienDuBon). Encre foncée sur
+// fond clair dans les deux thèmes (--qr-*) ; le lecteur de la caisse lit les
 // deux sens (LecteurBon.jsx).
 export default function QrBon({ code, taille = 168 }) {
   const [chemin, setChemin] = React.useState(null);
@@ -29,9 +29,9 @@ export default function QrBon({ code, taille = 168 }) {
       viewBox={`0 0 ${chemin.n} ${chemin.n}`}
       role="img"
       aria-label="QR du bon cadeau"
-      style={{ display: 'block', background: 'var(--surface)', borderRadius: 'var(--r-sm)', shapeRendering: 'crispEdges' }}
+      style={{ display: 'block', background: 'var(--qr-fond)', borderRadius: 'var(--r-sm)', shapeRendering: 'crispEdges' }}
     >
-      <path d={chemin.d} fill="var(--text)" />
+      <path d={chemin.d} fill="var(--qr-encre)" />
     </svg>
   );
 }

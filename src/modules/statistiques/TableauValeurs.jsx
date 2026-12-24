@@ -2,6 +2,8 @@ import { bornesTranche, libelleTranche } from './agregation.js';
 import { nombreDe } from './echelles.js';
 import { Marqueur, NomSerie, Valeur } from './Graphique.jsx';
 
+// Le tableau des valeurs exactes tel qu'il sort sur le papier (export PDF) ;
+// l'écran a le sien, ValeursEcran.jsx, et cache celui-ci.
 // Le tableau des valeurs exactes de ce qui est tracé (D8) : une ligne par
 // tranche, la période entière en dernière ligne (total d'un flux, valeur
 // recalculée d'un taux, dernier relevé d'un stock). Avec une comparaison :
@@ -42,7 +44,7 @@ export default function TableauValeurs({ tableau, libelleComparaison }) {
   const { colonnes, lignes, periode, arrondis, avecComparaison } = tableau;
   if (!colonnes.length) return null;
   return (
-    <div style={{ minWidth: 0 }} data-stat-tableau="">
+    <div className="stat-papier" style={{ minWidth: 0 }} data-stat-tableau="">
       <div style={st.cadre} className="table-container">
         <table style={st.table}>
           <thead>

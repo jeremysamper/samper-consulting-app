@@ -293,7 +293,7 @@ export default function NavOrganizer({ depart, items, getLabel, onEnregistrer, o
     if (groupe.ids.length === 0) {
       enfants.push(
         <div key={`v-${groupe.id}`} className="nav-organizer-empty">
-          Catégorie vide : glissez-y un module, sinon elle ne sera pas gardée.
+          Catégorie vide. Glissez-y un module pour la garder.
         </div>,
       );
     }

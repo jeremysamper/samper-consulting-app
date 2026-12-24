@@ -15,15 +15,15 @@ export default function SectionConfiguration({ user, etablissement }) {
   const ouvrir = (parcours) => { if (parcours) demanderParcours(); navigateToPage('demarrage'); };
   return (
     <div style={ui.liste}>
-      <Ligne titre="Configuration de l'établissement" aide="Le nom, les priorités, les modules et les espaces. Rien ne change avant votre confirmation.">
+      <Ligne titre="Configuration de l'établissement" aide="Nom, priorités, modules et espaces, à confirmer à la fin.">
         <Btn onClick={() => ouvrir(true)}>{configuration?.le ? 'Revoir la configuration' : 'Commencer ou reprendre'}</Btn>
       </Ligne>
       {attente.length > 0 && (
-        <Ligne titre="Modules en attente" aide={user?.role === 'consultant' ? 'La direction souhaite allumer ces modules. Ouvrez la configuration pour les confirmer.' : 'Votre consultant doit allumer ces modules.'}>
+        <Ligne titre="Modules en attente" aide={user?.role === 'consultant' ? 'Demandés par la direction. Ouvrez la configuration pour les activer.' : 'Votre consultant doit allumer ces modules.'}>
           <span style={ui.aide}>{attente.map((i, n) => <React.Fragment key={i.id}>{n ? ', ' : ''}<span>{i.label}</span></React.Fragment>)}</span>
         </Ligne>
       )}
-      <Ligne derniere titre="Premiers contenus" aide="Vos fiches, votre catalogue, votre planning et les données d'exemple.">
+      <Ligne titre="Premiers contenus" aide="Fiches, catalogue, planning et données d'exemple.">
         <Btn onClick={() => ouvrir(false)}>Ouvrir la liste</Btn>
       </Ligne>
     </div>

@@ -92,7 +92,6 @@ export function usePremiereConfiguration({ user, etablissement, neuf }) {
     return () => { vivant = false; };
   // Le brouillon se lit une fois, à l'arrivée du menu : une relecture en temps
   // réel ne doit pas remplacer ce que la personne est en train de choisir.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [etabId, userId, lu]);
 
   React.useEffect(() => {
@@ -175,7 +174,7 @@ export function usePremiereConfiguration({ user, etablissement, neuf }) {
       return { enAttente };
     } catch (e) {
       console.error('[première configuration] confirmation', e);
-      setEtat({ enCours: false, conflit: false, erreur: e?.lisible ? e.message : "L'enregistrement n'est pas allé au bout. Vos choix sont gardés : réessayez." });
+      setEtat({ enCours: false, conflit: false, erreur: e?.lisible ? e.message : "Enregistrement incomplet. Vos choix sont gardés, réessayez." });
       return false;
     } finally {
       verrou.current = false;

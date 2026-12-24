@@ -24,12 +24,12 @@ export default function ReservationsService({ reservations, jour, erreur, relire
   const detail = duJour.find((r) => r.id === choisie);
   const infos = (r) => {
     const tables = (r.reservation_tables || []).map((l) => nomsTables.get(l.table_id)).filter(Boolean);
-    return [heureCourte(r.heure_arrivee), r.nb_couverts ? r.nb_couverts + ' couv.' : '', tables.length ? 'Table ' + tables.join(', ') : ''].filter(Boolean).join(' · ');
+    return [heureCourte(r.heure_arrivee), r.nb_couverts ? r.nb_couverts + ' couv.' : '', tables.length ? 'Table ' + tables.join(', ') : ''].filter(Boolean).join(', ');
   };
 
   return (
     <>
-      <div className="service-segment" role="group" aria-label="Réservations du jour" data-selection={toutes ? 1 : 0}>
+      <div className="mots service-segment" role="group" aria-label="Réservations du jour">
         <button type="button" aria-pressed={!toutes} onClick={() => setToutes(false)}>À venir <span>{aVenir.length}</span></button>
         <button type="button" aria-pressed={toutes} onClick={() => setToutes(true)}>Toutes <span>{duJour.length}</span></button>
       </div>
@@ -46,7 +46,7 @@ export default function ReservationsService({ reservations, jour, erreur, relire
           </li>
         ))}
       </ul>
-      {detail && <Fenetre id="service-reservation-detail" titre={detail.nom} onClose={() => setChoisie(null)} largeur={420}>
+      {detail && <Fenetre id="service-reservation-detail" brut titre={detail.nom} onClose={() => setChoisie(null)} largeur={420}>
         <p>{infos(detail)}</p>
         <p role="status">{STATUTS[statut(detail)] || 'Réservation'}</p>
         {actions && (retards.has(detail.id)

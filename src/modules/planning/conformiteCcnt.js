@@ -103,9 +103,9 @@ export const REGLES = {
 // traduction de l'écran reste sur un petit jeu de phrases.
 const TEXTES = {
   reposCourt: 'La loi demande 11 heures, ou 8 heures une fois par semaine.',
-  reposReduit: 'C\'est permis une fois par semaine, si la moyenne sur deux semaines atteint 11 heures.',
+  reposReduit: 'Permis une fois par semaine, avec 11 heures de moyenne sur deux semaines.',
   reposReduitBis: 'Un seul repos de moins de 11 heures est permis par semaine.',
-  septiemeOk: 'Septième jour d\'affilée : permis si chaque journée reste sous 9 heures et si 83 heures de repos suivent.',
+  septiemeOk: 'Septième jour d\'affilée : permis avec des journées de moins de 9 heures, puis 83 heures de repos.',
   septiemeOkAPrevoir: 'Septième jour d\'affilée : prévoyez ensuite 83 heures de repos d\'affilée.',
   septiemeLong: 'Septième jour d\'affilée avec une journée de plus de 9 heures. Six jours au plus, sept à titre d\'exception.',
   septiemeSansRepos: 'Septième jour d\'affilée sans 83 heures de repos à la suite. Six jours au plus, sept à titre d\'exception.',
@@ -117,7 +117,7 @@ const TEXTES = {
   trancheSansPause: 'Un service de plus de 5 h 30 sans pause. Une pause de 15 min au moins est demandée.',
   amplitude: 'La journée doit tenir dans 14 heures, pauses comprises.',
   dureeSemaine: 'Au-delà de la moyenne de la CCNT. Les heures en plus sont à compenser ou à payer.',
-  delaiPublication: 'Publiée moins de 14 jours avant le lundi. La CCNT demande de communiquer le planning deux semaines à l\'avance.',
+  delaiPublication: 'Publié moins de 14 jours avant le lundi. La CCNT demande deux semaines.',
 };
 export const TEXTES_CCNT = TEXTES;
 

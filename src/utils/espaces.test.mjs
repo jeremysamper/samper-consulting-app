@@ -129,34 +129,48 @@ test("espace d'origine d'un module partagé, revalidé", () => {
 
 test('ancien menu v2 : Hôtel devient Chambres, le rangement est gardé', () => {
   const v2 = { v: 2, categories: [
-    { id: 'cuisine', label: 'Cuisine', modules: ['pertes', 'haccp', 'cartes', 'mep'] },
-    { id: 'hotel', label: 'Hôtel', modules: ['etages', 'hebergement', 'mep'] },
+    { id: 'cuisine', label: 'Cuisine', modules: ['pertes', 'haccp', 'inventaire', 'cartes', 'mep'] },
+    { id: 'hotel', label: 'Hôtel', modules: ['technique', 'etages', 'hebergement', 'mep'] },
     { id: 'c-bar', label: 'Bar', modules: ['boissons', 'caisse'] },
     { id: 'salle', label: 'Salle', modules: ['comptabilite'] },
   ] };
   const r = resoudreEspaces({ maison: v2, perso: null });
   const de = (id) => r.config.liste.find((e) => e.id === id).modules;
   const rang = (liste, ...ids) => ids.map((id) => liste.indexOf(id));
-  const [a, b, c] = rang(de('cuisine'), 'pertes', 'haccp', 'cartes');
+  const [a, b, c] = rang(de('cuisine'), 'pertes', 'inventaire', 'mep');
   assert.ok(a >= 0 && a < b && b < c, "l'ordre d'avant est repris dans l'espace");
-  const [e1, h1] = rang(de('chambres'), 'etages', 'hebergement');
-  assert.ok(e1 < h1);
+  assert.deepEqual(de('cuisine').slice(0, 5), ['cartes', 'previsions', 'groupes', 'planning', 'haccp'], 'la base reste devant');
+  const [t1, e1] = rang(de('chambres'), 'technique', 'etages');
+  assert.ok(t1 < e1);
+  assert.equal(de('chambres')[0], 'hebergement', 'la base reste devant');
   assert.ok(de('salle').includes('comptabilite'), 'un module déplacé à la main garde ce déplacement');
   assert.ok(de('administratif').includes('comptabilite'), 'et reste où le brief le met');
   assert.ok(de('salle').includes('caisse') && de('salle').includes('boissons'), 'catégorie sur mesure : espaces par défaut');
   assert.equal(r.source, 'maison');
 });
 
+test('modules de base, dans l ordre demandé, dans le menu de chaque espace', () => {
+  const entrees = (id) => construireEspaces(navItems, null).espaces.find((e) => e.id === id).items.map((i) => i.id);
+  assert.deepEqual(entrees('cuisine').slice(0, 5), ['cartes', 'previsions', 'groupes', 'planning', 'haccp']);
+  assert.deepEqual(entrees('salle').slice(0, 6), ['caisse', 'previsions', 'groupes', 'planning', 'fiches_salle', 'boissons']);
+  assert.deepEqual(entrees('chambres').slice(0, 3), ['hebergement', 'spa', 'planning']);
+  // L'ordre global d'avant les catégories ne les déplace pas non plus.
+  const r = resoudreEspaces({ ordreGlobal: [{ id: 'haccp' }, { id: 'pertes' }, { id: 'mep' }, { id: 'cartes' }] });
+  const cuisine = r.config.liste.find((e) => e.id === 'cuisine').modules;
+  assert.deepEqual(cuisine.slice(0, 5), ['cartes', 'previsions', 'groupes', 'planning', 'haccp']);
+  assert.ok(cuisine.indexOf('pertes') < cuisine.indexOf('mep'));
+});
+
 test('priorité : personne, puis maison, puis défaut', () => {
-  const maison = { v: 2, categories: [], espaces: { v: 3, actif: true, liste: [{ id: 'cuisine', modules: ['haccp', 'mep'] }] } };
-  const perso = { v: 3, liste: [{ id: 'cuisine', modules: ['mep', 'haccp', 'kds'] }] };
-  const cuisine = (r) => construireEspaces(items('mep', 'haccp', 'kds'), r.config).espaces[0].items.map((i) => i.id);
-  assert.deepEqual(cuisine(resoudreEspaces({ maison, perso })), ['mep', 'haccp', 'kds']);
-  assert.deepEqual(cuisine(resoudreEspaces({ maison, perso: null })), ['haccp', 'mep', 'kds']);
+  const maison = { v: 2, categories: [], espaces: { v: 3, actif: true, liste: [{ id: 'cuisine', modules: ['pertes', 'mep', 'cartes'] }] } };
+  const perso = { v: 3, liste: [{ id: 'cuisine', modules: ['mep', 'pertes', 'kds', 'cartes'] }] };
+  const cuisine = (r) => construireEspaces(items('mep', 'pertes', 'kds', 'cartes'), r.config).espaces[0].items.map((i) => i.id);
+  assert.deepEqual(cuisine(resoudreEspaces({ maison, perso })), ['mep', 'pertes', 'kds', 'cartes'], 'un rangement par espaces peut déplacer la base');
+  assert.deepEqual(cuisine(resoudreEspaces({ maison, perso: null })), ['pertes', 'mep', 'cartes', 'kds']);
   assert.equal(resoudreEspaces({ maison: null, perso: null }).source, 'defaut');
   // Rangement personnel d'avant les espaces : son ordre par-dessus la maison.
-  const persoV2 = { v: 2, categories: [{ id: 'cuisine', label: 'Cuisine', modules: ['mep', 'haccp'] }] };
-  assert.deepEqual(cuisine(resoudreEspaces({ maison, perso: null, persoV2 })).slice(0, 2), ['mep', 'haccp']);
+  const persoV2 = { v: 2, categories: [{ id: 'cuisine', label: 'Cuisine', modules: ['mep', 'pertes'] }] };
+  assert.deepEqual(cuisine(resoudreEspaces({ maison, perso: null, persoV2 })).slice(0, 2), ['mep', 'pertes']);
 });
 
 test('bascule par établissement : éteinte sans réglage, réversible, rien n est perdu', () => {

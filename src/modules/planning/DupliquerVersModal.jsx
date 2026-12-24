@@ -1,7 +1,8 @@
 import React from 'react';
 import { Fenetre } from './planningUi.jsx';
 import { pls } from './Planning.styles.js';
-import { encadreStyle } from '../../components/ui/index.jsx';
+import { Btn, Compte, encadreStyle } from '../../components/ui/index.jsx';
+import { fen } from '../../components/ui/fenetreStyles.js';
 import { planCopieVers, resumeDuplication } from './planningDuplication.js';
 import { Resume } from './DupliquerModal.jsx';
 
@@ -59,95 +60,63 @@ export default function DupliquerVersModal({ sources, jours, employees, existant
   return (
     <Fenetre id="planning-dupliquer" titre="Dupliquer vers…" onClose={onClose} largeur={720}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-        {/* Récapitulatif sélection */}
-        <div style={{ background: 'var(--bg)', border: '1px solid var(--border)', borderRadius: 'var(--r)', padding: 12 }}>
-          <div style={{ fontSize: 'var(--t1)', fontWeight: 'var(--g3)', color: 'var(--text2)', marginBottom: 6 }}>Horaires à dupliquer</div>
-          <div style={{ fontSize: 'var(--t2)' }}>
-            <strong>{sources.length}</strong> horaire{sources.length > 1 ? 's' : ''} sélectionné{sources.length > 1 ? 's' : ''}, copié{sources.length > 1 ? 's' : ''} pour chaque personne et chaque jour cochés ci-dessous
-          </div>
-        </div>
+        <p style={{ margin: 0, fontSize: 'var(--t2)', color: 'var(--text)', lineHeight: 1.5 }}>
+          <strong data-no-translate="">{sources.length}</strong> <span>{sources.length > 1 ? 'horaires sélectionnés.' : 'horaire sélectionné.'}</span>{' '}
+          <span>Une copie par personne et par jour cochés.</span>
+        </p>
 
         {/* Sélection JOURS */}
         <div>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-            <label style={pls.fieldLabel}>Jours cibles ({dates.size} sélectionnés)</label>
-            <button
-              style={vs.tout}
-              onClick={() => setDates(toutesDates ? new Set() : new Set(jours.map(d => d.date)))}
-            >{toutesDates ? 'Tout désélectionner' : 'Tout sélectionner'}</button>
+          <div style={pls.tete}>
+            <h3 style={{ ...fen.rubrique, margin: 0 }}><Compte titre="Jours" n={dates.size} /></h3>
+            <Btn onClick={() => setDates(toutesDates ? new Set() : new Set(jours.map(d => d.date)))}>{toutesDates ? 'Tout désélectionner' : 'Tout sélectionner'}</Btn>
           </div>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(110px, 1fr))', gap: 6 }}>
-            {jours.map(d => {
-              const checked = dates.has(d.date);
-              return (
-                <label key={d.date} style={{ ...vs.choix, background: checked ? 'var(--selection)' : 'var(--surface)' }}>
-                  <input type="checkbox" style={vs.case} checked={checked} onChange={() => basculer(setDates, d.date)} />
-                  <span style={{ flex: 1 }}>
-                    {d.label}
-                    {srcDates.has(d.date) && <span style={{ fontSize: 'var(--t1)', color: 'var(--text2)', marginLeft: 4 }}>(origine)</span>}
-                  </span>
-                </label>
-              );
-            })}
+          <div className="cases">
+            {jours.map(d => (
+              <label key={d.date}>
+                <input type="checkbox" checked={dates.has(d.date)} onChange={() => basculer(setDates, d.date)} />
+                <span>{d.label}{srcDates.has(d.date) && <span style={{ color: 'var(--text2)' }}> (origine)</span>}</span>
+              </label>
+            ))}
           </div>
         </div>
 
         {/* Sélection EMPLOYÉS */}
         <div>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-            <label style={pls.fieldLabel}>Employés cibles ({userIds.size} sélectionnés)</label>
-            <button
-              style={vs.tout}
-              onClick={() => setUserIds(tousEmployes ? new Set() : new Set(employees.map(e => e.id)))}
-            >{tousEmployes ? 'Tout désélectionner' : 'Tout sélectionner'}</button>
+          <div style={pls.tete}>
+            <h3 style={{ ...fen.rubrique, margin: 0 }}><Compte titre="Personnes" n={userIds.size} /></h3>
+            <Btn onClick={() => setUserIds(tousEmployes ? new Set() : new Set(employees.map(e => e.id)))}>{tousEmployes ? 'Tout désélectionner' : 'Tout sélectionner'}</Btn>
           </div>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(180px, 1fr))', gap: 6, maxHeight: 220, overflowY: 'auto' }}>
-            {employees.map(emp => {
-              const checked = userIds.has(emp.id);
-              return (
-                <label key={emp.id} style={{ ...vs.choix, background: checked ? 'var(--selection)' : 'var(--surface)' }}>
-                  <input type="checkbox" style={vs.case} checked={checked} onChange={() => basculer(setUserIds, emp.id)} />
-                  <div style={{ ...pls.empAvatar, background: 'var(--surface2)', color: 'var(--text2)', width: 22, height: 22, fontSize: 'var(--t1)' }}>{emp.avatar}</div>
-                  <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                    {emp.prenom} {emp.nom}
-                    {srcUserIds.has(emp.id) && <span style={{ fontSize: 'var(--t1)', color: 'var(--text2)', marginLeft: 4 }}>(origine)</span>}
-                  </span>
-                </label>
-              );
-            })}
+          <div className="cases" style={{ maxHeight: 220, overflowY: 'auto' }}>
+            {employees.map(emp => (
+              <label key={emp.id}>
+                <input type="checkbox" checked={userIds.has(emp.id)} onChange={() => basculer(setUserIds, emp.id)} />
+                <span><span data-no-translate="">{emp.prenom} {emp.nom}</span>{srcUserIds.has(emp.id) && <span style={{ color: 'var(--text2)' }}> (origine)</span>}</span>
+              </label>
+            ))}
           </div>
         </div>
 
         {/* Avertissement */}
-        <div style={{ ...encadreStyle('alerte'), fontSize: 'var(--t1)' }}>
-          Un horaire qui chevauche la copie est remplacé, sauf s'il est déjà pointé. Un horaire qui ne la chevauche pas (un midi quand on copie un soir) est gardé.
+        <div style={encadreStyle('alerte')}>
+          Un horaire qui chevauche la copie est remplacé, sauf s&apos;il est déjà pointé. Les autres restent.
         </div>
 
         {/* Footer : ce qui sera créé, remplacé, gardé et sauté */}
-        <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', alignItems: 'center', flexWrap: 'wrap', paddingTop: 8, borderTop: '1px solid var(--border)' }}>
-          <span style={{ flex: '1 1 240px', minWidth: 0, fontSize: 'var(--t1)', color: n > 0 ? 'var(--text)' : 'var(--text2)' }} aria-live="polite">
+        <div style={pls.pied}>
+          <span style={pls.apercu} aria-live="polite">
             {n > 0
               ? <Resume parts={resumeDuplication(plan, { copies: ['horaire sera créé', 'horaires seront créés'] })} />
               : plan.pointesGardes > 0 || plan.joursAbsence > 0
                 ? <>Aucun horaire à créer : <Resume parts={resumeDuplication(plan).slice(1)} /></>
                 : 'Aucun horaire à créer'}
           </span>
-          <button style={{ ...pls.exportBtn, minHeight: 44 }} onClick={onClose}>{enCours ? 'Fermer' : 'Annuler'}</button>
-          <button
-            style={{ ...pls.addBtn, minHeight: 44, opacity: n === 0 || enCours ? 0.5 : 1 }}
-            onClick={valider}
-            disabled={n === 0 || enCours}
-          >
-            {enCours ? 'Création…' : <>Dupliquer (<span>{n}</span>)</>}
-          </button>
+          <Btn onClick={onClose}>{enCours ? 'Fermer' : 'Annuler'}</Btn>
+          <Btn variant="primary" onClick={valider} disabled={n === 0 || enCours}>
+            {enCours ? 'Création…' : <span>Dupliquer (<span>{n}</span>)</span>}
+          </Btn>
         </div>
       </div>
     </Fenetre>
   );
 }
-
-const vs = {
-  choix: { display: 'flex', alignItems: 'center', gap: 8, minHeight: 44, padding: '0 10px', borderRadius: 'var(--r)', fontSize: 'var(--t2)', cursor: 'pointer', minWidth: 0 },
-  case: { width: 20, height: 20, margin: 0, flexShrink: 0, accentColor: 'var(--accent)', cursor: 'pointer' },
-  tout: { ...pls.exportBtn, fontSize: 'var(--t1)', minHeight: 44, padding: '0 12px' },
-};

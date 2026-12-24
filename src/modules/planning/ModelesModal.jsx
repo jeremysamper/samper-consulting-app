@@ -1,100 +1,159 @@
 import React from 'react';
-import { Fenetre, st } from './planningUi.jsx';
-import { MODELES_DEFAUT, TYPES_HORAIRE, formatDuree, heuresModele, refusModele } from './planningModeles.js';
-import { notifyLegacy } from '../../legacy/legacyApi.js';
+import { Btn, Compte, Precisions, Rangee } from '../../components/ui/index.jsx';
+import { Fenetre, st as fst } from '../../components/ui/Fenetres.jsx';
+import { notify } from '../../components/toast/index.js';
+import ListeTriable from '../caisse/ListeTriable.jsx';
+import { ChoixPilules, ui } from '../compte/sections/reglagesUi.jsx';
+import { TYPES_HORAIRE, formatDuree, heuresModele, libelleModele, refusModele } from './planningModeles.js';
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Modèles d'horaires de l'établissement : nom, heures, pause, et un second
-// créneau pour une coupure. Ce sont les choix proposés quand on touche une case
-// du planning. Un créneau peut finir après minuit (22:00 à 02:00) : refusModele.
+// Modèles d'horaires de l'établissement (Réglages, Planning) : les choix
+// proposés quand on touche une case du planning, dans l'ordre de cette liste.
+// Une ligne par modèle ; la toucher ouvre son nom, ses heures, sa pause et, pour
+// une coupure, un second créneau. Chaque geste s'enregistre tout de suite : la
+// liste entière part d'un bloc (usePlanningModeles.enregistrer), et une liste
+// vide ramène les modèles d'origine. Un créneau peut finir après minuit
+// (22:00 à 02:00) : refusModele.
 // ─────────────────────────────────────────────────────────────────────────────
 
-const segmentVide = (typeShift = 'midi') => ({ typeShift, debut: '10:00', fin: '15:00', pause: 0 });
-const copie = (liste) => liste.map(m => ({ nom: m.nom, segments: m.segments.map(s => ({ ...s })) }));
+const MIDI = { typeShift: 'midi', debut: '10:00', fin: '15:00', pause: 0 };
+const SOIR = { typeShift: 'soir', debut: '17:00', fin: '23:00', pause: 0 };
+const copie = (m) => ({ nom: m.nom, segments: m.segments.map((s) => ({ ...s })) });
+const TYPES = Object.entries(TYPES_HORAIRE).map(([id, t]) => ({ id, label: t.label }));
 
-export default function ModelesModal({ modeles, personnalises, onEnregistrer, onClose }) {
-  const [liste, setListe] = React.useState(() => copie(modeles));
+export default function ModelesModal({ modeles, personnalises, onEnregistrer }) {
+  const [edition, setEdition] = React.useState(null); // { source (null : neuf), v }
+  const [confirmer, setConfirmer] = React.useState(false);
   const [enCours, setEnCours] = React.useState(false);
 
-  const maj = (i, patch) => setListe(l => l.map((m, k) => (k === i ? { ...m, ...patch } : m)));
-  const majSegment = (i, j, patch) => setListe(l => l.map((m, k) => (k === i
-    ? { ...m, segments: m.segments.map((s, n) => (n === j ? { ...s, ...patch } : s)) }
-    : m)));
-
-  const enregistrer = async (valeur) => {
-    if (enCours) return;
-    const refus = valeur.map(refusModele).find(Boolean);
-    if (refus) { notifyLegacy(refus, 'warning'); return; }
+  const ecrire = async (liste) => {
+    if (enCours) return false;
+    const refus = liste.map(refusModele).find(Boolean);
+    if (refus) { notify(refus, 'warning'); return false; }
     setEnCours(true);
-    const { error } = await onEnregistrer(valeur);
-    setEnCours(false);
-    if (error) { notifyLegacy(error, 'error'); return; }
-    notifyLegacy('Modèles d\'horaires enregistrés.', 'success');
-    onClose();
+    try {
+      const { error } = await onEnregistrer(liste);
+      if (error) { notify(error, 'error'); return false; }
+      return true;
+    } finally {
+      setEnCours(false);
+    }
+  };
+
+  const fermer = () => setEdition(null);
+  const regler = (patch) => setEdition((e) => ({ ...e, v: { ...e.v, ...patch } }));
+  const reglerCreneau = (j, patch) => setEdition((e) => ({
+    ...e, v: { ...e.v, segments: e.v.segments.map((s, n) => (n === j ? { ...s, ...patch } : s)) },
+  }));
+  // La liste est réécrite à chaque enregistrement, ses identifiants changent :
+  // un modèle relu entre-temps se retrouve par son nom.
+  const rangDe = (source) => {
+    const i = modeles.findIndex((m) => m.id === source.id);
+    return i >= 0 ? i : modeles.findIndex((m) => m.nom === source.nom);
+  };
+
+  const v = edition?.v;
+  const nom = (v?.nom || '').trim();
+  const garder = async () => {
+    if (!nom) return;
+    const neuf = { ...v, nom };
+    const i = edition.source ? rangDe(edition.source) : -1;
+    if (await ecrire(i < 0 ? [...modeles, neuf] : modeles.map((m, n) => (n === i ? neuf : m)))) fermer();
+  };
+  const retirer = async () => {
+    const i = rangDe(edition.source);
+    const reste = modeles.filter((_, n) => n !== i);
+    if (!(await ecrire(reste))) return;
+    fermer();
+    if (!reste.length) notify("Sans modèle à vous, ceux d'origine reviennent.", 'info');
   };
 
   return (
-    <Fenetre
-      id="planning-modeles"
-      titre="Modèles d'horaires"
-      sousTitre="Proposés quand on touche une case du planning."
-      onClose={onClose}
-      largeur={620}
-      pied={(
-        <>
-          {personnalises && (
-            <button type="button" style={{ ...st.secondaire, marginRight: 'auto' }} onClick={() => enregistrer([])} disabled={enCours}>
-              Revenir aux modèles par défaut
-            </button>
+    <div style={ui.liste} data-section-reglages="planning-modeles">
+      <section className="groupe" style={{ paddingTop: 0 }}>
+        <div className="groupe-tete">
+          <h2 className="groupe-titre"><Compte titre="Choix proposés" n={modeles.length} /></h2>
+          <Btn ariaLabel="Ajouter un modèle d'horaire" disabled={enCours} onClick={() => setEdition({ source: null, v: { nom: '', segments: [{ ...MIDI }] } })}>Ajouter</Btn>
+        </div>
+        <ListeTriable
+          items={modeles} cle={(m) => String(m.id)} desactive={modeles.length < 2}
+          onOrdonner={(ids) => ecrire(ids.map((id) => modeles.find((m) => String(m.id) === id)).filter(Boolean))}
+          rendu={(m) => (
+            <Rangee
+              titre={m.nom} data-modele-horaire="" onClick={() => setEdition({ source: m, v: copie(m) })}
+              detail={<span data-no-translate="">{libelleModele(m)}</span>}
+              droite={<span data-no-translate="">{formatDuree(heuresModele(m))}</span>}
+            />
           )}
-          <button type="button" style={st.secondaire} onClick={onClose} disabled={enCours}>Annuler</button>
-          <button type="button" style={st.primaire} onClick={() => enregistrer(liste)} disabled={enCours}>{enCours ? 'Enregistrement…' : 'Enregistrer'}</button>
-        </>
-      )}
-    >
-      {liste.map((m, i) => (
-        <div key={i} style={{ display: 'flex', flexDirection: 'column', gap: 8, paddingBottom: 12, borderBottom: '1px solid var(--border)' }}>
-          <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-            <input aria-label="Nom du modèle" style={{ ...st.champ, fontWeight: 'var(--g3)' }} value={m.nom} onChange={e => maj(i, { nom: e.target.value })} placeholder="Nom (ex. Midi)" />
-            <span style={{ ...st.remarque, whiteSpace: 'nowrap' }}>{formatDuree(heuresModele(m))}</span>
-            <button type="button" style={{ ...st.secondaire, color: 'var(--danger-strong)' }} onClick={() => setListe(l => l.filter((_, k) => k !== i))} aria-label={`Retirer ${m.nom || 'ce modèle'}`}>Retirer</button>
-          </div>
-          {m.segments.map((s, j) => (
-            <div key={j} style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'flex-end' }}>
-              <div style={{ flex: '1 1 110px', minWidth: 0 }}>
-                <label style={st.label}>Type</label>
-                <select style={{ ...st.champ, marginTop: 4 }} value={s.typeShift} onChange={e => majSegment(i, j, { typeShift: e.target.value })}>
-                  {Object.entries(TYPES_HORAIRE).map(([id, t]) => <option key={id} value={id}>{t.label}</option>)}
-                </select>
-              </div>
-              <div style={{ flex: '1 1 96px', minWidth: 0 }}>
-                <label style={st.label}>Début</label>
-                <input type="time" style={{ ...st.champ, marginTop: 4 }} value={s.debut} onChange={e => majSegment(i, j, { debut: e.target.value })} />
-              </div>
-              <div style={{ flex: '1 1 96px', minWidth: 0 }}>
-                <label style={st.label}>Fin</label>
-                <input type="time" style={{ ...st.champ, marginTop: 4 }} value={s.fin} onChange={e => majSegment(i, j, { fin: e.target.value })} />
-              </div>
-              <div style={{ flex: '1 1 80px', minWidth: 0 }}>
-                <label style={st.label}>Pause (min)</label>
-                <input type="number" min="0" step="5" style={{ ...st.champ, marginTop: 4 }} value={s.pause} onChange={e => majSegment(i, j, { pause: Number(e.target.value) })} />
-              </div>
-              {m.segments.length > 1 && (
-                <button type="button" style={st.secondaire} onClick={() => maj(i, { segments: m.segments.filter((_, n) => n !== j) })}>Retirer ce créneau</button>
+        />
+        <Precisions titre="Affichage des modèles">
+          <p>Proposés dans cet ordre quand vous touchez une case du planning. Les horaires déjà posés ne changent pas.</p>
+          {personnalises ? (confirmer ? (
+            <div className="regl-gestes">
+              <p className="phrase" data-ton="warning" role="alert">Votre liste sera remplacée par les cinq modèles d&apos;origine.</p>
+              <Btn onClick={() => setConfirmer(false)}>Garder ma liste</Btn>
+              <Btn variant="danger" disabled={enCours} onClick={async () => { setConfirmer(false); await ecrire([]); }}>Remplacer</Btn>
+            </div>
+          ) : <div className="regl-gestes"><Btn onClick={() => setConfirmer(true)}>Reprendre les modèles d&apos;origine</Btn></div>)
+            : <p>Modèles d&apos;origine. Adaptez-les à vos services.</p>}
+        </Precisions>
+      </section>
+
+      {edition && (
+        <Fenetre
+          key={edition.source?.id || 'neuf'} id="modele-horaire" titre={edition.source?.nom || 'Nouveau modèle'} onClose={fermer} largeur={480}
+          sousTitre={<><span data-no-translate="">{formatDuree(heuresModele(v))}</span> <span>de travail</span></>}
+          pied={(
+            <>
+              {edition.source && <Btn variant="danger" style={{ marginRight: 'auto' }} disabled={enCours} onClick={retirer}>Supprimer</Btn>}
+              <Btn onClick={fermer} disabled={enCours}>Annuler</Btn>
+              <Btn variant="primary" disabled={enCours || !nom} onClick={garder}>{edition.source ? 'Enregistrer' : 'Ajouter'}</Btn>
+            </>
+          )}
+        >
+          <label style={st.champ}>
+            <span style={fst.label}>Nom</span>
+            <input
+              type="text" value={v.nom} maxLength={60} placeholder="Midi, coupure, ouverture" autoFocus={!edition.source} style={fst.champ}
+              onChange={(e) => regler({ nom: e.target.value })} onKeyDown={(e) => { if (e.key === 'Enter') garder(); }}
+            />
+          </label>
+          {v.segments.map((s, j) => (
+            <div key={j} role="group" aria-label={j ? 'Second créneau' : 'Premier créneau'} style={st.creneau}>
+              {v.segments.length > 1 && (
+                <div className="groupe-tete" style={{ paddingBottom: 0 }}>
+                  <h3 className="groupe-titre">{j ? 'Second créneau' : 'Premier créneau'}</h3>
+                  <Btn onClick={() => regler({ segments: v.segments.filter((_, n) => n !== j) })}>Retirer</Btn>
+                </div>
               )}
+              <div style={st.heures}>
+                <label style={st.champ}>
+                  <span style={fst.label}>Début</span>
+                  <input type="time" style={fst.champ} value={s.debut} onChange={(e) => reglerCreneau(j, { debut: e.target.value })} />
+                </label>
+                <label style={st.champ}>
+                  <span style={fst.label}>Fin</span>
+                  <input type="time" style={fst.champ} value={s.fin} onChange={(e) => reglerCreneau(j, { fin: e.target.value })} />
+                </label>
+                <label style={st.champ}>
+                  <span style={fst.label}>Pause (min)</span>
+                  <input type="number" min="0" step="5" inputMode="numeric" style={fst.champ} value={s.pause} onChange={(e) => reglerCreneau(j, { pause: Number(e.target.value) })} />
+                </label>
+              </div>
+              <ChoixPilules label="Type d'horaire" valeur={s.typeShift} options={TYPES} onChange={(id) => reglerCreneau(j, { typeShift: id })} />
             </div>
           ))}
-          {m.segments.length < 2 && (
-            <button type="button" style={{ ...st.secondaire, alignSelf: 'flex-start' }} onClick={() => maj(i, { segments: [...m.segments, { ...segmentVide('soir'), debut: '17:00', fin: '23:00' }] })}>
-              + Second créneau (coupure)
-            </button>
+          {v.segments.length < 2 && (
+            <Btn style={{ alignSelf: 'flex-start', marginInline: -8 }} onClick={() => regler({ segments: [...v.segments, { ...SOIR }] })}>Ajouter un second créneau</Btn>
           )}
-        </div>
-      ))}
-      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-        <button type="button" style={st.secondaire} onClick={() => setListe(l => [...l, { nom: '', segments: [segmentVide()] }])}>Nouveau modèle</button>
-        {!personnalises && <span style={{ ...st.remarque, alignSelf: 'center' }}>Ce sont les modèles par défaut ({MODELES_DEFAUT.length}). Modifiez-les pour cet établissement.</span>}
-      </div>
-    </Fenetre>
+        </Fenetre>
+      )}
+    </div>
   );
 }
+
+const st = {
+  champ: { display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0 },
+  creneau: { display: 'flex', flexDirection: 'column', gap: 8, minWidth: 0 },
+  heures: { display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 12 },
+};

@@ -11,7 +11,8 @@ import CarteHotel from '../CarteHotel.jsx';
 import MotConsultant from '../MotConsultant.jsx';
 import CeQuiVousAttend from '../CeQuiVousAttend.jsx';
 import { Regularite, blocsDeGestion } from '../ChiffresGestion.jsx';
-import { CarteCouverts, CarteEquipe, CarteSemaine } from '../CartesModele.jsx';
+import { CarteCouverts, CarteEquipe, CarteGroupes, CarteSemaine } from '../CartesModele.jsx';
+import MesHoraires from '../MesHoraires.jsx';
 import { Chiffre, LienModule, Parties, Repere, Section, StatutGroupe, Vide } from '../tableauBriques.jsx';
 import { absencesAVenir, absencesDuJour, jourRelatif, heureParlee, pertesParSemaine, relevesDuJour } from '../tableauLogique.js';
 import { CAPACITE_RACCOURCIS } from './dispositionLogique.js';
@@ -59,6 +60,18 @@ export function WidgetPointage({ t }) {
   );
 }
 
+// Les sept prochains jours de la personne, sur les horaires déjà lus.
+export function WidgetMesHoraires({ t }) {
+  return (
+    <MesHoraires
+      jours={t.mesHoraires}
+      aujourdhui={t.aujourdhui}
+      echec={t.nonLu('shifts')}
+      onOuvrir={t.peutOuvrir('planning') ? () => t.ouvrir('planning', 'horaires') : null}
+    />
+  );
+}
+
 // Lignes de « À faire maintenant » par taille ; la suite reste derrière
 // « Voir N autres points », comme avant.
 const LIGNES_A_FAIRE = { moyen: 2, grand: 6, pleine: 10 };
@@ -91,7 +104,7 @@ export function WidgetQuiTravaille({ t, taille }) {
       echec={t.nonLu('shifts')}
       peutOuvrir={t.peutOuvrir}
       ouvrir={t.ouvrir}
-      lignesMax={taille === 'grand' ? 3 : 8}
+      lignesMax={taille === 'grand' ? 3 : t.mobile ? 4 : 8}
     />
   );
 }
@@ -108,7 +121,7 @@ export function WidgetAVenir({ t }) {
   return (
     <CeQuiVousAttend
       mobile={t.mobile}
-      enTeteAujourdhui={t.mobile && t.avecPlanning ? (
+      enTeteAujourdhui={t.mobile && t.avecPlanning && !t.affiches?.has('qui-travaille') ? (
         <QuiTravaille
           dansOnglet
           aujourdhui={t.aujourdhui}
@@ -123,26 +136,23 @@ export function WidgetAVenir({ t }) {
         />
       ) : null}
       aujourdhui={t.aujourdhui}
-      shifts={t.d.shifts}
       couverts={t.d.couverts}
-      groupes={t.avecGroupes ? t.d.groupes : []}
+      groupes={t.avecGroupes ? t.groupesProches : []}
       absences={t.absences}
-      telephones={t.telephones}
       avecCouverts={t.avecCouvertsLus}
       avecGroupes={t.avecGroupesLus}
-      avecPlanning={t.avecPlanning}
       avecAbsences={t.absencesLues}
       nonLu={t.nonLu}
       peutOuvrir={t.peutOuvrir}
       ouvrir={t.ouvrir}
-      couvertsJourAilleurs={afficheCouvertsJour(t)}
       couvertsSemaineAilleurs={Boolean(t.affiches?.has('semaine') || t.affiches?.has('chiffre-couverts'))}
+      groupesAilleurs={Boolean(t.affiches?.has('groupes'))}
     />
   );
 }
 
-// Un widget affiché porte déjà les couverts du jour : les autres ne les
-// redisent pas (chaque chiffre une fois).
+// Un widget affiché porte déjà les couverts du jour : le briefing ne les
+// redit pas.
 const afficheCouvertsJour = (t) => Boolean(t.affiches?.has('reservations') || t.affiches?.has('repere-couverts'));
 
 export function WidgetChiffre({ t, id }) {
@@ -228,13 +238,33 @@ export function WidgetPertesSemaines({ t, taille }) {
 
 const LIGNES_LISTE = { moyen: 2, grand: 5, pleine: 8 };
 
-// Groupes des quatorze prochains jours, du plus proche au plus lointain.
+// Groupes des quatre prochaines semaines, du plus proche au plus lointain. En
+// petit : leur nombre et les deux plus proches ; au téléphone, un repère avec
+// le premier.
 export function WidgetGroupes({ t, taille }) {
   const liste = t.d.groupes || [];
+  const ouvrir = t.peutOuvrir('groupes') ? () => t.ouvrir('groupes') : null;
+  if (taille === 'petit' && !t.mobile) return <CarteGroupes groupes={liste} aujourdhui={t.aujourdhui} onOuvrir={ouvrir} />;
+  if (taille === 'petit') {
+    const [premier] = liste;
+    const quand = premier ? jourRelatif(premier.dateEvenement, t.aujourdhui) : '';
+    return (
+      <CarteRepere
+        data-repere="groupes-a-venir"
+        className={ouvrir ? 'tdb-lien tdb-repere tdb-repere-carte' : 'tdb-repere-carte'}
+        Icone={getModuleIcon('groupes')}
+        valeur={liste.length}
+        libelle={liste.length > 1 ? 'groupes à venir' : 'groupe à venir'}
+        detail={premier ? <><span>{`${quand.charAt(0).toUpperCase()}${quand.slice(1)} :`}</span>{' '}<span data-no-translate>{premier.nom}</span></> : null}
+        texte={premier ? null : 'Aucun groupe à venir'}
+        onClick={ouvrir}
+      />
+    );
+  }
   const n = LIGNES_LISTE[taille] || 2;
   return (
-    <Section id="tdb-w-groupes" titre="Groupes à venir" action={<LienModule onClick={t.peutOuvrir('groupes') ? () => t.ouvrir('groupes') : null}>Voir tout</LienModule>}>
-      {!liste.length && <Vide>Aucun groupe dans les quatorze prochains jours.</Vide>}
+    <Section id="tdb-w-groupes" titre="Groupes à venir" sousTitre="Ces prochaines semaines" action={<LienModule onClick={ouvrir}>Voir tout</LienModule>}>
+      {!liste.length && <Vide>Aucun groupe dans les quatre prochaines semaines.</Vide>}
       {liste.slice(0, n).map((g) => (
         <div key={g.id} className="tdb-filet" style={w.ligne}>
           <span style={{ minWidth: 0, flex: '1 1 auto' }}>
@@ -376,8 +406,8 @@ const LIGNES_TEMPS = { moyen: 2, grand: 4 };
 function BaremeTempsGagne({ detail, onClose }) {
   const parGeste = new Map(detail.map((d) => [d.geste, d]));
   return (
-    <Fenetre id="tdb-temps-gagne" titre="Comment le temps gagné est compté" onClose={onClose} largeur={560}>
-      <p style={w.detail}>Chaque fois que l&apos;app fait un geste à votre place, il est compté avec une durée prudente. Le temps de relecture est déduit. Seuls les gestes de cette semaine sont additionnés.</p>
+    <Fenetre id="tdb-temps-gagne" titre="Calcul du temps gagné" onClose={onClose} largeur={560}>
+      <p style={w.detail}>Chaque tâche faite par l&apos;app compte une durée estimée, relecture déduite. Total de la semaine en cours.</p>
       {GESTES.map((g) => {
         const b = BAREME[g];
         const d = parGeste.get(g);
@@ -414,13 +444,13 @@ export function WidgetTempsGagne({ t, taille }) {
     <Section
       id="tdb-w-temps-gagne"
       titre="Temps gagné cette semaine"
-      action={<LienModule onClick={() => setBareme(true)}>Comment c&apos;est compté</LienModule>}
+      action={<LienModule onClick={() => setBareme(true)}>Mode de calcul</LienModule>}
     >
       <p style={w.ligneChiffre}>
         <span style={w.grandChiffre} data-no-translate>{total}</span>
         <span style={w.sur}>gagnées depuis lundi</span>
       </p>
-      {!tg.detail.length && <Vide>Les gestes que l&apos;app fait à votre place s&apos;additionnent ici chaque semaine.</Vide>}
+      {!tg.detail.length && <Vide>Aucun temps gagné cette semaine.</Vide>}
       {tg.detail.slice(0, n).map((d) => (
         <div key={d.geste} className="tdb-filet" style={w.ligne} data-temps-gagne={d.geste}>
           <span style={{ minWidth: 0, flex: '1 1 auto' }}>
@@ -446,7 +476,7 @@ export function WidgetBriefing({ t }) {
         {couverts > 0
           ? <><span data-no-translate>{couverts}</span>{' '}<span>{couverts > 1 ? "couverts réservés aujourd'hui." : "couvert réservé aujourd'hui."}</span>{' '}</>
           : null}
-        <span>Les réservations, l'équipe et ce qu'il faut surveiller, en deux minutes.</span>
+        <span>Réservations, équipe et points à surveiller.</span>
       </p>
       <div style={{ marginTop: 12 }}><Btn onClick={() => t.ouvrir('briefing')}>Ouvrir le briefing</Btn></div>
     </Section>
@@ -501,7 +531,9 @@ export function WidgetMesPoints({ t, taille }) {
   const proposes = p.cadeaux.filter((c) => c.actif);
   const prochain = prochainCadeau(proposes, p.solde);
   const ouvrir = t.peutOuvrir('points') ? () => t.ouvrir('points') : null;
-  if (taille === 'petit') {
+  // Au téléphone, un repère à côté des deux autres ; ailleurs, la carte a la
+  // place de dire le prochain cadeau.
+  if (taille === 'petit' && t.mobile) {
     return (
       <CarteRepere
         data-repere="points"

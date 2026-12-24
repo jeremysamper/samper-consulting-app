@@ -131,8 +131,8 @@ export function SectionHorairesFermetures({ etablissement }) {
                 {suivi.manquants.length}{' '}
                 {/* Le nombre dans son propre nœud : la phrase se traduit une fois, pas une fois par valeur. */}
                 {suivi.manquants.length > 1
-                  ? 'jours de fermeture de la maison manquent à la réservation en ligne. Sa page peut encore les proposer aux clients.'
-                  : 'jour de fermeture de la maison manque à la réservation en ligne. Sa page peut encore le proposer aux clients.'}
+                  ? 'jours de fermeture manquent à la réservation en ligne. Les clients peuvent encore les réserver.'
+                  : 'jour de fermeture manque à la réservation en ligne. Les clients peuvent encore le réserver.'}
               </>
             )}
           >
@@ -153,7 +153,7 @@ export function SectionHorairesFermetures({ etablissement }) {
       <Ligne
         colonne
         titre="Jours de fermeture"
-        aide="Chaque semaine. Ces jours-là, aucune alerte de pointage, de relevé HACCP ni de ventes n'est envoyée, le planning les marque « Fermé » et la réservation en ligne ne propose rien."
+        aide="Ces jours-là : aucune alerte, aucune réservation en ligne, « Fermé » au planning."
       >
         <ChoixMultiple
           label="Jours de fermeture"
@@ -163,7 +163,7 @@ export function SectionHorairesFermetures({ etablissement }) {
           desactive={enCours}
         />
       </Ligne>
-      <Ligne colonne derniere titre="Périodes de fermeture" aide="Vacances, travaux, privatisation : du premier au dernier jour fermé, compris.">
+      <Ligne colonne titre="Périodes de fermeture" aide="Vacances, travaux, privatisation. Premier et dernier jour compris.">
         <div style={st.periodes}>
           {f.periodes.length === 0 && <p style={st.vide}>Aucune période de fermeture.</p>}
           {f.periodes.map((p) => (
@@ -207,14 +207,14 @@ export function SectionObjectifs({ etablissement }) {
   };
   return (
     <div style={ui.liste} data-reglages-maison="objectifs">
-      <p style={st.intro}>Les objectifs se tracent dans Statistiques, sur le graphique de la mesure, et l'écart s'y lit en vert ou en rouge. Un champ vide : pas d'objectif.</p>
+      <p style={st.intro}>Affichés dans les graphiques de Statistiques. Vide : aucun objectif.</p>
       <Ligne titre="Coût matière visé" aide="En pour cent du chiffre d'affaires hors TVA.">
         <ChampNombre label="Coût matière visé" valeur={o.matierePct} unite="%" min={1} max={99} onValider={(v) => enregistrer('matierePct', v)} />
       </Ligne>
-      <Ligne titre="Coût du personnel visé" aide="En pour cent du chiffre d'affaires hors TVA. Visible de la direction seule, comme la mesure.">
+      <Ligne titre="Coût du personnel visé" aide="En pour cent du chiffre d'affaires hors TVA. Visible par la direction seulement.">
         <ChampNombre label="Coût du personnel visé" valeur={o.personnelPct} unite="%" min={1} max={99} onValider={(v) => enregistrer('personnelPct', v)} />
       </Ligne>
-      <Ligne derniere titre="Chiffre d'affaires visé" aide="Par mois, hors TVA.">
+      <Ligne titre="Chiffre d'affaires visé" aide="Par mois, hors TVA.">
         <ChampNombre label="Chiffre d'affaires visé" valeur={o.caMensuelHt} unite="CHF" min={1} max={100000000} onValider={(v) => enregistrer('caMensuelHt', v)} />
       </Ligne>
     </div>

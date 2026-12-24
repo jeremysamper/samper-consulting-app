@@ -1,4 +1,4 @@
-import LanguageToggle from '../../../components/LanguageToggle.jsx';
+import { ChoixLangue } from '../ControlesAppareil.jsx';
 import { Ligne, ui } from './reglagesUi.jsx';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -10,8 +10,8 @@ import { Ligne, ui } from './reglagesUi.jsx';
 export default function SectionLangue({ etablissement }) {
   return (
     <div style={ui.liste}>
-      <Ligne derniere titre="Langue d'affichage" aide="Original garde le texte tel qu'il a été saisi. English, Español, Deutsch, Italiano et Português traduisent l'écran, pas les données. Le sélecteur de la barre du haut fait la même chose.">
-        <LanguageToggle etablissementId={etablissement?.id || null} />
+      <Ligne colonne titre="Langue d'affichage" aide="« Original » affiche le français. La traduction ne modifie pas vos données.">
+        <ChoixLangue etablissement={etablissement} />
       </Ligne>
     </div>
   );

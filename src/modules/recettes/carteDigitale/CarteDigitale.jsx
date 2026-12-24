@@ -1,6 +1,7 @@
 import React from 'react';
-import { Btn, Panneau, Encadre, SegmentedTabs, ligneStyle } from '../../../components/ui/index.jsx';
-import { BoutonActions, st as fst } from '../../../components/ui/Fenetres.jsx';
+import { MoreHorizontal, Plus } from 'lucide-react';
+import { Btn, Encadre, Etat, GroupeListe, Rangee, SegmentedTabs } from '../../../components/ui/index.jsx';
+import { BoutonActions } from '../../../components/ui/Fenetres.jsx';
 import EcranTache from '../../../components/parcours/EcranTache.jsx';
 import { allergenesDuPlat } from '../../../components/fiches/rangementFiches.js';
 import { zurichToday } from '../../../utils/zurichTime.js';
@@ -12,6 +13,7 @@ import { FenetreCreer, FenetreEtat, FenetreSuggestion, FenetreDate } from './Fen
 import ApercuCarte from './ApercuCarte.jsx';
 import EditeurVersion, { GesteConfirme } from './EditeurVersion.jsx';
 import { PastilleStatut, quandVersion } from './PastilleStatut.jsx';
+import './carteDigitale.css';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Carte digitale (lot 2b, C-17) : deux vues dans Cartes & Recettes.
@@ -27,6 +29,18 @@ import { PastilleStatut, quandVersion } from './PastilleStatut.jsx';
 const ONGLETS = [{ id: 'aujourdhui', label: 'Aujourd\'hui' }, { id: 'versions', label: 'Versions' }];
 
 const dateCourte = (jour) => (jour ? jour.split('-').reverse().join('.') : '');
+const Dates = ({ du, au }) => <>du <span data-no-translate="">{dateCourte(du)}</span> au <span data-no-translate="">{dateCourte(au)}</span></>;
+
+// Ce qu'un plat dit aujourd'hui : retiré l'emporte sur épuisé, posé ici ou en
+// caisse.
+function etatDuPlat(article, etatDe, boutons, jour) {
+  const e = etatDe.get(article.id);
+  if (e?.masque === true) return { cle: 'retire', ton: 'danger', texte: 'Retiré de la carte' };
+  const main = Boolean(e?.epuise_le) && String(e.epuise_le).slice(0, 10) === jour;
+  if (main) return { cle: 'epuise', ton: 'warning', texte: 'Épuisé aujourd\'hui' };
+  if (epuiseParCaisse(article.plat_id, boutons, jour)) return { cle: 'epuise', ton: 'warning', texte: 'Épuisé en caisse' };
+  return null;
+}
 
 export default function CarteDigitale({ etabId, user, platsMaison, recettesActives, peutGerer, onRetour }) {
   const [onglet, setOnglet] = React.useState('aujourdhui');
@@ -92,29 +106,33 @@ export default function CarteDigitale({ etabId, user, platsMaison, recettesActiv
   }
 
   const fermer = () => setFenetre(null);
-  const actions = (
-    <>
-      {peutGerer && <Btn variant="primary" onClick={() => setFenetre({ type: 'creer' })}>Nouvelle version</Btn>}
-      {enLigne.statut === 'pret' && <Btn onClick={() => setFenetre({ type: 'apercu' })}>Aperçu</Btn>}
-    </>
-  );
+  const pret = donnees.statut === 'pret';
+  const titreEnLigne = enLigne.statut === 'pret' ? enLigne.version.titre : null;
 
   return (
-    <div style={sc.page}>
-      <EcranTache titre="Carte digitale" etat={<span>La carte que les clients lisent par QR code.</span>} onRetour={onRetour} actions={actions} />
-      <SegmentedTabs tabs={ONGLETS} active={onglet} onChange={setOnglet} />
+    <div className="cd">
+      <EcranTache
+        titre="Carte digitale"
+        etat={titreEnLigne && <><span>En ligne :</span> <span data-no-translate="">{titreEnLigne}</span></>}
+        onRetour={onRetour}
+        actions={(
+          <>
+            {enLigne.statut === 'pret' && <Btn onClick={() => setFenetre({ type: 'apercu' })}>Aperçu</Btn>}
+            {peutGerer && <Btn variant="primary" onClick={() => setFenetre({ type: 'creer' })}><Plus size={18} strokeWidth={1.75} aria-hidden="true" /><span>Nouvelle version</span></Btn>}
+          </>
+        )}
+      />
+      <div style={{ paddingTop: 12 }}><SegmentedTabs tabs={ONGLETS} active={onglet} onChange={setOnglet} /></div>
 
-      {donnees.statut === 'chargement' && <Panneau><div style={sc.attente}>Chargement de la carte digitale…</div></Panneau>}
+      {donnees.statut === 'chargement' && <p className="phrase">Chargement de la carte digitale…</p>}
       {donnees.statut === 'erreur' && (
-        <Panneau>
-          <div style={sc.attente}>
-            {service.messageErreur(donnees.erreur, 'La carte digitale ne s\'est pas chargée.')}
-            <Btn onClick={charger}>Réessayer</Btn>
-          </div>
-        </Panneau>
+        <div className="pile-tete">
+          <p className="phrase" data-ton="danger" role="alert" style={{ flex: '1 1 260px' }}>{service.messageErreur(donnees.erreur, 'La carte digitale ne s\'est pas chargée.')}</p>
+          <Btn onClick={charger}>Réessayer</Btn>
+        </div>
       )}
 
-      {donnees.statut === 'pret' && onglet === 'aujourdhui' && (
+      {pret && onglet === 'aujourdhui' && (
         <Aujourdhui
           enLigne={enLigne}
           etats={donnees.etats}
@@ -130,7 +148,7 @@ export default function CarteDigitale({ etabId, user, platsMaison, recettesActiv
         />
       )}
 
-      {donnees.statut === 'pret' && onglet === 'versions' && (
+      {pret && onglet === 'versions' && (
         <Versions versions={donnees.versions} noms={donnees.noms} peutGerer={peutGerer} onOuvrir={setOuverte} onGeste={setFenetre} />
       )}
 
@@ -144,19 +162,19 @@ export default function CarteDigitale({ etabId, user, platsMaison, recettesActiv
       {fenetre?.type === 'etat' && (() => {
         const a = fenetre.article;
         const etat = (donnees.etats || []).find((x) => x.article_id === a.id) || null;
-        const caisse = epuiseParCaisse(a.plat_id, donnees.boutons, jour) ? 'La caisse marque ce plat épuisé : il s\'affiche « Épuisé » quel que soit votre choix ici.' : null;
+        const caisse = epuiseParCaisse(a.plat_id, donnees.boutons, jour) ? 'Plat épuisé en caisse, affiché « Épuisé » dans tous les cas.' : null;
         return <FenetreEtat etabId={etabId} article={a} etat={etat} caisse={caisse} jour={jour} onFait={charger} onClose={fermer} />;
       })()}
       {fenetre?.type === 'suggestion' && (
         <FenetreSuggestion etabId={etabId} suggestion={fenetre.suggestion} onFait={charger} onClose={fermer} />
       )}
       {fenetre?.type === 'dupliquer' && (
-        <GesteConfirme titre="Dupliquer la version ?" texte="Un brouillon neuf reprend les volets et les articles, avec leurs épuisés et leurs masques." libelle="Dupliquer"
+        <GesteConfirme titre="Dupliquer la version ?" texte="Crée un brouillon avec les mêmes volets et les mêmes articles." libelle="Dupliquer"
           geste={() => service.dupliquer(fenetre.version.id, `${fenetre.version.titre} (copie)`.slice(0, 120))} fait="Brouillon créé."
           onFait={(r) => { charger(); if (r.data) setOuverte(r.data); }} onClose={fermer} />
       )}
       {fenetre?.type === 'supprimer' && (
-        <GesteConfirme titre="Supprimer le brouillon ?" texte="Le brouillon disparaît. Les versions en ligne et archivées ne bougent pas." libelle="Supprimer" danger
+        <GesteConfirme titre="Supprimer le brouillon ?" texte="Les versions en ligne et archivées ne changent pas." libelle="Supprimer" danger
           geste={() => service.supprimerVersion(fenetre.version.id)} fait="Brouillon supprimé." onFait={charger} onClose={fermer} />
       )}
       {fenetre?.type === 'restaurer' && (
@@ -168,173 +186,112 @@ export default function CarteDigitale({ etabId, user, platsMaison, recettesActiv
     </div>
   );
 }
-
 function Versions({ versions, noms, peutGerer, onOuvrir, onGeste }) {
   const liste = trierVersions(versions);
   if (!liste.length) {
-    return (
-      <Panneau>
-        <div style={sc.attente}>{peutGerer ? 'Aucune version pour le moment. Créez la première avec « Nouvelle version ».' : 'Aucune version pour le moment.'}</div>
-      </Panneau>
-    );
+    return <p className="phrase">{peutGerer ? 'Aucune version. Créez la première avec « Nouvelle version ».' : 'Aucune version pour le moment.'}</p>;
   }
   return (
-    <Panneau>
-      <div style={sc.liste}>
-        {liste.map((v, i) => {
-          const g = gestesDuStatut(v.statut);
-          const auteur = noms?.get(v.modifie_par || v.cree_par);
-          return (
-            <div key={v.id} style={{ ...ligneStyle({ derniere: i === liste.length - 1 }), gap: 12 }}>
-              <button type="button" style={sc.ligneBouton} onClick={() => onOuvrir(v.id)}>
-                <span style={sc.titreLigne} data-no-translate="">{v.titre}</span>
-                <span style={sc.detail}>
-                  <PastilleStatut statut={v.statut} />
-                  <span>{quandVersion(v)}{auteur && <>, par <span data-no-translate="">{auteur}</span></>}</span>
-                </span>
-              </button>
-              {peutGerer && (
-                <BoutonActions id={`cd-version-${v.id}`} label="Gérer" style={sc.gerer} titre="Gérer la version" sections={[{ items: [
-                  { titre: g.modifier ? 'Modifier' : 'Ouvrir', onClick: () => onOuvrir(v.id) },
-                  { titre: 'Dupliquer', detail: 'Un brouillon neuf, mêmes articles', onClick: () => onGeste({ type: 'dupliquer', version: v }) },
-                  g.restaurer && { titre: 'Restaurer', detail: 'Remettre cette carte en ligne', onClick: () => onGeste({ type: 'restaurer', version: v }) },
-                  g.supprimer && { titre: 'Supprimer le brouillon', danger: true, onClick: () => onGeste({ type: 'supprimer', version: v }) },
-                ] }]} />
-              )}
-            </div>
-          );
-        })}
-      </div>
-    </Panneau>
+    <GroupeListe style={{ paddingTop: 14 }}>
+      {liste.map((v) => {
+        const g = gestesDuStatut(v.statut);
+        const auteur = noms?.get(v.modifie_par || v.cree_par);
+        return (
+          <Rangee
+            key={v.id}
+            brut
+            titre={v.titre}
+            detail={<>{quandVersion(v)}{auteur && <>, <span>par</span> <span data-no-translate="">{auteur}</span></>}</>}
+            droite={<PastilleStatut statut={v.statut} />}
+            onClick={() => onOuvrir(v.id)}
+            geste={peutGerer && (
+              <BoutonActions id={`cd-version-${v.id}`} label={<MoreHorizontal size={20} strokeWidth={1.75} aria-hidden="true" />} ariaLabel="Gérer la version" className="picto" titre={<span data-no-translate="">{v.titre}</span>} sections={[{ items: [
+                { titre: g.modifier ? 'Modifier' : 'Ouvrir', onClick: () => onOuvrir(v.id) },
+                { titre: 'Dupliquer', detail: 'Nouveau brouillon, mêmes articles', onClick: () => onGeste({ type: 'dupliquer', version: v }) },
+                g.restaurer && { titre: 'Restaurer', detail: 'Remettre cette carte en ligne', onClick: () => onGeste({ type: 'restaurer', version: v }) },
+                g.supprimer && { titre: 'Supprimer le brouillon', danger: true, onClick: () => onGeste({ type: 'supprimer', version: v }) },
+              ] }]} />
+            )}
+          />
+        );
+      })}
+    </GroupeListe>
   );
 }
 
 function Aujourdhui({ enLigne, etats, boutons, caisseLue, suggestions, jour, peutGerer, onEtat, onSuggestion, onVersions, onRecharger }) {
   const etatDe = React.useMemo(() => new Map((etats || []).map((e) => [e.article_id, e])), [etats]);
   const duMoment = (suggestions || []).filter((s) => s.au >= jour);
+  const volets = enLigne.statut === 'pret' ? enLigne.version.contenu.volets : [];
 
   return (
     <>
-      <Panneau>
-        <div style={sc.section}>
-          <div style={sc.teteSection}>
-            <div style={{ flex: 1, minWidth: 0 }}>
-              <div style={sc.titreSection}>Suggestions du moment</div>
-              <div style={sc.note}>Elles s'affichent en tête de la carte, aux dates choisies.</div>
-            </div>
-            {peutGerer && <button type="button" style={sc.gerer} onClick={() => onSuggestion(null)}>Ajouter</button>}
-          </div>
-          {!duMoment.length && <div style={sc.note}>Aucune suggestion en cours ni à venir.</div>}
-          {duMoment.map((s, i) => {
-            const active = suggestionDuJour(s, jour);
-            return (
-              <div key={s.id} style={ligneStyle({ derniere: i === duMoment.length - 1 })}>
-                <button type="button" style={sc.ligneBouton} disabled={!peutGerer} onClick={() => onSuggestion(s)}>
-                  <span style={sc.titreLigne}>
-                    <span data-no-translate="">{s.titre}</span>
-                    {s.prix_chf != null && <span style={sc.prix} data-no-translate="">{prixTexte(Number(s.prix_chf))}</span>}
-                  </span>
-                  <span style={sc.note}>
-                    {active ? 'Affichée aujourd\'hui' : 'À venir'}, du <span data-no-translate="">{dateCourte(s.du)}</span> au <span data-no-translate="">{dateCourte(s.au)}</span>
-                  </span>
-                </button>
-              </div>
-            );
-          })}
-        </div>
-      </Panneau>
+      {(peutGerer || duMoment.length > 0) && (
+        <GroupeListe
+          titre="Suggestions du moment"
+          outils={peutGerer && <Btn onClick={() => onSuggestion(null)} ariaLabel="Ajouter une suggestion">Ajouter</Btn>}
+        >
+          {!duMoment.length && <p>Aucune suggestion en cours ni à venir.</p>}
+          {duMoment.map((s) => (
+            <Rangee
+              key={s.id}
+              brut
+              titre={s.titre}
+              detail={<><span>{suggestionDuJour(s, jour) ? 'Affichée aujourd\'hui' : 'À venir'}</span>, <Dates du={s.du} au={s.au} /></>}
+              droite={s.prix_chf != null ? <span data-no-translate="">{prixTexte(Number(s.prix_chf))}</span> : null}
+              onClick={peutGerer ? () => onSuggestion(s) : null}
+            />
+          ))}
+        </GroupeListe>
+      )}
 
-      {enLigne.statut === 'chargement' && <Panneau><div style={sc.attente}>Chargement de la carte en ligne…</div></Panneau>}
+      {enLigne.statut === 'chargement' && <p className="phrase">Chargement de la carte en ligne…</p>}
       {enLigne.statut === 'erreur' && (
-        <Panneau><div style={sc.attente}>{service.messageErreur(enLigne.erreur, 'La carte en ligne ne s\'est pas chargée.')} <Btn onClick={onRecharger}>Réessayer</Btn></div></Panneau>
+        <div className="pile-tete" style={{ paddingTop: 18 }}>
+          <p className="phrase" data-ton="danger" role="alert" style={{ flex: '1 1 260px' }}>{service.messageErreur(enLigne.erreur, 'La carte en ligne ne s\'est pas chargée.')}</p>
+          <Btn onClick={onRecharger}>Réessayer</Btn>
+        </div>
       )}
       {enLigne.statut === 'aucune' && (
-        <Panneau>
-          <div style={sc.attente}>
-            Aucune carte n'est en ligne pour le moment.
-            <Btn onClick={onVersions}>Voir les versions</Btn>
-          </div>
-        </Panneau>
+        <div className="pile-tete" style={{ paddingTop: 18 }}>
+          <p className="phrase" style={{ flex: '1 1 260px' }}>Aucune carte n'est en ligne pour le moment.</p>
+          <Btn onClick={onVersions}>Voir les versions</Btn>
+        </div>
       )}
       {!caisseLue && enLigne.statut === 'pret' && (
-        <Encadre ton="alerte">L'état de la caisse ne s'est pas chargé : les plats épuisés en caisse ne sont pas marqués ici.</Encadre>
+        <Encadre ton="alerte" style={{ marginTop: 18 }}>Caisse non lue. Les plats épuisés en caisse ne sont pas indiqués ici.</Encadre>
       )}
-      {enLigne.statut === 'pret' && (
-        <>
-          <div style={sc.note}>
-            En ligne : <span data-no-translate="">{enLigne.version.titre}</span>. Touchez un article pour le marquer épuisé ou le retirer de la carte.
+
+      {volets.map((volet, iv) => (
+        <section key={volet.id}>
+          <div className="cd-tete">
+            <h2 className="cd-volet" data-no-translate="">{volet.titre}</h2>
+            {/* Le geste ne se devine pas : il se dit une fois. */}
+            {iv === 0 && <p className="phrase" style={{ paddingBlock: 0 }}>Touchez un plat pour le dire épuisé ou le retirer.</p>}
           </div>
-          {enLigne.version.contenu.volets.map((volet) => {
-            const visible = voletVisible(volet, jour);
-            return (
-              <Panneau key={volet.id}>
-                <div style={sc.section}>
-                  <div style={sc.titreSection}>
-                    <span data-no-translate="">{volet.titre}</span>
-                  </div>
-                  {volet.du && (
-                    <div style={sc.note}>
-                      {visible ? 'Affiché' : 'Pas affiché aujourd\'hui'}, du <span data-no-translate="">{dateCourte(volet.du)}</span> au <span data-no-translate="">{dateCourte(volet.au)}</span>
-                    </div>
-                  )}
-                  {volet.rubriques.map((r) => (
-                    <div key={r.id} style={sc.rubrique}>
-                      <div style={sc.titreRubrique} data-no-translate="">{r.titre}</div>
-                      {r.articles.map((a, ia) => {
-                        const e = etatDe.get(a.id);
-                        const masque = e?.masque === true;
-                        const main = Boolean(e?.epuise_le) && String(e.epuise_le).slice(0, 10) === jour;
-                        const caisse = epuiseParCaisse(a.plat_id, boutons, jour);
-                        return (
-                          <div key={a.id} style={ligneStyle({ derniere: ia === r.articles.length - 1 })}>
-                            <button type="button" style={sc.ligneBouton} onClick={() => onEtat(a)}>
-                              <span style={sc.titreLigne}>
-                                <span data-no-translate="" style={masque ? sc.retire : null}>{a.nom}</span>
-                                <span style={sc.prix} data-no-translate="">{a.prix.map((p) => `${p.libelle ? `${p.libelle} ` : ''}${prixTexte(p.chf)}`).join(', ')}</span>
-                              </span>
-                              {(masque || main || caisse || a.regimes.length > 0) && (
-                                <span style={sc.marques}>
-                                  {masque && <span style={sc.marqueDanger}>Retiré de la carte</span>}
-                                  {!masque && main && <span style={sc.marqueAlerte}>Épuisé aujourd'hui</span>}
-                                  {!masque && caisse && <span style={sc.marqueAlerte}>Épuisé en caisse</span>}
-                                  {a.regimes.map((x) => <span key={x} style={sc.marque}>{LIBELLES_REGIMES[x]}</span>)}
-                                </span>
-                              )}
-                            </button>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  ))}
-                </div>
-              </Panneau>
-            );
-          })}
-        </>
-      )}
+          {volet.du && (
+            <p className="cd-dates"><span>{voletVisible(volet, jour) ? 'Affiché' : 'Pas affiché aujourd\'hui'}</span>, <Dates du={volet.du} au={volet.au} /></p>
+          )}
+          {volet.rubriques.map((r) => (
+            <section key={r.id}>
+              <h3 className="cd-rubrique" data-no-translate="">{r.titre}</h3>
+              <div className="cd-plats" data-une={r.articles.length === 1 ? '' : undefined} data-deux={r.articles.length === 2 || r.articles.length === 4 ? '' : undefined}>
+                {r.articles.map((a) => {
+                  const etat = etatDuPlat(a, etatDe, boutons, jour);
+                  return (
+                    <button key={a.id} type="button" className="cd-plat" data-etat={etat?.cle} onClick={() => onEtat(a)}>
+                      <span className="cd-nom" data-no-translate="">{a.nom}</span>
+                      {a.prix.length > 0 && <span className="cd-prix" data-no-translate="">{a.prix.map((p) => `${p.libelle ? `${p.libelle} ` : ''}${prixTexte(p.chf)}`).join(', ')}</span>}
+                      {a.regimes.length > 0 && <span className="cd-detail">{a.regimes.map((x) => LIBELLES_REGIMES[x]).join(', ')}</span>}
+                      {etat && <Etat ton={etat.ton}>{etat.texte}</Etat>}
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+          ))}
+        </section>
+      ))}
     </>
   );
 }
-
-
-const sc = {
-  page: { display: 'flex', flexDirection: 'column', gap: 16, minWidth: 0 },
-  attente: { padding: 16, color: 'var(--text2)', fontSize: 'var(--t2)', display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' },
-  liste: { display: 'flex', flexDirection: 'column', minWidth: 0 },
-  section: { display: 'flex', flexDirection: 'column', gap: 8, minWidth: 0 },
-  teteSection: { display: 'flex', alignItems: 'center', gap: 12, minWidth: 0 },
-  titreSection: { fontSize: 'var(--t3)', fontWeight: 'var(--g3)', color: 'var(--text)', overflowWrap: 'anywhere' },
-  rubrique: { display: 'flex', flexDirection: 'column', minWidth: 0, marginTop: 8 },
-  titreRubrique: { fontSize: 'var(--t2)', fontWeight: 'var(--g3)', color: 'var(--text2)', overflowWrap: 'anywhere' },
-  gerer: { ...fst.secondaire, padding: '8px 14px', flexShrink: 0 },
-  ligneBouton: { flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', alignItems: 'stretch', gap: 4, padding: '8px 0', background: 'transparent', border: 'none', textAlign: 'left', cursor: 'pointer', fontFamily: 'var(--font)', color: 'var(--text)', minHeight: 48 },
-  titreLigne: { display: 'flex', justifyContent: 'space-between', gap: 12, fontSize: 'var(--t2)', minWidth: 0, overflowWrap: 'anywhere' },
-  prix: { fontFamily: 'var(--font-num)', color: 'var(--text2)', flexShrink: 0, textAlign: 'right' },
-  detail: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 6, fontSize: 'var(--t1)', color: 'var(--text2)' },
-  note: { fontSize: 'var(--t1)', color: 'var(--text2)' },
-  marques: { display: 'flex', flexWrap: 'wrap', gap: 6 },
-  marque: { fontSize: 'var(--t1)', color: 'var(--text2)', background: 'var(--piste)', borderRadius: 'var(--r-full)', padding: '1px 8px' },
-  marqueAlerte: { fontSize: 'var(--t1)', color: 'var(--warning-text)', background: 'var(--warning-bg-soft)', borderRadius: 'var(--r-full)', padding: '1px 8px' },
-  marqueDanger: { fontSize: 'var(--t1)', color: 'var(--danger-text)', background: 'var(--danger-bg-soft)', borderRadius: 'var(--r-full)', padding: '1px 8px' },
-  retire: { textDecoration: 'line-through', color: 'var(--text3)' },
-};

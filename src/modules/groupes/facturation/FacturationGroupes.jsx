@@ -1,22 +1,21 @@
 import { useEffect, useMemo, useState } from 'react';
-import { AlertTriangle, FileText, HandCoins, Wallet } from 'lucide-react';
-import { CarteRepere, Panneau, SegmentedTabs } from '../../../components/ui/index.jsx';
+import { Btn, ChoixFiltre, GroupeListe, Rangee, SegmentedTabs } from '../../../components/ui/index.jsx';
+import { BandeCouleurs, CarteCouleur } from '../../../components/ui/Couleurs.jsx';
 import SearchToggle from '../../../components/ui/SearchToggle.jsx';
-import { st } from '../../../components/ui/Fenetres.jsx';
 import { ouvrirCompte } from '../../../services/navigationService.js';
 import { makeSearchMatcher } from '../../../utils/searchText.js';
 import {
-  ETATS_FACTURE, STATUTS_DEVIS, chf, csvFacturation, dateFr, etatDevis, etatFacture, labelMode, reperesFacturation,
+  ETATS_FACTURE, STATUTS_DEVIS, chf, csvFacturation, dateFr, encaisseParMois, etatDevis, etatFacture, labelMode, reperesFacturation,
 } from './calculs.js';
 import { objetDocument } from './documents.js';
-import { Pastille, TON_DEVIS, TON_FACTURE, sf } from './ui.jsx';
+import { Pastille, TON_DEVIS, TON_FACTURE } from './ui.jsx';
 import './facturation.css';
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Onglet « Devis et factures » de Groupes : repères (devis en cours, à
-// encaisser, en retard, encaissé ce mois), puis trois listes dans une carte
-// blanche : devis, factures, paiements, chacune avec ses filtres d'état et la
-// loupe. Ouvrir une ligne ouvre sa fenêtre. Suivi à part de la Comptabilité
+// Onglet « Devis et factures » de Groupes : l'encaissé mois par mois, les devis
+// en cours, ce qui reste à encaisser ; puis trois listes, devis, factures et
+// paiements, chacune avec son filtre d'état et la loupe. Une ligne ouvre sa
+// fenêtre. Suivi à part de la Comptabilité
 // (décision du 23.11.2026) : l'export CSV sert la fiduciaire.
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -33,6 +32,9 @@ const FILTRES_FACTURES = [
   { id: 'payee', label: 'Payées', garde: (e) => e === 'payee' },
   { id: 'toutes', label: 'Toutes', garde: () => true },
 ];
+
+const MOIS_COURTS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
+const rond = (n) => Math.round(n).toLocaleString('fr-CH');
 
 export function telechargerCsv(facturation, aujourdhui, nomEtab) {
   const csv = csvFacturation({ factures: facturation.factures, paiements: facturation.paiements }, aujourdhui);
@@ -66,6 +68,10 @@ export default function FacturationGroupes({ ctx, fenetres, memoire }) {
     () => reperesFacturation({ devis: facturation.devis, factures: facturation.factures, paiements: facturation.paiements }, aujourdhui),
     [facturation.devis, facturation.factures, facturation.paiements, aujourdhui],
   );
+  const parMois = useMemo(() => encaisseParMois(facturation.paiements, aujourdhui), [facturation.paiements, aujourdhui]);
+  const enCours = useMemo(() => facturation.devis
+    .filter((d) => FILTRES_DEVIS[0].garde(etatDevis(d, aujourdhui)))
+    .sort((a, b) => String(b.dateDevis).localeCompare(String(a.dateDevis))), [facturation.devis, aujourdhui]);
   const facturesParId = useMemo(() => new Map(facturation.factures.map((f) => [f.id, f])), [facturation.factures]);
 
   const devisVus = useMemo(() => {
@@ -91,125 +97,147 @@ export default function FacturationGroupes({ ctx, fenetres, memoire }) {
       return correspond([f?.numero, f?.clientNom, p.reference, labelMode(p.mode)].join(' '));
     })
     .sort((a, b) => String(b.datePaiement).localeCompare(String(a.datePaiement))), [facturation.paiements, facturesParId, correspond]);
-
   if (facturation.status === 'absent') {
-    return <div style={sf.encart('alerte')}>Les devis et factures sont en cours d'activation : la base de données n'est pas encore en place.</div>;
+    return <p className="phrase" data-ton="warning">Devis et factures indisponibles pour le moment.</p>;
   }
   if (facturation.status === 'error') {
     return (
-      <div style={sf.encart('danger')}>
-        Lecture des devis et factures impossible (connexion ?).{' '}
-        <button type="button" style={{ ...st.secondaire, minHeight: 36, padding: '4px 12px' }} onClick={facturation.reload}>Réessayer</button>
+      <div className="bandeau-alerte">
+        <span>Lecture des devis et factures impossible (connexion ?).</span>
+        <Btn onClick={facturation.reload}>Réessayer</Btn>
       </div>
     );
   }
-  if (facturation.status === 'loading') return <p style={sf.remarque}>Chargement…</p>;
+  if (facturation.status === 'loading') return <p className="phrase">Lecture en cours</p>;
 
   const identiteIncomplete = !reglages.raisonSociale || !reglages.npa || !reglages.localite || !reglages.iban;
+  const encaisseEnTout = parMois.reduce((s, m2) => s + m2.montant, 0);
+  const voirDevis = () => { setVue('devis'); setFiltreDevis('en_cours'); };
+  const voirFactures = (filtre) => { setVue('factures'); setFiltreFactures(filtre); };
 
   return (
     <div className="fac-page">
-      {identiteIncomplete && (
-        <div style={{ ...sf.encart('info'), display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginBottom: 16 }}>
-          <span style={{ flex: '1 1 260px' }}>
-            Complétez l'identité de facturation (raison sociale, adresse, IBAN, TVA) : elle s'imprime sur les devis et porte la QR-facture.
-          </span>
-          {['consultant', 'patron'].includes(ctx.user?.role) && (
-            <button type="button" style={st.secondaire} onClick={() => ouvrirCompte('groupes_facturation')}>Ouvrir les réglages</button>
+      <div className="pile">
+        {identiteIncomplete && (
+          <div className="bandeau-alerte">
+            <span style={{ flex: '1 1 260px' }}>
+              Complétez l&apos;identité de facturation : raison sociale, adresse, IBAN et TVA.
+            </span>
+            {['consultant', 'patron'].includes(ctx.user?.role) && <Btn onClick={() => ouvrirCompte('groupes_facturation')}>Ouvrir les réglages</Btn>}
+          </div>
+        )}
+
+        <BandeCouleurs>
+          <CarteCouleur
+            ton="soleil" titre="Encaissé" sous="Six derniers mois" valeur={chf(reperes.encaisseMois)} unite="CHF ce mois"
+            vide={encaisseEnTout > 0 ? null : 'Aucun paiement reçu ces six derniers mois.'}
+            barres={{
+              valeurs: parMois.map((x) => Math.max(0, x.montant)), libelles: parMois.map((x) => MOIS_COURTS[Number(x.mois.slice(5)) - 1]),
+              textes: parMois.map((x) => (x.montant ? rond(x.montant) : '')), fort: parMois.length - 1,
+            }}
+            onOuvrir={() => setVue('paiements')} libelleOuvrir="Voir les paiements"
+          />
+          <CarteCouleur
+            titre="Devis en cours" vide={enCours.length ? null : 'Aucun devis en cours.'}
+            valeur={reperes.devisEnCours} unite={<>pour <span data-no-translate>{chf(reperes.montantDevisEnCours)}</span> CHF</>}
+            lignes={enCours.slice(0, 3).map((d) => ({
+              id: d.id, titre: <span data-no-translate>{d.clientNom}</span>, detail: objetDocument(d),
+              droite: <span data-no-translate>{chf(d.total)}</span>, onClick: () => fenetres.ouvrirDevis(d),
+            }))}
+            onOuvrir={voirDevis} libelleOuvrir="Voir les devis en cours"
+          />
+          <CarteCouleur
+            ton="ciel" titre="À encaisser" vide={reperes.aEncaisser > 0 ? null : 'Rien à encaisser.'}
+            valeur={chf(reperes.aEncaisser)} unite="CHF"
+            arc={{ total: reperes.aEncaisser, parts: [
+              { id: 'retard', valeur: reperes.enRetard, texte: chf(reperes.enRetard), mot: 'en retard', couleur: 'var(--danger-strong)' },
+              { id: 'delai', valeur: reperes.aEncaisser - reperes.enRetard, texte: chf(reperes.aEncaisser - reperes.enRetard), mot: 'dans les délais', couleur: 'var(--serie-1)' },
+            ] }}
+            onOuvrir={() => voirFactures('a_encaisser')} libelleOuvrir="Voir les factures à encaisser"
+          />
+        </BandeCouleurs>
+
+        <GroupeListe
+          style={{ paddingTop: 18 }}
+          outils={(
+            <>
+              <SegmentedTabs
+                titre="Liste" tabs={[{ id: 'devis', label: 'Devis' }, { id: 'factures', label: 'Factures' }, { id: 'paiements', label: 'Paiements' }]}
+                active={vue} onChange={setVue}
+              />
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 16, marginLeft: 'auto' }}>
+                {vue !== 'paiements' && (
+                  <ChoixFiltre
+                    libelle="État" valeur={vue === 'devis' ? filtreDevis : filtreFactures} onChange={vue === 'devis' ? setFiltreDevis : setFiltreFactures}
+                    options={(vue === 'devis' ? FILTRES_DEVIS : FILTRES_FACTURES).map(({ id, label }) => ({ id, label }))}
+                  />
+                )}
+                <SearchToggle value={recherche} onChange={setRecherche} placeholder="Client, numéro…" />
+              </span>
+            </>
           )}
-        </div>
-      )}
-
-      <div className="fac-reperes">
-        <CarteRepere Icone={FileText} valeur={reperes.devisEnCours} libelle="devis en cours" detail={<span data-no-translate>CHF {chf(reperes.montantDevisEnCours)}</span>}
-          onClick={() => { setVue('devis'); setFiltreDevis('en_cours'); }} />
-        <CarteRepere Icone={Wallet} valeur={chf(reperes.aEncaisser)} libelle="à encaisser, en CHF" detail={<><span data-no-translate>{reperes.nbAEncaisser}</span> {reperes.nbAEncaisser > 1 ? 'factures' : 'facture'}</>}
-          onClick={() => { setVue('factures'); setFiltreFactures('a_encaisser'); }} />
-        <CarteRepere Icone={AlertTriangle} valeur={chf(reperes.enRetard)} libelle="en retard, en CHF" detail={<><span data-no-translate>{reperes.nbEnRetard}</span> {reperes.nbEnRetard > 1 ? 'factures' : 'facture'}</>}
-          onClick={() => { setVue('factures'); setFiltreFactures('en_retard'); }} />
-        <CarteRepere Icone={HandCoins} valeur={chf(reperes.encaisseMois)} libelle="encaissé ce mois, en CHF"
-          onClick={() => setVue('paiements')} />
-      </div>
-
-      <div className="fac-barre">
-        <SegmentedTabs
-          tabs={[{ id: 'devis', label: 'Devis' }, { id: 'factures', label: 'Factures' }, { id: 'paiements', label: 'Paiements' }]}
-          active={vue}
-          onChange={setVue}
-        />
-        <span style={{ flex: '1 1 auto' }} />
-        <SearchToggle value={recherche} onChange={setRecherche} placeholder="Client, numéro…" />
-      </div>
-
-      {vue !== 'paiements' && (
-        <div className="fac-filtres" style={{ marginBottom: 12 }} role="group" aria-label="Filtrer">
-          {(vue === 'devis' ? FILTRES_DEVIS : FILTRES_FACTURES).map((x) => {
-            const actif = (vue === 'devis' ? filtreDevis : filtreFactures) === x.id;
-            return (
-              <button key={x.id} type="button" aria-pressed={actif} style={sf.pilule(actif)}
-                onClick={() => (vue === 'devis' ? setFiltreDevis(x.id) : setFiltreFactures(x.id))}>
-                {x.label}
-              </button>
-            );
-          })}
-        </div>
-      )}
-
-      <Panneau style={{ padding: '4px 18px' }}>
-        <div className="fac-liste">
-          {vue === 'devis' && (devisVus.length ? devisVus.map((d) => {
+        >
+          {vue === 'devis' && !devisVus.length && <p>Aucun devis dans cette vue.</p>}
+          {vue === 'devis' && devisVus.map((d) => {
             const e = etatDevis(d, aujourdhui);
             return (
-              <button key={d.id} type="button" style={{ ...sf.boutonLigne, borderBottomWidth: 1, borderBottomStyle: 'solid', borderBottomColor: 'var(--rule-soft)' }} onClick={() => fenetres.ouvrirDevis(d)}>
-                <span style={{ flex: '1 1 auto', minWidth: 0 }}>
-                  <span style={{ display: 'block', fontSize: 'var(--t2)', fontWeight: 'var(--g3)', overflowWrap: 'anywhere' }}>{d.clientNom}</span>
-                  <span style={{ display: 'block', fontSize: 'var(--t1)', color: 'var(--text2)' }}>
-                    <span data-no-translate>{d.numero}</span>, {objetDocument(d)}
-                  </span>
-                </span>
-                <span style={{ ...sf.chiffre, fontSize: 'var(--t2)' }} data-no-translate>{chf(d.total)}</span>
-                <Pastille ton={TON_DEVIS[e]}>{STATUTS_DEVIS[e]?.label}</Pastille>
-              </button>
+              <Rangee
+                key={d.id} brut titre={d.clientNom} onClick={() => fenetres.ouvrirDevis(d)}
+                detail={<><span data-no-translate>{d.numero}</span>, {objetDocument(d)}</>}
+                droite={<Montant valeur={d.total}><Pastille ton={TON_DEVIS[e]}>{STATUTS_DEVIS[e]?.label}</Pastille></Montant>}
+              />
             );
-          }) : <p style={{ ...sf.remarque, padding: '14px 0' }}>Aucun devis dans cette vue.</p>)}
+          })}
 
-          {vue === 'factures' && (facturesVues.length ? facturesVues.map(({ f, e }) => (
-            <button key={f.id} type="button" style={{ ...sf.boutonLigne, borderBottomWidth: 1, borderBottomStyle: 'solid', borderBottomColor: 'var(--rule-soft)' }} onClick={() => fenetres.ouvrirFacture(f)}>
-              <span style={{ flex: '1 1 auto', minWidth: 0 }}>
-                <span style={{ display: 'block', fontSize: 'var(--t2)', fontWeight: 'var(--g3)', overflowWrap: 'anywhere' }}>{f.clientNom}</span>
-                <span style={{ display: 'block', fontSize: 'var(--t1)', color: 'var(--text2)' }}>
-                  {f.numero ? <span data-no-translate>{f.numero}, </span> : null}{f.libelle || 'Facture'}
-                  {f.echeance ? <>, échéance <span data-no-translate>{dateFr(f.echeance)}</span></> : null}
-                </span>
-              </span>
-              <span style={{ textAlign: 'right', flexShrink: 0 }}>
-                <span style={{ ...sf.chiffre, display: 'block', fontSize: 'var(--t2)' }} data-no-translate>{chf(f.montant)}</span>
-                {e.etat === 'partiel' || (e.etat === 'en_retard' && e.paye > 0) ? (
-                  <span style={{ display: 'block', fontSize: 'var(--t1)', color: 'var(--text2)' }}>reste <span data-no-translate>{chf(e.reste)}</span></span>
-                ) : null}
-              </span>
-              <Pastille ton={TON_FACTURE[e.etat]}>{ETATS_FACTURE[e.etat].label}</Pastille>
-            </button>
-          )) : <p style={{ ...sf.remarque, padding: '14px 0' }}>Aucune facture dans cette vue.</p>)}
+          {vue === 'factures' && !facturesVues.length && <p>Aucune facture dans cette vue.</p>}
+          {vue === 'factures' && facturesVues.map(({ f, e }) => (
+            <Rangee
+              key={f.id} brut titre={f.clientNom} onClick={() => fenetres.ouvrirFacture(f)}
+              detail={(
+                <>
+                  {f.numero ? <span data-no-translate>{f.numero}</span> : <span>Facture</span>}
+                  {f.libelle && f.libelle !== 'Facture' ? <>, <span>{f.libelle}</span></> : null}
+                  {f.echeance ? <>, <span>échéance</span> <span data-no-translate>{dateFr(f.echeance)}</span></> : null}
+                </>
+              )}
+              droite={(
+                <Montant valeur={f.montant}>
+                  <Pastille ton={TON_FACTURE[e.etat]}>
+                    <span>{ETATS_FACTURE[e.etat].label}</span>
+                    {(e.etat === 'partiel' || (e.etat === 'en_retard' && e.paye > 0)) && <>, <span>reste</span> <span data-no-translate>{chf(e.reste)}</span></>}
+                  </Pastille>
+                </Montant>
+              )}
+            />
+          ))}
 
-          {vue === 'paiements' && (paiementsVus.length ? paiementsVus.map((p) => {
+          {vue === 'paiements' && !paiementsVus.length && <p>Aucun paiement saisi.</p>}
+          {vue === 'paiements' && paiementsVus.map((p) => {
             const f = facturesParId.get(p.factureId);
             return (
-              <button key={p.id} type="button" style={{ ...sf.boutonLigne, borderBottomWidth: 1, borderBottomStyle: 'solid', borderBottomColor: 'var(--rule-soft)' }} onClick={() => f && fenetres.ouvrirFacture(f)}>
-                <span style={{ flex: '1 1 auto', minWidth: 0 }}>
-                  <span style={{ display: 'block', fontSize: 'var(--t2)', fontWeight: 'var(--g3)', overflowWrap: 'anywhere' }}>{f?.clientNom || 'Facture'}</span>
-                  <span style={{ display: 'block', fontSize: 'var(--t1)', color: 'var(--text2)' }}>
-                    <span data-no-translate>{dateFr(p.datePaiement)}</span>, {labelMode(p.mode)}
+              <Rangee
+                key={p.id} brut titre={f?.clientNom || 'Facture'} onClick={() => f && fenetres.ouvrirFacture(f)}
+                detail={(
+                  <>
+                    <span data-no-translate>{dateFr(p.datePaiement)}</span>, <span>{labelMode(p.mode)}</span>
                     {f?.numero ? <>, <span data-no-translate>{f.numero}</span></> : null}
-                    {p.reference ? `, ${p.reference}` : ''}
-                  </span>
-                </span>
-                <span style={{ ...sf.chiffre, fontSize: 'var(--t2)' }} data-no-translate>{chf(p.montant)}</span>
-              </button>
+                    {p.reference ? <>, <span data-no-translate>{p.reference}</span></> : null}
+                  </>
+                )}
+                droite={<Montant valeur={p.montant} />}
+              />
             );
-          }) : <p style={{ ...sf.remarque, padding: '14px 0' }}>Aucun paiement saisi.</p>)}
-        </div>
-      </Panneau>
+          })}
+        </GroupeListe>
+      </div>
     </div>
   );
 }
+
+// Un montant et, dessous, l'état de son document.
+export const Montant = ({ valeur, children = null }) => (
+  <>
+    <span style={{ fontWeight: 'var(--g3)' }} data-no-translate>{chf(valeur)}</span>
+    {children && <span className="rangee-detail">{children}</span>}
+  </>
+);

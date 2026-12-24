@@ -5,6 +5,7 @@ import { MESSAGES_BONS_CADEAUX } from '../modules/caisse/bonsCadeaux/codeBon.js'
 import { messagePortions } from '../modules/caisse/rupture.js';
 import { isNetworkError } from './offline/offlineNet.js';
 import { toutesLesPages } from '../utils/lirePages.js';
+import { signalementsDe } from '../modules/caisse/clients.js';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Caisse v1 : tickets, lignes, paiements (migration 20261105_caisse_v1).
@@ -357,7 +358,7 @@ export async function corrigerReservation({ etablissementId, reservationId, tick
 export async function listReservations(etablissementId, dates) {
   const { data, error } = await supabase
     .from('reservations')
-    .select('id, nom, nb_couverts, heure_arrivee, date_service, service, statut, origine, client_id, groupe_evenement_id, reservation_tables(table_id), reservation_tags(type_tag, valeur), resa_clients(prenom, nom, allergies)')
+    .select('id, nom, nb_couverts, heure_arrivee, date_service, service, statut, origine, client_id, groupe_evenement_id, notes_libres, reservation_tables(table_id), reservation_tags(type_tag, valeur), resa_clients(prenom, nom, allergies)')
     .eq('etablissement_id', etablissementId)
     .in('date_service', dates)
     .neq('statut', 'annule')
@@ -787,6 +788,24 @@ export async function listSuitesLignes(ligneIds) {
     (data || []).forEach((l) => lignes.set(l.id, { suite: Number(l.suite) || 1, ordre: l.created_at || '', platId: l.plat_id || null }));
   }
   return { data: lignes, error: null };
+}
+
+// Allergies et régimes des tables qui ont un bon au passe (KDS) : ceux de la
+// réservation du ticket (étiquettes, note) et de la fiche client. Rend une Map
+// id de ticket -> { allergies, regimes }, ou { data: null, error } : jamais une
+// Map vide en cas d'échec, « pas lu » n'est pas « aucune allergie ».
+export async function listSignalementsTickets(ticketIds) {
+  const ids = [...new Set(ticketIds || [])].filter(Boolean);
+  const tickets = new Map();
+  for (let i = 0; i < ids.length; i += 80) {
+    const { data, error } = await supabase
+      .from('caisse_tickets')
+      .select('id, resa_clients(allergies), reservations(id, origine, groupe_evenement_id, notes_libres, reservation_tags(type_tag, valeur), resa_clients(allergies))')
+      .in('id', ids.slice(i, i + 80));
+    if (error) return { data: null, error: mapError(error, 'Allergies des tables illisibles. Réessayez.') };
+    (data || []).forEach((t) => tickets.set(t.id, signalementsDe(t)));
+  }
+  return { data: tickets, error: null };
 }
 
 // Catégorie de carte (plats.categorie) de quelques plats, pour ranger leurs

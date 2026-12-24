@@ -1,4 +1,5 @@
 import { Fragment, Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Bookmark, ChartLine, Download, FileSpreadsheet, SlidersHorizontal } from 'lucide-react';
 import './statistiques.css';
 import { canManageModule, getPermissionsForRole } from '../../data/demoData.js';
 import { getBrowserWindow } from '../../legacy/legacyApi.js';
@@ -6,8 +7,9 @@ import { useUserSettings } from '../../hooks/useUserSettings.js';
 import { UI_STORAGE_KEYS, readJson, removeStorageKeys } from '../../utils/storage.js';
 import { zurichToday } from '../../utils/zurichTime.js';
 import { notify } from '../../components/toast/index.js';
-import { Btn, Panneau } from '../../components/ui/index.jsx';
+import { Btn, ChoixFiltre, Panneau, Precisions } from '../../components/ui/index.jsx';
 import { BoutonActions, Fenetre, st as stFenetre } from '../../components/ui/Fenetres.jsx';
+import GestesTete from '../../components/ui/GestesTete.jsx';
 import SegmentedTabs from '../../components/ui/SegmentedTabs.jsx';
 import { useCompta } from '../comptabilite/useCompta.js';
 import { estDirection } from '../comptabilite/gardesCompta.js';
@@ -20,8 +22,9 @@ import {
   retirerGraphique, vueDepuisLien, vuesNommeesLues,
 } from './vueStatistiques.js';
 import { composer, tableauDe } from './composition.js';
-import Graphique, { Valeur } from './Graphique.jsx';
+import Graphique, { Dates, Marqueur, NomSerie, Valeur } from './Graphique.jsx';
 import TableauValeurs from './TableauValeurs.jsx';
+import ValeursEcran, { Classement, Repartition } from './ValeursEcran.jsx';
 import PanneauMesures from './PanneauMesures.jsx';
 import { telechargerTableaux } from './exportStatistiques.js';
 import VuesNommees from './VuesNommees.jsx';
@@ -38,6 +41,10 @@ import { useReglagesModule } from '../../hooks/useReglagesModule.js';
 import { carteInteractiveActive } from './carteInteractiveLecture.js';
 import { maisonALiensQr } from '../../qr/liensQrService.js';
 
+// Les animaux de la carte (menu engineering) : ce que chaque plat vend et ce
+// qu'il rapporte, chargés à leur ouverture.
+const AnimauxCarte = lazy(() => import('./AnimauxCarte.jsx'));
+const ANALYSE_ANIMAUX = 'animaux';
 // Le rapport complet de la caisse, chargé à sa première ouverture.
 const RapportCaisse = lazy(() => import('./RapportCaisse.jsx'));
 // Lot 4 de la carte par QR : la vue « Carte interactive », hors du catalogue
@@ -63,12 +70,12 @@ const ANALYSE_QR = 'qr_codes';
 // 30 jours. Période, pas et comparaison sont communs aux graphiques ; chacun a
 // ses cases (D7).
 //
-// Composition (14.11.2026) : le premier graphique prend toute la largeur et
-// une grande part de la hauteur ; période, pas, comparaison et actions sont
-// dans sa carte. Dessous, les tuiles de chiffres (TuilesMesures), puis les
-// valeurs exactes, les lignes denses et les tableaux. En tête, une pilule par
-// analyse venue d'un module (raccourcisStatistiques.js) et « Ma vue », la vue
-// libre de la personne : une analyse ouverte ne remplace jamais « Ma vue ».
+// Composition (23.12.2026) : une rangée de mots, une par analyse, puis des
+// bandeaux de toute la largeur. Le graphique d'abord, son titre et sa valeur à
+// gauche, la période, la comparaison et les mesures en mots à droite ; dessous,
+// les mesures voisines en cases, celle qu'on trace en jaune, puis les valeurs
+// exactes. « Ma vue » est la vue libre de la personne : une analyse ouverte ne
+// la remplace jamais.
 //
 // Une lecture en échec s'affiche « non lu » avec « Réessayer », jamais comme
 // un zéro (D9). Pas d'IA ici (D19).
@@ -77,14 +84,12 @@ const ANALYSE_QR = 'qr_codes';
 const SANS_INVENTAIRES = { data: [], status: 'ready' };
 const EVENEMENT_LIEN = 'sc:statistiques-ouvrir';
 
+// La zone du graphique et des valeurs exactes est capturée par l'export PDF :
+// ses styles en ligne sont ceux du papier. Ce que l'écran change (bords,
+// tailles, bandes) est dans statistiques.css, sous .statistiques.
 const st = {
-  page: { display: 'flex', flexDirection: 'column', gap: 16, minWidth: 0, maxWidth: '100%' },
-  barre: { display: 'flex', flexWrap: 'wrap', gap: '10px 14px', alignItems: 'flex-end', minWidth: 0 },
-  champ: { display: 'flex', flexDirection: 'column', gap: 4, fontSize: 'var(--t1)', color: 'var(--text2)', minWidth: 0 },
-  select: { minHeight: 44, padding: '8px 10px', borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--champ-bord)', borderRadius: 'var(--r)', background: 'var(--surface)', color: 'var(--text)', fontSize: 'var(--t2)', fontFamily: 'var(--font)', maxWidth: '100%', minWidth: 0 },
+  date: { width: 'auto', minWidth: 0, minHeight: 44, padding: '6px 10px', borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--champ-bord)', borderRadius: 'var(--r)', background: 'var(--surface)', color: 'var(--text)', fontSize: 'var(--t2)', fontFamily: 'var(--font)' },
   resume: { fontSize: 'var(--t1)', color: 'var(--text2)', fontFamily: 'var(--font-num)', fontVariantNumeric: 'tabular-nums' },
-  // Cadre d'un graphique : la primitive Panneau, ses réglages d'agencement
-  // seulement.
   carte: { padding: '20px 22px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 14 },
   // En-tête d'une carte : le titre (et la valeur de la période quand une seule
   // série est tracée) à gauche, les réglages à droite ; ils passent dessous
@@ -94,12 +99,8 @@ const st = {
   titre: { fontSize: 'var(--t4)', fontWeight: 'var(--g3)', color: 'var(--text)', minWidth: 0 },
   vedette: { display: 'flex', alignItems: 'baseline', gap: '4px 10px', flexWrap: 'wrap', minWidth: 0 },
   grandChiffre: { fontFamily: 'var(--font-num)', fontWeight: 'var(--g-chiffre)', fontSize: 'var(--t6)', lineHeight: 1.1, color: 'var(--text)' },
-  options: { display: 'flex', flexWrap: 'wrap', gap: '10px 14px', alignItems: 'flex-end', justifyContent: 'flex-end', minWidth: 0, flex: '3 1 480px' },
   note: { fontSize: 'var(--t1)', color: 'var(--text2)', lineHeight: 1.45 },
   etat: { fontSize: 'var(--t2)', color: 'var(--text2)', minHeight: 44, display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' },
-  bouton: { minHeight: 44, flexShrink: 0 },
-  questions: { display: 'flex', flexWrap: 'wrap', gap: 8, minWidth: 0 },
-  menu: { ...stFenetre.secondaire, minHeight: 44, flexShrink: 0 },
 };
 
 const estNombre = (v) => typeof v === 'number' && Number.isFinite(v);
@@ -137,8 +138,6 @@ function useLargeur(ref) {
   return largeur;
 }
 
-// Période, pas et comparaison : dans la page à l'ordinateur, dans une feuille
-// au téléphone (D16).
 // La vue sur une autre période ; le pas suit s'il n'est plus possible.
 function vueAvecPeriode(vue, id, bornes, aujourdhui) {
   return vueAvecBornes(vue, id === 'libre' ? { id, debut: bornes.debut, fin: bornes.fin } : { id }, aujourdhui);
@@ -147,101 +146,63 @@ function vueAvecPeriode(vue, id, bornes, aujourdhui) {
 // Raccourci nommé par une demande d'ouverture, ou rien.
 const raccourciDe = (demande) => (demande?.raccourci ? { id: demande.raccourci, vue: demande.vue } : null);
 
-// Sélecteur du périmètre des achats (S3) ; rien s'il n'y en a qu'un.
-function ChoixPerimetre({ vue, perimetres, onVue }) {
-  if (!perimetres || perimetres.length < 2) return null;
-  const valeur = perimetres.includes(vue.filtres?.perimetre) ? vue.filtres.perimetre : '';
-  return (
-    <label style={st.champ}>
-      <span>Périmètre</span>
-      <select style={st.select} value={valeur} onChange={(e) => onVue({ ...vue, filtres: { ...(vue.filtres || {}), perimetre: e.target.value } })} data-stat-perimetre="">
-        <option value="">Tous les périmètres</option>
-        {perimetres.map((p) => <option key={p} value={p} data-no-translate>{p}</option>)}
-      </select>
-    </label>
-  );
-}
-
-// Service des réservations (S3, le filtre du rapport) ; seulement quand une
-// mesure des réservations est tracée.
-function ChoixService({ vue, services, onVue }) {
-  if (!services || !services.length) return null;
-  const valeur = services.includes(vue.filtres?.service) ? vue.filtres.service : '';
-  return (
-    <label style={st.champ}>
-      <span>Service</span>
-      <select style={st.select} value={valeur} onChange={(e) => onVue({ ...vue, filtres: { ...(vue.filtres || {}), service: e.target.value } })} data-stat-service="">
-        <option value="">Tous les services</option>
-        {services.map((s) => <option key={s} value={s}>{SERVICES_LABELS[s]}</option>)}
-      </select>
-    </label>
-  );
-}
-
-// simple (lot 3) : la période et la comparaison seules ; le périmètre, le
-// service et le pas attendent « Plus de choix ».
-function Filtres({ vue, bornes, bornesComp, aujourdhui, perimetres, services, onVue, simple = false }) {
+// Les filtres de la vue, en mots et chevrons.
+//   simple      : la période et la comparaison seules ; le pas, le périmètre
+//                 des achats et le service des réservations viennent avec
+//                 « Afficher tous les filtres »
+//   sansPeriode : des valeurs d'aujourd'hui (marges, coûts), que ni la période
+//                 ni la comparaison ne changent
+function Filtres({ vue, bornes, aujourdhui, perimetres, services, onVue, simple = false, sansPeriode = false }) {
   const possibles = pasPossibles(bornes.debut, bornes.fin);
-  const changerPeriode = (id) => onVue(vueAvecPeriode(vue, id, bornes, aujourdhui));
   const changerDate = (champ, valeur) => {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(valeur)) return;
     const b = bornesDe({ id: 'libre', debut: bornes.debut, fin: bornes.fin, [champ]: valeur }, aujourdhui);
     onVue(vueAvecBornes(vue, { id: 'libre', ...b }, aujourdhui));
   };
+  const filtrer = (cle) => (valeur) => onVue({ ...vue, filtres: { ...(vue.filtres || {}), [cle]: valeur } });
+  const pose = (liste, valeur) => (liste.includes(valeur) ? valeur : '');
   return (
-    <div className="statistiques-filtres" style={st.barre} data-stat-filtres="">
-      <label style={st.champ}>
-        <span>Période</span>
-        <select style={st.select} value={vue.periode.id} onChange={(e) => changerPeriode(e.target.value)} data-stat-periode-choix="">
-          {PERIODES.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
-        </select>
-      </label>
-      {vue.periode.id === 'libre' ? (
+    <>
+      {sansPeriode ? null : (
         <>
-          <label style={st.champ}>
-            <span>Début</span>
-            <input type="date" data-saisie-libre="" style={st.select} value={bornes.debut} onChange={(e) => changerDate('debut', e.target.value)} />
-          </label>
-          <label style={st.champ}>
-            <span>Fin</span>
-            <input type="date" data-saisie-libre="" style={st.select} value={bornes.fin} onChange={(e) => changerDate('fin', e.target.value)} />
-          </label>
-        </>
-      ) : null}
-      {simple ? null : (
-        <>
-          <ChoixPerimetre vue={vue} perimetres={perimetres} onVue={onVue} />
-          <ChoixService vue={vue} services={services} onVue={onVue} />
-          <div style={st.champ}>
-            <span>Pas</span>
-            <SegmentedTabs tabs={PAS.filter((p) => possibles.includes(p.id))} active={vue.pas} onChange={(pas) => onVue({ ...vue, pas })} />
-          </div>
+          <ChoixFiltre libelle="Période" valeur={vue.periode.id} options={PERIODES} onChange={(id) => onVue(vueAvecPeriode(vue, id, bornes, aujourdhui))} />
+          {vue.periode.id === 'libre' ? (
+            <>
+              <input type="date" data-saisie-libre="" aria-label="Début" style={st.date} value={bornes.debut} onChange={(e) => changerDate('debut', e.target.value)} />
+              <input type="date" data-saisie-libre="" aria-label="Fin" style={st.date} value={bornes.fin} onChange={(e) => changerDate('fin', e.target.value)} />
+            </>
+          ) : null}
+          <ChoixFiltre libelle="Comparer" court defaut="" valeur={vue.comparaison} options={COMPARAISONS} onChange={(comparaison) => onVue({ ...vue, comparaison })} />
         </>
       )}
-      <label style={st.champ}>
-        <span>Comparer avec</span>
-        <select style={st.select} value={vue.comparaison} onChange={(e) => onVue({ ...vue, comparaison: e.target.value })} data-stat-comparaison-choix="">
-          {COMPARAISONS.map((c) => <option key={c.id || 'sans'} value={c.id}>{c.label}</option>)}
-        </select>
-      </label>
-      <div style={{ ...st.resume, alignSelf: 'center' }} data-no-translate data-stat-bornes="">
-        {bornesTranche(bornes)}{bornesComp ? ` / ${bornesTranche(bornesComp)}` : ''}
-      </div>
-    </div>
+      {!simple && perimetres && perimetres.length > 1 ? (
+        <ChoixFiltre libelle="Périmètre" court defaut="" valeur={pose(perimetres, vue.filtres?.perimetre)} onChange={filtrer('perimetre')}
+          options={[{ id: '', label: 'Tous les périmètres' }, ...perimetres.map((p) => ({ id: p, label: p, brut: true }))]} />
+      ) : null}
+      {!simple && services && services.length ? (
+        <ChoixFiltre libelle="Service" court defaut="" valeur={pose(services, vue.filtres?.service)} onChange={filtrer('service')}
+          options={[{ id: '', label: 'Tous les services' }, ...services.map((s) => ({ id: s, label: SERVICES_LABELS[s] }))]} />
+      ) : null}
+      {!simple && !sansPeriode && possibles.length > 1 ? (
+        <SegmentedTabs size="sm" tabs={PAS.filter((p) => possibles.includes(p.id))} active={vue.pas} onChange={(pas) => onVue({ ...vue, pas })} />
+      ) : null}
+    </>
   );
 }
 
 // Une carte de graphique. La première (rang 0) est le graphique principal :
-// pleine largeur, plus haute, et son en-tête porte `options`, les réglages
-// communs à tous les graphiques (période, pas, comparaison, actions).
+// pleine largeur, plus haute, et son en-tête porte `options`, les filtres
+// communs à tous les graphiques, et `fin`, le menu de l'écran.
+//   dates : la période en toutes lettres, sous le titre, à l'écran seulement
 //   tableauDedans : les valeurs exactes sous le tracé, dans la carte ; sinon
 //   l'appelant les pose dans leur propre carte, sous les tuiles.
 function CarteGraphique({
-  rang, nb, graphique, composition, tableau, tranches, mesures, familles, hauteur, libelleComparaison, options = null, resume = null, compact = false, tableauDedans = true,
-  objectifs = null, onChange, onRetirer, onReessayer, onAjouterGraphique, peutAjouter, simple = false, fin = null,
+  rang, nb, graphique, composition, tableau, tranches, mesures, familles, hauteur, libelleComparaison, options = null, dates = null, resume = null, compact = false, tableauDedans = true,
+  objectifs = null, onChange, onRetirer, onReessayer, onAjouterGraphique, peutAjouter, simple = false, retirable = true, fin = null,
 }) {
   const [casesOuvertes, setCasesOuvertes] = useState(false);
   const seule = graphique.mesures.length === 1 ? mesures.find((m) => m.id === graphique.mesures[0]) : null;
+  const classement = !!composition.etat && composition.series.length === 1;
   const disponibles = composition.ventilationsDisponibles;
   const ventilations = (seule?.ventilations || []).filter((v) => !disponibles || disponibles.includes(v.id) || v.id === graphique.ventilation);
   const panneau = (
@@ -264,45 +225,82 @@ function CarteGraphique({
   // Une seule série dans le temps : sa valeur de période en grand, sous le
   // titre (la même que la légende, celle de la fonction d'origine).
   const vedette = rang === 0 && !etat && !composition.ventilation && composition.series.length === 1 ? composition.series[0] : null;
+  // À l'écran, chaque série a son nom et sa valeur dans l'en-tête : celle de la
+  // période, ou celle du point touché. Une répartition se lit en lignes (nom,
+  // barre, chiffre), une valeur d'aujourd'hui en classement ou en tableau.
+  const [point, setPoint] = useState(null);
+  const repartition = !etat && composition.type === 'barres' && !!composition.ventilation;
+  const enCourbe = !etat && !repartition && axe.length > 1;
+  const chiffres = etat || repartition ? [] : composition.series;
+  const tranche = enCourbe && point != null ? axe[point] || null : null;
+  const phrases = composition.series.length ? (
+    <>
+      {composition.phrases.map((p) => (
+        <p key={p.id}><strong style={{ fontWeight: 'var(--g3)' }}>{p.libelle}</strong> : <span>{p.phrase}</span></p>
+      ))}
+      {composition.journees.length > 1 ? <p><span>Ces mesures ne comptent pas la même journée :</span> {composition.journees.map((j, i) => <span key={j}>{i ? ', ' : ''}<span>{j}</span></span>)}.</p> : null}
+      {composition.type === 'empile' ? <p>Barres empilées de bas en haut, dans l&apos;ordre de la légende.</p> : null}
+      {composition.nonTracees > 0 ? <p><span>Catégories non tracées :</span> <span data-no-translate>{composition.nonTracees}</span>. <span>Six séries au plus par graphique.</span></p> : null}
+      {composition.ventilation && libelleComparaison ? <p>La comparaison est dans le tableau, sur toute la période.</p> : null}
+      {coupees ? <p>La première ou la dernière barre peut compter moins de jours.</p> : null}
+      {etat ? <p>Valeurs d&apos;aujourd&apos;hui, aux prix et aux coûts actuels.</p> : null}
+    </>
+  ) : null;
   return (
     <div data-stat-carte={rang} style={{ minWidth: 0, ...(rang === 0 ? { gridColumn: '1 / -1' } : null) }}>
-    <Panneau style={compact ? { ...st.carte, padding: 16 } : st.carte}>
+    <Panneau className="stat-carte" style={compact ? { ...st.carte, padding: 16 } : st.carte}>
       <div style={st.tete}>
         <div style={st.teteTitre}>
-          <div style={st.titre} data-stat-titre="">
+          <div className={seule ? undefined : 'stat-papier'} style={st.titre} data-stat-titre="">
             {seule ? <span>{seule.libelle}</span> : (nb > 1 ? <><span>Graphique</span> <span data-no-translate>{rang + 1}</span></> : <span>Graphique</span>)}
           </div>
           {vedette && estNombre(vedette.total) ? (
-            <div style={st.vedette} data-stat-vedette="">
+            <div className="stat-papier" style={st.vedette} data-stat-vedette="">
               <span style={st.grandChiffre}><Valeur v={vedette.total} unite={vedette.unite} /></span>
               {libelleComparaison && estNombre(vedette.totalComparaison) ? (
                 <span style={st.note}><span>{libelleComparaison}</span> : <span data-no-translate><Ecart e={vedette.ecartTotal} unite={vedette.unite} /></span></span>
               ) : null}
             </div>
           ) : null}
+          {chiffres.length ? (
+            <div className="no-print stat-mesures" aria-live="polite" data-stat-mesures="">
+              {chiffres.map((s) => {
+                const avant = tranche ? s.comparaison?.[point] ?? null : s.totalComparaison;
+                return (
+                  <div key={s.id} className="stat-mesure">
+                    {chiffres.length > 1 ? <span className="stat-mesure-nom"><Marqueur rang={s.rang} /><NomSerie s={s} /></span> : null}
+                    <span className="stat-mesure-chiffre"><Valeur v={tranche ? s.valeurs[point] ?? null : s.total} unite={s.unite} /></span>
+                    {libelleComparaison && estNombre(avant) && (tranche || s.unite === 'pct' || s.ecartTotal?.pct != null) ? (
+                      <span className="stat-note">
+                        {tranche ? <><span>avant :</span> <Valeur v={avant} unite={s.unite} /></> : <span data-no-translate><Ecart e={s.ecartTotal} unite={s.unite} /></span>}
+                      </span>
+                    ) : null}
+                  </div>
+                );
+              })}
+            </div>
+          ) : null}
           {resume}
+          {tranche ? <p className="no-print stat-note"><Dates b={tranche} /></p> : dates}
         </div>
-        <div className="no-print" style={compact ? { ...st.options, justifyContent: 'flex-start', flex: '1 1 100%' } : st.options}>
-        {options}
-        <Btn variant="ghost" onClick={() => setCasesOuvertes(true)} style={st.bouton}>
-          <span>Mesures</span> <span data-no-translate>({graphique.mesures.length})</span>
-        </Btn>
-        {ventilations.length && (!simple || graphique.ventilation) ? (
-          <select className="no-print" style={st.select} value={graphique.ventilation} onChange={(e) => onChange({ ventilation: e.target.value, type: '' })} aria-label="Ventilation" data-stat-ventilation="">
-            <option value="">Sans ventilation</option>
-            {ventilations.map((v) => <option key={v.id} value={v.id}>{v.libelle}</option>)}
-          </select>
-        ) : null}
-        {(composition.choix || []).filter((c) => c.options.length).map((c) => (
-          <select key={c.mesure} className="no-print" style={st.select} value={c.valeur || ''} onChange={(e) => onChange({ choix: { ...(graphique.choix || {}), [c.cle]: e.target.value } })} aria-label={c.libelle} data-stat-choix={c.mesure}>
-            {c.options.map((o) => <option key={o.cle} value={o.cle} {...(o.traduire ? {} : { 'data-no-translate': '' })}>{o.libelle}</option>)}
-          </select>
-        ))}
-        {composition.types.length > 1 && !simple ? (
-          <SegmentedTabs tabs={composition.types.map((t) => ({ id: t, label: LIBELLE_TYPE[t] }))} active={composition.type} onChange={(type) => onChange({ type })} />
-        ) : null}
-        {nb > 1 ? <Btn variant="ghost" onClick={onRetirer} style={st.bouton}>Retirer</Btn> : null}
-        {fin}
+        <div className="no-print stat-options">
+          {options}
+          {ventilations.length && (!simple || graphique.ventilation) ? (
+            <ChoixFiltre libelle="Ventiler" court defaut="" valeur={graphique.ventilation} onChange={(ventilation) => onChange({ ventilation, type: '' })}
+              options={[{ id: '', label: 'Sans ventilation' }, ...ventilations.map((v) => ({ id: v.id, label: v.libelle }))]} />
+          ) : null}
+          {(composition.choix || []).filter((c) => c.options.length).map((c) => (
+            <ChoixFiltre key={c.mesure} libelle={c.libelle} valeur={c.valeur || ''} onChange={(valeur) => onChange({ choix: { ...(graphique.choix || {}), [c.cle]: valeur } })}
+              options={c.options.map((o) => ({ id: o.cle, label: o.libelle, brut: !o.traduire }))} />
+          ))}
+          {composition.types.length > 1 && !simple ? (
+            <SegmentedTabs size="sm" tabs={composition.types.map((t) => ({ id: t, label: LIBELLE_TYPE[t] }))} active={composition.type} onChange={(type) => onChange({ type })} />
+          ) : null}
+          <Btn onClick={() => setCasesOuvertes(true)}>
+            <span>Mesures</span> <span data-no-translate>({graphique.mesures.length})</span>
+          </Btn>
+          {nb > 1 && retirable ? <Btn onClick={onRetirer}>Retirer</Btn> : null}
+          {fin}
         </div>
       </div>
       <div style={{ minWidth: 0 }}>
@@ -311,26 +309,30 @@ function CarteGraphique({
           {composition.nonLues.map((id) => (
             <div key={id} style={st.etat} data-stat-non-lu={id}>
               <span>{familleDe(id)?.libelle}</span> <span>: non lu.</span>
-              <Btn variant="ghost" onClick={() => onReessayer(id)} style={st.bouton}>Réessayer</Btn>
+              <Btn onClick={() => onReessayer(id)}>Réessayer</Btn>
             </div>
           ))}
           {composition.enAttente.length ? <div style={st.etat} data-stat-attente="">Lecture en cours</div> : null}
           {composition.series.length ? (
             <>
-              <Graphique composition={composition} tranches={axe} hauteur={hauteur} libelleComparaison={etat ? '' : libelleComparaison} objectifs={objectifs} />
-              <div style={st.note} data-stat-phrases="">
+              <Graphique composition={composition} tranches={axe} hauteur={hauteur} libelleComparaison={etat ? '' : libelleComparaison} objectifs={objectifs} className={enCourbe ? undefined : 'stat-papier'} onPoint={setPoint} />
+              {classement ? <Classement tableau={tableau} /> : null}
+              {repartition ? <Repartition series={composition.series} /> : null}
+              <Precisions>{phrases}</Precisions>
+              <div className="stat-papier" style={st.note} data-stat-phrases="">
                 {composition.phrases.map((p) => (
                   <div key={p.id}><strong style={{ fontWeight: 'var(--g3)' }}>{p.libelle}</strong> : <span>{p.phrase}</span></div>
                 ))}
                 {composition.journees.length > 1 ? <div data-stat-journees=""><span>Ces mesures ne comptent pas la même journée :</span> {composition.journees.map((j, i) => <span key={j}>{i ? ', ' : ''}<span>{j}</span></span>)}.</div> : null}
-                {composition.type === 'empile' ? <div>Les barres s'empilent de bas en haut, dans l'ordre de la légende.</div> : null}
-                {composition.nonTracees > 0 ? <div data-stat-non-tracees=""><span>Catégories non tracées :</span> <span data-no-translate>{composition.nonTracees}</span>. <span>Un graphique porte six séries au plus, et une moyenne ou un relevé ne se regroupe pas.</span></div> : null}
-                {composition.ventilation && libelleComparaison ? <div>Avec une ventilation, la comparaison se lit dans le tableau, sur la période entière.</div> : null}
-                {coupees ? <div>La première ou la dernière tranche est coupée par la période : elle compte moins de jours.</div> : null}
-                {etat ? <div data-stat-etat="">Valeurs d'aujourd'hui, aux prix et coûts actuels : la période et le pas ne s'appliquent pas.</div> : null}
+                {composition.type === 'empile' ? <div>Barres empilées de bas en haut, dans l&apos;ordre de la légende.</div> : null}
+                {composition.nonTracees > 0 ? <div data-stat-non-tracees=""><span>Catégories non tracées :</span> <span data-no-translate>{composition.nonTracees}</span>. <span>Six séries au plus par graphique.</span></div> : null}
+                {composition.ventilation && libelleComparaison ? <div>La comparaison est dans le tableau, sur toute la période.</div> : null}
+                {coupees ? <div>La première ou la dernière barre peut compter moins de jours.</div> : null}
+                {etat ? <div data-stat-etat="">Valeurs d&apos;aujourd&apos;hui, aux prix et aux coûts actuels.</div> : null}
                 {etat && libelleComparaison ? <div>La comparaison est sans objet pour une valeur d'aujourd'hui.</div> : null}
               </div>
               {tableauDedans ? <TableauValeurs tableau={tableau} libelleComparaison={etat ? '' : libelleComparaison} /> : null}
+              {tableauDedans && !classement ? <ValeursEcran tableau={tableau} libelleComparaison={etat ? '' : libelleComparaison} etroit={compact} /> : null}
             </>
           ) : null}
         </div>
@@ -359,11 +361,12 @@ export default function Statistiques({ user, etablissement }) {
   const racine = useRef(null);
   const largeur = useLargeur(racine);
   const etroit = largeur > 0 && largeur < 720;
+  const telephone = largeur > 0 && largeur < 560;
   const large = largeur >= 1000;
   // Le graphique principal prend une grande part de l'écran ; au téléphone il
   // garde sa hauteur d'avant, pour ne pas repousser ce qui suit.
   const hauteurFenetre = useHauteurFenetre();
-  const hauteurPrincipale = etroit ? 200 : Math.min(560, Math.max(large ? 300 : 240, Math.round(hauteurFenetre * (large ? 0.46 : 0.36))));
+  const hauteurPrincipale = etroit ? 200 : Math.min(420, Math.max(large ? 280 : 240, Math.round(hauteurFenetre * (large ? 0.36 : 0.3))));
   const hauteurAutres = large ? 280 : etroit ? 200 : 220;
 
   // ── Accès (D11) ──
@@ -372,20 +375,19 @@ export default function Statistiques({ user, etablissement }) {
 
   const [vue, setVue] = useState(null);
   const [plusDeChoix, setPlusDeChoix] = useState(false);
-  // Raccourci d'un écran d'analyse parti (S3) : ses vues en puces, la
-  // vue choisie. Rien d'enregistré : il dure le temps de la visite.
+  // Raccourci d'un écran d'analyse parti (S3) : ses vues dans la deuxième
+  // rangée, la vue choisie. Rien d'enregistré : il dure le temps de la visite.
   const [raccourci, setRaccourci] = useState(null);
-  const [filtresOuverts, setFiltresOuverts] = useState(false);
   const [vuesOuvertes, setVuesOuvertes] = useState(false);
   const [pdfEnCours, setPdfEnCours] = useState(false);
-  // La pilule « Carte interactive » : seulement pour une maison qui en a une.
+  // Le mot « Carte interactive » : seulement pour une maison qui en a une.
   const [carteActive, setCarteActive] = useState(false);
   useEffect(() => {
     let vivant = true;
     carteInteractiveActive(etabId).then((oui) => { if (vivant) setCarteActive(oui); });
     return () => { vivant = false; };
   }, [etabId]);
-  // La pilule « QR codes » : seulement pour une maison qui a un lien permanent.
+  // Le mot « QR codes » : seulement pour une maison qui a un lien permanent.
   const [qrActif, setQrActif] = useState(false);
   useEffect(() => {
     let vivant = true;
@@ -566,7 +568,7 @@ export default function Statistiques({ user, etablissement }) {
   const objectifs = useMemo(() => objectifsDe(maison.objectifs, pas), [maison.objectifs, pas]);
   const tuiles = useMemo(() => {
     const g = vue?.graphiques[0];
-    if (!g || (vue.chiffres || []).length) return [];
+    if (!g || (vue.chiffres || []).some((id) => !g.mesures.includes(id))) return [];
     const tracees = g.mesures.map((id) => mesures.find((m) => m.id === id)).filter(Boolean);
     if (!tracees.length || !tracees.every(aTuile)) return [];
     const famillesTracees = [...new Set(tracees.map((m) => m.famille))];
@@ -601,7 +603,11 @@ export default function Statistiques({ user, etablissement }) {
     if (etatF === 'loading' || !point) return { etat: 'loading', titre };
     const cleChoix = premiere.choix ? (premiere.choix.cle || premiere.id) : null;
     const options = cleChoix ? (premiere.choix.options(point) || []) : [];
-    const choixValeur = cleChoix ? ((options.find((o) => o.cle === t.choix?.[cleChoix]) || options[0])?.cle ?? null) : null;
+    // Le graphique a déjà ce choix (la carte des Marges) : le tableau le suit et
+    // ne le repose pas.
+    const partage = cleChoix ? vue.graphiques.find((g) => g.mesures.some((id) => { const m = mesures.find((x) => x.id === id); return m?.choix && (m.choix.cle || m.id) === cleChoix; })) : null;
+    const voulu = partage ? partage.choix?.[cleChoix] : t.choix?.[cleChoix];
+    const choixValeur = cleChoix ? ((options.find((o) => o.cle === voulu) || options[0])?.cle ?? null) : null;
     const ventilationDe = (m) => (m.ventilations || []).find((v) => v.id === t.ventilation);
     const lignesDe = (m) => (t.ventilation ? (ventilationDe(m)?.parts(sources.totaux[m.famille]) || []) : (m.lignes(sources.totaux[m.famille], choixValeur) || []));
     const colonnes = ms.map((m) => ({
@@ -646,7 +652,7 @@ export default function Statistiques({ user, etablissement }) {
       colonnes,
       libelleCategories: t.ventilation ? (ventilationDe(premiere)?.libelle || '') : (premiere.libelleCategories || ''),
       libelleTotal: t.ventilation ? 'Total' : (premiere.libelleTotal || 'Total'),
-      choix: cleChoix ? { cle: cleChoix, libelle: premiere.choix.libelle, options, valeur: choixValeur } : null,
+      choix: cleChoix && !partage ? { cle: cleChoix, libelle: premiere.choix.libelle, options, valeur: choixValeur } : null,
     };
   }), [vue, mesures, sources]);
 
@@ -738,30 +744,23 @@ export default function Statistiques({ user, etablissement }) {
   const tableauDense = (t, i) => (
     <TableauDense key={`t${i}`} tableau={t} onReessayer={relancer} onChoix={(cle, valeur) => setVue({ ...vue, tableaux: vue.tableaux.map((x, k) => (k === i ? { ...x, choix: { ...(x.choix || {}), [cle]: valeur } } : x)) })} />
   );
-  const barreFiltres = vue ? <Filtres vue={vue} bornes={bornes} bornesComp={bornesComp} aujourdhui={aujourdhui} perimetres={perimetres} services={servicesResa} onVue={setVue} /> : null;
-  // Vue simple par défaut (lot 3, tablette) : période, mesure et comparaison.
-  // Le pas, les filtres, la ventilation, la forme du tracé et les actions
-  // attendent « Plus de choix ».
-  const barreFiltresVue = vue ? <Filtres vue={vue} bornes={bornes} bornesComp={bornesComp} aujourdhui={aujourdhui} perimetres={perimetres} services={servicesResa} onVue={setVue} simple={!plusDeChoix} /> : null;
-  const basculeChoix = vue ? (
-    <Btn variant="ghost" onClick={() => setPlusDeChoix((v) => !v)} style={st.bouton}>
-      {plusDeChoix ? 'Moins de choix' : 'Plus de choix'}
-    </Btn>
-  ) : null;
-  const periodeChoisie = PERIODES.find((p) => p.id === vue?.periode.id);
-
-  // Pilules d'analyses : « Ma vue », puis une par analyse venue d'un module,
-  // pour qui voit sa famille et au moins une de ses mesures (D11).
+  // Première rangée : « Ma vue », puis un mot par analyse venue d'un module,
+  // pour qui voit sa famille et au moins une de ses mesures (D11). « Animaux »
+  // demande les ventes de la caisse et les coûts des fiches.
   const analyses = useMemo(() => {
     const ouvertes = signatureFamilles ? signatureFamilles.split(',') : [];
     const liste = ORDRE_ANALYSES
       .filter((id) => RACCOURCIS[id] && ouvertes.includes(RACCOURCIS[id].famille) && RACCOURCIS[id].vues.some((v) => vueVisible(id, v)))
       .map((id) => ({ id, label: RACCOURCIS[id].libelle }));
-    const avecCarte = carteActive ? [...liste, { id: ANALYSE_CARTE, label: 'Carte interactive' }] : liste;
-    return qrActif ? [...avecCarte, { id: ANALYSE_QR, label: 'QR codes' }] : avecCarte;
+    if (ouvertes.includes('caisse') && (ouvertes.includes('marges') || ouvertes.includes('chiffrage'))) {
+      liste.splice(liste.findIndex((x) => x.id === 'caisse') + 1, 0, { id: ANALYSE_ANIMAUX, label: 'Animaux' });
+    }
+    if (carteActive) liste.push({ id: ANALYSE_CARTE, label: 'Carte interactive' });
+    if (qrActif) liste.push({ id: ANALYSE_QR, label: 'QR codes' });
+    return liste;
   }, [signatureFamilles, vueVisible, carteActive, qrActif]);
   const choisirAnalyse = (id) => {
-    if (id === ANALYSE_CARTE || id === ANALYSE_QR) {
+    if ([ANALYSE_ANIMAUX, ANALYSE_CARTE, ANALYSE_QR].includes(id)) {
       setRaccourci({ id, vue: id });
       return;
     }
@@ -777,8 +776,9 @@ export default function Statistiques({ user, etablissement }) {
     setVue(v);
     setRaccourci({ id, vue: premiere.id });
   };
-  // Lot 5 : réponses toutes faites, une touche chacune. La vue ouverte dure
-  // le temps de la visite, comme une analyse : « Ma vue » reste la sienne.
+  // Lot 5 : réponses toutes faites, une touche chacune, dans la deuxième
+  // rangée de « Ma vue ». La vue ouverte dure le temps de la visite, comme une
+  // analyse : les mesures choisies par la personne restent les siennes.
   const questions = useMemo(() => QUESTIONS.filter((q) => vueDepuisLien(q.demande, mesures, aujourdhui)), [mesures, aujourdhui]);
   const poserQuestion = (q) => {
     const v = vueDepuisLien(q.demande, mesures, aujourdhui);
@@ -786,101 +786,101 @@ export default function Statistiques({ user, etablissement }) {
     setVue(v);
     setRaccourci({ id: `question:${q.id}`, vue: q.id });
   };
-  // Retour du rapport monté : la première vue tracée de son analyse.
-  const quitterEcranMonte = () => {
-    const tracee = (vuesRaccourci || []).find((v) => !v.ecran);
-    if (tracee) choisirVueRaccourci(tracee.id); else choisirAnalyse('libre');
-  };
   const choisirTuile = (id) => setVue(majGraphique(vue, 0, { mesures: [id], ventilation: '', type: '', choix: {} }));
   const seul = !!vue && vue.graphiques.length === 1;
-  const rangeeTuiles = <TuilesMesures tuiles={tuiles} colonnes={largeur >= 900 ? 4 : 2} libelleComparaison={libelleComparaison} onChoisir={choisirTuile} />;
+  const rangeeTuiles = <TuilesMesures tuiles={tuiles} colonnes={largeur >= 760 ? 4 : 2} libelleComparaison={libelleComparaison} onChoisir={choisirTuile} />;
 
-  // Réglages communs, dans la carte du graphique principal : période, pas,
-  // comparaison, puis un seul menu pour les actions rares (ajouter un
-  // graphique, vues enregistrées, exports).
+  // Les filtres communs à tous les graphiques, puis un seul menu pour les
+  // gestes rares (tous les filtres, un graphique de plus, vues, exports).
+  const etatPrincipal = seul && !!compositions[0]?.composition.etat;
   const optionsPrincipales = vue ? (
-    <>
-      {etroit ? (
-        <>
-          {/* S3 : la période reste à portée au téléphone (un écran
-              d'analyse devenu raccourci la changeait en un geste). */}
-          <label style={st.champ}>
-            <span>Période</span>
-            <select style={st.select} value={vue.periode.id} onChange={(e) => setVue(vueAvecPeriode(vue, e.target.value, bornes, aujourdhui))} data-stat-periode-telephone="">
-              {PERIODES.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
-            </select>
-          </label>
-          {plusDeChoix ? (
-            <>
-              <ChoixPerimetre vue={vue} perimetres={perimetres} onVue={setVue} />
-              <ChoixService vue={vue} services={servicesResa} onVue={setVue} />
-              <Btn variant="ghost" onClick={() => setFiltresOuverts(true)} style={st.bouton}>Période et filtres</Btn>
-            </>
-          ) : null}
-        </>
-      ) : barreFiltresVue}
-      {plusDeChoix ? <BoutonActions
-        id="stat-actions"
-        label={pdfEnCours ? 'Export en cours' : 'Actions'}
-        disabled={pdfEnCours}
-        style={st.menu}
-        titre="Actions"
-        sections={[{ items: [
-          peutAjouter ? { titre: 'Ajouter un graphique', onClick: () => setVue(ajouterGraphique(vue)) } : null,
-          { titre: 'Vues enregistrées', onClick: () => setVuesOuvertes(true) },
-          { titre: 'Exporter en Excel', onClick: exporter },
-          { titre: 'Exporter en PDF', onClick: exporterPdf },
-        ] }]}
-      /> : null}
-    </>
+    <Filtres vue={vue} bornes={bornes} aujourdhui={aujourdhui} perimetres={perimetres} services={servicesResa} onVue={setVue} simple={!plusDeChoix} sansPeriode={etatPrincipal} />
   ) : null;
+  const gestesEcran = vue ? [
+    { titre: plusDeChoix ? 'Masquer les autres filtres' : 'Afficher tous les filtres', detail: 'Le pas, le service, la ventilation et la forme du tracé.', Icone: SlidersHorizontal, onClick: () => setPlusDeChoix((v) => !v) },
+    peutAjouter ? { titre: 'Ajouter un graphique', Icone: ChartLine, onClick: () => setVue(ajouterGraphique(vue)) } : null,
+    { titre: 'Vues enregistrées', Icone: Bookmark, onClick: () => setVuesOuvertes(true) },
+  ] : [];
+  const gestesExport = [
+    { titre: 'Exporter en Excel', Icone: FileSpreadsheet, disabled: pdfEnCours, onClick: exporter },
+    { titre: 'Exporter en PDF', Icone: Download, disabled: pdfEnCours, onClick: exporterPdf },
+  ];
+  const menuPrincipal = vue ? (
+    <GestesTete id="stat-gestes" titre="Statistiques" gestes={[...gestesEcran, ...gestesExport]}>
+      <BoutonActions
+        id="stat-actions"
+        label={pdfEnCours ? 'Export en cours' : 'Plus'}
+        disabled={pdfEnCours}
+        style={stFenetre.secondaire}
+        titre="Statistiques"
+        sections={[{ titre: 'À l\'écran', items: gestesEcran }, { titre: 'Exporter', items: gestesExport }]}
+      />
+    </GestesTete>
+  ) : null;
+  const periodeChoisie = PERIODES.find((p) => p.id === vue?.periode.id);
+  const datesPrincipales = (
+    <p className="no-print stat-note">
+      {etatPrincipal ? <span>Aux prix et aux coûts d'aujourd'hui</span> : <Dates b={bornes} />}
+      {bornesComp && !etatPrincipal ? <span style={{ display: 'block' }}><span>Comparaison :</span> <Dates b={bornesComp} /></span> : null}
+    </p>
+  );
+  // Une mesure seule sous le graphique qui la trace ne se redit pas.
+  const chiffresUtiles = lignesChiffres.filter((l) => !(seul && vue.graphiques[0].mesures.length === 1 && vue.graphiques[0].mesures[0] === l.id));
+
+  // Deux rangées de mots : les analyses, puis les vues de l'analyse ouverte. Au
+  // téléphone, deux mots à dérouler sur la même ligne.
+  const question = String(raccourci?.id || '').startsWith('question:') ? raccourci.vue : null;
+  const analyseOuverteId = !raccourci || question ? 'libre' : raccourci.id;
+  const avecBarre = [ANALYSE_ANIMAUX, ANALYSE_CARTE, ANALYSE_QR].includes(analyseOuverteId);
+  const deroulant = telephone ? true : 'auto';
+  const rangeeAnalyses = analyses.length ? (
+    <SegmentedTabs titre="Analyses" tabs={[{ id: 'libre', label: 'Ma vue' }, ...analyses]} active={analyseOuverteId} onChange={choisirAnalyse} deroulant={deroulant} />
+  ) : null;
+  let rangeeVues = null;
+  if (vuesRaccourci && vuesRaccourci.length > 1) {
+    rangeeVues = <SegmentedTabs titre="Vues" tabs={vuesRaccourci.map((v) => ({ id: v.id, label: !large && !telephone && v.court ? v.court : v.libelle }))} active={raccourci.vue} onChange={choisirVueRaccourci} deroulant={deroulant} />;
+  } else if (analyseOuverteId === 'libre' && questions.length) {
+    rangeeVues = (
+      <SegmentedTabs
+        titre="Vues" tabs={[{ id: 'libre', label: 'Mes mesures' }, ...questions.map((q) => ({ id: q.id, label: q.libelle }))]} active={question || 'libre'} deroulant={deroulant}
+        onChange={(id) => { if (id === 'libre') choisirAnalyse('libre'); else poserQuestion(questions.find((q) => q.id === id)); }}
+      />
+    );
+  }
+  const attente = <p className="phrase">Lecture en cours</p>;
+  const avant = telephone ? rangeeAnalyses : null;
 
   return (
-    <section ref={racine} className="statistiques" style={st.page} data-statistiques={vue ? 'pret' : 'attente'} data-stat-familles={signatureFamilles}>
-      {!vue ? <div style={st.etat} data-stat-attente="">Lecture en cours</div> : (
-        <>
-          {analyses.length ? (
-            <div data-stat-analyses="" style={{ minWidth: 0 }}>
-              <SegmentedTabs tabs={[{ id: 'libre', label: 'Ma vue' }, ...analyses]} active={raccourci && (RACCOURCIS[raccourci.id] || raccourci.id === ANALYSE_CARTE || raccourci.id === ANALYSE_QR) ? raccourci.id : (raccourci ? '' : 'libre')} onChange={choisirAnalyse} retourLigne />
-            </div>
-          ) : null}
-          {questions.length ? (
-            <div data-stat-questions="" role="group" aria-label="Réponses toutes faites" style={st.questions}>
-              {questions.map((q) => {
-                const choisie = raccourci?.id === `question:${q.id}`;
-                return (
-                  <Btn key={q.id} variant={choisie ? 'primary' : 'ghost'} onClick={() => poserQuestion(q)} title={q.detail} style={st.bouton}>
-                    {q.libelle}
-                  </Btn>
-                );
-              })}
-              {/* Sans rangée d'analyses, le retour à « Ma vue » se fait ici. */}
-              {!analyses.length && String(raccourci?.id || '').startsWith('question:') ? (
-                <Btn variant="ghost" onClick={() => choisirAnalyse('libre')} style={st.bouton}>Ma vue</Btn>
-              ) : null}
-            </div>
-          ) : null}
-          {vuesRaccourci && vuesRaccourci.length > 1 ? (
-            <div data-stat-vues="" style={{ minWidth: 0 }}>
-              <SegmentedTabs tabs={vuesRaccourci.map((v) => ({ id: v.id, label: !large && v.court ? v.court : v.libelle }))} active={raccourci.vue} onChange={choisirVueRaccourci} retourLigne />
+    <section ref={racine} className="statistiques" data-statistiques={vue ? 'pret' : 'attente'} data-stat-familles={signatureFamilles}>
+      {!vue ? <p className="phrase" data-stat-attente="">Lecture en cours</p> : (
+        <div className="pile">
+          {!(avecBarre && telephone) && (rangeeAnalyses || rangeeVues) ? (
+            <div className="pile-tete stat-tete" data-stat-analyses="" data-suite={avecBarre ? '' : undefined}>
+              {rangeeAnalyses}
+              {rangeeVues}
             </div>
           ) : null}
           {ecranMonte === 'rapport_caisse' ? (
-            <Suspense fallback={<div style={st.etat}>Lecture en cours</div>}>
-              <RapportCaisse etablissement={etablissement} onRetour={quitterEcranMonte} />
+            <Suspense fallback={attente}>
+              <RapportCaisse etablissement={etablissement} />
             </Suspense>
-          ) : raccourci?.id === ANALYSE_CARTE ? (
-            <Suspense fallback={<div style={st.etat}>Lecture en cours</div>}>
-              <CarteInteractive etablissement={etablissement} etroit={etroit} />
+          ) : analyseOuverteId === ANALYSE_ANIMAUX ? (
+            <Suspense fallback={attente}>
+              <AnimauxCarte etablissement={etablissement} role={role} avant={avant} />
             </Suspense>
-          ) : raccourci?.id === ANALYSE_QR ? (
-            <Suspense fallback={<div style={st.etat}>Lecture en cours</div>}>
-              <VuePassagesQr etablissement={etablissement} etroit={etroit} />
+          ) : analyseOuverteId === ANALYSE_CARTE ? (
+            <Suspense fallback={attente}>
+              <CarteInteractive etablissement={etablissement} avant={avant} />
+            </Suspense>
+          ) : analyseOuverteId === ANALYSE_QR ? (
+            <Suspense fallback={attente}>
+              <VuePassagesQr etablissement={etablissement} avant={avant} />
             </Suspense>
           ) : (
           <>
           {/* Zone de l'export PDF : les cartes des graphiques et les valeurs
-              exactes. Les tuiles (no-print) n'y entrent pas. */}
+              exactes, dans leur forme de papier. Les tuiles et les calendriers
+              (no-print) n'y entrent pas. */}
           <div id="stat-export" style={{ display: 'grid', gridTemplateColumns: colonnes, gap: 20, minWidth: 0 }}>
             {vue.graphiques.map((g, i) => (
               <Fragment key={i}>
@@ -895,9 +895,11 @@ export default function Statistiques({ user, etablissement }) {
                   familles={famillesPanneau}
                   hauteur={i === 0 ? hauteurPrincipale : hauteurAutres}
                   options={i === 0 ? optionsPrincipales : null}
+                  dates={i === 0 ? datesPrincipales : null}
                   simple={!plusDeChoix}
-                  fin={i === 0 ? basculeChoix : null}
-                  resume={i === 0 && etroit ? <span style={st.resume}><span>{periodeChoisie?.label}</span>, <span data-no-translate>{bornesTranche(bornes)}</span></span> : null}
+                  retirable={!raccourci || plusDeChoix}
+                  fin={i === 0 ? menuPrincipal : null}
+                  resume={i === 0 && etroit ? <span className="stat-papier" style={st.resume}><span>{periodeChoisie?.label}</span>, <span data-no-translate>{bornesTranche(bornes)}</span></span> : null}
                   compact={etroit}
                   tableauDedans={!(i === 0 && seul)}
                   libelleComparaison={libelleComparaison}
@@ -911,10 +913,11 @@ export default function Statistiques({ user, etablissement }) {
                 {i === 0 && seul ? rangeeTuiles : null}
                 {i === 0 && seul && compositions[0].tableau.colonnes.length ? (
                   <div data-stat-carte-valeurs="" style={{ minWidth: 0 }}>
-                    <Panneau style={st.carte}>
+                    <Panneau className="stat-papier" style={st.carte}>
                       <div style={st.titre}>Valeurs exactes</div>
                       <TableauValeurs tableau={compositions[0].tableau} libelleComparaison={compositions[0].composition.etat ? '' : libelleComparaison} />
                     </Panneau>
+                    {etatPrincipal && compositions[0].composition.series.length === 1 ? null : <ValeursEcran tableau={compositions[0].tableau} libelleComparaison={etatPrincipal ? '' : libelleComparaison} etroit={telephone} />}
                   </div>
                 ) : null}
               </Fragment>
@@ -923,7 +926,7 @@ export default function Statistiques({ user, etablissement }) {
           {seul ? null : rangeeTuiles}
           {/* Les lignes de chiffres et les tableaux d'une analyse, sous le
               graphique qu'ils détaillent. */}
-          <ChiffresDenses lignes={lignesChiffres} colonnes={largeur >= 720 ? 2 : 1} libelleComparaison={libelleComparaison} explications={!!vue.explications} onReessayer={relancer} />
+          <ChiffresDenses lignes={chiffresUtiles} libelleComparaison={libelleComparaison} explications={!!vue.explications} onReessayer={relancer} />
           {tableauxDenses.map((t, i) => (t && !vue.tableaux[i]?.apres ? tableauDense(t, i) : null))}
           {tableauxDenses.map((t, i) => (t && vue.tableaux[i]?.apres ? tableauDense(t, i) : null))}
           </>
@@ -933,16 +936,11 @@ export default function Statistiques({ user, etablissement }) {
               vues={vuesNommees}
               vue={vue}
               ecrire={(liste) => reglages.setSetting(CLE_VUES, liste)}
-              ouvrir={(v) => setVue(nettoyerVue(v, mesures, aujourdhui))}
+              ouvrir={(v) => { setRaccourci(null); setVue(nettoyerVue(v, mesures, aujourdhui)); }}
               onClose={() => setVuesOuvertes(false)}
             />
           ) : null}
-          {filtresOuverts && etroit ? (
-            <Fenetre id="stat-filtres" titre="Période et filtres" onClose={() => setFiltresOuverts(false)} largeur={460}>
-              {barreFiltres}
-            </Fenetre>
-          ) : null}
-        </>
+        </div>
       )}
     </section>
   );

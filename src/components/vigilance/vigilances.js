@@ -16,9 +16,9 @@
 //    ce qui lui est destiné (la base tient la même règle, vigilances_select).
 
 export const NIVEAUX = [
-  { id: 'critique', label: 'Vigilance critique', court: 'Critique', aide: 'Un risque pour la santé ou la sécurité. Reste visible tant qu\'il est actif.' },
-  { id: 'controle_strict', label: 'Contrôle strict', court: 'Contrôle strict', aide: 'Une chose à vérifier avant une échéance.' },
-  { id: 'information', label: 'Information importante', court: 'Information', aide: 'Ce qui personnalise le séjour. Ne bloque rien.' },
+  { id: 'critique', label: 'Vigilance critique', court: 'Critique', aide: 'Risque pour la santé ou la sécurité.' },
+  { id: 'controle_strict', label: 'Contrôle strict', court: 'Contrôle strict', aide: 'À vérifier avant une échéance.' },
+  { id: 'information', label: 'Information importante', court: 'Information', aide: 'Habitudes et préférences du séjour.' },
 ];
 export const RANG_NIVEAU = { critique: 0, controle_strict: 1, information: 2 };
 
@@ -169,6 +169,18 @@ export function pictosDeCase(vigilances, max = 2) {
 export function titreCourt(v) {
   if (!v) return '';
   return v.personne ? `${v.libelle}, ${v.personne}` : v.libelle;
+}
+
+// Les allergies d'une fiche qu'aucune alerte affichée ne nomme déjà : une alerte
+// critique qui dit « Gluten, maladie cœliaque » n'a pas « Gluten » écrit au-dessus
+// d'elle. Au moindre doute (un autre mot, une intolérance, l'alerte d'une autre
+// personne du séjour), le mot reste.
+const motSimple = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+export function allergiesSansAlerte(texte, vigilances, nom = '') {
+  const deLHote = (v) => v.cibleType !== 'occupant' && (!v.personne || motSimple(v.personne) === motSimple(nom));
+  const nommees = new Set((vigilances || []).filter((v) => v.niveau === 'critique' && estAlimentaire(v) && deLHote(v))
+    .flatMap((v) => String(v.libelle || '').split(',').map(motSimple)));
+  return String(texte || '').split(/[,;]/).map((t) => t.trim()).filter((t) => t && !nommees.has(motSimple(t))).join(', ');
 }
 
 // Une lecture est attendue de la cuisine pour une allergie critique qui lui

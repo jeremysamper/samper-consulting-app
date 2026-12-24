@@ -11,7 +11,7 @@ import PastillePoints, { porteurPoints } from '../points/PastillePoints.jsx';
 import { usePastillesPoints } from '../points/IndicateursPoints.jsx';
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Écran « Je compte » (lot B, B1) : une zone à la fois.
+// Écran « Compter le stock » (lot B, B1) : une zone à la fois.
 // - La liste des zones (ListeZones), dans l'ordre du tour, chacune avec son
 //   avancement ; « Préparer la liste » et « Terminer le comptage » dans
 //   l'en-tête. Sans aucune zone dans l'inventaire, elle est sautée : on arrive
@@ -70,14 +70,15 @@ export default function EcranComptage({
 
   // Nombres et noms dans leurs propres nœuds : la phrase autour reste une
   // entrée du glossaire au lieu de partir à l'IA à chaque date.
-  const etatDate = estValide
-    ? <>Inventaire du <span>{dateCH(inv.date)}</span>, validé{validateurNom ? <> par <span data-no-translate>{validateurNom}</span></> : null}</>
+  const dateEtEtat = (debut) => (estValide
+    ? <><span>{debut}</span> <span data-no-translate="">{dateCH(inv.date)}</span>, <span>{validateurNom ? 'validé par' : 'validé'}</span>{validateurNom ? <> <span data-no-translate>{validateurNom}</span></> : null}</>
     : (
       <>
-        Inventaire du <span>{dateCH(inv.date)}</span>, en cours
-        {onChangerDate && <> <button type="button" style={st.lienDate} onClick={onChangerDate}>Changer la date</button></>}
+        <span>{debut}</span> <span data-no-translate="">{dateCH(inv.date)}</span>, <span>en cours</span>
+        {onChangerDate && <> <button type="button" className="cpt-date" style={{ minHeight: 0 }} onClick={onChangerDate}>Changer la date</button></>}
       </>
-    );
+    ));
+  const etatDate = dateEtEtat('Inventaire du');
   const nomPerimetre = <span data-no-translate>{perimetreActif}</span>;
   const actionsListe = (
     <>
@@ -91,7 +92,7 @@ export default function EcranComptage({
     return (
       <EcranTache
         titre="Préparer la liste"
-        etat={<>{nomPerimetre}, {etatDate}</>}
+        etat={<>{nomPerimetre}, {dateEtEtat('inventaire du')}</>}
         onRetour={preparerSeule ? onRetour : () => setVue('zones')}
         actions={(
           <>
@@ -141,9 +142,3 @@ export default function EcranComptage({
     </EcranTache>
   );
 }
-
-const st = {
-  // Lien de la ligne d'état : la cible fait 45 px de haut au doigt sans
-  // agrandir la ligne (retrait compensé par une marge négative).
-  lienDate: { background: 'none', border: 'none', padding: '14px 4px', margin: '-14px 0', minHeight: 0, color: 'var(--lien)', fontFamily: 'var(--font)', fontSize: 'inherit', fontWeight: 'var(--g2)', lineHeight: 'inherit', textDecoration: 'underline', textUnderlineOffset: 2, cursor: 'pointer' },
-};

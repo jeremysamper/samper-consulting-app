@@ -34,7 +34,7 @@ export default function CompteButton({ onOpen, actif = false, variant = 'desktop
 
 const s = {
   large: { width: '100%' },
-  rail: { display: 'flex', alignItems: 'center', justifyContent: 'center', width: 44, height: 44, padding: 0, borderRadius: '50%', position: 'relative' },
+  rail: { display: 'flex', alignItems: 'center', justifyContent: 'center', width: 44, height: 44, padding: 0, borderRadius: 'var(--r-full)', position: 'relative' },
   cache: { position: 'absolute', width: 1, height: 1, padding: 0, margin: -1, overflow: 'hidden', clip: 'rect(0 0 0 0)', whiteSpace: 'nowrap', border: 0 },
   bouton: {
     flexShrink: 0, minHeight: 44, padding: '6px 10px',
@@ -46,5 +46,5 @@ const s = {
     minHeight: 48, padding: '6px 14px', fontSize: 14,
   },
   actif: { background: 'var(--nav-active)', borderColor: 'var(--nav-active)', color: 'var(--nav-text-active)' },
-  actifAccueil: { background: 'var(--accent)', borderColor: 'var(--accent)', color: 'var(--on-accent)' },
+  actifAccueil: { '--choisi': 1 },
 };

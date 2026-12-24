@@ -205,7 +205,7 @@ const MESSAGES_ERREUR = {
   '23505': 'Ce numéro de chambre existe déjà dans cet établissement.',
   '23514': 'Une des valeurs saisies est refusée (dates, capacité ou nombre de personnes).',
   '23503': 'Élément lié introuvable (chambre ou fiche client d\'un autre établissement ?).',
-  '42501': 'Tu n\'as pas les droits pour cette action.',
+  '42501': 'Vous n\'avez pas les droits pour cette action.',
 };
 
 export function messageErreur(error) {
@@ -256,7 +256,7 @@ export function messageErreur(error) {
   if (error.code === '42501' && /CHAMBRE_FICHE_RESERVEE/.test(error.message || '')) {
     return 'La fiche de la chambre se modifie avec le droit Hébergement.';
   }
-  return MESSAGES_ERREUR[String(error.code || '')] || 'Erreur technique. Réessaie ou contacte le support.';
+  return MESSAGES_ERREUR[String(error.code || '')] || 'Erreur technique. Réessayez ou contactez le support.';
 }
 
 // Codes levés par les contrôles (H13) et la vérification des demandes (H14).
@@ -406,7 +406,7 @@ export function useTableHotel(table, etabId, { map, filtres = [], cle = '', orde
       async supprimer(id) {
         const { data, error } = await supabase.from(table).delete().eq(colonneId, id).select(colonneId);
         if (error) return { error: messageErreur(error) };
-        if (!data || !data.length) return { error: 'Suppression impossible : ton rôle ne le permet pas, ou l\'élément n\'existe plus.' };
+        if (!data || !data.length) return { error: 'Suppression impossible : votre rôle ne le permet pas, ou l\'élément n\'existe plus.' };
         setRows((liste) => liste.filter((x) => x.id !== id));
         return { error: null };
       },

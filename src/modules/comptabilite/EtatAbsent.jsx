@@ -9,24 +9,15 @@ import { MESSAGE_ABSENTE } from './comptaService.js';
 
 export default function EtatAbsent({ bandeau = false, children }) {
   return (
-    <div role="status" data-compta-absente="" style={st.boite}>
+    <div role="status" data-compta-absente="" className="phrase" data-ton="warning">
       <span>{MESSAGE_ABSENTE}</span>
       {bandeau && (
         <>
           {' '}
-          <span>Les achats et les marges se lisent déjà ; la saisie du chiffre d'affaires, les charges fixes, les salaires et la banque arriveront avec elle.</span>
+          <span>Les achats et les marges sont déjà disponibles.</span>
         </>
       )}
       {children ? <> {children}</> : null}
     </div>
   );
 }
-
-const st = {
-  boite: {
-    padding: '10px 12px', borderRadius: 8,
-    borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--warning-bd)',
-    background: 'var(--warning-bg-soft)', color: 'var(--warning-text)',
-    fontSize: 'var(--t2)', lineHeight: 1.5, fontFamily: 'var(--font)',
-  },
-};

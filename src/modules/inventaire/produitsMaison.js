@@ -26,12 +26,14 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { buildProduitIndex, describePrixIngredient, resolvePrixProduit, convertPrix } from '../../services/prixResolution.js';
-import { matchIngredient, tokenize } from '../../services/recipeProductMatching.js';
+import { matchIngredient, nomsContraires, tokenize } from '../../services/recipeProductMatching.js';
 import { nouvelIdLigne } from './inventaireLignes.js';
 import { arrondi12 } from './unitesInventaire.js';
 
 export const CATEGORIE_MAISON = 'Produits maison';
 const SUFFIXE = ' (maison)';
+// Pour une simple estimation, « Fond brun (veau) » vaut « Fond brun de veau ».
+const sansSeparateurs = (nom) => String(nom || '').replace(/[(/+&,:;[]| [-\u2013\u2014] /g, ' ');
 
 // Grammes (ou millilitres) par unité d'ingrédient. Les cuillères sont des
 // volumes connus ; la pièce et la pincée n'ont pas de poids : elles comptent
@@ -69,12 +71,15 @@ export function rapprocherParMots(nom, candidats) {
   const mots = new Set(tokenize(nom));
   if (!mots.size) return null;
   const transfo = [...mots].filter(t => TRANSFORMATIONS.has(t));
+  const cle = tokenize(nom).join(' ');
   let meilleur = null;
   let meilleurScore = -Infinity;
   let egalite = false;
   candidats.forEach(c => {
     const tk = tokenize(c.nom);
     if (!tk.length) return;
+    // Mêmes mots, autre aliment : « Beurre noisette » et « Beurre de noisettes ».
+    if (tk.join(' ') === cle && nomsContraires(sansSeparateurs(nom), sansSeparateurs(c.nom))) return;
     const setC = new Set(tk);
     // Même transformation des deux côtés, ou aucune.
     if (transfo.some(t => !setC.has(t)) || tk.some(t => TRANSFORMATIONS.has(t) && !mots.has(t))) return;
@@ -113,11 +118,11 @@ export function construireReferencesPrix({ catalogue, lignesInventaire }) {
     const cle = nomCherche(l.produit).toLowerCase();
     if (vus.has(cle)) return;
     vus.add(cle);
-    inventaire.push({ id: `inv:${inventaire.length}`, nom: nomCherche(l.produit), prix, unite, origine: 'inventaire' });
+    inventaire.push({ id: `inv:${inventaire.length}`, nom: nomCherche(l.produit), prix, unite, uniteRef: unite, origine: 'inventaire' });
   });
   const cat = (catalogue || [])
     .filter(p => p?.nom && p.actif !== false)
-    .map(p => ({ id: `cat:${p.id}`, nom: p.nom, prix: resolvePrixProduit(p), unite: p.uniteRef || 'g', origine: 'catalogue' }))
+    .map(p => ({ id: `cat:${p.id}`, nom: p.nom, prix: resolvePrixProduit(p), unite: p.uniteRef || 'g', uniteRef: p.uniteRef || 'g', origine: 'catalogue' }))
     .filter(p => p.prix > 0);
   return { index, inventaire, catalogue: cat, cache: new Map() };
 }
@@ -138,7 +143,7 @@ export function prixIngredient(ing, refs) {
   let res = fige;
   for (const liste of [refs.inventaire, refs.catalogue]) {
     if (!liste.length) continue;
-    const m = matchIngredient(ing.nom, liste);
+    const m = matchIngredient(ing.nom, liste, { unite: uniteIng });
     // Eau, sel, glace seuls : exclus du rapprochement par construction, et
     // de coût négligeable. Ils ne doivent pas faire passer la fiche pour
     // incomplète.
@@ -251,9 +256,10 @@ export function suggererRecette(ligne, recettes) {
   // coût de la fiche « Prune lacto aromatisée ».
   const ditMaison = /maison/i.test(String(ligne.produit || '')) || ligne.categorie === CATEGORIE_MAISON;
   if (!ditMaison) return null;
-  // « Prune lacto (maison) » ↔ fiche « Prune lacto aromatisée ».
+  // « Prune lacto (maison) » et la fiche « Prune lacto aromatisée » : des mots en
+  // commun, donc à confirmer.
   const parMots = rapprocherParMots(nomCherche(ligne.produit), candidats);
-  if (parMots) return { recette: recettes.find(r => r.id === parMots.id), confidence: 80, sure: true };
+  if (parMots) return { recette: recettes.find(r => r.id === parMots.id), confidence: 80, sure: false };
   if (res.status === 'ambiguous' && res.suggestions?.[0]?.product) {
     const s = res.suggestions[0];
     return { recette: recettes.find(r => r.id === s.product.id), confidence: s.confidence, sure: false };

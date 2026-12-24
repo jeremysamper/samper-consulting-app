@@ -1,13 +1,11 @@
 import React from 'react';
-import { BarChart3, CalendarDays, CalendarRange, ChevronLeft, ChevronRight, Clock, Download, Sun, SunMoon } from 'lucide-react';
-import AccueilModule from '../../../components/parcours/AccueilModule.jsx';
-import EcranTache from '../../../components/parcours/EcranTache.jsx';
+import { Download } from 'lucide-react';
 import SegmentedTabs from '../../../components/ui/SegmentedTabs.jsx';
 import SearchToggle from '../../../components/ui/SearchToggle.jsx';
-import { Btn } from '../../../components/ui/index.jsx';
+import { Btn, CarteRepere, ChoixFiltre, GroupeListe, NavPeriode, Rangee } from '../../../components/ui/index.jsx';
+import { BandeCouleurs, CarteCouleur } from '../../../components/ui/Couleurs.jsx';
 import { Choix, Fenetre } from '../../../components/ui/Fenetres.jsx';
 import { notify } from '../../../components/toast/index.js';
-import { useBackLayer } from '../../../hooks/useBackLayer.js';
 import { usePlanningGroupes } from '../../../hooks/usePlanningGroupes.js';
 import { useReglagesMaison } from '../../../hooks/useReglagesMaison.js';
 import { makeSearchMatcher } from '../../../utils/searchText.js';
@@ -23,14 +21,13 @@ import {
   construirePdf, lirePartagePourboires, lireRapport, telechargerCsv, telechargerCsvZip, telechargerDossier, telechargerExcel,
 } from './lectureRapport.js';
 import {
-  ISO_JOUR, TYPES_PERIODE_CAISSE, libellePeriodeCaisse, periodeDe, periodeJour, periodeLibre, periodeMois, periodeAnnee,
-  periodeSemaine, periodeService, periodeVoisine,
+  ISO_JOUR, TYPES_PERIODE_CAISSE, libellePeriodeCaisse, lundiDe, periodeDe, periodeLibre, periodeSemaine, periodeVoisine,
 } from './periodesCaisse.js';
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Rapports de la caisse (v8). Un accueil à tuiles (Aujourd'hui, Ce service,
-// Cette semaine, Ce mois, Cette année, Période), puis le rapport de la période
-// choisie : flèches de période, onglets des rapports, export.
+// Rapports de la caisse (v8), ouverts sur la semaine en cours : la période
+// (service, jour, semaine, mois, année, deux dates) et ses flèches, l'export,
+// puis un mot par rapport.
 //
 // Les chiffres viennent tous de rapportCaisse (calculRapports.js) : ce
 // fichier ne fait qu'afficher. La base décide de ce que le rôle lit : tout
@@ -47,7 +44,6 @@ import {
 // chiffres, au caractère près, à l'écran, dans le PDF et dans les fichiers.
 const qte = (q) => String(+Number(q || 0).toFixed(3)).replace('.', ',');
 const pct = (p) => (p == null ? null : (Math.round(p * 1000) / 10).toLocaleString('fr-CH', { minimumFractionDigits: 1, maximumFractionDigits: 1 }));
-const minutesDe = (hhmm) => { const [h, m] = String(hhmm || '').split(':').map(Number); return (h || 0) * 60 + (m || 0); };
 // Accord en nombre : 0 et 1 au singulier.
 const pl = (n, un, plusieurs) => (Math.abs(Number(n) || 0) > 1 ? plusieurs : un);
 const majuscule = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s);
@@ -75,61 +71,75 @@ const TRIS = [
 function Chf({ v, fort = false }) {
   return <span style={fort ? st.numFort : st.num}><span>{chf(v)}</span> <span style={st.unite}>CHF</span></span>;
 }
-function Carte({ titre, children, detail }) {
-  return (
-    <div style={st.carte} data-cadre="">
-      <div style={st.carteTitre}>{titre}</div>
-      <div style={st.carteValeur}>{children}</div>
-      {detail && <div style={st.carteDetail}>{detail}</div>}
-    </div>
-  );
-}
-function Rang({ titre, detail, children, brut = false }) {
-  return (
-    <div style={st.rang}>
-      <span style={st.rangTitre}>
-        <span data-no-translate={brut ? true : undefined}>{titre}</span>
-        {detail && <span style={st.petit}>{detail}</span>}
-      </span>
-      <span style={st.rangValeur}>{children}</span>
-    </div>
-  );
-}
-const Section = ({ titre, children }) => (
-  <section className="caisse-liste" data-cadre="" style={st.section}>
-    <div style={st.sectionTitre}>{titre}</div>
-    {children}
-  </section>
-);
+const Carte = ({ titre, children, detail }) => <CarteRepere valeur={children} libelle={titre} detail={detail} />;
+const Rang = ({ titre, detail, children, brut = false }) => <Rangee titre={titre} detail={detail} droite={children} brut={brut} />;
+// Une liste de toute la largeur, ou (cote) une moitié de .paire.
+const Section = ({ titre, outils, cote = false, children }) => (cote
+  ? <section className="bandeau"><h2 className="groupe-titre">{titre}</h2>{children}</section>
+  : <GroupeListe titre={titre} outils={outils}>{children}</GroupeListe>);
 const Provisoire = () => <span style={st.provisoire}>provisoire</span>;
+
+// Le chiffre en quelques barres : par jour jusqu'à huit jours, par semaine
+// jusqu'à deux mois, par mois au-delà.
+const jourCourt = (iso) => `${iso.slice(8, 10)}.${iso.slice(5, 7)}`;
+function barresDuChiffre(jours) {
+  if (jours.length < 2) return null;
+  const parMois = jours.length > 62;
+  const cleDe = jours.length <= 8 ? (j) => j.jour : parMois ? (j) => j.jour.slice(0, 7) : (j) => lundiDe(j.jour);
+  const groupes = new Map();
+  [...jours].sort((a, b) => a.jour.localeCompare(b.jour)).forEach((j) => { const k = cleDe(j); groupes.set(k, (groupes.get(k) || 0) + j.ttc); });
+  const valeurs = [...groupes.values()].map((v) => Math.max(0, Math.round(v)));
+  if (valeurs.length < 2) return null;
+  return {
+    valeurs, fort: valeurs.indexOf(Math.max(...valeurs)), textes: valeurs.map((v) => v.toLocaleString('fr-CH')),
+    libelles: [...groupes.keys()].map((k) => (parMois ? `${k.slice(5, 7)}.${k.slice(2, 4)}` : jourCourt(k))),
+  };
+}
 
 // ── 1. Synthèse ──
 function Synthese({ r, comparaison, noShow }) {
   const s = r.synthese;
   const ecart = comparaison?.ttc;
+  const barres = barresDuChiffre(r.jours);
+  const deuxServices = s.midi.ttc > 0 && s.soir.ttc > 0;
   return (
     <>
-      <div style={st.cartes}>
-        <Carte
-          titre="Chiffre d'affaires TVA comprise"
-          detail={ecart && ecart.pct != null ? (
+      <BandeCouleurs>
+        <CarteCouleur
+          ton="soleil" titre="Chiffre d'affaires TVA comprise" valeur={chf(s.ttc)} unite="CHF" barres={barres}
+          sous={ecart && ecart.pct != null ? (
             <span data-caisse-comparaison="">
-              <span style={st.num}>{ecart.ecart >= 0 ? '+' : ''}{pct(ecart.pct)}</span> <span>% par rapport à</span>{' '}
+              <span data-no-translate>{ecart.ecart >= 0 ? '+' : ''}{pct(ecart.pct)}</span> <span>% par rapport à</span>{' '}
               <span data-no-translate>{libellePeriodeCaisse(comparaison.precedente)}</span>
             </span>
           ) : null}
-        >
-          <Chf v={s.ttc} fort />
-        </Carte>
-        <Carte titre="Hors TVA"><Chf v={s.ht} fort /></Carte>
-        <Carte titre="TVA"><Chf v={s.tva} fort /></Carte>
-        <Carte titre="Tickets" detail={s.annulations ? <><span style={st.num}>{s.annulations}</span> <span>{pl(s.annulations, 'annulé', 'annulés')}</span></> : null}>
-          <span style={st.numFort}>{s.tickets}</span>
-        </Carte>
-        <Carte titre="Couverts"><span style={st.numFort}>{s.couverts}</span></Carte>
-        <Carte titre="Ticket moyen">{s.ticketMoyen == null ? <span style={st.numFort}>n/a</span> : <Chf v={s.ticketMoyen} fort />}</Carte>
-        <Carte titre="Par couvert">{s.parCouvert == null ? <span style={st.numFort}>n/a</span> : <Chf v={s.parCouvert} fort />}</Carte>
-      </div>
+          lignes={[
+            { id: 'ht', titre: 'Hors TVA', droite: <span data-no-translate>{chf(s.ht)}</span> },
+            { id: 'tva', titre: 'TVA', droite: <span data-no-translate>{chf(s.tva)}</span> },
+          ]}
+        />
+        <CarteCouleur
+          titre="Tickets" valeur={s.tickets} unite={pl(s.tickets, 'ticket', 'tickets')}
+          lignes={[
+            { id: 'couverts', titre: 'Couverts', droite: <span data-no-translate>{s.couverts}</span> },
+            { id: 'moyen', titre: 'Ticket moyen', droite: <span data-no-translate>{s.ticketMoyen == null ? 'n/a' : chf(s.ticketMoyen)}</span> },
+            { id: 'couvert', titre: 'Par couvert', droite: <span data-no-translate>{s.parCouvert == null ? 'n/a' : chf(s.parCouvert)}</span> },
+            s.annulations ? { id: 'annules', titre: 'Tickets annulés', droite: <span data-no-translate>{s.annulations}</span> } : null,
+          ].filter(Boolean)}
+        />
+        {deuxServices ? (
+          <CarteCouleur
+            ton="ciel" titre="Midi et soir" valeur={`${pct(s.soir.part)} %`} unite="du chiffre au service du soir"
+            arc={{
+              total: s.midi.ttc + s.soir.ttc,
+              parts: [
+                { id: 'midi', valeur: s.midi.ttc, texte: chf(s.midi.ttc), mot: 'midi', couleur: 'var(--warning-strong)' },
+                { id: 'soir', valeur: s.soir.ttc, texte: chf(s.soir.ttc), mot: 'soir', couleur: 'var(--serie-1)' },
+              ],
+            }}
+          />
+        ) : null}
+      </BandeCouleurs>
 
       <Section titre="TVA par taux">
         {s.parTaux.map((t) => (
@@ -145,7 +155,7 @@ function Synthese({ r, comparaison, noShow }) {
       </Section>
 
       <Section titre="Répartition">
-        {[['Midi', s.midi], ['Soir', s.soir], ['Sur place', s.surPlace], ['À emporter', s.emporter]].map(([nom, x]) => (
+        {[...(deuxServices ? [] : [['Midi', s.midi], ['Soir', s.soir]]), ['Sur place', s.surPlace], ['À emporter', s.emporter]].map(([nom, x]) => (
           <Rang key={nom} titre={nom} detail={x.part == null ? null : <><span style={st.num}>{pct(x.part)}</span> <span>% du chiffre</span></>}>
             <Chf v={x.ttc} />
           </Rang>
@@ -261,22 +271,21 @@ function Pourboires({ r, partage, onReessayer }) {
   const ok = pret && p.etat === 'ok';
   const parGroupe = ok && p.mode === 'cle';
   return (
-    <div style={st.colonne} data-caisse-pourboires={pret ? p.etat : partage.status}>
-      <div style={st.cartes}>
+    <div data-caisse-pourboires={pret ? p.etat : partage.status}>
+      <div>
         <Carte titre="Pourboires de la période" detail={r.provisoire ? <Provisoire /> : null}><Chf v={total} fort /></Carte>
         <Carte titre="Répartis">{ok ? <Chf v={p.reparti} fort /> : <span style={st.numFort}>n/a</span>}</Carte>
         <Carte titre="Non répartis">{ok ? <Chf v={p.nonReparti} fort /> : <span style={st.numFort}>n/a</span>}</Carte>
       </div>
-      {r.provisoire && <p style={st.alerte}>Rapport provisoire : un jour non clôturé peut encore changer.</p>}
-      {(partage.status === 'loading' || partage.status === 'idle') && <p style={st.vide}>Chargement…</p>}
+      {(partage.status === 'loading' || partage.status === 'idle') && <p className="phrase">Lecture en cours</p>}
       {partage.status === 'error' && (
-        <div style={st.erreur}>
-          <p style={{ margin: 0 }}>{partage.erreur}</p>
-          <Btn variant="ghost" onClick={onReessayer} style={st.btn44}>Réessayer</Btn>
+        <div className="bandeau-alerte" role="alert">
+          <span>{partage.erreur}</span>
+          <Btn onClick={onReessayer}>Réessayer</Btn>
         </div>
       )}
-      {pret && !ok && <p style={st.vide} data-caisse-pourboires-raison="">{p.raison}</p>}
-      {ok && <p style={st.vide}>{PHRASES_REGLE[p.mode]}</p>}
+      {pret && !ok && <p className="phrase" data-caisse-pourboires-raison="">{p.raison}</p>}
+      {ok && <p className="phrase">{PHRASES_REGLE[p.mode]}</p>}
       {parGroupe && p.groupes.map((g) => {
         const lignes = p.lignes.filter((l) => l.groupeId === g.id);
         return (
@@ -294,7 +303,7 @@ function Pourboires({ r, partage, onReessayer }) {
       )}
       {pret && p.horsPartage.length > 0 && (
         <Section titre="Hors partage">
-          <p style={st.vide}>Ces personnes ont pointé sans faire partie d'une catégorie retenue par la règle. Elles ne reçoivent rien.</p>
+          <p style={st.vide}>Ces personnes ont pointé, mais leur catégorie ne partage pas les pourboires.</p>
           {p.horsPartage.map((h) => <Rang key={h.id} titre={h.nom} brut detail={<HeuresPointees h={h.heures} />} />)}
         </Section>
       )}
@@ -350,35 +359,25 @@ function BonsDuRapport({ r }) {
 }
 
 // ── 3. Plats vendus ──
-function CelluleService({ nom, x }) {
-  return (
-    <span style={st.cellule}>
-      <span style={st.petit}>{nom}</span>
-      <span style={st.numFortPetit}>{qte(x.qte)}</span>
-      <span style={st.petitNum}>{chf(x.ttc)}</span>
-    </span>
-  );
-}
+const CelluleService = ({ x }) => <td className="num"><span>{qte(x.qte)}</span><small>{chf(x.ttc)}</small></td>;
 function LignePlat({ l }) {
   return (
-    <div style={st.plat} data-caisse-plat="">
-      <span style={st.platNom}>
-        <span data-no-translate>{l.libelle}</span>
-        <span style={st.petit} data-no-translate>{l.categorie}</span>
+    <tr data-caisse-plat="">
+      <td>
+        <span style={{ fontWeight: 'var(--g3)' }} data-no-translate>{l.libelle}</span>
+        <small data-no-translate>{l.categorie}</small>
         {(l.offertsQte || l.remises) ? (
-          <span style={st.petit}>
+          <small>
             {l.offertsQte ? <><span>offerts</span> <span style={st.num}>{qte(l.offertsQte)}</span></> : null}
             {l.offertsQte && l.remises ? ', ' : null}
             {l.remises ? <><span>remises</span> <span style={st.num}>{chf(l.remises)}</span></> : null}
-          </span>
+          </small>
         ) : null}
-      </span>
-      <span style={st.platCellules}>
-        <CelluleService nom="Total" x={l} />
-        <CelluleService nom="Midi" x={l.midi} />
-        <CelluleService nom="Soir" x={l.soir} />
-      </span>
-    </div>
+      </td>
+      <CelluleService x={l} />
+      <CelluleService x={l.midi} />
+      <CelluleService x={l.soir} />
+    </tr>
   );
 }
 function Plats({ r, tri, setTri, recherche, setRecherche }) {
@@ -387,7 +386,7 @@ function Plats({ r, tri, setTri, recherche, setRecherche }) {
   const lignes = React.useMemo(() => trierPlats(p.lignes, tri).filter((l) => match(l.libelle, l.categorie)), [p.lignes, tri, match]);
   return (
     <>
-      <div style={st.cartes}>
+      <div>
         <Carte titre="Produits vendus" detail={<><span style={st.num}>{p.lignes.length}</span> <span>{pl(p.lignes.length, 'produit', 'produits')}</span></>}>
           <span style={st.numFort}>{qte(p.qte)}</span>
         </Carte>
@@ -397,12 +396,12 @@ function Plats({ r, tri, setTri, recherche, setRecherche }) {
       </div>
 
       {!recherche && p.meilleurs.length > 0 && (
-        <div style={st.deux}>
-          <Section titre="Les cinq meilleurs">
+        <div className="paire">
+          <Section cote titre="Cinq meilleures ventes">
             {p.meilleurs.map((l) => <Rang key={l.cle} titre={l.libelle} brut><span style={st.num}>{qte(l.qte)}</span></Rang>)}
           </Section>
           {p.moinsVendus.length > 0 && (
-            <Section titre="Les cinq moins vendus">
+            <Section cote titre="Cinq moins vendus">
               {p.moinsVendus.map((l) => <Rang key={l.cle} titre={l.libelle} brut><span style={st.num}>{qte(l.qte)}</span></Rang>)}
             </Section>
           )}
@@ -416,14 +415,23 @@ function Plats({ r, tri, setTri, recherche, setRecherche }) {
         {!p.categories.length && <p style={st.vide}>Aucun plat vendu sur cette période.</p>}
       </Section>
 
-      <Section titre="Tous les produits">
-        <div style={st.outils}>
-          <SegmentedTabs tabs={TRIS} active={tri} onChange={setTri} size="sm" />
-          <SearchToggle value={recherche} onChange={setRecherche} placeholder="Chercher un produit" />
+      <section className="groupe">
+        <div className="groupe-tete">
+          <h2 className="groupe-titre">Tous les produits</h2>
+          <span className="stat-outils">
+            <ChoixFiltre libelle="Trier" valeur={tri} options={TRIS} onChange={setTri} />
+            <SearchToggle value={recherche} onChange={setRecherche} placeholder="Chercher un produit" />
+          </span>
         </div>
-        {lignes.map((l) => <LignePlat key={l.cle} l={l} />)}
-        {!lignes.length && <p style={st.vide}>{recherche ? 'Aucun produit ne correspond.' : 'Aucun plat vendu sur cette période.'}</p>}
-      </Section>
+        {lignes.length ? (
+          <div className="tableau stat-lignes">
+            <table>
+              <thead><tr><th>Produit</th><th className="num">Total</th><th className="num">Midi</th><th className="num">Soir</th></tr></thead>
+              <tbody>{lignes.map((l) => <LignePlat key={l.cle} l={l} />)}</tbody>
+            </table>
+          </div>
+        ) : <p className="phrase">{recherche ? 'Aucun produit ne correspond.' : 'Aucun plat vendu sur cette période.'}</p>}
+      </section>
     </>
   );
 }
@@ -455,21 +463,31 @@ function Services({ r }) {
 
 // ── 5. Heures d'ouverture des tickets ──
 function Heures({ r }) {
-  const max = Math.max(1, ...r.heures.map((h) => h.tickets));
+  const heure = (h) => `${String(h.heure).padStart(2, '0')} h`;
+  const forte = r.heures.reduce((m, h) => (!m || h.tickets > m.tickets ? h : m), null);
   return (
-    <Section titre="Tickets ouverts par heure">
-      {r.heures.map((h) => (
-        <div key={h.heure} style={st.heure}>
-          <span style={st.heureNom}><span style={st.num}>{String(h.heure).padStart(2, '0')}</span> <span>h</span></span>
-          <span style={st.heurePiste}><span style={{ ...st.heureBarre, width: `${Math.round((h.tickets / max) * 100)}%` }} /></span>
-          <span style={st.heureValeur}>
-            <span><span style={st.num}>{h.tickets}</span> <span>{pl(h.tickets, 'ticket', 'tickets')}</span></span>
-            <span style={st.petit}><span style={st.num}>{h.couverts}</span> <span>{pl(h.couverts, 'couvert,', 'couverts,')}</span> <span style={st.num}>{chf(h.ttc)}</span></span>
-          </span>
-        </div>
-      ))}
-      {!r.heures.length && <p style={st.vide}>Aucun ticket sur cette période.</p>}
-    </Section>
+    <>
+      {forte && (
+        <BandeCouleurs>
+          <CarteCouleur
+            ton="soleil" titre="Tickets ouverts par heure" valeur={heure(forte)} unite="l'heure la plus chargée"
+            barres={{ valeurs: r.heures.map((h) => h.tickets), libelles: r.heures.map(heure), fort: r.heures.indexOf(forte) }}
+          />
+        </BandeCouleurs>
+      )}
+      <Section titre="Heure par heure">
+        {r.heures.map((h) => (
+          <Rang
+            key={h.heure}
+            titre={<span data-no-translate>{heure(h)}</span>}
+            detail={<><span style={st.num}>{h.tickets}</span> <span>{pl(h.tickets, 'ticket,', 'tickets,')}</span> <span style={st.num}>{h.couverts}</span> <span>{pl(h.couverts, 'couvert', 'couverts')}</span></>}
+          >
+            <Chf v={h.ttc} />
+          </Rang>
+        ))}
+        {!r.heures.length && <p>Aucun ticket sur cette période.</p>}
+      </Section>
+    </>
   );
 }
 
@@ -503,7 +521,7 @@ function Journal({ r }) {
   const j = r.journal;
   return (
     <>
-      <div style={st.cartes}>
+      <div>
         <Carte titre="Annulations" detail={<Chf v={j.annulations.montant} />}><span style={st.numFort}>{j.annulations.nombre}</span></Carte>
         <Carte titre="Remises" detail={<Chf v={j.remises.montant} />}><span style={st.numFort}>{j.remises.nombre}</span></Carte>
         <Carte titre="Offerts" detail={<Chf v={j.offerts.montant} />}><span style={st.numFort}>{j.offerts.nombre}</span></Carte>
@@ -523,7 +541,7 @@ function Journal({ r }) {
         </Rang>
         <p style={st.vide}>Les tickets de test ne comptent dans aucun chiffre.</p>
       </Section>
-      <Section titre="Le journal">
+      <Section titre="Journal">
         {j.entrees.map((e, i) => (
           <Rang
             key={i}
@@ -558,7 +576,7 @@ function Clients({ r, noShow }) {
     </Rang>
   );
   return (
-    <Section titre="D'où viennent les tickets">
+    <Section titre="Origine des tickets">
       {ligne('Sur réservation', c.reservation)}
       {ligne('De passage, à table', c.passage)}
       {ligne('Vente directe', c.direct)}
@@ -608,14 +626,14 @@ function FenetreExport({ rapport, onglet, tri, noShow, pourboires = null, compar
       <Choix titre="CSV, ce rapport seulement" detail="Le rapport affiché, en un fichier." disabled={enCours} onClick={() => faire(async () => (telechargerCsv(rapport, onglet, options) ? null : 'Ce rapport ne se télécharge pas seul.'), 'Fichier CSV téléchargé.')} />
       <Choix titre="PDF de synthèse" detail="La synthèse de la période, à imprimer ou à envoyer." disabled={enCours} onClick={pdf} />
       {direction && rapport.periode.type !== 'service' && (
-        <Choix titre="Dossier fiduciaire" detail="Journal des ventes, encaissements, clôtures, tickets, annulations et contrôle d'intégrité, jours clôturés seulement." disabled={enCours} onClick={dossier} />
+        <Choix titre="Dossier fiduciaire" detail="Ventes, encaissements, clôtures, tickets et annulations des jours clôturés." disabled={enCours} onClick={dossier} />
       )}
     </Fenetre>
   );
 }
 
 // ── Le rapport d'une période ──
-function EcranRapport({ etablissement, reglages, periode, setPeriode, jourCourant, onRetour }) {
+function EcranRapport({ etablissement, reglages, periode, setPeriode, jourCourant }) {
   const etabId = etablissement?.id;
   const [etat, setEtat] = React.useState({ status: 'loading', data: null, erreur: null });
   const [onglet, setOnglet] = React.useState(null);
@@ -639,7 +657,11 @@ function EcranRapport({ etablissement, reglages, periode, setPeriode, jourCouran
 
   const rapport = etat.data?.rapport || null;
   const direction = rapport?.niveau === 'direction';
-  const onglets = ONGLETS.filter((o) => (!o.direction || direction) && !(o.horsService && periode.type === 'service'));
+  // Les mots des rapports restent en place pendant la lecture d'une autre
+  // période : le niveau rendu par la base est celui de la lecture d'avant.
+  const niveauVu = React.useRef('');
+  if (rapport) niveauVu.current = rapport.niveau;
+  const onglets = ONGLETS.filter((o) => (!o.direction || niveauVu.current === 'direction') && !(o.horsService && periode.type === 'service'));
   const actif = onglets.some((o) => o.id === onglet) ? onglet : onglets[0]?.id;
 
   // No-show : lecture du rapport des réservations, sans le recalculer.
@@ -707,74 +729,63 @@ function EcranRapport({ etablissement, reglages, periode, setPeriode, jourCouran
     const p = periodeLibre(champ === 'debut' ? valeur : periode.debut, champ === 'fin' ? valeur : periode.fin);
     if (p) setPeriode(p);
   };
-
   return (
-    <EcranTache
-      titre="Rapports"
-      etat={<span data-no-translate data-caisse-periode="">{majuscule(libellePeriodeCaisse(periode))}</span>}
-      onRetour={onRetour}
-      actions={rapport ? (
-        <Btn variant="primary" onClick={() => setExportOuvert(true)} style={st.btn44}>
-          <Download size={18} strokeWidth={1.75} aria-hidden="true" />
-          <span>Exporter</span>
-        </Btn>
-      ) : null}
-    >
-      <div style={st.racine} data-caisse-rapport={etat.status} data-caisse-niveau={rapport?.niveau || ''}>
-        <div style={st.barre} className="no-print">
-          <SegmentedTabs tabs={TYPES_PERIODE_CAISSE} active={periode.type} onChange={changerType} />
-          <div style={st.nav}>
-            <button type="button" style={st.fleche} onClick={() => setPeriode(periodeVoisine(periode, -1))} aria-label="Période précédente">
-              <ChevronLeft size={20} strokeWidth={1.75} aria-hidden="true" />
-            </button>
-            {periode.type === 'libre' ? (
-              <span style={st.dates} data-saisie-libre="">
-                <input type="date" aria-label="Premier jour" value={periode.debut} max={jourCourant} onChange={(e) => changerDate('debut', e.target.value)} style={st.date} />
-                <input type="date" aria-label="Dernier jour" value={periode.fin} max={jourCourant} onChange={(e) => changerDate('fin', e.target.value)} style={st.date} />
+    <div className="caisse-rapport" data-caisse-rapport={etat.status} data-caisse-niveau={rapport?.niveau || ''}>
+      <div className="pile-tete no-print">
+        {/* Une seule barre : la partie du rapport, la période, l'export. */}
+        <div className="caisse-rapport-barre" style={{ flex: '1 1 auto' }}>
+          {onglets.length > 1 && <SegmentedTabs deroulant titre="Partie du rapport" tabs={onglets} active={actif} onChange={setOnglet} />}
+          <ChoixFiltre libelle="Type de période" valeur={periode.type} options={TYPES_PERIODE_CAISSE} onChange={changerType} />
+          <NavPeriode
+            titre={periode.type === 'libre' ? null : <span data-no-translate data-caisse-periode="">{majuscule(libellePeriodeCaisse(periode).replace(/^(semaine|année) /, ''))}</span>}
+            onPrecedent={() => setPeriode(periodeVoisine(periode, -1))} onSuivant={() => setPeriode(suivante)} peutSuivant={Boolean(peutSuivant)}
+          >
+            {periode.type === 'libre' && (
+              <span style={st.dates}>
+                <input type="date" data-saisie-libre="" aria-label="Premier jour" value={periode.debut} max={jourCourant} onChange={(e) => changerDate('debut', e.target.value)} style={st.date} />
+                <input type="date" data-saisie-libre="" aria-label="Dernier jour" value={periode.fin} max={jourCourant} onChange={(e) => changerDate('fin', e.target.value)} style={st.date} />
               </span>
-            ) : (
-              <span style={st.libelle} data-no-translate>{majuscule(libellePeriodeCaisse(periode))}</span>
             )}
-            <button type="button" style={{ ...st.fleche, ...(peutSuivant ? null : st.inactif) }} disabled={!peutSuivant} onClick={() => setPeriode(suivante)} aria-label="Période suivante">
-              <ChevronRight size={20} strokeWidth={1.75} aria-hidden="true" />
-            </button>
-          </div>
+          </NavPeriode>
+          <Btn variant="primary" onClick={() => setExportOuvert(true)} disabled={!rapport} style={{ marginLeft: 'auto' }}>
+            <Download size={18} strokeWidth={1.75} aria-hidden="true" />
+            <span>Exporter</span>
+          </Btn>
         </div>
-
-        {etat.status === 'error' && (
-          <div style={st.erreur}>
-            <p style={{ margin: 0 }}>{etat.erreur}</p>
-            <Btn variant="primary" onClick={charger} style={st.btn44}>Réessayer</Btn>
-          </div>
-        )}
-        {etat.status === 'loading' && <p style={st.vide}>Chargement…</p>}
-
-        {rapport && (
-          <>
-            {rapport.provisoire && (
-              <div style={st.bandeau} data-cadre="" data-caisse-provisoire="">
-                <span style={st.bandeauTitre}>Rapport provisoire</span>
-                <span>
-                  <span style={st.num}>{rapport.provisoires.length}</span> <span>{pl(rapport.provisoires.length, "jour n'est pas clôturé :", 'jours ne sont pas clôturés :')}</span>{' '}
-                  <span style={st.num}>{rapport.provisoires.map(dateCH).join(', ')}</span>
-                  <span>. Un jour non clôturé peut encore changer et n'entre pas dans la sortie comptable.</span>
-                </span>
-              </div>
-            )}
-            {onglets.length > 1 && <SegmentedTabs tabs={onglets} active={actif} onChange={setOnglet} retourLigne />}
-            {rapport.vide && <p style={st.vide}>Aucun ticket encaissé sur cette période.</p>}
-            {actif === 'synthese' && <Synthese r={rapport} comparaison={etat.data.comparaison} noShow={noShow} />}
-            {actif === 'moyens' && <Moyens r={rapport} />}
-            {actif === 'pourboires' && <Pourboires r={rapport} partage={partage} onReessayer={reessayerPartage} />}
-            {actif === 'plats' && <Plats r={rapport} tri={tri} setTri={setTri} recherche={recherche} setRecherche={setRecherche} />}
-            {actif === 'services' && <Services r={rapport} />}
-            {actif === 'heures' && <Heures r={rapport} />}
-            {actif === 'personnes' && <Personnes r={rapport} />}
-            {actif === 'journal' && <Journal r={rapport} />}
-            {actif === 'clients' && <Clients r={rapport} noShow={noShow} />}
-          </>
-        )}
       </div>
+
+      {etat.status === 'error' && (
+        <div className="bandeau-alerte" role="alert">
+          <span>{etat.erreur}</span>
+          <Btn onClick={charger}>Réessayer</Btn>
+        </div>
+      )}
+      {etat.status === 'loading' && <p className="phrase">Lecture en cours</p>}
+
+      {rapport && (
+        <>
+          {rapport.provisoire && (
+            <p className="phrase" data-ton="warning" data-caisse-provisoire="" style={{ paddingTop: 0 }}>
+              <span style={{ fontWeight: 'var(--g3)' }}>Rapport provisoire.</span>{' '}
+              <span style={st.num}>{rapport.provisoires.length}</span> <span>{pl(rapport.provisoires.length, "jour n'est pas clôturé :", 'jours ne sont pas clôturés :')}</span>{' '}
+              <span style={st.num}>{rapport.provisoires.map(dateCH).join(', ')}</span><span>. Ses chiffres peuvent encore changer.</span>
+            </p>
+          )}
+          {rapport.vide ? <section className="bandeau"><p className="phrase">Aucun ticket encaissé sur cette période.</p></section> : (
+            <>
+              {actif === 'synthese' && <Synthese r={rapport} comparaison={etat.data.comparaison} noShow={noShow} />}
+              {actif === 'moyens' && <Moyens r={rapport} />}
+              {actif === 'pourboires' && <Pourboires r={rapport} partage={partage} onReessayer={reessayerPartage} />}
+              {actif === 'plats' && <Plats r={rapport} tri={tri} setTri={setTri} recherche={recherche} setRecherche={setRecherche} />}
+              {actif === 'services' && <Services r={rapport} />}
+              {actif === 'heures' && <Heures r={rapport} />}
+              {actif === 'personnes' && <Personnes r={rapport} />}
+              {actif === 'journal' && <Journal r={rapport} />}
+              {actif === 'clients' && <Clients r={rapport} noShow={noShow} />}
+            </>
+          )}
+        </>
+      )}
       {exportOuvert && rapport && (
         <FenetreExport
           rapport={rapport}
@@ -788,131 +799,36 @@ function EcranRapport({ etablissement, reglages, periode, setPeriode, jourCouran
           onClose={() => setExportOuvert(false)}
         />
       )}
-    </EcranTache>
+    </div>
   );
 }
 
-// ── Accueil des rapports ──
-export default function Rapports({ etablissement, reglages, onRetour }) {
-  const [periode, setPeriode] = React.useState(null);
-  // Le geste retour ramène d'abord aux tuiles des rapports.
-  useBackLayer(Boolean(periode), () => setPeriode(null), 'caisse-rapport');
-  // Changement de maison : on repart des tuiles.
-  React.useEffect(() => { setPeriode(null); }, [etablissement?.id]);
-
-  const minutes = zurichNowMinutes();
+export default function Rapports({ etablissement, reglages }) {
   const jourCourant = jourExploitation({
-    aujourdhui: zurichToday(), minutes, finJournee: reglages.fin_journee, veille: (d) => zurichAjouterJours(d, -1),
+    aujourdhui: zurichToday(), minutes: zurichNowMinutes(), finJournee: reglages.fin_journee, veille: (d) => zurichAjouterJours(d, -1),
   });
-  // Le service en cours, comme la base : soir avant la fin de journée, midi
-  // jusqu'à la bascule, soir ensuite.
-  const serviceCourant = minutes < minutesDe(reglages.fin_journee) ? 'soir' : (minutes < minutesDe(reglages.bascule_service) ? 'midi' : 'soir');
-
-  if (periode) {
-    return (
-      <EcranRapport
-        etablissement={etablissement}
-        reglages={reglages}
-        periode={periode}
-        setPeriode={setPeriode}
-        jourCourant={jourCourant}
-        onRetour={() => setPeriode(null)}
-      />
-    );
-  }
-
-  const semaine = periodeSemaine(jourCourant);
-  const tuiles = [
-    { id: 'rapport_jour', libelle: "Aujourd'hui", Icone: Sun, etat: <span data-no-translate>{libellePeriodeCaisse(periodeJour(jourCourant))}</span>, onClick: () => setPeriode(periodeJour(jourCourant)) },
-    { id: 'rapport_service', libelle: 'Ce service', Icone: Clock, etat: serviceCourant === 'midi' ? 'Le service de midi' : 'Le service du soir', onClick: () => setPeriode(periodeService(jourCourant, serviceCourant)) },
-    { id: 'rapport_semaine', libelle: 'Cette semaine', Icone: CalendarRange, etat: <span data-no-translate>{libellePeriodeCaisse(semaine).replace(/^semaine /, '')}</span>, onClick: () => setPeriode(semaine) },
-    { id: 'rapport_mois', libelle: 'Ce mois', Icone: CalendarDays, etat: <span data-no-translate>{libellePeriodeCaisse(periodeMois(jourCourant))}</span>, onClick: () => setPeriode(periodeMois(jourCourant)) },
-    { id: 'rapport_annee', libelle: 'Cette année', Icone: BarChart3, etat: <span data-no-translate>{libellePeriodeCaisse(periodeAnnee(jourCourant)).replace(/^année /, '')}</span>, onClick: () => setPeriode(periodeAnnee(jourCourant)) },
-    { id: 'rapport_periode', libelle: 'Période', Icone: SunMoon, etat: 'Du, au : deux dates au choix', onClick: () => setPeriode(periodeLibre(zurichAjouterJours(jourCourant, -6), jourCourant)) },
-  ];
-  return (
-    <EcranTache titre="Rapports" etat="Les chiffres de la caisse, par service, jour, semaine, mois, année ou période" onRetour={onRetour}>
-      <div style={{ marginTop: 14 }}><AccueilModule tuiles={tuiles} /></div>
-    </EcranTache>
-  );
+  const [periode, setPeriode] = React.useState(() => periodeSemaine(jourCourant));
+  // Changement de maison : on repart de la semaine en cours.
+  const maisonVue = React.useRef(etablissement?.id);
+  React.useEffect(() => {
+    if (maisonVue.current === etablissement?.id) return;
+    maisonVue.current = etablissement?.id;
+    setPeriode(periodeSemaine(jourCourant));
+  }, [etablissement?.id, jourCourant]);
+  return <EcranRapport etablissement={etablissement} reglages={reglages} periode={periode} setPeriode={setPeriode} jourCourant={jourCourant} />;
 }
 
 const st = {
-  racine: { display: 'flex', flexDirection: 'column', gap: 14, marginTop: 12, maxWidth: 900, minWidth: 0 },
-  colonne: { display: 'flex', flexDirection: 'column', gap: 14, minWidth: 0 },
-  btn44: { minHeight: 44, flexShrink: 0 },
-  barre: { display: 'flex', flexDirection: 'column', gap: 8, minWidth: 0 },
-  nav: { display: 'flex', alignItems: 'center', gap: 4, minWidth: 0 },
-  fleche: {
-    display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: 44, height: 44, flexShrink: 0,
-    borderRadius: '50%', border: 'none', background: 'transparent', color: 'var(--text)', cursor: 'pointer',
-  },
-  inactif: { opacity: 0.3, cursor: 'default' },
-  libelle: {
-    flex: 1, minWidth: 0, textAlign: 'center', fontSize: 'var(--t3)', fontFamily: 'var(--font)', fontWeight: 'var(--g2)', color: 'var(--text)',
-    overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', padding: '0 2px',
-  },
-  dates: { flex: 1, minWidth: 0, display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 8 },
+  dates: { flex: '1 1 260px', maxWidth: 360, minWidth: 0, display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 8 },
   date: {
     minHeight: 44, minWidth: 0, width: '100%', boxSizing: 'border-box', padding: '0 8px', fontFamily: 'var(--font)', fontSize: 'var(--t2)',
     color: 'var(--text)', background: 'var(--surface)', borderRadius: 'var(--r)',
     borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--champ-bord)',
   },
-  erreur: { display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', color: 'var(--text)' },
-  vide: { color: 'var(--text3)', fontSize: 'var(--t2)', margin: 0, lineHeight: 1.4 },
+  vide: { color: 'var(--text2)', fontSize: 'var(--t2)', margin: 0, lineHeight: 1.4 },
   alerte: { color: 'var(--warning-text)', fontSize: 'var(--t2)', margin: '0 0 8px', lineHeight: 1.4 },
-  // Bandeau « Rapport provisoire » : une carte blanche, le titre garde son
-  // encre d'alerte.
-  bandeau: {
-    display: 'flex', flexDirection: 'column', gap: 4, padding: '14px 18px', borderRadius: 'var(--r-lg)', boxSizing: 'border-box',
-    background: 'var(--zone)', boxShadow: 'var(--sh)', borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--rule-soft)',
-    color: 'var(--text)', fontSize: 'var(--t2)', lineHeight: 1.4, minWidth: 0,
-  },
-  bandeauTitre: { fontWeight: 'var(--g3)', color: 'var(--warning-text)' },
   provisoire: { color: 'var(--warning-text)', fontWeight: 'var(--g3)' },
-  // Chiffres de la période : de petites cartes blanches, le libellé au-dessus,
-  // le grand chiffre dessous (direction Galet).
-  cartes: { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 170px), 1fr))', gap: 12 },
-  carte: {
-    display: 'flex', flexDirection: 'column', gap: 4, padding: '14px 16px', borderRadius: 'var(--r-lg)', boxSizing: 'border-box',
-    background: 'var(--zone)', boxShadow: 'var(--sh)', borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--rule-soft)',
-    color: 'var(--text)', minWidth: 0,
-  },
-  carteTitre: { fontSize: 'var(--t1)', color: 'var(--text2)' },
-  carteValeur: { minWidth: 0, overflowWrap: 'anywhere' },
-  carteDetail: { fontSize: 'var(--t1)', color: 'var(--text2)', lineHeight: 1.35 },
   num: { fontFamily: 'var(--font-num)' },
   numFort: { fontFamily: 'var(--font-num)', fontSize: 'var(--t5)', fontWeight: 'var(--g-chiffre)', lineHeight: 1.15 },
-  numFortPetit: { fontFamily: 'var(--font-num)', fontSize: 'var(--t3)', fontWeight: 'var(--g-chiffre)' },
   unite: { fontSize: 'var(--t1)', color: 'var(--text2)', fontFamily: 'var(--font)', fontWeight: 'var(--g1)' },
-  petit: { fontSize: 'var(--t1)', color: 'var(--text2)', lineHeight: 1.35 },
-  petitNum: { fontSize: 'var(--t1)', color: 'var(--text2)', fontFamily: 'var(--font-num)' },
-  // Une section du rapport : une carte blanche à titre, ses lignes séparées
-  // par un filet doux, la dernière sans (caisse.css).
-  section: {
-    display: 'flex', flexDirection: 'column', minWidth: 0, padding: '14px 18px 4px', boxSizing: 'border-box',
-    background: 'var(--zone)', borderRadius: 'var(--r-lg)', boxShadow: 'var(--sh)',
-    borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--rule-soft)',
-  },
-  sectionTitre: { fontSize: 'var(--t3)', fontFamily: 'var(--font)', fontWeight: 'var(--g3)', color: 'var(--text)', marginBottom: 4 },
-  deux: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 260px), 1fr))', gap: 14 },
-  rang: {
-    display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 12, minHeight: 44, padding: '8px 0',
-    borderBottomWidth: 1, borderBottomStyle: 'solid', borderBottomColor: 'var(--rule-soft)', color: 'var(--text)', fontSize: 'var(--t2)', minWidth: 0,
-  },
-  rangTitre: { display: 'flex', flexDirection: 'column', gap: 2, flex: 1, minWidth: 0, overflowWrap: 'anywhere' },
-  rangValeur: { flexShrink: 0, textAlign: 'right', fontSize: 'var(--t2)' },
-  outils: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap', margin: '4px 0' },
-  plat: {
-    display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '6px 12px', minHeight: 44, padding: '8px 0',
-    borderBottomWidth: 1, borderBottomStyle: 'solid', borderBottomColor: 'var(--rule-soft)', color: 'var(--text)', fontSize: 'var(--t2)', minWidth: 0,
-  },
-  platNom: { display: 'flex', flexDirection: 'column', gap: 2, flex: '1 1 180px', minWidth: 0, overflowWrap: 'anywhere' },
-  platCellules: { display: 'flex', gap: 8, flexShrink: 0 },
-  cellule: { display: 'flex', flexDirection: 'column', alignItems: 'flex-end', width: 78, minWidth: 0 },
-  heure: { display: 'flex', alignItems: 'center', gap: 10, minHeight: 44, padding: '6px 0', color: 'var(--text)', fontSize: 'var(--t2)', minWidth: 0 },
-  heureNom: { width: 44, flexShrink: 0 },
-  heurePiste: { flex: 1, minWidth: 40, height: 12, borderRadius: 'var(--r-full)', background: 'var(--piste)', overflow: 'hidden' },
-  heureBarre: { display: 'block', height: '100%', borderRadius: 'var(--r-full)', background: 'var(--accent)' },
-  heureValeur: { display: 'flex', flexDirection: 'column', alignItems: 'flex-end', flexShrink: 0, minWidth: 96 },
 };

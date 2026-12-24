@@ -1,0 +1,63 @@
+/* La carte digitale (CarteDigitale.jsx, EditeurVersion.jsx) : ce qui est en
+   ligne aujourd'hui, plat par plat, et la version qui se prépare. */
+.cd { container-type: inline-size; container-name: cd; min-width: 0; }
+.cd :is(h2, h3) { margin: 0; }
+.cd-volet { padding-top: 34px; color: var(--text); font-size: var(--t5); font-weight: var(--g2); line-height: 1.2; overflow-wrap: anywhere; }
+.cd-dates { margin: 4px 0 0; color: var(--text2); font-size: var(--t2); }
+.cd-rubrique { padding: 20px 0 10px; color: var(--text); font-size: var(--t3); font-weight: var(--g3); line-height: 1.3; overflow-wrap: anywhere; }
+
+/* Les plats en ligne : une rangée, un bandeau, un ton sur deux. Toucher un plat
+   le dit épuisé ou le retire. */
+.cd-plats { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; margin-inline: calc(-1 * var(--debord, 0px)); background: var(--zone); }
+.cd-plat { --fond: var(--zone); display: grid; grid-template-columns: minmax(0, 1fr) auto; align-content: start; gap: 2px 16px; min-width: 0; min-height: 58px; margin: 0; padding: 15px max(14px, var(--debord, 14px)); box-sizing: border-box; border: 0; border-radius: 0; background: var(--fond); box-shadow: 1px 0 var(--fond); color: var(--text); font-family: var(--font); font-size: var(--t2); line-height: 1.35; text-align: left; cursor: pointer; }
+.cd-plat:nth-child(even) { --fond: var(--ton-doux); }
+.cd-plat > .cd-nom { font-size: calc(var(--t2) + 2px); font-weight: var(--g3); line-height: 1.28; text-wrap: balance; overflow-wrap: anywhere; }
+.cd-plat > .cd-prix { color: var(--text2); font-variant-numeric: tabular-nums; }
+.cd-plat > :is(.cd-detail, .etat) { grid-column: 1 / -1; color: var(--text2); }
+.cd-plat[data-etat="retire"] > .cd-nom { color: var(--text2); font-weight: var(--g2); text-decoration: line-through; }
+.cd-plat[data-etat="epuise"] > .cd-nom { color: var(--text2); }
+.cd-plat:focus-visible { position: relative; z-index: 1; outline: 3px solid var(--accent-encre); outline-offset: -3px; }
+@media (hover: hover) { .cd-plat:hover > .cd-nom { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; } .cd-plat[data-etat="retire"]:hover > .cd-nom { text-decoration-line: line-through underline; } }
+@container cd (min-width: 640px) {
+  .cd-plats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .cd-plats[data-une] { grid-template-columns: minmax(0, 1fr); }
+  .cd-plat { display: flex; flex-wrap: wrap; align-items: baseline; gap: 3px 14px; min-height: 84px; }
+  .cd-plat > :is(.cd-nom, .etat) { flex: 1 1 100%; }
+  .cd-plat:nth-child(n) { --fond: var(--zone); }
+  .cd-plat:nth-child(4n + 3), .cd-plat:nth-child(4n + 4) { --fond: var(--ton-doux); }
+  .cd-plats:not([data-une]) > .cd-plat:last-child:nth-child(odd) { grid-column: 1 / -1; }
+}
+@container cd (min-width: 960px) {
+  .cd-plats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .cd-plats[data-deux] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .cd-plats:not([data-une]) > .cd-plat:last-child:nth-child(odd) { grid-column: auto; }
+  .cd-plats:not([data-deux]) > .cd-plat:nth-child(n) { --fond: var(--zone); }
+  .cd-plats:not([data-deux]) > :is(.cd-plat:nth-child(6n + 4), .cd-plat:nth-child(6n + 5), .cd-plat:nth-child(6n + 6)) { --fond: var(--ton-doux); }
+  .cd-plats:not([data-une], [data-deux]) > .cd-plat:last-child:nth-child(3n + 1) { grid-column: 1 / -1; }
+  .cd-plats:not([data-une], [data-deux]) > .cd-plat:last-child:nth-child(3n + 2) { grid-column: 2 / -1; }
+}
+
+/* L'éditeur d'une version : chaque rubrique est une liste que l'on range en la
+   tenant par sa poignée. Le trait dit où ce que l'on tient va se poser. */
+.cd-tete { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 0 20px; min-width: 0; }
+.cd-tete > .cd-volet { flex: 1 1 240px; }
+.cd-rub { position: relative; min-width: 0; padding-top: 18px; }
+.cd-rub-tete { display: flex; align-items: center; gap: 2px 8px; min-width: 0; min-height: 44px; padding-bottom: 4px; }
+.cd-rub-tete > .groupe-titre { flex: 1 1 auto; overflow-wrap: anywhere; }
+.cd-rub-tete:has(.cd-poignee) { margin-left: -13px; }
+.cd-poignee { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 44px; height: 44px; min-height: 0; padding: 0; border: 0; border-radius: var(--r); background: transparent; color: var(--text3); cursor: grab; touch-action: none; }
+.cd-poignee:active { cursor: grabbing; }
+.cd-ligne { position: relative; }
+.cd-ligne:has(> .cd-poignee) { gap: 4px 6px; }
+.cd-ligne > .cd-poignee { margin-left: -13px; }
+.cd-marques { display: flex; flex-wrap: wrap; gap: 2px 14px; color: var(--text2); }
+:is(.cd-ligne, .cd-rub)[data-tenu] { opacity: 0.55; }
+:is(.cd-ligne, .cd-rub, .cd-vide)[data-depot]::after { content: ''; position: absolute; z-index: 3; left: 0; right: 0; top: -2px; height: 4px; background: var(--accent-encre); pointer-events: none; }
+:is(.cd-ligne, .cd-rub, .cd-vide)[data-depot="apres"]::after { top: auto; bottom: -2px; }
+.cd-vide { position: relative; }
+.cd-ajouter { padding-top: 10px; }
+.cd-ajouter > .ui-btn { margin-inline: -8px !important; }
+
+/* Les fenêtres : le prix d'un article, une ligne par format. */
+.cd-prix-ligne { display: grid; grid-template-columns: minmax(0, 1fr) 112px 44px; align-items: center; gap: 8px; }
+.cd-deux { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); gap: 14px 16px; }

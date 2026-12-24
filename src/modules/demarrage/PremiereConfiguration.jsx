@@ -1,6 +1,9 @@
 import React from 'react';
-import { Check, Pencil } from 'lucide-react';
-import { Btn, Panneau } from '../../components/ui/index.jsx';
+import {
+  BedDouble, Calculator, CalendarHeart, ChartLine, Check, ChefHat, ChevronDown, ConciergeBell, Flower2, ListChecks, Pencil, Plus, RotateCcw,
+  ShoppingCart, Store, Users, UtensilsCrossed,
+} from 'lucide-react';
+import { Btn, Coche } from '../../components/ui/index.jsx';
 import { st } from '../../components/ui/Fenetres.jsx';
 import SearchToggle from '../../components/ui/SearchToggle.jsx';
 import { notify } from '../../components/toast/index.js';
@@ -9,15 +12,15 @@ import { useBackLayer } from '../../hooks/useBackLayer.js';
 import { useLanguage } from '../../hooks/useLanguage.js';
 import { useShell } from '../../layouts/ShellContext.js';
 import { getPermissionsForRole } from '../../data/demoData.js';
-import { construireEspaces, dernierAccesRetire, ESPACES, espaceDeDepart, idPageEspace, libelleEspace } from '../../utils/espaces.js';
+import { construireEspaces, espaceDeDepart, idPageEspace, libelleEspace } from '../../utils/espaces.js';
 import { modulesVisibles } from '../../utils/modulesVisibles.js';
 import { makeSearchMatcher } from '../../utils/searchText.js';
 import { ChoixPilules } from '../compte/sections/reglagesUi.jsx';
-import { defaultPermissions, isModuleActiveForEtab, navItems, roles, TYPES_ETABLISSEMENT } from '../moduleConfig.js';
 import { getModuleIcon } from '../moduleIcons.js';
+import { defaultPermissions, isModuleActiveForEtab, navItems, roles, TYPES_ETABLISSEMENT } from '../moduleConfig.js';
 import {
-  allerA, basculerEspace, dependancesManquantes, DEVISE_APP, DEVISES, espacesDe, ETAPES_PARCOURS, etapeValide, FUSEAU_APP, FUSEAUX, LANGUES, libellePays, libellePriorite,
-  MODULES_A_RANGER, PAYS, poserPays, PRIORITES, questionsUtiles, stylesProposes, suggererPriorites,
+  allerA, dependancesManquantes, DESCRIPTION_MODULE, DEVISE_APP, DEVISES, espacesDe, ETAPES_PARCOURS, etapeValide, FUSEAU_APP, FUSEAUX, LANGUES, libellePays, libellePriorite,
+  modulesParEspace, MODULES_A_RANGER, PAYS, poserPays, PRIORITES_PAR_ESPACE, questionsUtiles, stylesProposes, suggererPriorites,
 } from './configuration.js';
 import { lignesTaux, STATUTS_TVA, volet } from './fiscalite.js';
 import { usePremiereConfiguration } from './configurationService.js';
@@ -34,11 +37,15 @@ import './premiereConfiguration.css';
 
 const itemParId = new Map(navItems.map((i) => [i.id, i]));
 const ROLES_APERCU = ['patron', 'resp_cuisine', 'cuisinier', 'serveur', 'hote', 'receptionniste', 'gouvernante', 'technicien', 'praticien_spa'];
+const ICONES_PRIORITES = {
+  cuisine: ChefHat, cout_matiere: Calculator, diner: UtensilsCrossed, table: ConciergeBell, comptoir: Store, evenements: CalendarHeart,
+  sejours: BedDouble, spa: Flower2, equipes: Users, achats: ShoppingCart, gestion: ChartLine,
+};
 const PENSIONS = [{ id: 'oui', label: 'Oui' }, { id: 'non', label: 'Non' }];
 const CAISSES = [
   { id: 'jouanet', label: 'Utiliser la caisse de Jouanet' },
   { id: 'externe', label: 'Garder ma caisse actuelle' },
-  { id: '', label: 'Je verrai plus tard' },
+  { id: '', label: 'Plus tard' },
 ];
 
 function useNoms() {
@@ -65,7 +72,7 @@ export default function PremiereConfiguration({ user, etablissement, neuf, onFer
   const reculer = () => (index > 0 ? aller(ETAPES_PARCOURS[index - 1].id) : onFermer());
   useBackLayer(pret, reculer, `premiere-config-${etape}`);
 
-  if (!pret) return <Panneau style={s.attente}><span aria-live="polite">Chargement de la configuration…</span></Panneau>;
+  if (!pret) return <div className="pc-page"><p className="pc-aide" aria-live="polite">Chargement de la configuration…</p></div>;
 
   const valide = etapeValide(b, etape);
   const suivante = ETAPES_PARCOURS[index + 1]?.id;
@@ -81,26 +88,26 @@ export default function PremiereConfiguration({ user, etablissement, neuf, onFer
   return (
     <div className="pc-page">
       <div className="pc-grille">
-        <header className="pc-tete">
-          <div>
+        <header className="pc-bande">
+          <div className="pc-tete">
             <h2 ref={teteRef} tabIndex={-1} className="pc-titre">{TITRES[etape].titre}</h2>
+            <button type="button" className="pc-lien" onClick={onFermer}>Continuer plus tard</button>
             <p className="pc-aide">{TITRES[etape].aide}</p>
           </div>
-          <Btn onClick={onFermer}>Continuer plus tard</Btn>
+          <ol className="pc-etapes">
+            {ETAPES_PARCOURS.map((e, i) => {
+              const passee = b.vues.includes(e.id);
+              return (
+                <li key={e.id}>
+                  <button type="button" className="pc-etape" data-faite={(passee && i < index) || undefined} aria-current={e.id === etape ? 'step' : undefined} disabled={!passee || (i > index && !valide)} onClick={() => aller(e.id)}>
+                    <span className="pc-etape-rang" data-no-translate>{passee && i < index ? <Check size={16} aria-hidden="true" /> : i + 1}</span>
+                    <span>{e.label}</span>
+                  </button>
+                </li>
+              );
+            })}
+          </ol>
         </header>
-        <ol className="pc-etapes">
-          {ETAPES_PARCOURS.map((e, i) => {
-            const passee = b.vues.includes(e.id);
-            return (
-              <li key={e.id}>
-                <button type="button" className="pc-etape" aria-current={e.id === etape ? 'step' : undefined} disabled={!passee || (i > index && !valide)} onClick={() => aller(e.id)}>
-                  <span className="pc-etape-rang" data-no-translate>{passee && i < index ? <Check size={14} aria-hidden="true" /> : i + 1}</span>
-                  <span>{e.label}</span>
-                </button>
-              </li>
-            );
-          })}
-        </ol>
 
         {etape === 'maison' && <EtapeMaison b={b} changer={changer} consultant={consultant} />}
         {etape === 'priorites' && <EtapePriorites b={b} vue={vue} changer={changer} etablissement={etablissement} />}
@@ -109,7 +116,7 @@ export default function PremiereConfiguration({ user, etablissement, neuf, onFer
 
         {etat.conflit && (
           <div className="pc-alerte" role="alert">
-            <span>Ces réglages ont changé sur un autre poste depuis que vous avez commencé. Relisez les changements, puis confirmez.</span>
+            <span>Ces réglages ont changé sur un autre poste. Relisez-les, puis confirmez.</span>
             <Btn small onClick={parcours.relire}>Relire les changements</Btn>
           </div>
         )}
@@ -127,10 +134,10 @@ export default function PremiereConfiguration({ user, etablissement, neuf, onFer
 }
 
 const TITRES = {
-  maison: { titre: 'Votre établissement', aide: 'Vérifiez ces informations. Tout se change plus tard dans Réglages.' },
-  priorites: { titre: 'Vos priorités', aide: 'Nous proposons trois priorités selon votre établissement. Gardez-les, changez-les, ou choisissez vos modules vous-même.' },
-  modules: { titre: 'Vos modules', aide: 'Chaque module peut avoir un raccourci dans plusieurs espaces. Retirer un raccourci ne coupe rien et ne change aucun droit.' },
-  recapitulatif: { titre: 'Récapitulatif', aide: 'Relisez, corrigez si besoin, puis confirmez une seule fois.' },
+  maison: { titre: 'Établissement', aide: 'Vérifiez ces informations. Elles restent modifiables dans Réglages.' },
+  priorites: { titre: 'Priorités', aide: 'Trois priorités proposées selon votre établissement. Changez-les si besoin.' },
+  modules: { titre: 'Modules', aide: "Cochez les modules utiles à votre équipe. Décocher retire le raccourci, sans rien effacer." },
+  recapitulatif: { titre: 'Récapitulatif', aide: 'Relisez, puis confirmez.' },
 };
 
 function visiblesPour(role, vue, etablissement) {
@@ -147,7 +154,7 @@ function EtapeMaison({ b, changer, consultant }) {
   // Un champ proposé par le pays, puis changé à la main, ne bouge plus.
   const choisir = (cle) => (e) => poser({ [cle]: e.target.value, touches: [...new Set([...(m.touches || []), cle])] });
   return (
-    <Panneau style={s.carte}>
+    <section className="pc-section pc-section--aeree">
       <div className="pc-champs">
         <label className="pc-champ pc-champ--large"><span style={st.label}>Nom de l'établissement</span>
           <input style={st.champ} value={m.nom} onChange={(e) => poser({ nom: e.target.value })} autoComplete="organization" required />
@@ -182,10 +189,51 @@ function EtapeMaison({ b, changer, consultant }) {
           <select style={st.champ} value={m.fuseau} onChange={choisir('fuseau')} data-no-translate>{FUSEAUX.map((f) => <option key={f}>{f}</option>)}</select>
         </label>
       </div>
-      {(m.devise !== DEVISE_APP || m.fuseau !== FUSEAU_APP) && <p className="pc-aide">L'app affiche aujourd'hui les montants en francs suisses et l'heure de Zurich. Votre choix est gardé avec l'établissement.</p>}
-      {!consultant && <p className="pc-aide">Le nom et le type affichés dans l'app sont modifiés par votre consultant. Vos corrections lui seront transmises.</p>}
-    </Panneau>
+      {(m.devise !== DEVISE_APP || m.fuseau !== FUSEAU_APP) && <p className="pc-aide">Pour l&apos;instant, l&apos;app affiche les francs suisses et l&apos;heure de Zurich. Votre choix est enregistré.</p>}
+      {!consultant && <p className="pc-aide">Votre consultant modifie le nom et le type. Vos corrections lui sont transmises.</p>}
+    </section>
   );
+}
+
+// Une ligne à cocher et sa phrase : la même pour les priorités et les modules,
+// sans cadre ni rond. Le titre nomme la case, la phrase la décrit. La coche se
+// trace sous le doigt, jamais à l'ouverture de la page.
+function Tuile({ Icone, titre, description, marque, cochee, onClick }) {
+  const id = React.useId();
+  const [touchee, setTouchee] = React.useState(false);
+  return (
+    <button type="button" role="checkbox" className="pc-tuile" aria-checked={cochee} aria-labelledby={`${id}-t`} aria-describedby={marque ? `${id}-m ${id}-d` : `${id}-d`} onClick={() => { setTouchee(true); onClick(); }}>
+      <Icone size={22} strokeWidth={1.6} aria-hidden="true" className="pc-tuile-picto" />
+      <span className="pc-ligne-texte">
+        <span className="pc-tuile-tete">
+          <span id={`${id}-t`} className="pc-ligne-titre">{titre}</span>
+          {marque && <span id={`${id}-m`} className="pc-marque">{marque}</span>}
+        </span>
+        <span id={`${id}-d`} className="pc-aide">{description}</span>
+      </span>
+      <span className="pc-tuile-etat" aria-hidden="true">
+        {!cochee && <Plus size={20} strokeWidth={1.6} />}
+        {cochee && (touchee ? <Coche taille={23} epaisseur={2.1} /> : <Check size={20} strokeWidth={2.4} />)}
+      </span>
+    </button>
+  );
+}
+
+// Une catégorie : son nom en grand d'un côté, ses lignes de l'autre.
+function Categorie({ id, label, choisis, total, children }) {
+  return (
+    <section className="pc-groupe" aria-labelledby={`pc-groupe-${id}`}>
+      <div className="pc-groupe-tete">
+        <h3 id={`pc-groupe-${id}`} className="pc-groupe-nom">{label}</h3>
+        {total > 0 && <p className="pc-compte"><span data-no-translate>{choisis}</span> <span>sur</span> <span data-no-translate>{total}</span></p>}
+      </div>
+      <ul className="pc-tuiles">{children}</ul>
+    </section>
+  );
+}
+
+function Bilan({ nombre, un, plusieurs }) {
+  return <p className="pc-bilan" role="status"><span className="pc-bilan-nombre" data-no-translate>{nombre}</span> <span>{nombre > 1 ? plusieurs : un}</span></p>;
 }
 
 // ── 2. Priorités ────────────────────────────────────────────────────────────
@@ -197,38 +245,39 @@ function EtapePriorites({ b, vue, changer, etablissement }) {
   const reliee = ['caisse', 'kds'].some((id) => isModuleActiveForEtab(etablissement, id)) && b.caisse === 'externe';
   return (
     <>
-      <Panneau style={s.carte}>
-        <div className="pc-priorites" role="group" aria-label="Priorités">
-          {PRIORITES.map((p) => {
-            const choisie = vue.priorites.includes(p.id);
-            return (
-              <button key={p.id} type="button" className="pc-priorite" aria-pressed={choisie} onClick={() => basculer(p.id)}>
-                <span className="pc-case" aria-hidden="true">{choisie && <Check size={14} />}</span>
-                <span><span className="pc-ligne-titre">{p.label}</span>{proposees.includes(p.id) && <span className="pc-aide">Proposé pour vous</span>}</span>
-              </button>
-            );
-          })}
+      <section className="pc-section">
+        <div className="pc-barre">
+          <Bilan nombre={vue.priorites.length} un="priorité choisie" plusieurs="priorités choisies" />
+          <div className="pc-liens">
+            <button type="button" className="pc-lien" onClick={() => changer({ priorites: null })}><RotateCcw size={16} aria-hidden="true" /> <span>Reprendre les trois proposées</span></button>
+            <button type="button" className="pc-lien" onClick={() => changer({ priorites: [] })}><ListChecks size={16} aria-hidden="true" /> <span>Choisir les modules un par un</span></button>
+          </div>
         </div>
-        <div className="pc-actions">
-          <Btn small onClick={() => changer({ priorites: null })}>Reprendre les trois proposées</Btn>
-          <Btn small onClick={() => changer({ priorites: [] })}>Choisir mes modules moi-même</Btn>
-        </div>
-      </Panneau>
+        {PRIORITES_PAR_ESPACE.map((espace) => (
+          <Categorie key={espace.id} id={espace.id} label={espace.label}>
+            {espace.priorites.map((p) => (
+              <li key={p.id}>
+                <Tuile Icone={ICONES_PRIORITES[p.id]} titre={p.label} description={p.description} marque={proposees.includes(p.id) ? 'Proposé pour vous' : null} cochee={vue.priorites.includes(p.id)} onClick={() => basculer(p.id)} />
+              </li>
+            ))}
+          </Categorie>
+        ))}
+      </section>
       {(questions.pensions || questions.caisse) && (
-        <Panneau style={s.carte}>
+        <section className="pc-section">
           {questions.pensions && (
-            <div className="pc-champ"><span style={st.label}>Servez-vous des repas en pension ?</span>
+            <div className="pc-question"><h3 className="pc-sous-titre">Repas en pension</h3>
               <ChoixPilules label="Repas en pension" valeur={b.pensions == null ? '' : b.pensions ? 'oui' : 'non'} options={PENSIONS} onChange={(v) => changer({ pensions: v === 'oui' })} />
             </div>
           )}
           {questions.caisse && (
-            <div className="pc-champ"><span style={st.label}>Avez-vous déjà une caisse ?</span>
+            <div className="pc-question"><h3 className="pc-sous-titre">Caisse</h3>
               <ChoixPilules label="Caisse" valeur={b.caisse} options={CAISSES} onChange={(caisse) => changer({ caisse })} />
-              {b.caisse === 'externe' && <p className="pc-aide">Votre caisse reste en place. Ni la caisse ni l'écran de cuisine de Jouanet ne seront allumés. Pour relier votre caisse, passez ensuite par Réglages, puis Connexions.</p>}
-              {reliee && <p className="pc-aide">La caisse ou l'écran de cuisine sont déjà en service ici : ils restent comme ils sont.</p>}
+              {b.caisse === 'externe' && <p className="pc-aide">Vous gardez votre caisse. Reliez-la ensuite dans Réglages, Connexions.</p>}
+              {reliee && <p className="pc-aide">La caisse ou l&apos;écran de cuisine est déjà en service, sans changement.</p>}
             </div>
           )}
-        </Panneau>
+        </section>
       )}
     </>
   );
@@ -236,89 +285,87 @@ function EtapePriorites({ b, vue, changer, etablissement }) {
 
 // ── 3. Modules ──────────────────────────────────────────────────────────────
 
-const FILTRES = [{ id: 'proposes', label: 'Proposés' }, { id: 'retenus', label: 'Retenus' }, { id: 'tous', label: 'Tous' }];
-
 function EtapeModules({ b, vue, changer, etablissement, consultant }) {
   const nom = useNoms();
-  const [filtre, setFiltre] = React.useState('proposes');
+  const [tous, setTous] = React.useState(false);
   const [recherche, setRecherche] = React.useState('');
-  const [ordreOuvert, setOrdreOuvert] = React.useState(false);
-  const motifs = new Map(vue.recommandes.map((r) => [r.id, r]));
+  const motifs = new Map(vue.recommandes.map((r) => [r.id, r.motif]));
   const retenus = new Set(vue.retenus);
+  const description = (id) => motifs.get(id) || DESCRIPTION_MODULE[id];
   const cherche = makeSearchMatcher(recherche);
+  // En vue : ce qui est proposé, ce qui est coché, et ce que la personne vient
+  // de décocher. Le reste attend derrière « Autres modules ».
+  const enVue = (i) => motifs.has(i.id) || retenus.has(i.id) || i.id in b.choix;
+  const autres = MODULES_A_RANGER.filter((i) => !enVue(i)).length;
+  const liste = MODULES_A_RANGER.filter((i) => (recherche ? cherche(`${nom(i.id)} ${i.label} ${description(i.id)}`) : tous || enVue(i)));
+  const comptes = new Map(modulesParEspace(MODULES_A_RANGER, vue.groupes).map((e) => [e.id, { choisis: e.modules.filter((i) => retenus.has(i.id)).length, total: e.modules.length }]));
   const manques = dependancesManquantes(vue.retenus, { caisse: b.caisse });
-  const liste = MODULES_A_RANGER.filter((i) => (recherche ? cherche(`${nom(i.id)} ${i.label} ${motifs.get(i.id)?.motif || ''}`)
-    : filtre === 'tous' || (filtre === 'retenus' ? retenus.has(i.id) : motifs.has(i.id) || retenus.has(i.id))));
+  const allume = (id) => isModuleActiveForEtab(etablissement, itemParId.get(id)?.permKey);
+  const aAllumer = vue.retenus.filter((id) => !allume(id));
+  const decoches = MODULES_A_RANGER.map((i) => i.id).filter((id) => b.choix[id] === false && allume(id));
   const retenir = (id, oui) => {
     const groupes = oui ? b.groupes : (b.groupes || null)?.map((g) => ({ ...g, ids: g.ids.filter((m) => m !== id) })) || null;
     changer({ choix: { ...b.choix, [id]: oui }, groupes });
   };
-  const placer = (id, espace) => {
-    const groupes = basculerEspace(vue.groupes, id, espace);
-    // Plus aucun espace : le raccourci part, le module reste allumé.
-    changer({ groupes, choix: { ...b.choix, [id]: espacesDe(groupes, id).length > 0 } });
-  };
-  const sortis = dernierAccesRetire([{ ids: MODULES_A_RANGER.filter((i) => isModuleActiveForEtab(etablissement, i.permKey)).map((i) => i.id) }], vue.groupes);
 
   return (
     <>
-      <Panneau style={s.carte}>
+      <section className="pc-section">
         <div className="pc-barre">
-          <ChoixPilules label="Modules affichés" valeur={filtre} options={FILTRES} onChange={setFiltre} />
+          <Bilan nombre={vue.retenus.length} un="module choisi" plusieurs="modules choisis" />
           <SearchToggle value={recherche} onChange={setRecherche} placeholder="Rechercher un module" />
         </div>
-        <ul className="pc-lignes">
-          {liste.map((item) => {
-            const id = item.id;
-            const Icone = getModuleIcon(id);
-            const pris = retenus.has(id);
-            const r = motifs.get(id);
-            const actif = isModuleActiveForEtab(etablissement, item.permKey);
-            const besoins = manques.filter((m) => m.id === id).map((m) => m.besoin);
-            const places = espacesDe(vue.groupes, id);
-            return (
-              <li key={id} className="pc-ligne pc-module" data-module={id}>
-                <label className="pc-module-tete">
-                  <input type="checkbox" className="pc-coche" checked={pris} onChange={(e) => retenir(id, e.target.checked)} />
-                  <Icone size={18} aria-hidden="true" />
-                  <span className="pc-ligne-texte">
-                    <span className="pc-ligne-titre">{nom(id)}</span>
-                    {r?.motif && <span className="pc-aide">{r.motif}</span>}
-                    {!r?.motif && r?.pourModule && <span className="pc-aide"><span>Utile pour</span> <span>{nom(r.pourModule)}</span></span>}
-                    {pris && !actif && <span className="pc-aide">{consultant ? 'Sera allumé à la confirmation' : 'À allumer par votre consultant'}</span>}
-                    {b.choix[id] === false && r && <span className="pc-aide">Écarté par vous</span>}
-                  </span>
-                </label>
-                {pris && (
-                  <span className="pc-puces" role="group" aria-label="Espaces">
-                    {ESPACES.map((e) => <button key={e.id} type="button" className="pc-puce pc-puce--petite" aria-pressed={places.includes(e.id)} onClick={() => placer(id, e.id)}>{e.label}</button>)}
-                  </span>
-                )}
-                {besoins.length > 0 && (
-                  <span className="pc-besoin"><span>S'appuie sur :</span> <Noms ids={besoins} nom={nom} />
-                    <Btn small onClick={() => changer({ choix: { ...b.choix, ...Object.fromEntries(besoins.map((x) => [x, true])) } })}>Ajouter</Btn>
-                  </span>
-                )}
-              </li>
-            );
-          })}
-        </ul>
-        {!liste.length && <p className="pc-aide">Aucun module ne correspond. Affichez tous les modules.</p>}
-        {sortis.length > 0 && <p className="pc-aide" role="status"><span>Sans raccourci dans les espaces, mais toujours allumés :</span> <Noms ids={sortis} nom={nom} />. <span>La recherche les ouvre.</span></p>}
-      </Panneau>
+        {modulesParEspace(liste, vue.groupes).map((espace) => (
+          <Categorie key={espace.id} id={espace.id} label={espace.label} {...comptes.get(espace.id)}>
+            {espace.modules.map(({ id }) => {
+              const besoins = manques.filter((m) => m.id === id).map((m) => m.besoin);
+              return (
+                <li key={id} data-module={id}>
+                  <Tuile Icone={getModuleIcon(id)} titre={nom(id)} description={description(id)} cochee={retenus.has(id)} onClick={() => retenir(id, !retenus.has(id))} />
+                  {besoins.length > 0 && (
+                    <span className="pc-besoin"><span>S'appuie sur :</span> <Noms ids={besoins} nom={nom} />
+                      <button type="button" className="pc-lien" onClick={() => changer({ choix: { ...b.choix, ...Object.fromEntries(besoins.map((x) => [x, true])) } })}>Ajouter</button>
+                    </span>
+                  )}
+                </li>
+              );
+            })}
+          </Categorie>
+        ))}
+        {!liste.length && <p className="pc-aide pc-note">Aucun module ne correspond à votre recherche.</p>}
+        {!recherche && autres > 0 && (
+          <div className="pc-note"><button type="button" className="pc-lien" aria-expanded={tous} onClick={() => setTous((t) => !t)}><ChevronDown size={16} aria-hidden="true" /> {tous ? <span>Moins de modules</span> : <><span>Autres modules</span> <span data-no-translate>({autres})</span></>}</button></div>
+        )}
+        {aAllumer.length > 0 && <p className="pc-aide pc-note"><span>{consultant ? 'Seront allumés à la confirmation :' : 'À activer par le consultant :'}</span> <Noms ids={aAllumer} nom={nom} />.</p>}
+        {decoches.length > 0 && <p className="pc-aide pc-note" role="status"><span>Sans raccourci, mais toujours activés :</span> <Noms ids={decoches} nom={nom} />. <span>La recherche les ouvre.</span></p>}
+      </section>
 
-      <Panneau style={s.carte}>
-        <button type="button" className="pc-depli" aria-expanded={ordreOuvert} onClick={() => setOrdreOuvert((o) => !o)}><span>Changer l'ordre dans chaque espace</span></button>
-        {ordreOuvert && (
+      <section className="pc-section">
+        <Depli titre="Ranger les modules dans les espaces" aide="Déjà rangés. Un module peut figurer dans plusieurs espaces.">
           <EditeurEspaces
             groupes={vue.groupes} depart={vue.groupes} items={MODULES_A_RANGER.filter((i) => retenus.has(i.id))}
             getLabel={(id) => nom(id)}
             onGroupes={(groupes) => changer({ groupes, choix: { ...b.choix, ...Object.fromEntries(vue.retenus.map((id) => [id, espacesDe(groupes, id).length > 0])) } })}
           />
-        )}
-      </Panneau>
-      <ApercuEquipe vue={vue} etablissement={etablissement} nom={nom} />
+        </Depli>
+        <Depli titre="Aperçu par métier" aide="Choisissez un métier pour voir ses espaces et ses modules.">
+          <ApercuEquipe vue={vue} etablissement={etablissement} nom={nom} />
+        </Depli>
+      </section>
     </>
+  );
+}
+
+function Depli({ titre, aide, children }) {
+  const [ouvert, setOuvert] = React.useState(false);
+  return (
+    <section className="pc-depli">
+      <button type="button" className="pc-depli-tete" aria-expanded={ouvert} onClick={() => setOuvert((o) => !o)}>
+        <span className="pc-ligne-texte"><span className="pc-ligne-titre">{titre}</span><span className="pc-aide">{aide}</span></span>
+        <ChevronDown size={18} aria-hidden="true" />
+      </button>
+      {ouvert && <div className="pc-depli-corps">{children}</div>}
+    </section>
   );
 }
 
@@ -327,8 +374,7 @@ function ApercuEquipe({ vue, etablissement, nom }) {
   const [role, setRole] = React.useState('cuisinier');
   const menu = React.useMemo(() => visiblesPour(role, vue, etablissement), [role, vue, etablissement]);
   return (
-    <Panneau style={s.carte}>
-      <h3 className="pc-sous-titre">Ce que verra votre équipe</h3>
+    <>
       <ChoixPilules label="Métier" valeur={role} options={ROLES_APERCU.map((id) => ({ id, label: roles[id].label }))} onChange={setRole} />
       {menu.espaces.length ? (
         <ul className="pc-lignes">
@@ -336,9 +382,9 @@ function ApercuEquipe({ vue, etablissement, nom }) {
             <li key={e.id} className="pc-ligne pc-ligne--haut"><span className="pc-ligne-titre">{e.label}</span><span className="pc-aide pc-valeur"><Noms ids={e.pages.map((i) => i.id)} nom={nom} /></span></li>
           ))}
         </ul>
-      ) : <p className="pc-aide">Aucun espace pour ce métier : il garde ses messages et ses réglages.</p>}
-      <p className="pc-aide">Les droits ne changent pas ici. Ils se règlent dans Rôles et accès.</p>
-    </Panneau>
+      ) : <p className="pc-aide">Aucun espace pour ce métier. Messages et réglages restent accessibles.</p>}
+      <p className="pc-aide">Les droits se règlent dans Rôles et accès.</p>
+    </>
   );
 }
 
@@ -347,12 +393,12 @@ function ApercuEquipe({ vue, etablissement, nom }) {
 function Rubrique({ titre, onModifier, children }) {
   const id = React.useId();
   return (
-    <section className="pc-rubrique" aria-labelledby={id}>
-      <div className="pc-rubrique-tete">
-        <h3 id={id} className="pc-sous-titre">{titre}</h3>
-        {onModifier && <button type="button" className="pc-puce" onClick={onModifier} aria-labelledby={`${id}-m ${id}`}><Pencil size={16} aria-hidden="true" /> <span id={`${id}-m`}>Modifier</span></button>}
+    <section className="pc-groupe" aria-labelledby={id}>
+      <div className="pc-groupe-tete">
+        <h3 id={id} className="pc-groupe-nom">{titre}</h3>
+        {onModifier && <button type="button" className="pc-lien" onClick={onModifier} aria-labelledby={`${id}-m ${id}`}><Pencil size={16} aria-hidden="true" /> <span id={`${id}-m`}>Modifier</span></button>}
       </div>
-      {children}
+      <div className="pc-rubrique">{children}</div>
     </section>
   );
 }
@@ -368,7 +414,7 @@ function EtapeRecap({ b, vue, changer, aller, parcours, user, etablissement }) {
   const inconnus = lignesTaux(b.fiscalite, m.pays, parcours.taux.liste, zurichToday()).filter((l) => l.etat !== 'verifie').length;
   const hotel = vue.retenus.includes('hebergement');
   return (
-    <Panneau style={s.carte}>
+    <section className="pc-section">
       <Rubrique titre="Établissement" onModifier={corriger('maison')}>
         <p className="pc-aide"><span data-no-translate>{m.nom}</span>, <span>{m.type}</span>{m.style ? <>, <span>{m.style}</span></> : null}, <span>{libellePays(m.pays)}</span>, <span data-no-translate>{m.devise}, {m.fuseau}</span></p>
       </Rubrique>
@@ -398,12 +444,12 @@ function EtapeRecap({ b, vue, changer, aller, parcours, user, etablissement }) {
           </div>
         )}
       </Rubrique>
-      <Rubrique titre="Ce qui va changer">
+      <Rubrique titre="Changements">
         {!lignes.length && <p className="pc-aide">Rien ne change dans les menus.</p>}
         <ul className="pc-lignes">
           {lignes.map((l) => (
             <li key={`${l.type}-${l.id || ''}`} className="pc-ligne pc-ligne--haut">
-              <span className="pc-ligne-titre">{{ espace: libelleEspace(l.id), activation: 'Modules allumés', demande: 'À allumer par votre consultant', presentation: 'Présentation' }[l.type]}</span>
+              <span className="pc-ligne-titre">{{ espace: libelleEspace(l.id), activation: 'Modules activés', demande: 'À activer par le consultant', presentation: 'Présentation' }[l.type]}</span>
               <span className="pc-aide pc-valeur">
                 {l.type === 'presentation' && (l.actif ? 'Les quatre espaces remplacent le menu par catégories. Le retour reste possible.' : 'Le menu par catégories revient.')}
                 {(l.type === 'activation' || l.type === 'demande') && l.modules.map((cle, i) => <React.Fragment key={cle}>{i ? ', ' : ''}<span>{nom(navItems.find((x) => x.permKey === cle)?.id)}</span></React.Fragment>)}
@@ -413,13 +459,8 @@ function EtapeRecap({ b, vue, changer, aller, parcours, user, etablissement }) {
             </li>
           ))}
         </ul>
-        {perdus.length > 0 && <p className="pc-aide" role="status"><span>Ces modules n'auront plus de raccourci, mais restent allumés :</span> <Noms ids={perdus} nom={nom} />. <span>La recherche les ouvre.</span></p>}
+        {perdus.length > 0 && <p className="pc-aide" role="status"><span>Sans raccourci, mais toujours activés :</span> <Noms ids={perdus} nom={nom} />. <span>La recherche les ouvre.</span></p>}
       </Rubrique>
-    </Panneau>
+    </section>
   );
 }
-
-const s = {
-  carte: { display: 'flex', flexDirection: 'column', gap: 16, minWidth: 0 },
-  attente: { color: 'var(--text2)', fontSize: 'var(--t2)' },
-};

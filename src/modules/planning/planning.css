@@ -7,130 +7,163 @@
    ───────────────────────────────────────────────────────────────────────────── */
 
 /* ── Accueil ──────────────────────────────────────────────────────────────────
-   Par la largeur réellement disponible (rail ou menu déplié), pas par celle de
-   la fenêtre : requêtes de conteneur, paliers 560, 760 et 1080 px comme le
-   tableau de bord. Le conteneur (.pl-page) ne porte aucune fenêtre du module
-   (Fenetre passe par un portail) ; la grille vit sur son enfant (.pl-grille).
-   Ordre au téléphone et à la tablette étroite : les tuiles d'abord (« J'arrive »
-   ou « Je pars » reste la première, visible sans défiler), la carte de
-   l'équipe, puis les repères. Dès 760 px : les tuiles et la
-   carte côte à côte ; dès 1080 px, les repères passent en tête. */
-.pl-page {
-  container-type: inline-size;
-  container-name: pl;
-  min-width: 0;
-}
-.pl-grille {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  min-width: 0;
-}
-.pl-grille > .accueil-grille { order: 20; grid-auto-rows: 1fr; }
+   La pile, les repères, les tuiles et les tons viennent d'app.css. Le conteneur
+   (.pl-page) ne porte aucune fenêtre du module (Fenetre passe par un portail).
+   Téléphone et tablette : les tuiles d'abord (« J'arrive » ou « Je pars » reste
+   la première, visible sans défiler), l'équipe, puis les repères ; dès 1080 px,
+   les repères passent en tête. */
+.pl-page { container-type: inline-size; container-name: pl; min-width: 0; }
+.pl-pile > .accueil-grille { order: 20; }
 .pl-carte-nuit { order: 30; }
-.pl-reperes {
-  order: 40;
-  display: grid;
-  gap: 10px;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  align-items: stretch;
-  min-width: 0;
-}
+.pl-reperes { order: 40; }
+/* Sans l'équipe entre eux, les tuiles et les repères se touchent. */
+.pl-pile:not(:has(> .pl-carte-nuit)) > .pl-reperes { --ton: var(--ton-doux); }
+/* Une colonne par état de pointage. */
+.pl-tuiles { display: grid; gap: 16px 32px; grid-template-columns: repeat(2, minmax(0, 1fr)); min-width: 0; }
 
-/* Repères : primitive CarteRepere ; seuls son retrait et son picto suivent la
-   largeur (!important : le cercle pose son display en style inline). */
-.pl-page .ui-repere { padding: 12px; }
-.pl-page .ui-repere-icone { display: none !important; }
-
-/* Carte de l'équipe : une tuile par état de pointage. */
-.pl-tuiles {
-  display: grid;
-  gap: 10px;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  min-width: 0;
-}
-.pl-page [data-carte-avant="nuit"] button:focus-visible {
-  outline: 2px solid var(--carte-nuit-texte);
-  outline-offset: 2px;
-}
-
-@media (min-width: 600px) {
-  .pl-grille { gap: 24px; }
-}
-/* Téléphone : le repère des personnes pointées répète la carte (!important :
+/* Téléphone : le repère des personnes pointées répète l'équipe (!important :
    la carte pose son display en style inline). */
 @container pl (max-width: 559.98px) {
-  .pl-grille:has(> .pl-carte-nuit) .pl-reperes > [data-repere="pointes"] { display: none !important; }
+  .pl-pile:has(> .pl-carte-nuit) .pl-reperes > [data-repere="pointes"] { display: none !important; }
 }
-@container pl (min-width: 560px) {
-  .pl-page .ui-repere { padding: 14px 16px; }
-  .pl-page .ui-repere-icone { display: inline-flex !important; }
-  .pl-reperes { gap: 12px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  /* La carte de l'équipe rendue, le repère « pointés » ne l'est pas : deux
-     repères sur la rangée, sans trou. */
-  .pl-reperes:not(:has(> [data-repere="pointes"])) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-}
-/* Tablette : les tuiles d'abord (« J'arrive » ou « Je pars » en tête), la
-   carte à côté, les repères dessous. */
 @container pl (min-width: 760px) {
-  .pl-grille {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    align-items: start;
-  }
-  .pl-grille > .accueil-grille {
-    order: 10;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .pl-carte-nuit { order: 20; }
-  .pl-reperes { order: 30; grid-column: 1 / -1; }
-  /* Sans horaire aujourd'hui, pas de carte : les tuiles prennent toute la
-     largeur. */
-  .pl-grille:not(:has(> .pl-carte-nuit)) > .accueil-grille {
-    grid-column: 1 / -1;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
+  .pl-tuiles { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
-/* Ordinateur : repères en tête, puis la carte et les tuiles côte à côte. Les
-   tuiles gardent leur hauteur (pas étirées à celle de la carte). */
 @container pl (min-width: 1080px) {
-  .pl-grille { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); }
   .pl-reperes { order: 10; }
   .pl-carte-nuit { order: 20; }
-  .pl-grille > .accueil-grille { order: 30; }
+  .pl-pile > .accueil-grille { order: 30; }
+  .pl-pile:not(:has(> .pl-carte-nuit)) > .pl-reperes { --ton: var(--zone); }
+  .pl-pile:not(:has(> .pl-carte-nuit)) > .accueil-grille { --ton: var(--ton-doux); }
 }
 
 /* ── Écran de la grille (lot L5) ──────────────────────────────────────────────
    La grille, le coût et la conformité dans une colonne. « À traiter »
    (demandes de congé, échanges repris) n'y est plus depuis le lot A de
    l'audit du planning : une pilule de la barre ouvre ses cartes dans une
-   fenêtre, côte à côte quand la place le permet (.pl-traiter-liste, lue aussi
-   par l'accueil et par les remplacements). Le conteneur (.pl-planning) ne
+   fenêtre, en grille (.grille, app.css). Le conteneur (.pl-planning) ne
    porte aucune fenêtre du module (portails). */
 .pl-planning {
   container-type: inline-size;
   container-name: plg;
   min-width: 0;
 }
-.pl-planning-grille {
-  display: flex;
-  flex-direction: column;
-  gap: 24px;
-  min-width: 0;
-}
-.pl-planning-principal { min-width: 0; }
-.pl-traiter-liste {
-  display: grid;
-  gap: 10px;
-  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-  min-width: 0;
-}
-@media (max-width: 599.98px) {
-  .pl-planning-grille { gap: 16px; }
-}
+/* Sous la grille : le coût et la conformité, côte à côte. */
+.pl-suites { margin-top: 30px; }
 
-/* Mes congés : la dernière ligne de la liste perd son filet. */
-.pl-liste-conges > :last-child { border-bottom-color: transparent !important; }
+/* Remplir la grille avec un modèle : la consigne reste en vue. */
+.pl-remplissage { position: sticky; top: calc(-1 * var(--haut-page, 0px)); z-index: 3; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 24px; margin-inline: calc(-1 * var(--debord, 0px)); padding: 12px var(--debord, 0px); background: var(--piste); color: var(--text2); font-size: var(--t2); line-height: 1.4; }
+.pl-remplissage strong { color: var(--text); font-weight: var(--g3); }
+
+/* ── La grille ────────────────────────────────────────────────────────────────
+   Une ligne par personne, d'un seul ton, une case par jour. Un horaire s'y écrit
+   en clair, un point pour le moment du jour (midi, soir), ses heures, puis le
+   type, la durée et le poste. --jours : nombre de jours affichés. */
+.pg { min-width: 0; }
+.pg-barre { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 28px; min-width: 0; margin-bottom: 6px; }
+.pg-choix { display: flex; flex-wrap: wrap; align-items: center; gap: 0 28px; min-width: 0; }
+.pg-defil { --noms: calc(172px + var(--debord, 14px)); overflow-x: auto; scroll-padding-left: var(--noms); margin-inline: calc(-1 * var(--debord, 0px)); }
+.pg-grille { min-width: calc(var(--noms) + var(--jours) * 104px); }
+.pg-rang { --a: var(--zone); display: grid; grid-template-columns: var(--noms) repeat(var(--jours), minmax(104px, 1fr)); }
+.pg-rang:nth-child(even) { --a: var(--ton-doux); }
+.pg-rang > * { min-width: 0; }
+.pg-nom { position: sticky; left: 0; z-index: 1; display: flex; flex-direction: column; justify-content: center; gap: 1px; padding: 10px 12px 10px max(12px, var(--debord, 12px)); background: var(--a); color: var(--text2); font-size: var(--t1); line-height: 1.4; }
+.pg-nom > strong { color: var(--text); font-size: var(--t2); font-weight: var(--g3); line-height: 1.3; }
+.pg-nom b { font-weight: var(--g3); }
+.pg-case { display: flex; flex-direction: column; gap: 2px; min-height: 64px; padding: 8px 6px; background: var(--a); box-shadow: 1px 0 var(--a); }
+.pg-jour { padding: 6px 12px 8px; color: var(--text2); font-size: var(--t2); font-weight: var(--g2); line-height: 1.3; }
+.pg-jour > small { display: block; font-size: var(--t1); font-weight: var(--g1); }
+.pg-jour[data-aujourdhui] > span { padding-bottom: 3px; box-shadow: inset 0 -3px 0 var(--accent-encre); color: var(--text); font-weight: var(--g3); }
+.pg-tete > .pg-nom, .pg-pied > .pg-nom { background: var(--bg); }
+.pg-groupe { display: block; }
+.pg-groupe > div { position: sticky; left: 0; width: max-content; padding: 22px 12px 8px max(12px, var(--debord, 12px)); color: var(--text); font-size: var(--t3); font-weight: var(--g3); }
+.pg-groupe small { margin-left: 2px; color: var(--text2); font-size: var(--t2); font-weight: var(--g1); }
+.pg-pied > div:not(.pg-nom) { padding: 10px 12px; color: var(--text2); font-size: var(--t1); line-height: 1.4; }
+.pg-cout { color: var(--text); font-family: var(--font-num); font-size: var(--t2); white-space: nowrap; }
+
+.pg-point { flex: none; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+.pg-horaire { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; align-content: start; column-gap: 7px; flex-shrink: 0; width: 100%; padding: 4px 6px; border: 0; border-radius: var(--r); background: transparent; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.pg-heures { font-size: var(--t2); font-weight: var(--g3); line-height: 1.35; white-space: nowrap; }
+.pg-detail { grid-column: 2; color: var(--text2); font-size: var(--t1); line-height: 1.35; overflow-wrap: anywhere; }
+.pg-duree { white-space: nowrap; }
+.pg-case > [data-ccnt-marque] { padding-inline: 6px; }
+.pg-detail [data-en-poste] { color: var(--success-text); font-weight: var(--g3); }
+.pg-horaire[data-choisi] { outline: 2px solid var(--accent-encre); outline-offset: -1px; }
+.pg-absence { padding: 6px; font-size: var(--t1); font-weight: var(--g3); }
+.pg-vide, .pg-second { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; border-radius: var(--r); cursor: pointer; }
+.pg-vide { flex: 1; min-height: 44px; }
+.pg-vide[data-remplir] { outline: 2px dashed var(--accent-encre); outline-offset: -4px; }
+.pg-second { min-height: 26px; }
+.pg-plus { color: var(--text3); font-size: var(--t4); font-weight: var(--g1); line-height: 1; }
+.pg-second > .pg-plus { font-size: var(--t3); }
+@media (hover: hover) {
+  .pg-horaire:hover, .pg-vide:hover, .pg-second:hover { background: var(--piste); }
+  /* À la souris, le « + » n'apparaît que sur la case visée. */
+  .pg-plus { opacity: 0; }
+  :is(.pg-case:hover, .pg-case:focus-within) .pg-plus { opacity: 1; }
+}
+:is(.pg-horaire, .pg-vide, .pg-second):focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -1px; }
+
+/* ── Le jour au téléphone, et les pointages du jour ───────────────────────────
+   Une fiche par horaire (.grille, app.css) : l'heure, le nom, le détail. */
+.pt-jour { position: sticky; top: calc(-1 * var(--haut-page, 0px)); z-index: 5; margin-inline: calc(-1 * var(--debord, 0px)); padding: 4px var(--debord, 0px) 6px; background: var(--bg); }
+.pt-groupe { margin: 22px 0 10px; color: var(--text); font-size: var(--t3); font-weight: var(--g3); line-height: 1.3; }
+.pt-groupe > small { margin-left: 2px; color: var(--text2); font-size: var(--t2); font-weight: var(--g1); }
+.pt-dit { margin: 0; padding: 6px 0; color: var(--text2); font-size: var(--t2); line-height: 1.45; }
+.pt-dit > strong { color: var(--text); font-weight: var(--g3); }
+.pt-fiche { display: flex; flex-direction: column; gap: 4px; min-width: 0; color: var(--text2); font-size: var(--t2); line-height: 1.4; }
+.pt-fiche--ouvre { cursor: pointer; }
+.pt-fiche[data-choisi] { outline: 2px solid var(--accent-encre); outline-offset: -3px; }
+.pt-geste { display: flex; flex-direction: column; gap: 2px; min-width: 0; cursor: pointer; }
+.pt-haut { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.pt-heures { color: var(--text); font-family: var(--font-num); font-size: var(--t4); line-height: 1.25; }
+.pt-nom { color: var(--text); font-size: var(--t3); font-weight: var(--g3); line-height: 1.3; }
+.pt-ligne { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 14px; min-width: 0; }
+.pt-ligne > span { display: inline-flex; align-items: center; gap: 7px; }
+.pt-trois { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 12px; padding-block: 4px; color: var(--text); font-weight: var(--g2); }
+.pt-trois small { display: block; color: var(--text2); font-size: var(--t1); font-weight: var(--g1); }
+.pt-gestes { display: flex; gap: 12px; }
+.pt-etat { display: inline-flex; align-items: center; gap: 7px; flex: none; color: var(--text); font-size: var(--t2); font-weight: var(--g2); }
+
+/* L'équipe aujourd'hui : un tableau à bandes, un seul geste par ligne. */
+.pj { min-width: 0; margin-inline: calc(-1 * var(--debord, 0px)); }
+.pj-rang { display: grid; grid-template-columns: minmax(0, 1.5fr) repeat(4, minmax(0, 1fr)) minmax(0, 1.1fr) 108px; align-items: center; gap: 0 12px; min-height: 60px; padding: 8px max(14px, var(--debord, 14px)); color: var(--text); font-size: var(--t2); line-height: 1.4; cursor: pointer; }
+.pj-rang:nth-child(odd) { background: var(--zone); }
+.pj-rang:nth-child(even) { background: var(--ton-doux); }
+.pj-rang > * { min-width: 0; }
+.pj-rang strong { display: block; font-weight: var(--g3); }
+.pj-rang small { display: block; color: var(--text2); font-size: var(--t1); }
+.pj-tete { min-height: 0; padding-block: 16px 8px; background: transparent !important; color: var(--text2); font-weight: var(--g2); cursor: default; }
+.pj-groupes { margin-left: auto; min-width: 0; max-width: 100%; }
+.pj .pt-groupe { margin: 0; padding: 22px max(14px, var(--debord, 14px)) 10px; }
+.pj-geste { display: flex; justify-content: flex-end; }
+@media (hover: hover) { .pj-rang:not(.pj-tete):hover strong { text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; } }
+
+/* ── Mes horaires ─────────────────────────────────────────────────────────────
+   Le prochain service et le solde, les échanges et les congés, puis la
+   semaine : une bande par jour. */
+.mh { container-type: inline-size; min-width: 0; }
+.mh h3 { margin: 0; color: var(--text2); font-size: var(--t2); font-weight: var(--g1); line-height: 1.4; }
+.mh-quand { margin-top: 2px; color: var(--text); font-size: var(--t5); font-weight: var(--g2); line-height: 1.25; }
+.mh-heures { margin-top: 2px; color: var(--text); font-family: var(--font-num); font-size: var(--t4); }
+.mh-doux { display: flex; flex-wrap: wrap; align-items: center; gap: 0 16px; margin-top: 4px; color: var(--text2); font-size: var(--t2); line-height: 1.45; }
+.mh-doux > .mh-ligne { flex-basis: 100%; }
+.mh h3.mh-titre { color: var(--text); font-size: var(--t3); font-weight: var(--g3); }
+.mh-liste > * { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 16px; min-height: 48px; color: var(--text); font-size: var(--t2); line-height: 1.45; }
+.mh-semaine { margin-top: 26px; }
+.mh-jours { margin-inline: calc(-1 * var(--debord, 0px)); margin-top: 8px; }
+.mh-jour { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px 20px; padding: 12px max(14px, var(--debord, 14px)); color: var(--text2); font-size: var(--t2); line-height: 1.45; }
+.mh-jour:nth-child(odd) { background: var(--zone); }
+.mh-jour:nth-child(even) { background: var(--ton-doux); }
+.mh-jour > .mh-nom { color: var(--text); font-weight: var(--g2); }
+.mh-jour[data-aujourdhui] > .mh-nom > span { padding-bottom: 3px; box-shadow: inset 0 -3px 0 var(--accent-encre); font-weight: var(--g3); }
+.mh-horaire { display: flex; flex-wrap: wrap; align-items: center; gap: 0 14px; min-height: 40px; }
+.mh-horaire > .mh-service { display: inline-flex; align-items: center; gap: 9px; color: var(--text); font-family: var(--font-num); font-size: var(--t3); }
+.mh-horaire > .mh-geste { margin-left: auto; }
+.mh-horaire > .mh-ligne { order: 1; flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 0 16px; }
+@media (min-width: 768px) {
+  .mh-jour { grid-template-columns: 190px minmax(0, 1fr); align-items: center; min-height: 60px; padding-block: 8px; }
+}
 
 /* Barre de l'écran au téléphone (lot A de l'audit du planning) : elle passe
    à la ligne au lieu de défiler, « À traiter » et Gérer restent en vue. La

@@ -76,10 +76,10 @@ export default function BandeauService({ service, resas, nomsTables = new Map(),
             type="button"
             data-caisse-service-segment={s.cle}
             onClick={() => setVolet(s.cle)}
-            style={{ ...st.segment, ...(s.ton ? TONS[s.ton].fond : null) }}
+            style={st.segment}
           >
             <span style={{ ...st.chiffre, ...(s.ton ? TONS[s.ton].encre : null) }}><N>{s.n}</N></span>
-            <span style={st.libelle}>{s.n > 1 ? VOLETS[s.cle].plusieurs : VOLETS[s.cle].un}</span>
+            <span className="caisse-service-libelle" style={st.libelle}>{s.n > 1 ? VOLETS[s.cle].plusieurs : VOLETS[s.cle].un}</span>
             <span className="caisse-service-detail" style={st.detail}>{s.detail}</span>
           </button>
         ))}
@@ -137,32 +137,28 @@ function Couverts({ n }) {
 }
 
 const TONS = {
-  succes: { fond: { background: 'var(--success-bg-soft)' }, encre: { color: 'var(--success-text)' } },
-  alerte: { fond: { background: 'var(--warning-bg-soft)' }, encre: { color: 'var(--warning-text)' } },
-  danger: { fond: null, encre: { color: 'var(--danger-text)' } },
+  succes: { encre: { color: 'var(--success-text)' } },
+  alerte: { encre: { color: 'var(--warning-text)' } },
+  danger: { encre: { color: 'var(--danger-text)' } },
 };
 
 const st = {
-  carte: {
-    display: 'grid', alignItems: 'stretch', gap: 6, padding: 6, boxSizing: 'border-box', minWidth: 0,
-    background: 'var(--zone)', borderRadius: 'var(--r-lg)', boxShadow: 'var(--sh)',
-    borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--rule-soft)',
-  },
-  titre: { alignSelf: 'center', padding: '0 10px', fontSize: 'var(--t2)', fontWeight: 'var(--g3)', color: 'var(--text)', whiteSpace: 'nowrap' },
+  carte: { display: 'grid', alignItems: 'start', gap: '14px 20px', minWidth: 0 },
+  titre: { fontSize: 'var(--t3)', fontWeight: 'var(--g3)', color: 'var(--text)', whiteSpace: 'nowrap' },
   segment: {
-    display: 'flex', flexDirection: 'column', alignItems: 'flex-start', justifyContent: 'center', gap: 1, minWidth: 0, minHeight: 56,
-    padding: '6px 12px', boxSizing: 'border-box', cursor: 'pointer', textAlign: 'left',
+    display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 1, minWidth: 0, minHeight: 56,
+    padding: 0, boxSizing: 'border-box', cursor: 'pointer', textAlign: 'left',
     background: 'transparent', color: 'var(--text)', borderRadius: 'var(--r)', borderWidth: 0, fontFamily: 'var(--font)',
   },
   chiffre: { fontFamily: 'var(--font-num)', fontWeight: 'var(--g-chiffre)', fontSize: 'var(--t5)', lineHeight: 1.1, color: 'var(--text)' },
-  libelle: { fontSize: 'var(--t1)', fontWeight: 'var(--g2)', color: 'var(--text)', whiteSpace: 'nowrap' },
+  libelle: { fontSize: 'var(--t2)', fontWeight: 'var(--g2)', color: 'var(--text)', whiteSpace: 'nowrap' },
   detail: { fontSize: 'var(--t1)', color: 'var(--text2)', whiteSpace: 'nowrap' },
   num: { fontFamily: 'var(--font-num)' },
   vide: { color: 'var(--text3)', fontSize: 'var(--t2)', margin: 0 },
   liste: { display: 'flex', flexDirection: 'column' },
   rang: {
-    display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '6px 12px', minHeight: 56, padding: '10px 0', boxSizing: 'border-box',
-    borderWidth: 0, borderBottomWidth: 1, borderStyle: 'solid', borderColor: 'var(--rule-soft)', color: 'var(--text)',
+    display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '6px 12px', minHeight: 56, paddingBlock: 10, boxSizing: 'border-box',
+    color: 'var(--text)',
   },
   heure: { fontFamily: 'var(--font-num)', fontSize: 'var(--t3)', minWidth: 52, flexShrink: 0 },
   infos: { display: 'flex', flexDirection: 'column', gap: 2, flex: '1 1 180px', minWidth: 0 },

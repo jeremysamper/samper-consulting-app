@@ -1,8 +1,9 @@
 import React from 'react';
-import { createPortal } from 'react-dom';
 import { useApparenceCompte } from '../apparence/ContexteApparence.jsx';
 import { useBackLayer } from '../../hooks/useBackLayer.js';
 import { mouvementReduit, reglages } from '../../utils/mouvement.js';
+import { fenetresVisibles } from './fenetreOuverte.js';
+import Portail from './Portail.jsx';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Fenêtres d'actions (Planning, puis tous les modules) : centrées sur
@@ -27,12 +28,17 @@ export function useEnSection() {
   return React.useContext(ContexteSection);
 }
 
+// brut : le titre est un nom (une personne, une table), jamais traduit.
 // titreMasque : le titre nomme la fenêtre (aria-label) sans être affiché, quand
 // le corps pose son propre titre (note de mise à jour).
 // zIndex : pour une fenêtre ouverte depuis une feuille posée plus haut que les
 // fenêtres (l'encaissement de la caisse est à 1200).
-export function Fenetre({ id, titre, sousTitre, onClose, largeur = 460, children, pied = null, titreMasque = false, zIndex = null }) {
+export function Fenetre({ id, titre, sousTitre, onClose, largeur = 460, children, pied = null, titreMasque = false, zIndex = null, brut = false }) {
   const enSection = React.useContext(ContexteSection);
+  // Un nom, ou un titre fait de plusieurs nœuds, nomme la fenêtre par ce qui est
+  // affiché : son texte ne part pas au traducteur.
+  const idTitre = React.useId();
+  const parNoeud = !titreMasque && (brut || typeof titre !== 'string');
   const apparence = useApparenceCompte();
   const verre = apparence?.choix?.image && apparence.choix.mode !== 'opaque' ? apparence.choix.mode : undefined;
   useBackLayer(!enSection, onClose, id);
@@ -67,8 +73,7 @@ export function Fenetre({ id, titre, sousTitre, onClose, largeur = 460, children
     // une autre (« Gérer » dans une fiche) ne referme pas les deux d'un coup.
     const echap = (e) => {
       if (e.key !== 'Escape') return;
-      const voiles = document.querySelectorAll('[data-fenetre]');
-      if (voiles.length && voiles[voiles.length - 1] !== voileRef.current) return;
+      if (fenetresVisibles('[data-fenetre]').pop() !== voileRef.current) return;
       fermer();
     };
     document.addEventListener('keydown', echap);
@@ -85,30 +90,36 @@ export function Fenetre({ id, titre, sousTitre, onClose, largeur = 460, children
       </ContexteSection.Provider>
     );
   }
-  return createPortal(
-    <div ref={voileRef} data-fenetre="" data-jouanet-verre-fenetre={verre} data-sortie={sortie ? '' : undefined} className="modal-sheet-overlay" style={zIndex ? { ...st.voile, zIndex } : st.voile} onClick={(e) => { if (e.target === e.currentTarget) fermer(); }}>
-      <div className="modal-sheet" style={{ ...st.fenetre, width: `min(${largeur}px, 100%)` }} role="dialog" aria-modal="true" aria-label={titre}>
-        <button type="button" onClick={fermer} aria-label="Fermer" style={st.fermer}>×</button>
-        {!titreMasque && <div style={st.titre}>{titre}</div>}
-        {sousTitre && <div style={st.sousTitre}>{sousTitre}</div>}
+  return (
+    <Portail><div ref={voileRef} data-fenetre="" data-jouanet-verre-fenetre={verre} data-sortie={sortie ? '' : undefined} className="modal-sheet-overlay" style={zIndex ? { ...st.voile, zIndex } : st.voile} onClick={(e) => { if (e.target === e.currentTarget) fermer(); }}>
+      <div className="modal-sheet fenetre" style={{ ...st.fenetre, width: `min(${largeur}px, 100%)` }} role="dialog" aria-modal="true" aria-label={parNoeud ? undefined : titre} aria-labelledby={parNoeud ? idTitre : undefined}>
+        {/* Le titre et la croix en haut, les gestes en bas : ils restent en vue
+            quand un long formulaire défile (app.css, .fenetre-tete). */}
+        <div className="fenetre-tete">
+          <button type="button" onClick={fermer} aria-label="Fermer" style={st.fermer}>×</button>
+          {!titreMasque && <div id={parNoeud ? idTitre : undefined} data-no-translate={brut ? '' : undefined} style={st.titre}>{titre}</div>}
+          {sousTitre && <div style={{ ...st.sousTitre, marginTop: 4 }}>{sousTitre}</div>}
+        </div>
         <div style={st.corps}>{children}</div>
-        {pied && <div style={st.pied}>{pied}</div>}
+        {pied && <div className="fenetre-pied" style={st.pied}>{pied}</div>}
       </div>
-    </div>,
-    document.body,
+    </div></Portail>
   );
 }
+
+export { fen } from './fenetreStyles.js';
 
 // Liste de choix d'une fenêtre : un titre en gras, une ligne d'explication.
 export function Choix({ titre, detail, onClick, danger = false, actif = false, disabled = false }) {
   return (
     <button
       type="button"
-      style={{ ...st.choix, ...(actif ? st.choixActif : null), ...(disabled ? { opacity: 0.5, cursor: 'default' } : null) }}
+      style={{ ...st.choix, ...(disabled ? { opacity: 0.65, cursor: 'default' } : null) }}
       onClick={disabled ? undefined : onClick}
       disabled={disabled}
+      aria-current={actif ? 'true' : undefined}
     >
-      <span style={{ ...st.choixTitre, ...(danger ? { color: 'var(--danger-strong)' } : null) }}>{titre}</span>
+      <span style={{ ...st.choixTitre, ...(danger ? { color: 'var(--danger-strong)' } : null), ...(actif ? st.choixActif : null) }}>{titre}</span>
       {detail && <span style={st.choixDetail}>{detail}</span>}
     </button>
   );
@@ -118,7 +129,7 @@ export function Choix({ titre, detail, onClick, danger = false, actif = false, d
 // sections = [{ titre?, items: [{ titre, detail?, onClick, danger? } | null] }]
 // disabled : le bouton déclencheur reste visible mais inactif (export en cours).
 // ariaLabel : nom accessible quand le bouton ne porte qu'un picto.
-export function BoutonActions({ id, label, ariaLabel, style, disabled = false, titre, sousTitre, sections }) {
+export function BoutonActions({ id, label, ariaLabel, className, style, disabled = false, titre, sousTitre, brut = false, sections }) {
   const [ouvert, setOuvert] = React.useState(false);
   const fermer = React.useCallback(() => setOuvert(false), []);
   const visibles = sections
@@ -127,11 +138,11 @@ export function BoutonActions({ id, label, ariaLabel, style, disabled = false, t
   if (!visibles.length) return null;
   return (
     <>
-      <button type="button" style={style} disabled={disabled} onClick={() => setOuvert(true)} aria-haspopup="dialog" aria-expanded={ouvert} aria-label={ariaLabel} title={ariaLabel}>
+      <button type="button" className={className} style={style} disabled={disabled} onClick={() => setOuvert(true)} aria-haspopup="dialog" aria-expanded={ouvert} aria-label={ariaLabel} title={ariaLabel}>
         {label}
       </button>
       {ouvert && (
-        <Fenetre id={id} titre={titre} sousTitre={sousTitre} onClose={fermer}>
+        <Fenetre id={id} titre={titre} sousTitre={sousTitre} brut={brut} onClose={fermer}>
           {visibles.map((s, i) => (
             <div key={s.titre || i} style={st.section}>
               {s.titre && <div style={st.sectionTitre}>{s.titre}</div>}
@@ -153,7 +164,7 @@ export function Options({ nom, valeur, onChange, options }) {
       {options.filter(Boolean).map(o => (
         <label key={o.v} style={{ ...st.option, ...(valeur === o.v ? st.optionActive : null) }}>
           <input type="radio" name={nom} checked={valeur === o.v} onChange={() => onChange(o.v)} style={st.radio} />
-          <span style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 }}>
+          <span style={{ display: 'flex', flex: '1 1 auto', flexDirection: 'column', gap: 2, minWidth: 0 }}>
             <span style={st.optionTitre}>{o.label}</span>
             {o.detail && <span style={st.optionDetail}>{o.detail}</span>}
           </span>
@@ -175,17 +186,17 @@ export const st = {
   enSection: { display: 'flex', flexDirection: 'column', gap: 12, width: '100%', minWidth: 0, boxSizing: 'border-box' },
   // Une fenêtre flotte : c'est elle, avec les menus, qui porte une ombre.
   fenetre: { position: 'relative', maxHeight: '88vh', overflowY: 'auto', background: 'var(--surface)', borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--rule-soft)', borderRadius: 'var(--r-xl)', boxShadow: 'var(--sh-lg)', padding: '20px 18px 18px', display: 'flex', flexDirection: 'column', gap: 12, boxSizing: 'border-box' },
-  fermer: { position: 'absolute', top: 6, right: 8, width: 40, height: 40, border: 'none', background: 'transparent', color: 'var(--text2)', fontSize: 24, cursor: 'pointer', lineHeight: 1 },
-  titre: { fontSize: 'var(--t3)', fontWeight: 'var(--g3)', paddingRight: 32, color: 'var(--text)', fontFamily: 'var(--font)' },
-  sousTitre: { fontSize: 13, color: 'var(--text2)', marginTop: -6 },
+  fermer: { position: 'absolute', top: 6, right: 8, width: 44, height: 44, border: 'none', background: 'transparent', color: 'var(--text2)', fontSize: 24, cursor: 'pointer', lineHeight: 1 },
+  titre: { fontSize: 'var(--t4)', fontWeight: 'var(--g2)', lineHeight: 1.25, paddingRight: 36, color: 'var(--text)', fontFamily: 'var(--font)' },
+  sousTitre: { fontSize: 'var(--t2)', lineHeight: 1.45, color: 'var(--text2)', marginTop: -8 },
   corps: { display: 'flex', flexDirection: 'column', gap: 14 },
   pied: { display: 'flex', gap: 8, justifyContent: 'flex-end', alignItems: 'center', flexWrap: 'wrap', paddingTop: 4 },
   section: { display: 'flex', flexDirection: 'column', gap: 6, flexShrink: 0 },
   sectionTitre: { fontSize: 'var(--t1)', fontWeight: 'var(--g2)', color: 'var(--text2)', marginTop: 2 },
-  // Un choix est une ligne de liste : pas de cadre, un filet en bas. Le
-  // contour transparent garde la place du filet sur les quatre côtés.
-  choix: { display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 3, width: '100%', textAlign: 'left', padding: '12px 0', minHeight: 52, background: 'transparent', borderWidth: 1, borderStyle: 'solid', borderColor: 'transparent', borderBottomColor: 'var(--border)', borderRadius: 0, cursor: 'pointer', fontFamily: 'var(--font)', flexShrink: 0, boxSizing: 'border-box' },
-  choixActif: { background: 'var(--selection)' },
+  // Un choix est une ligne de liste, sans cadre ni filet : son titre en gras
+  // suffit à le séparer du précédent.
+  choix: { display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 3, width: '100%', textAlign: 'left', padding: '12px 0', minHeight: 52, background: 'transparent', borderWidth: 0, borderRadius: 0, cursor: 'pointer', fontFamily: 'var(--font)', flexShrink: 0, boxSizing: 'border-box' },
+  choixActif: { textDecoration: 'underline', textDecorationThickness: 3, textUnderlineOffset: 6, textDecorationColor: 'var(--accent-encre)' },
   choixTitre: { fontSize: 'var(--t2)', fontWeight: 'var(--g3)', color: 'var(--text)' },
   choixDetail: { fontSize: 'var(--t1)', color: 'var(--text2)', lineHeight: 1.4, whiteSpace: 'normal' },
   options: { display: 'flex', flexDirection: 'column', gap: 2 },
@@ -200,6 +211,6 @@ export const st = {
   // L'état éteint du bouton secondaire (texte et contour effacés) vit dans
   // app.css, accroché au contour --btn-bord écrit ici.
   secondaire: { padding: '11px 16px', background: 'var(--btn-fond)', borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--btn-bord)', color: 'var(--btn-texte)', borderRadius: 'var(--r-full)', fontSize: 'var(--t2)', fontWeight: 'var(--g2)', cursor: 'pointer', fontFamily: 'var(--font)', minHeight: 44 },
-  apercu: { fontSize: 13, color: 'var(--text)', lineHeight: 1.5 },
+  apercu: { fontSize: 'var(--t2)', color: 'var(--text)', lineHeight: 1.5 },
   remarque: { fontSize: 'var(--t1)', color: 'var(--text2)', lineHeight: 1.5 },
 };

@@ -1,73 +1,178 @@
 /* ─────────────────────────────────────────────────────────────────────────────
-   Page des réglages (direction Galet). La section ouverte est une carte
-   blanche (Compte.jsx, st.section) ; l'écran d'origine qu'elle monte peut
-   poser ses propres cartes (Panneau, data-cadre) : elles gardent leur filet et
-   perdent leur ombre, pour ne pas empiler deux ombres l'une dans l'autre
-   (!important : la carte pose son ombre en style inline). Une carte qui est un
-   bouton (tuile d'accueil, ligne cliquable) garde la sienne : c'est elle qui
-   la fait reconnaître. Rien ici ne vise une vue capturée en PDF.
+   Page des réglages. Dès 900 px de contenu (Compte.jsx), la recherche et les
+   rubriques restent à gauche, sur le blanc ; ce qui est ouvert se lit à droite,
+   sur le gris de la page, en bandeaux. Plus étroit, un niveau remplace l'autre.
+
+   Le conteneur de requêtes est l'enveloppe d'un niveau (.regl-niveau), jamais
+   la racine de la page ni une section : une section ouvre parfois une fenêtre
+   en position fixe, qu'un conteneur rattacherait à lui.
    ───────────────────────────────────────────────────────────────────────────── */
-/* Recherche des réglages : la croix du navigateur double le bouton Effacer.
-   L'anneau de focus se pose sur la pilule entière, comme la recherche
-   repliable des modules (.search-toggle), pas sur le champ qu'elle contient. */
-[data-reglages-recherche]::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; display: none; }
-input[data-reglages-recherche]:focus { box-shadow: none; }
-.reglages-recherche:focus-within { border-color: var(--accent) !important; box-shadow: 0 0 0 3px var(--focus-ring); }
+.regl, .regl-corps, .regl-vue { min-width: 0; }
+.regl-niveau { container-type: inline-size; container-name: reglages; min-width: 0; }
+.regl-picto, .regl-chevron { flex: none; color: var(--text2); }
+.regl-chevron { color: var(--text3); }
 
-.reglages-section [data-cadre]:not(button):not([role="button"]):not(.pdf-render-root *) { box-shadow: none !important; }
+/* Deux volets : la colonne suit la page quand la vue de droite défile. */
+.regl-corps--deux {
+  display: grid; grid-template-columns: calc(var(--debord, 0px) + 268px) minmax(0, 1fr);
+  min-height: calc(100dvh - var(--app-header-h, 60px));
+  margin: calc(-1 * var(--marge, 24px)) calc(-1 * var(--debord, 0px)) calc(-1 * var(--bas-page, 0px));
+}
+.regl-colonne { min-width: 0; background: var(--zone); }
+.regl-colonne > div { position: sticky; top: calc(-1 * var(--marge, 24px)); max-height: calc(100dvh - var(--app-header-h, 60px)); overflow-y: auto; }
+.regl-colonne ul { margin: 0; padding: 0 0 16px; list-style: none; }
+.regl-colonne .regl-recherche { padding: 18px 14px 10px var(--debord, 14px); }
+.regl-corps--deux > .regl-vue { --debord: 28px; padding: 0 28px var(--bas-page, 24px); }
 
-/* Navigation (03.12.2026) : index, sujet, choix de la carte, résultats. Le
-   conteneur de requêtes est l'enveloppe de ces niveaux, jamais la racine de
-   la page : une section montée y ouvre parfois une fenêtre en position fixe,
-   qu'un conteneur rattacherait à lui. */
-.reglages-index {
-  container-type: inline-size; container-name: reglages;
-  display: flex; flex-direction: column; gap: 16px; min-width: 0;
+/* Une rubrique. Choisie, elle prend le gris de la page et se prolonge dans la
+   vue de droite, comme dans la messagerie. */
+.regl-colonne .regl-rubrique { gap: 14px; min-height: 48px; padding: 6px 14px 6px var(--debord, 14px); }
+.regl-colonne .rangee-titre { font-size: var(--t2); font-weight: var(--g2); }
+.regl-colonne .rangee-titre { display: inline-block; align-self: flex-start; padding-bottom: 4px; margin-bottom: -4px; }
+.regl-rubrique[aria-current] { background: var(--bg); }
+.regl-rubrique[aria-current] .rangee-titre { box-shadow: inset 0 -3px 0 var(--accent-encre); font-weight: var(--g3); }
+.regl-rubrique[aria-current] .regl-picto { color: var(--text); }
+.regl-rubrique:focus-visible { outline-offset: -3px; }
+@media (hover: hover) {
+  .regl-colonne .regl-rubrique:not([aria-current]):hover { background: var(--zone-demi); }
+  .regl-colonne .regl-rubrique:hover .rangee-titre { text-decoration: none; }
 }
 
-/* Les sujets de l'index : une colonne, deux dès 640 px de contenu. L'ordre
-   de lecture reste celui du DOM et du clavier (ligne par ligne). */
-.reglages-sujets { display: grid; grid-template-columns: minmax(0, 1fr); column-gap: 24px; }
+/* La recherche prend la largeur. L'anneau de focus se pose sur le champ. */
+.regl-recherche { padding-bottom: 16px; }
+.regl-recherche > .champ-recherche { display: flex; max-width: none; }
+
+/* Au téléphone, les rubriques sont une liste à bandes ; deux de front quand la
+   place le permet, sur un seul fond. */
+.regl-rubriques { margin-block: 0; padding: 0; list-style: none; }
+.bandes.regl-rubriques:not(.pdf-render-root *) > li { padding: 0 !important; }
+.regl-rubriques .regl-rubrique { gap: 16px; min-height: 64px; height: 100%; padding-inline: max(14px, var(--debord, 14px)); }
 @container reglages (min-width: 640px) {
-  .reglages-sujets { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-  .reglages-sujets > li:nth-child(2) { border-top-color: transparent; }
+  .regl-rubriques { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .regl-rubriques { background: var(--zone); }
+  .bandes.regl-rubriques:not(.pdf-render-root *) > :nth-child(n) { --bande: var(--zone); }
 }
 
-/* Filets doux entre les lignes d'une liste ; la première n'en a pas. */
-.reglages-sujets > li,
-.reglages-lignes > li { border-top: 1px solid var(--rule-soft); min-width: 0; }
-.reglages-sujets > li:first-child,
-.reglages-lignes > li:first-child { border-top-color: transparent; }
+/* La tête d'un niveau : le fil, le titre, à qui s'applique le réglage. */
+.regl-tete { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding-bottom: 14px; }
+.regl-corps--deux .regl-tete { padding-top: 22px; }
+.regl-tete-ligne { display: flex; align-items: center; justify-content: space-between; gap: 4px 16px; min-width: 0; margin-top: -10px; }
+.regl-tete-ligne > nav { min-width: 0; }
+.regl-tete-ligne .regl-fil { margin: 0; }
+.regl-tete h2 { margin: 0; color: var(--text); font-size: var(--t5); font-weight: var(--g2); line-height: 1.15; outline: none; overflow-wrap: anywhere; }
+.regl-tete p { margin: 0; max-width: 78ch; color: var(--text2); font-size: var(--t2); line-height: 1.45; overflow-wrap: anywhere; }
+.regl-fil { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; min-width: 0; margin: -10px 0 0; padding: 0; color: var(--text3); font-size: var(--t2); list-style: none; }
+.regl-fil > li { display: inline-flex; align-items: center; gap: 10px; min-width: 0; }
+.regl-fil button { display: inline-flex; align-items: center; gap: 4px; min-width: 0; min-height: 44px; margin: 0; padding: 0 8px; margin-left: -8px; border: 0; border-radius: var(--r); background: transparent; color: var(--lien); font: inherit; font-weight: var(--g3); text-align: left; cursor: pointer; }
+.regl-fil li + li button { margin-left: 0; }
+.regl-fil button:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
+@media (hover: hover) { .regl-fil button:hover span { text-decoration: underline; text-underline-offset: 3px; } }
 
-/* Une ligne : un bouton sur toute la largeur. Le fond vit ici pour que le
-   survol le change ; l'enfoncement (scale) garde sa transition. */
-.reglages-ligne,
-.reglages-lien,
-.reglages-fil { background: transparent; transition: background-color var(--mvt-1) var(--courbe), scale var(--mvt-1) var(--courbe-ressort); }
-.reglages-ligne:hover,
-.reglages-lien:hover,
-.reglages-fil:hover { background: var(--selection); }
-.reglages-ligne:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; }
-.reglages-lien:focus-visible,
-.reglages-fil:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* Le premier groupe suit la tête de près. */
+.regl-tete + .groupe { padding-top: 4px; }
+.regl-vue > .regl-niveau > .groupe:first-of-type { padding-top: 16px; }
+.regl-tete + .groupe:has(> .bandes:first-child, > .bandeau:first-child) { padding-top: 0; }
 
-/* Le repère atteint par une recherche ou une ligne précise : l'anneau dit
-   où l'on est arrivé, y compris pour un focus posé par le code. */
-[data-reglage-ancre]:focus { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: var(--r); }
-
-/* Mise à jour de l'app : la phrase d'état et son geste, sur une ligne ou deux. */
-.regl-maj { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; min-width: 0; min-height: 44px; padding: 0 4px; color: var(--text2); font-size: var(--t2); line-height: 1.4; }
-.regl-maj-geste { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; min-width: 0; }
-.regl-maj-alerte { max-width: 44ch; color: var(--warning-text); font-size: var(--t2); line-height: 1.4; }
-
-/* Liste étroite (téléphone de 320 à 440 px de contenu) : le libellé d'action
-   passe sous le texte de la ligne, qui garde toute la largeur ; le chevron
-   reste sur la première ligne, le picto aussi. !important : la ligne pose sa mise en page en
-   style en ligne. */
-@container reglages (max-width: 440px) {
-  .reglages-ligne { flex-wrap: wrap; row-gap: 4px; }
-  .reglages-ligne > .reglages-chevron { order: 2; }
-  .reglages-ligne > .reglages-action { order: 3; flex-basis: 100%; max-width: none !important; text-align: left !important; }
-  /* Le libellé d'action s'aligne sur le texte, après le picto (20 px et 14 px d'écart). */
-  .reglages-ligne:has(> .reglages-picto) > .reglages-action { padding-left: 34px; box-sizing: border-box; }
+/* Une ligne à ouvrir : son picto, son nom, où elle en est. Sur un grand écran,
+   l'état reste près du nom. */
+.rangee.regl-ouvre { gap: 4px 16px; }
+.regl-etat { color: var(--text2); }
+.regl-action { color: var(--lien); font-weight: var(--g3); }
+.regl-chemin { color: var(--text2); }
+.regl-ouvre .rangee-droite { max-width: 46%; }
+@container reglages (min-width: 1040px) {
+  .bandes > :is(.regl-ouvre, .regl-sur-place) { padding-right: max(28px, calc(100% - 940px)) !important; }
 }
+@container reglages (max-width: 460px) {
+  .regl-ouvre { flex-wrap: wrap; }
+  .regl-ouvre > .rangee-corps { flex-basis: calc(100% - 92px); }
+  .regl-ouvre > .regl-chevron { order: 1; }
+  .regl-ouvre > .rangee-droite { order: 2; flex: 1 1 100%; max-width: none; margin: 0 0 0 36px; text-align: left; }
+}
+
+/* Un résultat qui se change sur place : le nom, puis son choix à côté. */
+.regl-sur-place { flex-wrap: wrap; gap: 0 16px; }
+.regl-sur-place > .rangee-titre { flex: 0 1 190px; }
+.regl-sur-place > :last-child { flex: 1 1 320px; }
+.regl-sur-place--bout { flex-wrap: nowrap; }
+.regl-sur-place--bout > .rangee-titre { flex: 1 1 auto; }
+.regl-sur-place--bout > :last-child { flex: none; }
+
+/* La vue d'ensemble : ce qui manque, les choix de l'appareil, l'accès rapide. */
+.regl-ensemble > .bandeau { --pan-haut: 24px; }
+.regl-manques .rangee > .picto { margin-right: -11px; }
+.regl-manques .groupe-titre, .regl-rapide .groupe-titre { padding-bottom: 6px; }
+.regl-rapide .deux-colonnes { align-items: stretch !important; }
+.regl-rapide .deux-colonnes > button { align-items: center !important; }
+.regl-choix { display: grid; grid-template-columns: minmax(0, 1fr); align-items: center; min-width: 0; padding-top: 8px; }
+.regl-choix > span { padding-top: 10px; color: var(--text2); font-size: var(--t2); }
+@container reglages (min-width: 560px) {
+  .regl-choix { grid-template-columns: minmax(120px, 170px) minmax(0, 1fr); gap: 6px 20px; }
+  .regl-choix > span { padding-top: 0; }
+}
+.regl-masques { padding-top: 14px; }
+
+/* Une section : son écran d'origine, sur un bandeau blanc. */
+.regl-section { min-width: 0; }
+.regl-section--nue { padding-top: 0; }
+.regl-tete + .segmented-tabs, .regl-tete + :has(> .segmented-tabs) { padding-bottom: 14px; }
+
+/* Une ligne de réglage (Ligne de sections/reglagesUi.jsx) : ce que l'on règle à
+   gauche, le contrôle à droite ; dessous quand la place manque. */
+.regl-ligne { display: flex; align-items: center; justify-content: space-between; gap: 6px 28px; min-width: 0; padding-block: 11px; }
+.regl-ligne-texte { flex: 1 1 210px; min-width: 0; }
+.regl-ligne-titre { color: var(--text); font-size: calc(var(--t2) + 1px); font-weight: var(--g3); line-height: 1.35; }
+.regl-ligne-aide { margin-top: 3px; color: var(--text2); font-size: var(--t2); line-height: 1.45; overflow-wrap: anywhere; }
+.regl-ligne-controle { flex: none; min-width: 0; }
+.regl-ligne--colonne { flex-wrap: wrap; align-items: flex-start; justify-content: flex-start; }
+.regl-ligne--colonne > .regl-ligne-controle { flex: 2 1 340px; }
+.regl-ligne--colonne > .regl-ligne-controle > .mots { margin-top: -8px; }
+/* Sous son texte d'aide, au téléphone, une liste garde son écart. */
+@media (min-width: 700px) { .regl-ligne--colonne > .regl-ligne-controle > .cases { margin-top: -10px; } }
+/* Une ligne qui finit par un geste : il passe dessous quand la place manque. */
+.regl-ligne--geste { flex-wrap: wrap; }
+.regl-ligne--geste > .regl-ligne-texte { flex-basis: 300px; max-width: 68ch; }
+/* Mise à jour : la phrase d'état et son geste, sur une ligne ou deux. */
+.regl-maj { display: flex; flex-wrap: wrap; align-items: center; gap: 0 18px; min-width: 0; min-height: 44px; color: var(--text); font-size: var(--t2); line-height: 1.4; }
+.regl-maj-geste { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; min-width: 0; }
+.regl-maj-geste > .phrase { max-width: 44ch; }
+
+/* Plusieurs choix courts (jours, rôles) tiennent sur peu de lignes. */
+.cases.regl-cases { grid-template-columns: repeat(auto-fill, minmax(min(100%, 132px), 1fr)); }
+/* Reporter un réglage sur d'autres jours : son nom, puis tout cocher. */
+.regl-pareil { display: flex; align-items: center; justify-content: space-between; gap: 4px 16px; min-width: 0; }
+/* Les textes de la maison (motifs, postes) : deux de front quand ils tiennent. */
+.regl-textes { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 270px), 1fr)); gap: 0 32px; min-width: 0; }
+
+/* La caisse a seize réglages : quatre groupes de mots, tous en vue dès que la
+   place le permet ; plus étroit, un mot qui se déroule. */
+.caisse-sommaire { display: none; }
+.caisse-sommaire-replie { padding-bottom: 12px; }
+@container reglages (min-width: 600px) {
+  .segmented-tabs-replie.caisse-sommaire-replie { display: none; }
+  .caisse-sommaire { display: flex; flex-direction: column; padding-bottom: 16px; }
+  .caisse-sommaire > div { display: grid; grid-template-columns: 136px minmax(0, 1fr); gap: 0 20px; }
+  .caisse-sommaire > div > span { align-self: center; color: var(--text2); font-size: var(--t2); line-height: 1.35; }
+}
+/* Une catégorie et son taux : le nom, le taux, puis l'emporter. */
+.caisse-tva { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 0 32px; min-height: 56px; }
+.caisse-tva > label { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; color: var(--text2); font-size: var(--t2); cursor: pointer; }
+@container reglages (max-width: 640px) {
+  .caisse-tva { grid-template-columns: minmax(0, 1fr) auto; padding-block: 4px; }
+  .caisse-tva > label { grid-column: 1 / -1; }
+}
+
+/* La couleur des actions : six pastilles, la choisie cerclée, son nom à côté. */
+.regl-teintes { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; color: var(--text); font-size: var(--t2); font-weight: var(--g3); }
+.regl-teintes > div { display: flex; flex-wrap: wrap; margin-left: -9px; }
+.regl-teintes button { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: transparent; cursor: pointer; }
+.regl-teintes .pref-teinte { width: 26px; height: 26px; border-radius: 50%; }
+.regl-teintes button[aria-checked="true"] .pref-teinte { outline: 3px solid var(--accent-encre); outline-offset: 3px; }
+.regl-teintes button:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
+
+.regl-gestes { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 20px; }
+.regl-compte { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* Le repère atteint par une recherche ou une ligne précise : l'anneau dit où
+   l'on est arrivé, y compris pour un focus posé par le code. */
+[data-reglage-ancre]:focus { outline: 2px solid var(--accent-encre); outline-offset: 4px; border-radius: var(--r); }

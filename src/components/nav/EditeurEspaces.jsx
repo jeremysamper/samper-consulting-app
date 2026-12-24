@@ -78,7 +78,7 @@ export default function EditeurEspaces({ groupes, onGroupes, items, getLabel, de
       </div>
       {sortis.length ? (
         <p className="editeur-espaces-alerte" role="status">
-          <span>Ces modules ne sont plus dans aucun espace. La recherche les ouvre encore, et leurs droits ne changent pas.</span>
+          <span>Modules sans espace, accessibles par la recherche :</span>
           {' '}<span className="editeur-espaces-sortis">{sortis.map((id) => <span key={id}>{nomDe(id)}</span>)}</span>
         </p>
       ) : null}

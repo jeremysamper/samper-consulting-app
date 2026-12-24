@@ -253,6 +253,21 @@ function compteNote(ctx) {
   if (!ctx.uid) throw new ErreurRpc('note: connexion requise', '42501');
   if (!profilDe(ctx)?.role) throw new ErreurRpc('note: compte sans rôle', '42501');
 }
+// Un paiement par bon cadeau débite le bon et l'inscrit à son registre. Rend
+// l'identifiant du bon, ou null pour les autres moyens.
+function bonDuPaiement(ctx, ticket, p, montant) {
+  if (!p.bon_cadeau) return null;
+  const b = ctx.db.caisse_bons_cadeaux.find((x) => x.code === p.bon_cadeau && x.etablissement_id === ticket.etablissement_id);
+  if (!b || b.statut !== 'actif') throw new ErreurRpc('caisse: bon cadeau introuvable');
+  const reste = Math.round((Number(b.solde) - montant) * 100) / 100;
+  if (reste < 0) throw new ErreurRpc('caisse: bon cadeau, solde insuffisant');
+  ctx.maj('caisse_bons_cadeaux', b, { solde: reste, statut: reste === 0 ? 'epuise' : 'actif' });
+  ctx.inserer('caisse_bons_cadeaux_mouvements', {
+    bon_id: b.id, etablissement_id: b.etablissement_id, genre: 'utilisation', montant, moyen: null, libelle: null, externe: false, ref_externe: null,
+    origine_id: null, jour_exploitation: ticket.jour_exploitation, ticket_id: ticket.id, detail: null, par: ctx.uid,
+  });
+  return b.id;
+}
 const estChambre = (p) => p.moyen === 'autre' && !p.bon_cadeau_id && String(p.libelle || '').trim().toLowerCase().startsWith('chambre');
 const montantChambre = (ctx, ticketId) => Math.round(ctx.db.caisse_paiements
   .filter((p) => p.ticket_id === ticketId && estChambre(p)).reduce((s, p) => s + Number(p.montant || 0), 0) * 100) / 100;
@@ -334,7 +349,8 @@ const heureDe = (iso) => new Intl.DateTimeFormat('fr-CH', { timeZone: 'Europe/Zu
 
 // ── Marchandise (lot 4a) ─────────────────────────────────────────────────────
 // Même contrat que pertes_frequentes et recettes_relier_ingredients (migration
-// 20261122b_lot4a_commande_base).
+// 20261122b_lot4a_commande_base, et 20261222_relier_ingredients_allergenes pour
+// les allergènes ajoutés à la fiche).
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const arrondiA = (n, d) => Math.round(n * 10 ** d) / 10 ** d;
@@ -372,8 +388,8 @@ function relierIngredients(ctx, a) {
   const liens = a.p_liens;
   if (!Array.isArray(liens) || liens.length > 5000) throw new ErreurRpc('Liens invalides.', '22023');
   if (liens.some((e) => !e || typeof e !== 'object' || !e.recette_id || !e.ingredient_id
-    || (e.prix_unit != null && typeof e.prix_unit !== 'number') || (e.unite != null && typeof e.unite !== 'string'))) {
-    throw new ErreurRpc('Chaque lien donne recette_id et ingredient_id ; prix_unit est un nombre, unite un texte.', '22023');
+    || (e.prix_unit != null && typeof e.prix_unit !== 'number') || (e.unite != null && typeof e.unite !== 'string') || (e.nom != null && typeof e.nom !== 'string'))) {
+    throw new ErreurRpc('Chaque lien donne recette_id et ingredient_id ; prix_unit est un nombre, unite et nom des textes.', '22023');
   }
   const produit = (ctx.db.produits || []).find((p) => p.id === a.p_produit_id);
   if (!produit) throw new ErreurRpc('Produit introuvable.', 'P0002');
@@ -383,6 +399,7 @@ function relierIngredients(ctx, a) {
     if (!parRecette.has(e.recette_id)) parRecette.set(e.recette_id, new Map());
     parRecette.get(e.recette_id).set(String(e.ingredient_id), e);
   });
+  const allergenes = [...new Set(produit.allergenes || [])].filter((x) => String(x).trim());
   let relies = 0;
   for (const r of ctx.db.recettes || []) {
     const m = parRecette.get(r.id);
@@ -390,12 +407,17 @@ function relierIngredients(ctx, a) {
     let n = 0;
     const ingredients = r.ingredients.map((x) => {
       if (!x || typeof x !== 'object' || !m.has(String(x.id))) return x;
-      n += 1;
       const l = m.get(String(x.id));
+      if (l.nom != null && l.nom.trim() !== String(x.nom || '').trim()) return x;
+      n += 1;
       const { needsReview: _revoir, matchSuggestions: _suggestions, ...reste } = x;
       return { ...reste, produitId: produit.id, ...(typeof l.prix_unit === 'number' ? { prixUnit: l.prix_unit } : {}), ...(typeof l.unite === 'string' ? { unite: l.unite } : {}) };
     });
-    if (n) { ctx.maj('recettes', r, { ingredients, updated_at: maintenant() }); relies += n; }
+    if (n) {
+      const coches = r.allergenes_ids || [];
+      ctx.maj('recettes', r, { ingredients, allergenes_ids: [...coches, ...allergenes.filter((x) => !coches.includes(x))], updated_at: maintenant() });
+      relies += n;
+    }
   }
   return { relies, attendus };
 }
@@ -670,7 +692,13 @@ const RPC = {
   points_etat(ctx, a) {
     const reg = ctx.db.points_reglages.find((r) => r.etablissement_id === a.p_etab);
     const role = profilDe(ctx)?.role;
-    return { actif: Boolean(reg?.actif), participant: Boolean(reg?.actif && reg.roles_participants?.includes(role)), gere: ['consultant', 'patron'].includes(role) };
+    const gere = ['consultant', 'patron'].includes(role);
+    // Les mêmes champs que la base : les participants et les exclus pour qui gère.
+    return {
+      actif: Boolean(reg?.actif), participant: Boolean(reg?.actif && reg.roles_participants?.includes(role)), gere,
+      bareme: reg?.bareme ?? null, plafond_jour_total: reg?.plafond_jour_total ?? 40, plafond_mois_total: reg?.plafond_mois_total ?? 400,
+      roles_participants: gere ? reg?.roles_participants ?? null : null, exclus: gere ? reg?.exclus ?? [] : null,
+    };
   },
   points_solde(ctx, a) { return soldeDe(ctx, ctx.uid, a.p_etab); },
   points_soldes(ctx, a) {
@@ -873,7 +901,7 @@ const RPC = {
       paye += montant;
       pourboire += Number(p.pourboire) || 0;
       if (p.moyen === 'especes' && p.recu != null) rendu += Math.max(0, Number(p.recu) - montant);
-      ctx.inserer('caisse_paiements', { ticket_id: t.id, moyen: p.moyen, montant, encaisse_par: ctx.uid, libelle: p.libelle || null, pourboire: Number(p.pourboire) || 0, rendu: 0, arrondi: 0, tpe_transaction_id: null, bon_cadeau_id: null });
+      ctx.inserer('caisse_paiements', { ticket_id: t.id, moyen: p.moyen, montant, encaisse_par: ctx.uid, libelle: p.libelle || null, pourboire: Number(p.pourboire) || 0, rendu: 0, arrondi: 0, tpe_transaction_id: null, bon_cadeau_id: bonDuPaiement(ctx, t, p, montant) });
     }
     if (Math.abs(paye - totalArrondi) > 0.051) throw new ErreurRpc('caisse: les paiements ne font pas le total du ticket');
     const compteur = ctx.db.caisse_tickets.reduce((m, x) => Math.max(m, Number(x.numero) || 0), 1000) + 1;
@@ -1045,7 +1073,19 @@ const RPC = {
         throw new ErreurRpc('caisse: un ticket ouvert porte encore cette reservation');
       }
     }
-    if (r) ctx.maj('reservations', r, { ...(a.p_nom ? { nom: a.p_nom } : {}), ...(a.p_couverts ? { nb_couverts: a.p_couverts } : {}), ...(a.p_statut ? { statut: a.p_statut } : {}) });
+    // Un ticket nommé s'attache à cette réservation : elle devient arrivée, le
+    // ticket prend son client et ses couverts.
+    const ticket = a.p_ticket_id ? ctx.db.caisse_tickets.find((t) => t.id === a.p_ticket_id) : null;
+    const rattache = Boolean(r && ticket && ticket.reservation_id !== r.id);
+    if (rattache && !['confirme', 'arrive'].includes(r.statut)) throw new ErreurRpc("caisse: cette reservation n'est pas attendue");
+    const statut = a.p_statut || (rattache ? 'arrive' : null);
+    if (r) ctx.maj('reservations', r, { ...(a.p_nom ? { nom: a.p_nom } : {}), ...(a.p_couverts ? { nb_couverts: a.p_couverts } : {}), ...(statut ? { statut } : {}) });
+    if (rattache) {
+      ctx.maj('caisse_tickets', ticket, {
+        reservation_id: r.id, client_id: r.client_id || null, couverts: Math.min(Number(r.nb_couverts) || 0, 99) || null,
+        qui: r.origine !== 'passage' ? 'reservation' : (r.client_id ? 'compte' : 'passage'),
+      });
+    } else if (ticket && a.p_couverts) ctx.maj('caisse_tickets', ticket, { couverts: a.p_couverts });
     return r ? { ...r } : null;
   },
   // Même forme que la fonction de la base (20261110_caisse_v8.sql, reprise
@@ -1145,10 +1185,14 @@ const RPC = {
   caisse_tpe_rapport() { return { transactions: [], bouclements: [] }; },
   caisse_tpe_bouclement_poser() { throw new ErreurRpc('Aucun terminal de paiement n\'est relié dans la démo.'); },
   caisse_bon_cadeau_emettre(ctx, a) {
-    const code = 'DEMO-' + Math.random().toString(36).slice(2, 8).toUpperCase();
     const bon = ctx.inserer('caisse_bons_cadeaux', {
-      etablissement_id: a.p_etablissement_id, code, montant_initial: a.p_montant, solde: a.p_montant, nom: a.p_nom || null, telephone: a.p_telephone || null,
+      etablissement_id: a.p_etablissement_id, code: codeBonDemo(ctx), montant_initial: a.p_montant, solde: a.p_montant, nom: a.p_nom || null, telephone: a.p_telephone || null,
       message: a.p_message || null, valable_jusqu_au: a.p_valable_jusqu_au || null, statut: 'actif', emis_par: ctx.uid, emis_at: maintenant(),
+    });
+    // La vente s'inscrit au registre, au jour d'exploitation, comme en base.
+    ctx.inserer('caisse_bons_cadeaux_mouvements', {
+      bon_id: bon.id, etablissement_id: bon.etablissement_id, genre: 'emission', montant: Number(a.p_montant), moyen: a.p_moyen || 'especes', libelle: a.p_libelle || null,
+      externe: false, ref_externe: null, origine_id: null, jour_exploitation: jourZurich(), ticket_id: null, detail: null, par: ctx.uid,
     });
     return { ...bon, bon_id: bon.id };
   },
@@ -1162,12 +1206,26 @@ const RPC = {
         bon_id: b.id, etablissement_id: b.etablissement_id, genre: 'annulation', montant: b.montant_initial, moyen: 'autre',
         libelle: 'Caisse de la maison', detail: a.p_motif || null, externe: true, ref_externe: null, origine_id: null, jour_exploitation: null, par: ctx.uid,
       });
+    } else if (vente) {
+      ctx.inserer('caisse_bons_cadeaux_mouvements', {
+        bon_id: b.id, etablissement_id: b.etablissement_id, genre: 'annulation', montant: b.montant_initial, moyen: a.p_moyen || vente.moyen,
+        libelle: a.p_moyen ? (a.p_libelle || null) : vente.libelle, detail: a.p_motif || null, externe: false, ref_externe: null, origine_id: null,
+        jour_exploitation: jourZurich(), ticket_id: null, par: ctx.uid,
+      });
     }
     return b ? { ...b } : null;
   },
   caisse_bon_cadeau_prolonger(ctx, a) {
     const b = ctx.db.caisse_bons_cadeaux.find((x) => x.id === a.p_bon_id);
-    if (b) ctx.maj('caisse_bons_cadeaux', b, { valable_jusqu_au: a.p_valable_jusqu_au });
+    if (b) {
+      const ecrit = (j) => (j ? String(j).slice(0, 10).split('-').reverse().join('.') : 'sans limite');
+      const detail = `${ecrit(b.valable_jusqu_au)} > ${ecrit(a.p_valable_jusqu_au)}`;
+      ctx.maj('caisse_bons_cadeaux', b, { valable_jusqu_au: a.p_valable_jusqu_au });
+      ctx.inserer('caisse_bons_cadeaux_mouvements', {
+        bon_id: b.id, etablissement_id: b.etablissement_id, genre: 'prolongation', montant: 0, moyen: null, libelle: null, externe: false, ref_externe: null,
+        origine_id: null, jour_exploitation: jourZurich(), ticket_id: null, detail, par: ctx.uid,
+      });
+    }
     return b ? { ...b } : null;
   },
   // Bons cadeaux hors caisse (migration 20261206_bons_cadeaux_hors_caisse) :
@@ -1306,7 +1364,7 @@ const RPC = {
     return { ok: true };
   },
 
-  // Lot 3 de la carte par QR : « C'est fait » sur un appel de table, mêmes
+  // Lot 3 de la carte par QR : « Fait » sur un appel de table, mêmes
   // réponses que caisse_appel_traiter.
   caisse_appel_traiter(ctx, a) {
     if (!ctx.uid) throw new ErreurRpc('caisse: acces refuse', '42501');

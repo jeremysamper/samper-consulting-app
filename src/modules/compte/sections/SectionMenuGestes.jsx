@@ -44,7 +44,7 @@ export default function SectionMenuGestes({ shellMode = 'ordinateur' }) {
 
   return (
     <div style={ui.liste}>
-      <Ligne colonne titre="Présentation" aide="Automatique choisit d'après l'écran. Ordinateur : le menu sur le côté. Tablette et Téléphone : la page d'accueil en tuiles.">
+      <Ligne colonne titre="Présentation" aide="« Automatique » suit la taille de l'écran. Ordinateur : menu à gauche. Tablette et téléphone : accueil en tuiles.">
         <ChoixPilules label="Présentation" valeur={prefs.coque} options={PRESENTATIONS} onChange={(v) => ecrirePreference('coque', v)} />
         {aRecharger && (
           <div style={st.recharger}>
@@ -54,12 +54,12 @@ export default function SectionMenuGestes({ shellMode = 'ordinateur' }) {
         )}
       </Ligne>
       {menu && (
-        <Ligne derniere={!montrerGeste} titre="Menu déplié" aide="Les modules avec leur nom plutôt que le rail d'icônes. Le bouton à gauche du titre et Ctrl + B font la même chose.">
+        <Ligne titre="Menu déplié" aide="Affiche le nom des modules. Raccourci : Ctrl + B.">
           <Interrupteur checked={menu.deplie} onChange={menu.basculer} label="Menu déplié" />
         </Ligne>
       )}
       {montrerGeste && (
-        <Ligne colonne derniere titre="Geste de retour par le bord" aide="Glisser depuis le bord gauche de l'écran pour revenir en arrière. Automatique : seulement dans l'app installée sur iPhone et iPad, où le système n'a pas ce geste.">
+        <Ligne colonne titre="Geste de retour par le bord" aide="Glissez depuis le bord gauche pour revenir en arrière. « Automatique » : app installée sur iPhone et iPad seulement.">
           <ChoixPilules label="Geste de retour par le bord" valeur={prefs.gesteBord} options={GESTES} onChange={(v) => ecrirePreference('gesteBord', v)} />
         </Ligne>
       )}

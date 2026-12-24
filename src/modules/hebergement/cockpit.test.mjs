@@ -127,6 +127,16 @@ test('à traiter : une demande ni urgente, ni en retard, ni escaladée n\'y est 
   assert.ok(!points.some((p) => p.demandeId === 'd4'));
 });
 
+test("à traiter : un ordre né d'une demande déjà citée ne se répète pas", () => {
+  const ne = { ...ordres.find((o) => o.priorite === 'urgente'), id: 'o9', chambreId: null, priorite: 'urgente', statut: 'ouvert' };
+  const avec = (demandeId) => aTraiter({ dims, chambres, sejours, demandes, ordres: [{ ...ne, demandeId }], hotes, jour: J, maintenantIso: MAINTENANT })
+    .filter((p) => p.type === 'ordre').length;
+  const citee = aTraiter({ dims, chambres, sejours, demandes, ordres: [], hotes, jour: J, maintenantIso: MAINTENANT }).find((p) => p.demandeId).demandeId;
+  assert.equal(avec(citee), 0, 'la demande est déjà dans la liste');
+  assert.equal(avec('d3'), 1, 'une demande qui ne presse pas n\'est pas citée : l\'ordre l\'est');
+  assert.equal(avec(null), 1, 'un ordre sans demande reste');
+});
+
 test("lot 5 : une chambre propre qu'un contrôle bloque n'est pas prête ; un contrôle conforme ou dérogé ne bloque plus", () => {
   const k = (o) => ({ id: 'k', chambreId: 'c201', bloque: ['chambre_prete'], statut: 'a_faire', derogationAt: null, interventionId: null, ...o });
   const avec = (controles) => dimensionsDesChambres(chambres, { ...ctx, controles });
@@ -137,7 +147,7 @@ test("lot 5 : une chambre propre qu'un contrôle bloque n'est pas prête ; un co
   const d = avec([k()]);
   const points = aTraiter({ dims: d, chambres, sejours, demandes: [], ordres: [], hotes, jour: J, maintenantIso: MAINTENANT });
   const p = points.find((x) => x.type === 'arrivee_pas_prete' && x.numero === '201');
-  assert.equal(p.detail, 'Un contrôle est à valider.');
+  assert.equal(p.detail, 'Contrôle à valider.');
 });
 
 test('à traiter : un client déjà arrivé ne fait pas de point « pas prête »', () => {

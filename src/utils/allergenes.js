@@ -52,6 +52,11 @@ export function partitionAllergenes(list) {
   return { valides, inconnus };
 }
 
+// Ajoute à une fiche les allergènes des produits qu'on lui lie. Union seule : un
+// allergène ne se retire que d'un geste explicite.
+export const ajouterAllergenes = (actuels, ...ajouts) =>
+  [...new Set([...(actuels || []), ...ajouts.flatMap(liste => liste || [])])];
+
 // Trie selon l'ordre du référentiel (affichage stable quelle que soit
 // la provenance des ids) et retire les doublons.
 export const sortAllergenes = (ids) =>
@@ -204,6 +209,8 @@ export function splitAllergenesText(raw) {
 // La valeur enregistrée ne suit pas un libellé qui change : « lactose » reste
 // la valeur du tag du lait (réservations déjà notées), « lait » s'affiche.
 const TAGS_HISTORIQUES = { lactose: 'lactose' };
+// Valeurs prédéfinies dont l'écriture en base n'est pas celle qu'on lit.
+export const LIBELLES_TAGS = { fruits_de_mer: 'fruits de mer', vegetarien: 'végétarien', menu_fixe: 'menu fixe' };
 export const valeurTagAllergene = (id) => TAGS_HISTORIQUES[id] || labelAllergene(id).toLowerCase();
 export const VALEURS_TAG_ALLERGENES = ALLERGENES.map(a => valeurTagAllergene(a.id));
 
@@ -212,8 +219,10 @@ export const VALEURS_TAG_ALLERGENES = ALLERGENES.map(a => valeurTagAllergene(a.i
 const TAG_VERS_ID = ALLERGENES.reduce((acc, a) => { acc[valeurTagAllergene(a.id)] = a.id; return acc; }, {});
 export const libelleTagAllergene = (valeur) => {
   const v = String(valeur ?? '').trim();
-  const id = TAG_VERS_ID[v.toLowerCase()];
-  if (!id) return String(valeur ?? '');
+  const cle = v.toLowerCase();
+  // Les groupes rangent l'identifiant (« fruits_coque »), pas le libellé.
+  const id = TAG_VERS_ID[cle] || (isAllergeneId(cle) ? cle : null);
+  if (!id) return LIBELLES_TAGS[cle] || String(valeur ?? '');
   const l = labelAllergene(id).toLowerCase();
   // La casse de la valeur enregistrée est gardée (« Lactose » donne « Lait »).
   return v.charAt(0) !== v.charAt(0).toLowerCase() ? l.charAt(0).toUpperCase() + l.slice(1) : l;

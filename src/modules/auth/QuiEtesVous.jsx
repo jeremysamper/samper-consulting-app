@@ -1,24 +1,29 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import SamperMark from '../../components/brand/SamperMark.jsx';
+import { CircleHelp, KeyRound, LockKeyhole, UserRound } from 'lucide-react';
 import { notify } from '../../components/toast/index.js';
-import { Btn, Encadre } from '../../components/ui/index.jsx';
 import { entrerAvecPin, horsLigne, inscrireAvecCode, listerPersonnes, ouvertureEnCours } from '../../services/postePartage.js';
 import { lireSessionPin, purgerSessionAppareil } from '../../services/sessionAppareil.js';
 import { zurichDateHeure } from '../../utils/zurichTime.js';
-import { authStyles as as } from './authStyles.js';
+import CadreConnexion, { AIDE, AideConnexion, Champ, Erreur, surTelephone, Titre } from './CadreConnexion.jsx';
 import { messageConnexionPin } from './messagesPin.js';
 import PaveChiffres from './PaveChiffres.jsx';
 
-// Écran « Qui êtes-vous ? » d'une tablette partagée (mode PIN) : la liste des
-// prénoms des comptes affichés sur ce poste, puis le code à 4 chiffres, validé
-// au quatrième. Première fois : le code d'invitation, puis le code deux fois.
-// App.jsx le montre à la place de la connexion quand l'appareil porte un jeton
-// de poste et qu'aucune session n'est ouverte.
+// Profils d'un poste ouvert (tablette partagée, mode PIN) : les comptes
+// affichés sur ce poste, puis le code à 4 chiffres, validé au quatrième.
+// Première fois : le code d'invitation, puis le code deux fois. App.jsx le
+// montre à la place de la connexion quand l'appareil porte un jeton de poste
+// et qu'aucune session n'est ouverte.
+// Le poste ne connaît que le prénom et l'initiale : ni le métier de la
+// personne ni le nom de l'établissement ne sont rendus sans session.
 
 const TROIS_JOURS_MS = 3 * 24 * 3600 * 1000;
 
 function nomAffiche(p) {
   return [p?.prenom, p?.initiale ? `${String(p.initiale).replace(/\.$/, '')}.` : ''].filter(Boolean).join(' ');
+}
+
+function initiales(p) {
+  return `${String(p?.prenom || '').trim().charAt(0)}${String(p?.initiale || '').charAt(0)}`.toUpperCase() || '?';
 }
 
 function normaliserCode(valeur) {
@@ -33,6 +38,7 @@ export default function QuiEtesVous({ poste, onMotDePasse }) {
   const [message, setMessage] = useState(null);
   const [bloquant, setBloquant] = useState(null);
   const [personne, setPersonne] = useState(null);
+  const [telephone] = useState(surTelephone);
   const [code, setCode] = useState('');
   const [premierPin, setPremierPin] = useState('');
   const [ouverture, setOuverture] = useState(false);
@@ -94,8 +100,8 @@ export default function QuiEtesVous({ poste, onMotDePasse }) {
     setEtape(suivante);
   };
 
-  const choisir = (p) => {
-    setPersonne(p);
+  const choisir = (p, teinte) => {
+    setPersonne({ ...p, teinte });
     allerA('pin');
   };
 
@@ -164,215 +170,144 @@ export default function QuiEtesVous({ poste, onMotDePasse }) {
     ? zurichDateHeure(poste.expireLe).date
     : null;
 
-  const titres = {
-    liste: { titre: 'Qui êtes-vous ?', aide: null },
-    pin: { titre: null, aide: 'Saisissez votre code à 4 chiffres.' },
-    code: { titre: "Code d'invitation", aide: 'Saisissez le code reçu de votre responsable.' },
-    choix: { titre: 'Votre code à 4 chiffres', aide: 'Choisissez un code facile à retenir pour vous et difficile à deviner.' },
-    confirmation: { titre: 'Votre code à 4 chiffres', aide: 'Saisissez-le une deuxième fois.' },
-  }[etape];
-
-  const lienMotDePasse = (
-    <button type="button" className="pin-lien" style={s.lien} onClick={onMotDePasse}>
-      Se connecter avec un mot de passe
-    </button>
-  );
-  const lienRetour = (
-    <button type="button" className="pin-lien" style={s.lien} onClick={() => { setPremierPin(''); allerA('liste'); }} disabled={ouverture}>
-      Retour à la liste
-    </button>
+  const revenir = { libelle: 'Retour aux profils', court: 'Profils', desactive: ouverture, onClick: () => { setPremierPin(''); allerA('liste'); } };
+  const saisirCode = () => { setCode(''); allerA('code'); };
+  const texteMessage = message && (
+    <>
+      <span>{message.texte}</span>
+      {message.valeur && <> <span data-no-translate="">{message.valeur}</span></>}
+    </>
   );
 
-  let corps;
-  if (etape === 'liste') {
-    if (sansReseau) {
-      corps = (
-        <Encadre ton="alerte" role="status">
-          Pas de réseau. L&apos;entrée par code demande une connexion. La liste revient dès que le réseau revient.
-        </Encadre>
-      );
-    } else if (bloquant) {
-      corps = (
-        <div style={s.colonne}>
-          <Encadre ton="alerte" role="status">{bloquant.texte}</Encadre>
-          <Btn variant="primary" onClick={onMotDePasse} style={s.plein}>Se connecter avec un mot de passe</Btn>
-        </div>
-      );
-    } else if (chargement) {
-      corps = <div style={s.discret} role="status">Chargement…</div>;
-    } else if (!personnes.length) {
-      corps = (
-        <div style={s.colonne}>
-          <div style={s.texte}>Aucun compte n&apos;est affiché sur cette tablette.</div>
-          <div style={s.discret}>Entrez avec votre code d&apos;invitation ou avec votre mot de passe.</div>
-        </div>
-      );
-    } else {
-      corps = (
-        <div style={s.grille}>
-          {personnes.map((p) => (
-            <button key={p.id} type="button" className="pin-personne" style={s.personne} onClick={() => choisir(p)}>
-              <span data-no-translate="">{nomAffiche(p)}</span>
-            </button>
-          ))}
-        </div>
-      );
-    }
-  } else if (etape === 'code') {
-    const complet = code.length === 8;
-    corps = (
-      <form
-        style={s.colonne}
-        onSubmit={(e) => { e.preventDefault(); if (complet) allerA('choix'); }}
-      >
-        <label style={s.label} htmlFor="pin-code-invitation">Code d&apos;invitation</label>
-        <input
-          id="pin-code-invitation"
-          value={code}
-          onChange={(e) => setCode(normaliserCode(e.target.value))}
-          autoComplete="off"
-          autoCapitalize="characters"
-          autoCorrect="off"
-          spellCheck={false}
-          inputMode="text"
-          maxLength={11}
-          autoFocus
-          style={s.champCode}
-          data-no-translate=""
+  if (etape === 'aide') {
+    return (
+      <CadreConnexion etape="aide" retour={{ ...revenir, enBas: true }}>
+        <AideConnexion
+          lignes={[
+            { Icone: KeyRound, titre: "Code d'invitation", texte: 'Saisissez-le, puis choisissez votre code à 4 chiffres.', onClick: saisirCode },
+            { Icone: UserRound, titre: 'Profil introuvable', texte: "Votre prénom s'affiche dès que vous avez un code PIN. Demandez un code d'invitation à votre responsable." },
+            AIDE.pinOublie,
+            AIDE.posteFermer,
+            AIDE.confidentialite,
+          ]}
         />
-        <Btn type="submit" variant="primary" disabled={!complet} style={s.plein}>Continuer</Btn>
-      </form>
+      </CadreConnexion>
     );
-  } else {
+  }
+
+  if (etape === 'code') {
+    const complet = code.length === 8;
+    return (
+      <CadreConnexion etape="code" retour={revenir}>
+        <Titre>Code d&apos;invitation</Titre>
+        <p className="cx-texte">Saisissez le code reçu de votre responsable.</p>
+        <form onSubmit={(e) => { e.preventDefault(); if (complet) allerA('choix'); }}>
+          <Champ
+            id="pin-code-invitation" libelle="Code à 8 caractères" className="cx-code-libre"
+            value={code} onChange={(e) => setCode(normaliserCode(e.target.value))}
+            autoComplete="off" autoCapitalize="characters" autoCorrect="off" spellCheck={false}
+            inputMode="text" maxLength={11} autoFocus data-no-translate=""
+          />
+          <Erreur>{texteMessage}</Erreur>
+          <button type="submit" className="cx-action" disabled={!complet}>Continuer</button>
+        </form>
+      </CadreConnexion>
+    );
+  }
+
+  if (etape !== 'liste') {
+    const aide = {
+      pin: telephone ? 'Entrez votre code PIN.' : 'Saisissez votre code PIN à 4 chiffres.',
+      choix: 'Choisissez un code facile à retenir pour vous et difficile à deviner.',
+      confirmation: 'Saisissez-le une deuxième fois.',
+    }[etape];
     const surComplet = etape === 'pin'
       ? entrer
       : etape === 'choix'
         ? async (pin) => { setPremierPin(pin); allerA('confirmation'); return true; }
         : confirmerNouveau;
+    return (
+      <CadreConnexion etape={etape} retour={etape === 'pin' ? { ...revenir, libelle: 'Changer de profil' } : revenir}>
+        <div className="cx-pin">
+          {etape === 'pin' && <span className="cx-avatar" data-teinte={personne?.teinte} data-no-translate="" aria-hidden="true">{initiales(personne)}</span>}
+          {etape === 'pin'
+            ? <Titre data-no-translate="">{nomAffiche(personne)}</Titre>
+            : <Titre>Code à 4 chiffres</Titre>}
+          {message
+            ? <p className="cx-pin-aide" data-ton="erreur" role="alert">{texteMessage}</p>
+            : <p className="cx-pin-aide">{aide}</p>}
+          <PaveChiffres key={etape} onComplet={surComplet} occupe={ouverture} etiquette={aide} />
+          <div className="cx-pin-suite">
+            {ouverture && <span role="status">Ouverture de votre session…</span>}
+            {!ouverture && etape === 'pin' && (
+              <button type="button" className="cx-geste" onClick={() => allerA('aide')}><span>Code PIN oublié ?</span></button>
+            )}
+          </div>
+        </div>
+      </CadreConnexion>
+    );
+  }
+
+  const nomPoste = String(poste?.nom || '').trim();
+  const compte = (
+    <button type="button" className="cx-geste" onClick={onMotDePasse}>
+      <UserRound size={19} strokeWidth={1.75} aria-hidden="true" />
+      <span>Utiliser mon compte personnel</span>
+    </button>
+  );
+  let corps;
+  if (sansReseau) {
+    corps = <div className="cx-note" role="status">Pas de réseau. La liste revient avec la connexion.</div>;
+  } else if (bloquant) {
     corps = (
-      <div style={s.colonne}>
-        <PaveChiffres key={etape} onComplet={surComplet} occupe={ouverture} etiquette={titres.aide} />
-        {ouverture && <div style={{ ...s.discret, textAlign: 'center' }} role="status">Ouverture de votre session…</div>}
+      <>
+        <div className="cx-note" role="status">{bloquant.texte}</div>
+        <button type="button" className="cx-action" onClick={onMotDePasse}>Utiliser mon compte personnel</button>
+      </>
+    );
+  } else if (chargement) {
+    corps = <p className="cx-texte" role="status">Chargement…</p>;
+  } else if (!personnes.length) {
+    corps = (
+      <>
+        <p className="cx-texte">Aucun compte n&apos;est affiché sur cette tablette. Entrez avec votre code d&apos;invitation ou avec votre compte personnel.</p>
+        <button type="button" className="cx-action" onClick={saisirCode}>Code d&apos;invitation</button>
+      </>
+    );
+  } else {
+    corps = (
+      <div className="cx-profils" data-nombre={personnes.length === 1 ? '1' : personnes.length > 8 ? 'beaucoup' : undefined}>
+        {personnes.map((p, i) => (
+          <button key={p.id} type="button" className="cx-profil" onClick={() => choisir(p, (i % 6) + 1)}>
+            <span className="cx-avatar" data-teinte={(i % 6) + 1} data-no-translate="" aria-hidden="true">{initiales(p)}</span>
+            <span data-no-translate="">{nomAffiche(p)}</span>
+            <LockKeyhole size={19} strokeWidth={1.75} aria-hidden="true" />
+          </button>
+        ))}
       </div>
     );
   }
 
   return (
-    <div style={as.screen}>
-      <div style={s.carte} data-cadre="">
-        <div style={s.marque}>
-          <SamperMark size={40} radius={10} title={null} />
-          <div style={{ minWidth: 0 }}>
-            <div style={s.marqueNom} data-no-translate="">Jouanet</div>
-            {poste?.nom && <div style={s.marqueSous} data-no-translate="">{poste.nom}</div>}
-          </div>
-        </div>
-
-        <div key={etape} className="mvt-naissance" style={s.colonne}>
-          <div>
-            {etape === 'pin'
-              ? <h1 style={s.titre} data-no-translate="">{nomAffiche(personne)}</h1>
-              : <h1 style={s.titre}>{titres.titre}</h1>}
-            {titres.aide && <div style={s.aide}>{titres.aide}</div>}
-          </div>
-
-          {message && (
-            <Encadre ton="erreur" role="alert">
-              <span>{message.texte}</span>
-              {message.valeur && <> <span data-no-translate="" style={s.valeur}>{message.valeur}</span></>}
-            </Encadre>
+    <CadreConnexion
+      etape="liste" large={personnes.length > 0 && !sansReseau && !bloquant}
+      onAide={telephone ? () => allerA('aide') : null}
+      pied={rappel && <span><span>À reverrouiller avant le</span> <span data-no-translate="">{rappel}</span></span>}
+    >
+      {nomPoste && nomPoste !== 'Tablette' ? <Titre data-no-translate="">{nomPoste}</Titre> : <Titre>Choisissez votre profil</Titre>}
+      <Erreur>{texteMessage}</Erreur>
+      {corps}
+      {!bloquant && (
+        <div className="cx-profils-bas">
+          {compte}
+          {!telephone && (
+            <button type="button" className="cx-geste cx-geste--doux" onClick={() => allerA('aide')}>
+              <CircleHelp size={19} strokeWidth={1.75} aria-hidden="true" />
+              <span>Profil introuvable ?</span>
+            </button>
           )}
-
-          {corps}
         </div>
-
-        {etape !== 'liste' ? (
-          <div style={s.pied}>{lienRetour}</div>
-        ) : !bloquant && (
-          <div style={s.pied}>
-            {!sansReseau && (
-              <button type="button" className="pin-lien" style={s.lien} onClick={() => { setCode(''); allerA('code'); }}>
-                J&apos;ai un code d&apos;invitation
-              </button>
-            )}
-            {lienMotDePasse}
-          </div>
-        )}
-
-        {rappel && etape === 'liste' && (
-          <div style={s.rappel}>
-            <span>À reverrouiller avant le</span> <span data-no-translate="">{rappel}</span>
-          </div>
-        )}
-      </div>
-    </div>
+      )}
+    </CadreConnexion>
   );
 }
-
-const s = {
-  carte: {
-    background: 'var(--surface)',
-    borderWidth: 1,
-    borderStyle: 'solid',
-    borderColor: 'var(--rule-soft)',
-    borderRadius: 'var(--r-xl)',
-    boxShadow: 'var(--sh-lg)',
-    padding: '28px 28px 22px',
-    width: 600,
-    maxWidth: '100%',
-    boxSizing: 'border-box',
-    display: 'flex',
-    flexDirection: 'column',
-    gap: 22,
-    fontFamily: 'var(--font)',
-    color: 'var(--text)',
-  },
-  marque: { display: 'flex', alignItems: 'center', gap: 12 },
-  marqueNom: { fontSize: 'var(--t2)', fontWeight: 'var(--g3)', color: 'var(--text)' },
-  marqueSous: { fontSize: 'var(--t1)', color: 'var(--text2)', marginTop: 2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
-  titre: { margin: 0, fontSize: 'var(--t5)', fontWeight: 'var(--g2)', color: 'var(--text)', lineHeight: 1.25 },
-  aide: { marginTop: 6, fontSize: 'var(--t2)', color: 'var(--text2)', lineHeight: 1.5 },
-  colonne: { display: 'flex', flexDirection: 'column', gap: 16, minWidth: 0 },
-  grille: { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(132px, 1fr))', gap: 12 },
-  personne: {
-    minHeight: 64,
-    padding: '12px 14px',
-    borderRadius: 'var(--r-lg)',
-    borderWidth: 0,
-    borderStyle: 'solid',
-    borderColor: 'transparent',
-    background: 'var(--piste)',
-    color: 'var(--text)',
-    fontFamily: 'var(--font)',
-    fontSize: 'var(--t3)',
-    fontWeight: 'var(--g2)',
-    textAlign: 'center',
-    cursor: 'pointer',
-    overflowWrap: 'anywhere',
-    transition: 'background var(--mvt-1) var(--courbe), scale var(--mvt-1) var(--courbe-ressort)',
-  },
-  texte: { fontSize: 'var(--t2)', color: 'var(--text)', lineHeight: 1.5 },
-  discret: { fontSize: 'var(--t2)', color: 'var(--text2)', lineHeight: 1.5 },
-  label: { fontSize: 'var(--t1)', fontWeight: 'var(--g2)', color: 'var(--text2)' },
-  champCode: {
-    width: '100%',
-    minHeight: 52,
-    padding: '10px 14px',
-    borderWidth: 1,
-    borderStyle: 'solid',
-    borderColor: 'var(--champ-bord)',
-    borderRadius: 'var(--r)',
-    background: 'var(--surface)',
-    color: 'var(--text)',
-    fontFamily: 'var(--font-num)',
-    fontSize: 'var(--t5)',
-    letterSpacing: '0.18em',
-    textAlign: 'center',
-    boxSizing: 'border-box',
-  },
-  plein: { width: '100%', minHeight: 44, fontSize: 'var(--t2)' },
-  valeur: { fontFamily: 'var(--font-num)' },
-  pied: { display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: '4px 18px', borderTopWidth: 1, borderTopStyle: 'solid', borderTopColor: 'var(--rule-soft)', paddingTop: 12 },
-  lien: { minHeight: 44, padding: '0 6px', background: 'transparent', borderWidth: 0, borderStyle: 'solid', borderColor: 'transparent', color: 'var(--lien)', fontFamily: 'var(--font)', fontSize: 'var(--t2)', fontWeight: 'var(--g2)', cursor: 'pointer' },
-  rappel: { fontSize: 'var(--t1)', color: 'var(--text2)', textAlign: 'center', marginTop: -10 },
-};

@@ -20,13 +20,15 @@ import { HYGIENE, classerProduit, contexteClassement, estNonCommandable } from '
 const slug = (s) => String(s || '').toLowerCase().trim().replace(/\s+/g, '-');
 
 // Unité canonique + facteur de conversion depuis l'unité d'un ingrédient.
-// Masse → g, volume → ml ; sinon on garde l'unité (pcs, cs, cc…) telle quelle.
+// Masse en g, volume en ml, pièce (pcs, pce, pièce) en pcs ; sinon on garde l'unité
+// (cs, cc…) telle quelle.
 export function toCanonical(unite) {
   const u = unite || '';
   const toG = convertFactor(u, 'g');
   if (toG !== null) return { canonical: 'g', factor: toG };
   const toMl = convertFactor(u, 'ml');
   if (toMl !== null) return { canonical: 'ml', factor: toMl };
+  if (convertFactor(u, 'pcs') !== null) return { canonical: 'pcs', factor: 1 };
   return { canonical: u || 'pcs', factor: 1 };
 }
 

@@ -26,7 +26,7 @@ const echeance = (iso, aujourdhui) => {
   return q.jour === aujourdhui ? q.heure : `${q.date}, ${q.heure}`;
 };
 
-export default function Chambres({ user, etablissement, peut, active }) {
+export default function Chambres({ user, etablissement, peut, active, tete }) {
   const etabId = etablissement.id;
   const { jour, iso } = useMoment();
   const avecSejours = peut('hebergement');
@@ -77,28 +77,28 @@ export default function Chambres({ user, etablissement, peut, active }) {
 
   return (
     <>
-      {avecChambres && etatChambres === 'pret' && (
-        <div className="esp-reperes">
-          <CarteRepere Icone={LogIn} valeur={cpt.arrivees} libelle="Arrivées du jour" />
-          <CarteRepere Icone={LogOut} valeur={cpt.departs} libelle="Départs du jour" />
-          <CarteRepere Icone={BedDouble} valeur={`${cpt.occupees} / ${cpt.total}`} libelle="Chambres occupées" />
-          <CarteRepere Icone={DoorOpen} valeur={cpt.pretes} libelle="Chambres prêtes" />
-        </div>
-      )}
-
-      <div className="esp-colonnes">
-        <div className="esp-colonne">
-          {avecSejours && (
-            <Carte titre="À traiter" compte={points.length || null} etat={etatChambres} onReessayer={relire} vide={points.length ? null : 'Rien à traiter pour le moment.'} data-accueil="a-traiter">
-              <Liste>
-                {depliPoints.vues.map((p) => (
-                  <Ligne key={p.id} repere={p.numero || '-'} titre={p.titre} onClick={ouvrirPoint(p)}
-                    detail={<>{p.nom && <span data-no-translate="">{p.nom}. </span>}<span>{p.detail}</span></>} droite={<Etat ton={GRAVITES[p.gravite][0]}>{GRAVITES[p.gravite][1]}</Etat>} />
-                ))}
-              </Liste>
-              {depliPoints.bouton}
-            </Carte>
-          )}
+      {tete()}
+      <div className="bandeaux">
+        {avecChambres && etatChambres === 'pret' && (
+          <div className="esp-reperes">
+            <CarteRepere Icone={LogIn} valeur={cpt.arrivees} libelle="Arrivées du jour" />
+            <CarteRepere Icone={LogOut} valeur={cpt.departs} libelle="Départs du jour" />
+            <CarteRepere Icone={BedDouble} valeur={`${cpt.occupees} / ${cpt.total}`} libelle="Chambres occupées" />
+            <CarteRepere Icone={DoorOpen} valeur={cpt.pretes} libelle="Chambres prêtes" />
+          </div>
+        )}
+        {avecSejours && (
+          <Carte titre="À traiter" compte={points.length || null} etat={etatChambres} onReessayer={relire} vide={points.length ? null : 'Rien à traiter pour le moment.'} ton="nuit" data-accueil="a-traiter">
+            <Liste className="deux-colonnes">
+              {depliPoints.vues.map((p) => (
+                <Ligne key={p.id} repere={p.numero || '-'} titre={p.titre} onClick={ouvrirPoint(p)}
+                  detail={<>{p.nom && <span data-no-translate="">{p.nom}. </span>}<span>{p.detail}</span></>} droite={<Etat ton={GRAVITES[p.gravite][0]}>{GRAVITES[p.gravite][1]}</Etat>} />
+              ))}
+            </Liste>
+            {depliPoints.bouton}
+          </Carte>
+        )}
+        <div className="paire">
           {avecChambres && (
             <Carte titre="Arrivées" compte={arrivees.length || null} etat={etatChambres} onReessayer={relire} vide={arrivees.length ? null : 'Aucune arrivée aujourd\'hui.'}
               onOuvrir={ouvrirSi(avecSejours, () => allerA('hebergement'))} libelleOuvrir="Ouvrir les chambres et séjours">
@@ -124,44 +124,23 @@ export default function Chambres({ user, etablissement, peut, active }) {
               </Liste>
             </Carte>
           )}
-          {avecSejours && active('repas') && (
-            <Carte titre="Repas du jour" etat={etatDesLectures(sejours.status)} onReessayer={sejours.reload} onOuvrir={ouvrirSi(peut('repas'), () => allerA('repas'))} libelleOuvrir="Ouvrir les repas">
-              <Liste>
-                {REPAS.map((r) => (
-                  <Ligne key={r.id} titre={r.label} droite={<Compte n={couvertsRepas(sejours.rows, jour, r.id).reduce((n, s) => n + personnes(s), 0)} un="couvert" des="couverts" />} />
-                ))}
-              </Liste>
-            </Carte>
-          )}
         </div>
-
-        <div className="esp-colonne">
-          {avecChambres && (
-            <Carte titre="Les chambres" etat={etatChambres} onReessayer={relire} vide={dims.length ? null : 'Aucune chambre enregistrée.'} data-accueil="chambres"
-              onOuvrir={ouvrirSi(avecEtages, () => allerA('etages'))} libelleOuvrir="Ouvrir les étages">
-              <div className="esp-tables">
-                {dims.map((d) => (
-                  <button key={d.chambre.id} type="button" className="esp-table" data-chambre={d.chambre.numero} onClick={ouvrirChambre(d.chambre.id)} disabled={!ouvrirChambre(d.chambre.id)}>
-                    <span className="esp-table-nom" data-no-translate="">{d.chambre.numero}</span>
-                    <Etat ton={OCCUPATIONS[d.occupation][0]}>{OCCUPATIONS[d.occupation][1]}</Etat>
-                    {d.menage && <Etat ton={d.controlesBloquants.length ? 'alerte' : MENAGES[d.menage]?.[0]}>{d.controlesBloquants.length ? 'Contrôle à valider' : MENAGES[d.menage]?.[1]}</Etat>}
-                    {d.npd && <span className="esp-ligne-detail">Ne pas déranger</span>}
-                  </button>
-                ))}
-              </div>
-            </Carte>
-          )}
-          {avecEtages && aControler.length > 0 && etatChambres === 'pret' && (
-            <Carte titre="À contrôler avant remise" compte={aControler.length} data-accueil="controles">
-              <Liste>
-                {aControler.map((d) => (
-                  <Ligne key={d.chambre.id} repere={d.chambre.numero} titre="Un contrôle est à valider"
-                    detail={d.arrivee ? <><span>Arrivée :</span> <span data-no-translate="">{d.arrivee.nomHote}</span></> : null}
-                    onClick={() => allerA('etages', { controleId: d.controlesBloquants[0].id })} />
-                ))}
-              </Liste>
-            </Carte>
-          )}
+        {avecChambres && (
+          <Carte titre="Chambres" etat={etatChambres} onReessayer={relire} vide={dims.length ? null : 'Aucune chambre enregistrée.'} data-accueil="chambres"
+            onOuvrir={ouvrirSi(avecEtages, () => allerA('etages'))} libelleOuvrir="Ouvrir les étages">
+            <div className="esp-tables">
+              {dims.map((d) => (
+                <button key={d.chambre.id} type="button" className="esp-table" data-chambre={d.chambre.numero} onClick={ouvrirChambre(d.chambre.id)} disabled={!ouvrirChambre(d.chambre.id)}>
+                  <span className="esp-table-nom" data-no-translate="">{d.chambre.numero}</span>
+                  <Etat ton={OCCUPATIONS[d.occupation][0]}>{OCCUPATIONS[d.occupation][1]}</Etat>
+                  {d.menage && <Etat ton={d.controlesBloquants.length ? 'alerte' : MENAGES[d.menage]?.[0]}>{d.controlesBloquants.length ? 'Contrôle à valider' : MENAGES[d.menage]?.[1]}</Etat>}
+                  {d.npd && <span className="esp-ligne-detail">Ne pas déranger</span>}
+                </button>
+              ))}
+            </div>
+          </Carte>
+        )}
+        <div className="paire">
           {avecDemandes && (
             <Carte titre="Demandes des hôtes" compte={pressantes.length || null} etat={etatDesLectures(demandes.status)} onReessayer={demandes.reload} vide={pressantes.length ? null : 'Aucune demande ouverte.'}
               onOuvrir={() => allerA('demandes')} libelleOuvrir="Ouvrir les demandes">
@@ -179,10 +158,21 @@ export default function Chambres({ user, etablissement, peut, active }) {
           )}
           {avecPassations && (
             <Carte titre="Passations à lire" compte={nonLues.length || null} etat={etatDesLectures(passations.status, lectures.status)} onReessayer={() => { passations.reload(); lectures.reload(); }}
-              vide={nonLues.length ? null : 'Vous avez tout lu.'} onOuvrir={() => allerA('passations')} libelleOuvrir="Ouvrir les passations">
+              vide={nonLues.length ? null : 'Tout est lu.'} onOuvrir={() => allerA('passations')} libelleOuvrir="Ouvrir les passations">
               <Liste>
                 {nonLues.slice(0, 4).map((p) => (
                   <Ligne key={p.id} titre={p.contenu.length > 120 ? `${p.contenu.slice(0, 120).trimEnd()}…` : p.contenu} droite={p.important ? <Etat ton="danger">Important</Etat> : null} onClick={() => allerA('passations')} />
+                ))}
+              </Liste>
+            </Carte>
+          )}
+          {avecEtages && aControler.length > 0 && etatChambres === 'pret' && (
+            <Carte titre="À contrôler avant remise" compte={aControler.length} data-accueil="controles">
+              <Liste>
+                {aControler.map((d) => (
+                  <Ligne key={d.chambre.id} repere={d.chambre.numero} titre="Contrôle à valider"
+                    detail={d.arrivee ? <><span>Arrivée :</span> <span data-no-translate="">{d.arrivee.nomHote}</span></> : null}
+                    onClick={() => allerA('etages', { controleId: d.controlesBloquants[0].id })} />
                 ))}
               </Liste>
             </Carte>
@@ -197,6 +187,15 @@ export default function Chambres({ user, etablissement, peut, active }) {
                 ))}
               </Liste>
               {depliTravaux.bouton}
+            </Carte>
+          )}
+          {avecSejours && active('repas') && (
+            <Carte titre="Repas du jour" etat={etatDesLectures(sejours.status)} onReessayer={sejours.reload} onOuvrir={ouvrirSi(peut('repas'), () => allerA('repas'))} libelleOuvrir="Ouvrir les repas">
+              <Liste>
+                {REPAS.map((r) => (
+                  <Ligne key={r.id} titre={r.label} droite={<Compte n={couvertsRepas(sejours.rows, jour, r.id).reduce((n, s) => n + personnes(s), 0)} un="couvert" des="couverts" />} />
+                ))}
+              </Liste>
             </Carte>
           )}
         </div>

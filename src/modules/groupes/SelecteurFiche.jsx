@@ -19,7 +19,7 @@ export function liaisonDeValeur(valeur) {
   return { platId: null, recetteIds: [] };
 }
 
-export default function SelecteurFiche({ valeur, plats, recettes, onChange, style, disabled = false, libelleVide }) {
+export default function SelecteurFiche({ valeur, plats, recettes, onChange, style, className, disabled = false, libelleVide }) {
   const platsParCategorie = useMemo(() => {
     const map = new Map();
     (plats || []).filter((p) => p.actif !== false).forEach((p) => {
@@ -37,7 +37,7 @@ export default function SelecteurFiche({ valeur, plats, recettes, onChange, styl
   return (
     <select
       value={valeur} disabled={disabled} aria-label="Plat de la carte ou fiche technique"
-      onChange={(e) => onChange(e.target.value)} style={style}
+      onChange={(e) => onChange(e.target.value)} style={style} className={className}
     >
       <option value="">{libelleVide || 'Pas encore relié à une fiche'}</option>
       {platsParCategorie.map(([categorie, liste]) => (

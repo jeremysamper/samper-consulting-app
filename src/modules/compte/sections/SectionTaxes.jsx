@@ -44,7 +44,7 @@ function ReportHotel({ fiscalite, pays, etabId }) {
     } finally { verrou.current = false; setEnCours(false); }
   };
   return (
-    <Ligne colonne derniere titre="Notes de séjour" aide="Les notes de séjour se calculent avec les montants de Tarifs et taxes.">
+    <Ligne colonne titre="Notes de séjour" aide="Calculées avec les montants de « Tarifs et taxes ».">
       {ecarts.length ? (
         <>
           <ul className="pc-lignes">
@@ -52,7 +52,7 @@ function ReportHotel({ fiscalite, pays, etabId }) {
           </ul>
           <div><Btn disabled={enCours} onClick={reporter}>{enCours ? 'Enregistrement…' : 'Reporter dans Tarifs et taxes'}</Btn></div>
         </>
-      ) : <p className="pc-aide">Tarifs et taxes est à jour, ou aucun montant n'est à reporter.</p>}
+      ) : <p className="pc-aide">Aucun montant à reporter.</p>}
       {ailleurs.length > 0 && <p className="pc-aide"><span>À saisir sur la note de séjour :</span> {ailleurs.map((t, i) => <React.Fragment key={t.id}>{i ? ', ' : ''}<span>{t.nom}</span></React.Fragment>)}</p>}
     </Ligne>
   );
@@ -85,18 +85,18 @@ export default function SectionTaxes({ user, etablissement }) {
   };
   return (
     <div style={ui.liste}>
-      <Ligne titre="Pays" aide="Chaque pays garde ses propres taux : rien n'est repris d'un pays à l'autre.">
+      <Ligne titre="Pays" aide="Chaque pays garde ses propres taux.">
         <select aria-label="Pays" style={{ ...st.champ, width: 200 }} value={pays} onChange={(e) => setBrouillon({ pays: e.target.value, fiscalite })}>{PAYS.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}</select>
       </Ligne>
       <div style={{ padding: '16px 0' }}>
         <TaxesEditeur fiscalite={fiscalite} pays={pays} taux={taux} hotel={hotel} onChange={(f) => setBrouillon({ pays, fiscalite: f })} />
       </div>
-      <div className="pc-actions" style={{ paddingBottom: 16 }}>
+      <div className="pc-actions" style={{ paddingBottom: 16 }} data-brouillon={brouillon ? '' : undefined}>
         <Btn variant="primary" disabled={!brouillon || enCours} onClick={enregistrer}>{enCours ? 'Enregistrement…' : 'Enregistrer'}</Btn>
         {brouillon && <Btn disabled={enCours} onClick={() => setBrouillon(null)}>Annuler</Btn>}
       </div>
       {isModuleActiveForEtab(etablissement, 'caisse') && (
-        <Ligne titre="Ventes de la caisse" aide="La caisse applique le taux de chaque catégorie, puis le fige à l'encaissement."><Btn onClick={() => ouvrirCompte('caisse')}>Réglages de la caisse</Btn></Ligne>
+        <Ligne titre="Ventes de la caisse" aide="Taux de chaque catégorie, fixé à l'encaissement."><Btn onClick={() => ouvrirCompte('caisse')}>Réglages de la caisse</Btn></Ligne>
       )}
       {hotel && !brouillon && estDirectionHotel(user?.role) && <ReportHotel fiscalite={fiscalite} pays={pays} etabId={etabId} />}
     </div>

@@ -7,7 +7,7 @@
 .blanc-tete { position: relative; display: flex; flex-wrap: wrap; align-items: flex-start; gap: 12px; }
 .blanc-titre { flex: 1 1 260px; min-width: 0; }
 .blanc-gestes { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
-.blanc-fermer { display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; padding: 0; border: 1px solid var(--btn-bord); border-radius: 50%; background: var(--btn-fond); color: var(--btn-texte); cursor: pointer; }
+.blanc-fermer { display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; padding: 0; border: 1px solid var(--btn-bord); border-radius: var(--r-full); background: var(--btn-fond); color: var(--btn-texte); cursor: pointer; }
 /* Au téléphone, la croix tient en haut à droite, hors de la rangée des gestes. */
 @container (max-width: 559px) { .blanc-titre { padding-right: 56px; } .blanc-fermer { position: absolute; top: 0; right: 0; } }
 .blanc-message { min-height: 24px; margin: 8px 0; color: var(--text2); font-size: var(--t2); line-height: 1.45; }
@@ -24,7 +24,7 @@
 .blanc-ligne-tete > :first-child { min-width: 0; overflow-wrap: anywhere; }
 .blanc-quantite { display: inline-flex; align-items: center; gap: 4px; }
 .blanc-quantite .esp-nombre { min-width: 24px; text-align: center; }
-.blanc-quantite button { display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: var(--piste); color: var(--text); cursor: pointer; }
+.blanc-quantite button { display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: var(--r-full); background: var(--piste); color: var(--text); cursor: pointer; }
 .blanc-note, .blanc-choix { box-sizing: border-box; min-height: 44px; padding: 0 12px; border: 1px solid var(--champ-bord); border-radius: var(--r); background: var(--surface); color: var(--text); font-family: var(--font); font-size: var(--t2); }
 .blanc-note { width: 100%; }
 .blanc-precision { margin: 0; color: var(--warning-text, var(--text2)); font-size: var(--t2); overflow-wrap: anywhere; }

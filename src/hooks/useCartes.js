@@ -147,15 +147,15 @@ export function useCartes(etabId, { role, genre = 'mets' } = {}) {
   }, [allCartes]);
 
   // Crée une nouvelle carte ; renvoie la carte créée (ou null en cas d'échec).
-  const addCarte = React.useCallback(async (nom) => {
+  const addCarte = React.useCallback(async (nom, { dateDebut = null, dateFin = null } = {}) => {
     const cleanNom = String(nom || '').trim() || 'Nouvelle carte';
     const ordre = prochainOrdre();
     const carte = {
       id: 'carte-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
       etablissementId: etabId,
       nom: cleanNom,
-      dateDebut: null,
-      dateFin: null,
+      dateDebut: dateDebut || null,
+      dateFin: dateFin || null,
       plats: [],
       // Une carte créée se pose à DROITE des existantes, jamais devant elles.
       ...(ordre !== undefined ? { ordre } : {}),
@@ -212,7 +212,7 @@ export function useCartes(etabId, { role, genre = 'mets' } = {}) {
       writeLegacyStorage('sc_cartes', all);
     }
     setAllCartes(prev => prev.map(c => (c.id === id ? { ...c, archive: flag } : c)));
-    notifyLegacy(flag ? 'Carte archivée. Retrouvez-la via le bouton « Archives ».' : 'Carte restaurée.', 'success');
+    notifyLegacy(flag ? 'Carte archivée. Vous pouvez la restaurer dans Réglages, Cartes & Recettes.' : 'Carte restaurée.', 'success');
     return true;
   }, [legacySB, demoData]);
 

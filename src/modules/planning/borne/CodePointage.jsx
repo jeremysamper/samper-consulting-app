@@ -1,6 +1,6 @@
 import React from 'react';
 import { Btn, Input } from '../../../components/ui/index.jsx';
-import { Ligne, ui } from '../../compte/sections/reglagesUi.jsx';
+import { Ligne } from '../../compte/sections/reglagesUi.jsx';
 import { codeComplet, codeTropSimple, messageChoixCode } from './borneLogique.js';
 import { definirMonCode, etatDeMonCode } from './borneService.js';
 
@@ -56,11 +56,11 @@ export default function CodePointage({ etablissement }) {
   };
 
   return (
-    <div style={ui.liste} data-code-pointage>
-      <Ligne colonne derniere titre="Code de pointage" aide="Votre code personnel à 4 chiffres, pour pointer à la borne de l'établissement. Gardez-le pour vous.">
+    <div data-code-pointage>
+      <Ligne colonne ancre="code-pointage" titre="Code de pointage" aide="Code personnel à 4 chiffres pour pointer à la borne. Ne le partagez pas.">
         <div style={st.etat}>
           <span>{etat === null ? 'Chargement…' : etat.defini ? 'Code choisi' : 'Pas encore de code'}</span>
-          {etablissement?.nom ? <span style={st.etab} data-no-translate>{etablissement.nom}</span> : null}
+          {etablissement?.nom ? <>, <span data-no-translate>{etablissement.nom}</span></> : null}
         </div>
         {ouvert ? (
           <div style={st.formulaire}>
@@ -93,10 +93,9 @@ export default function CodePointage({ etablissement }) {
 }
 
 const st = {
-  etat: { display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', fontSize: 'var(--t2)', color: 'var(--text)' },
-  etab: { fontSize: 'var(--t1)', padding: '2px 10px', borderRadius: 'var(--r-full)', background: 'var(--piste)', color: 'var(--text2)' },
+  etat: { fontSize: 'var(--t2)', color: 'var(--text)', lineHeight: 1.5 },
   formulaire: { display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center', marginTop: 8 },
   champ: { width: 150, fontSize: 'var(--t3)', letterSpacing: '0.3em' },
-  actions: { display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 8 },
+  actions: { display: 'flex', gap: '4px 18px', flexWrap: 'wrap' },
   message: { margin: '8px 0 0', fontSize: 'var(--t2)' },
 };

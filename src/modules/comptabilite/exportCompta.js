@@ -84,7 +84,7 @@ function feuilleResume({ s, direction }) {
   ];
   if (s.prorata) rangs.push(rang(['Période en cours', null, `au prorata des jours écoulés, ${s.prorata.ecoules} sur ${s.prorata.total}`]));
   if (s.manques?.length) {
-    rangs.push(vide(), rang(['Pour des chiffres justes', null, null], true));
+    rangs.push(vide(), rang(['À compléter', null, null], true));
     s.manques.forEach(x => rangs.push(rang([x.texte, null, null])));
   }
   rangs.push(vide(), rang([PIED_EXPORT, null, null]));
@@ -197,7 +197,7 @@ function feuilleTva(e) {
   if (e && e.couverture && e.ventesCompletes === false) {
     rangs.push(vide(), rang([`Chiffre d'affaires connu ${e.couverture.avec} jours sur ${e.couverture.attendus} : TVA incomplète.`, null, null, null], true));
   }
-  rangs.push(vide(), rang(['Estimation pour préparer le décompte : votre fiduciaire établit le décompte officiel.', null, null, null]));
+  rangs.push(vide(), rang(['Estimation. Votre fiduciaire établit le décompte officiel.', null, null, null]));
   return {
     nom: 'État TVA',
     colonnes: [

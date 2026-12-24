@@ -15,6 +15,9 @@ import { createContext, useContext } from 'react';
 //     etablissement, etabs,
 //     accountUser,     utilisateur affiché (surcharge locale après édition)
 //     openAccount(),   ouvre la fenêtre « Mon compte »
+//     poserGestes(place, { lire }),  au téléphone, ce que le module range dans
+//                      le « … » de la barre du haut (gestesCoque.js) ; rend de
+//                      quoi le retirer. Absent ailleurs.
 //   }
 // ─────────────────────────────────────────────────────────────────────────────
 

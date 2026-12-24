@@ -1,9 +1,9 @@
 import React from 'react';
-import { Btn } from '../../components/ui/index.jsx';
-import { Fenetre, st } from '../../components/ui/Fenetres.jsx';
+import { Printer } from 'lucide-react';
+import { Btn, Rangee } from '../../components/ui/index.jsx';
+import { Fenetre } from '../../components/ui/Fenetres.jsx';
 import { notify } from '../../components/toast/index.js';
-import { Puce } from '../dashboard/tableauUi.jsx';
-import { Champ, h } from './hotelUi.jsx';
+import { Case, Champ, DuAu, h } from './hotelUi.jsx';
 import { PIECES_IDENTITE, dateCourte, libelleDe, nomHote, personnes } from './hotelData.js';
 import { CHAMPS_REPRIS, accompagnantsDuDernierSejour, completerFormulaire, dernierPassage, lectureTronquee } from './registreReprise.js';
 
@@ -12,8 +12,8 @@ import { CHAMPS_REPRIS, accompagnantsDuDernierSejour, completerFormulaire, derni
 // des nuitées et le bulletin d'arrivée (LHR, RS 935.1), le calcul de la taxe de
 // séjour (âge, exonération) et la statistique HESTA (pays de domicile).
 // Lecture et saisie avec la case Modifier d'Hébergement ; suppression par la
-// direction. Les dates d'un occupant restent dans celles du séjour (la base
-// le vérifie).
+// direction, au pied de la fiche de la personne. Les dates d'un occupant
+// restent dans celles du séjour (la base le vérifie).
 // ─────────────────────────────────────────────────────────────────────────────
 
 const vide = (s, hote) => ({
@@ -22,12 +22,12 @@ const vide = (s, hote) => ({
   arrivee: s.arrivee, depart: s.depart, exonereTaxe: false, exonereMotif: '', hoteId: hote?.id || '',
 });
 
-// Domicile et pièce d'une ligne : « Localité, Pays / Passeport X123 ».
-const resumeLigne = (o) => [
+// Naissance, domicile et pièce d'une ligne : « 12.05.1986, Suisse, Sion, Passeport X123 ».
+const resumeLigne = (o, avecAdresse = true) => [
   o.dateNaissance ? dateCourte(o.dateNaissance) : '', o.nationalite,
-  [o.domicileAdresse, o.domicileLocalite, o.domicilePays].filter(Boolean).join(', '),
+  avecAdresse ? o.domicileAdresse : '', o.domicileLocalite, o.domicilePays !== o.nationalite ? o.domicilePays : '',
   o.pieceType ? `${libelleDe(PIECES_IDENTITE, o.pieceType)} ${o.pieceNumero}`.trim() : '',
-].filter(Boolean).join(' / ');
+].filter(Boolean).join(', ');
 
 export default function SejourOccupants({ sejour: s, chambre, hote, hotes, occupants, sejours = [], reglages, peutGerer, peutSupprimer, etablissement, onClose }) {
   const mesOccupants = occupants.rows.filter((o) => o.sejourId === s.id);
@@ -35,6 +35,7 @@ export default function SejourOccupants({ sejour: s, chambre, hote, hotes, occup
   const [f, setF] = React.useState(null);
   const [erreur, setErreur] = React.useState('');
   const [enCours, setEnCours] = React.useState(false);
+  const [aRetirer, setARetirer] = React.useState(false); // la confirmation, au pied de la fiche
   // Lot 13 du panel : d'où viennent les données reprises (jour du séjour).
   const [origine, setOrigine] = React.useState(null);
   const [reprise, setReprise] = React.useState(null); // null | { coches: Set<id> }
@@ -55,6 +56,7 @@ export default function SejourOccupants({ sejour: s, chambre, hote, hotes, occup
   const ouvrir = (occupant) => {
     setErreur('');
     setReprise(null);
+    setARetirer(false);
     setForm({ occupant });
     if (occupant) { setOrigine(null); setF({ ...occupant, hoteId: occupant.hoteId || '' }); return; }
     const ho = mesOccupants.length ? null : hote;
@@ -135,7 +137,10 @@ export default function SejourOccupants({ sejour: s, chambre, hote, hotes, occup
   const supprimer = async (o) => {
     setErreur('');
     const r = await occupants.supprimer(o.id);
-    if (r.error) setErreur(r.error); else notify('Personne retirée du registre.', 'success');
+    setARetirer(false);
+    if (r.error) { setErreur(r.error); return; }
+    notify('Personne retirée du registre.', 'success');
+    setForm(null);
   };
 
   const bulletin = async (liste) => {
@@ -158,66 +163,93 @@ export default function SejourOccupants({ sejour: s, chambre, hote, hotes, occup
     <Fenetre
       id="sejour-occupants"
       titre="Personnes hébergées"
-      sousTitre={<><span data-no-translate>{s.nomHote}</span>, <span data-no-translate>{dateCourte(s.arrivee)} - {dateCourte(s.depart)}</span>, <span>{personnes(s)}</span> <span>{personnes(s) > 1 ? 'personnes attendues' : 'personne attendue'}</span></>}
-      onClose={onClose}
-      largeur={680}
-      pied={form ? (
+      sousTitre={(
         <>
-          <button type="button" style={st.secondaire} onClick={() => setForm(null)}>Annuler</button>
-          <button type="button" style={st.primaire} onClick={enregistrer} disabled={enCours}>{enCours ? 'Enregistrement…' : 'Enregistrer'}</button>
+          <span data-no-translate>{s.nomHote}</span>
+          , <DuAu du={s.arrivee} au={s.depart} />
+          , <span>{personnes(s)}</span> <span>{personnes(s) > 1 ? 'personnes attendues' : 'personne attendue'}</span>
         </>
-      ) : reprise ? (
+      )}
+      onClose={onClose}
+      largeur={620}
+      pied={form ? (aRetirer ? (
         <>
-          <button type="button" style={st.secondaire} onClick={() => { setReprise(null); setErreur(''); }}>Annuler</button>
-          <button type="button" style={st.primaire} onClick={ajouterReprise} disabled={enCours || !aReprendre.some((o) => reprise.coches.has(o.id))}>{enCours ? 'Enregistrement…' : 'Ajouter au registre'}</button>
+          <p className="phrase" data-ton="danger" style={{ marginRight: 'auto' }}>Retirer du registre ?</p>
+          <Btn onClick={() => setARetirer(false)}>Annuler</Btn>
+          <Btn variant="danger" onClick={() => supprimer(form.occupant)}>Retirer</Btn>
         </>
       ) : (
         <>
-          {mesOccupants.length > 0 && <button type="button" style={st.secondaire} onClick={() => bulletin(mesOccupants)}>Bulletins d'arrivée</button>}
-          {peutGerer && aReprendre.length > 0 && <button type="button" style={st.secondaire} onClick={ouvrirReprise}>Reprendre le dernier séjour</button>}
-          {peutGerer && <button type="button" style={st.primaire} onClick={() => ouvrir(null)}>Ajouter une personne</button>}
+          {form.occupant && peutSupprimer && <Btn variant="danger" style={{ marginRight: 'auto' }} onClick={() => setARetirer(true)} disabled={enCours}>Retirer</Btn>}
+          <Btn onClick={() => { setErreur(''); setForm(null); }}>Annuler</Btn>
+          <Btn variant="primary" onClick={enregistrer} disabled={enCours}>{enCours ? 'Enregistrement…' : 'Enregistrer'}</Btn>
+        </>
+      )) : reprise ? (
+        <>
+          <Btn onClick={() => { setReprise(null); setErreur(''); }}>Annuler</Btn>
+          <Btn variant="primary" onClick={ajouterReprise} disabled={enCours || !aReprendre.some((o) => reprise.coches.has(o.id))}>{enCours ? 'Enregistrement…' : 'Ajouter au registre'}</Btn>
+        </>
+      ) : (
+        <>
+          {mesOccupants.length > 0 && <Btn style={{ marginRight: 'auto' }} onClick={() => bulletin(mesOccupants)}>Bulletins d'arrivée</Btn>}
+          {peutGerer && <Btn variant="primary" onClick={() => ouvrir(null)}>Ajouter une personne</Btn>}
         </>
       )}
     >
       {!form && reprise && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 8, minWidth: 0 }}>
-          <div style={{ fontSize: 'var(--t2)', color: 'var(--text)', lineHeight: 1.45 }}>Vérifiez la pièce d'identité de chaque personne avant d'enregistrer.</div>
-          {aReprendre.length === 0 && <div style={h.detail}>Toutes les personnes du dernier séjour sont inscrites.</div>}
-          {aReprendre.map((o) => (
-            <label key={o.id} style={{ display: 'flex', alignItems: 'center', gap: 12, minHeight: 'var(--ligne-aeree)', padding: '6px 0', cursor: 'pointer', minWidth: 0, borderBottomWidth: 1, borderBottomStyle: 'solid', borderBottomColor: 'var(--rule-soft)' }}>
-              <input type="checkbox" checked={reprise.coches.has(o.id)} onChange={() => basculer(o.id)} disabled={enCours} style={{ width: 20, height: 20, flex: '0 0 auto', accentColor: 'var(--accent)' }} />
-              <span style={{ flex: '1 1 auto', minWidth: 0 }}>
-                <span style={{ ...h.nomHote, display: 'block', whiteSpace: 'normal' }} data-no-translate>{`${o.prenom} ${o.nom}`.trim()}</span>
-                <span style={{ ...h.detail, display: 'block', overflowWrap: 'anywhere' }} data-no-translate>{resumeLigne(o)}</span>
-              </span>
-            </label>
-          ))}
-          {tronque && <div style={h.erreur}>Le registre est trop long pour être lu en entier. Vérifiez les chiffres.</div>}
+        <>
+          <p className="phrase">Vérifiez la pièce d'identité de chaque personne avant d'enregistrer.</p>
+          {aReprendre.length === 0 && <p className="phrase">Toutes les personnes du dernier séjour sont inscrites.</p>}
+          <div className="cases cases--une">
+            {aReprendre.map((o) => (
+              <label key={o.id}>
+                <input type="checkbox" checked={reprise.coches.has(o.id)} onChange={() => basculer(o.id)} disabled={enCours} />
+                <span>
+                  <span style={{ fontWeight: 'var(--g3)' }} data-no-translate>{`${o.prenom} ${o.nom}`.trim()}</span>
+                  <span className="cases-aide" data-no-translate>{resumeLigne(o)}</span>
+                </span>
+              </label>
+            ))}
+          </div>
+          {tronque && <p className="phrase" data-ton="danger">Le registre est trop long pour être lu en entier. Vérifiez les chiffres.</p>}
+        </>
+      )}
+      {!form && !reprise && mesOccupants.length === 0 && <p className="phrase">Personne n'est encore inscrite au registre pour ce séjour.</p>}
+      {!form && !reprise && mesOccupants.length > 0 && (
+        <div className="fenetre-bandes">
+          <div className="bandes">
+            {mesOccupants.map((o) => (
+              <Rangee
+                key={o.id} brut titre={`${o.prenom} ${o.nom}`.trim()} data-occupant={o.id}
+                onClick={peutGerer ? () => ouvrir(o) : null}
+                detail={(
+                  <>
+                    <span data-no-translate>{resumeLigne(o, false)}</span>
+                    {(o.arrivee !== s.arrivee || o.depart !== s.depart) && <>, <DuAu du={o.arrivee} au={o.depart} /></>}
+                    {o.exonereTaxe && <>, <span>exonéré de taxe</span></>}
+                    {o.hoteId && <>, <span>fiche hôte reliée</span></>}
+                  </>
+                )}
+                geste={(
+                  <button type="button" className="picto" onClick={() => bulletin([o])} aria-label="Bulletin d'arrivée" title="Bulletin d'arrivée">
+                    <Printer size={18} strokeWidth={1.75} aria-hidden="true" />
+                  </button>
+                )}
+              />
+            ))}
+          </div>
         </div>
       )}
-      {!form && !reprise && mesOccupants.length === 0 && <div style={h.vide}>Personne n'est encore inscrite au registre pour ce séjour.</div>}
-      {!form && !reprise && mesOccupants.map((o) => (
-        <div key={o.id} style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', padding: '8px 0', borderBottomWidth: 1, borderBottomStyle: 'solid', borderBottomColor: 'var(--border)' }}>
-          <span style={{ flex: '1 1 200px', minWidth: 0 }}>
-            <span style={h.nomHote} data-no-translate>{`${o.prenom} ${o.nom}`.trim()}</span>
-            <span style={{ ...h.detail, display: 'block' }} data-no-translate>
-              {[o.dateNaissance ? dateCourte(o.dateNaissance) : '', o.nationalite, [o.domicileLocalite, o.domicilePays].filter(Boolean).join(', '), o.pieceType ? `${libelleDe(PIECES_IDENTITE, o.pieceType)} ${o.pieceNumero}`.trim() : ''].filter(Boolean).join(' / ')}
-            </span>
-            <span style={{ ...h.detail, display: 'block' }}><span data-no-translate>{dateCourte(o.arrivee)} - {dateCourte(o.depart)}</span>{o.exonereTaxe && <> <span>(exonéré de taxe)</span></>}</span>
-          </span>
-          {o.hoteId && <Puce ton="info">Fiche hôte</Puce>}
-          <Btn small onClick={() => bulletin([o])}>Bulletin</Btn>
-          {peutGerer && <Btn small onClick={() => ouvrir(o)}>Modifier</Btn>}
-          {peutSupprimer && <Btn small onClick={() => supprimer(o)}>Retirer</Btn>}
-        </div>
-      ))}
+      {!form && !reprise && peutGerer && aReprendre.length > 0 && (
+        <div style={{ marginInline: -8 }}><Btn onClick={ouvrirReprise}>Reprendre le dernier séjour</Btn></div>
+      )}
 
       {form && f && (
         <div style={h.grille}>
           <Champ label="Fiche hôte">
-            <select style={h.saisie} value={f.hoteId} onChange={(ev) => choisirFiche(ev.target.value)} data-no-translate>
+            <select style={h.saisie} value={f.hoteId} onChange={(ev) => choisirFiche(ev.target.value)}>
               <option value="">{'Aucune'}</option>
-              {candidats.map((x) => <option key={x.id} value={x.id}>{nomHote(x)}</option>)}
+              {candidats.map((x) => <option data-no-translate="" key={x.id} value={x.id}>{nomHote(x)}</option>)}
             </select>
           </Champ>
           <Champ label="Prénom"><input style={h.saisie} value={f.prenom} onChange={champ('prenom')} autoFocus /></Champ>
@@ -235,10 +267,7 @@ export default function SejourOccupants({ sejour: s, chambre, hote, hotes, occup
           <Champ label="Numéro de la pièce"><input style={h.saisie} value={f.pieceNumero} onChange={champ('pieceNumero')} /></Champ>
           <Champ label="Arrivée"><input type="date" style={h.saisie} min={s.arrivee} max={s.depart} value={f.arrivee} onChange={champ('arrivee')} /></Champ>
           <Champ label="Départ"><input type="date" style={h.saisie} min={s.arrivee} max={s.depart} value={f.depart} onChange={champ('depart')} /></Champ>
-          <label style={{ display: 'flex', alignItems: 'center', gap: 10, minHeight: 44, cursor: 'pointer', gridColumn: '1 / -1' }}>
-            <input type="checkbox" checked={!!f.exonereTaxe} onChange={coche('exonereTaxe')} style={{ width: 18, height: 18, accentColor: 'var(--accent)' }} />
-            <span style={{ fontSize: 14, color: 'var(--text)' }}>Exonéré de la taxe de séjour</span>
-          </label>
+          <Case large checked={!!f.exonereTaxe} onChange={coche('exonereTaxe')}>Exonéré de la taxe de séjour</Case>
           {f.exonereTaxe && <Champ label="Motif de l'exonération" large><input style={h.saisie} value={f.exonereMotif} onChange={champ('exonereMotif')} placeholder="Résident de la commune, chauffeur, accompagnant médical…" /></Champ>}
           {origine && (
             <div style={{ ...h.detail, gridColumn: '1 / -1' }}>
@@ -248,7 +277,7 @@ export default function SejourOccupants({ sejour: s, chambre, hote, hotes, occup
           {origine && tronque && <div style={{ ...h.erreur, gridColumn: '1 / -1' }}>Le registre est trop long pour être lu en entier. Vérifiez les chiffres.</div>}
         </div>
       )}
-      {erreur && <div style={h.erreur} role="alert">{erreur}</div>}
+      {erreur && <p className="phrase" data-ton="danger" role="alert">{erreur}</p>}
     </Fenetre>
   );
 }

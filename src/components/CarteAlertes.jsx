@@ -83,56 +83,47 @@ function CarteEtat({ user, etabId, onPlusTard, bas }) {
 
   if (etat === 'inactif') {
     return (
-      <Cadre bas={bas} titre="Alertes sur cet appareil">
-        <p style={st.texte}>Recevez en notification les alertes de l&apos;établissement et les nouvelles réservations en ligne, même app fermée.</p>
-        <div style={st.boutons}>
-          <Btn variant="ghost" onClick={activer} disabled={enCours} style={st.bouton}>{enCours ? 'Activation…' : 'Activer'}</Btn>
-          <Btn variant="ghost" onClick={onPlusTard} disabled={enCours} style={st.bouton}>Plus tard</Btn>
-        </div>
+      <Cadre
+        bas={bas}
+        titre="Alertes sur cet appareil"
+        gestes={(
+          <>
+            <Btn onClick={activer} disabled={enCours}>{enCours ? 'Activation…' : 'Activer'}</Btn>
+            <Btn onClick={onPlusTard} disabled={enCours} style={{ color: 'var(--text2)' }}>Plus tard</Btn>
+          </>
+        )}
+      >
+        Alertes de l&apos;établissement et réservations en ligne, même app fermée.
       </Cadre>
     );
   }
   if (etat === 'ios-a-installer' && !vu.ios) {
     return (
-      <Cadre bas={bas} titre="Alertes sur cet appareil">
-        <p style={st.texte}>Sur iPhone et iPad, ajoutez d&apos;abord l&apos;app à l&apos;écran d&apos;accueil : dans Safari, touchez Partager, puis « Sur l&apos;écran d&apos;accueil ». Ouvrez-la ensuite depuis son icône pour activer les alertes.</p>
-        <div style={st.boutons}>
-          <Btn variant="ghost" onClick={() => compris(cleIos, 'ios')} style={st.bouton}>Compris</Btn>
-        </div>
+      <Cadre bas={bas} titre="Alertes sur cet appareil" gestes={<Btn onClick={() => compris(cleIos, 'ios')}>Compris</Btn>}>
+        Sur iPhone et iPad : dans Safari, touchez Partager, puis « Sur l&apos;écran d&apos;accueil ». Ouvrez l&apos;app depuis cette icône.
       </Cadre>
     );
   }
   if (etat === 'refuse' && !vu.refus) {
     return (
-      <Cadre bas={bas} titre="Notifications bloquées sur cet appareil">
-        <p style={st.texte}>Pour recevoir les alertes, autorisez les notifications de l&apos;app dans les réglages du navigateur ou de l&apos;appareil, puis revenez ici.</p>
-        <div style={st.boutons}>
-          <Btn variant="ghost" onClick={() => compris(cleRefus, 'refus')} style={st.bouton}>Compris</Btn>
-        </div>
+      <Cadre bas={bas} titre="Notifications bloquées sur cet appareil" gestes={<Btn onClick={() => compris(cleRefus, 'refus')}>Compris</Btn>}>
+        Autorisez les notifications dans les réglages de l&apos;appareil, puis revenez ici.
       </Cadre>
     );
   }
   return null;
 }
-
-// data-cadre : la carte garde son fond et son filet (règle « Plus de carrés »).
-function Cadre({ titre, bas, children }) {
+// Un bandeau de toute la largeur, comme ceux de la page qu'il ouvre.
+function Cadre({ titre, bas, gestes, children }) {
   return (
-    <section data-cadre="" data-carte-alertes="" aria-label={titre} style={{ ...st.carte, marginBottom: bas }}>
-      <h2 style={st.titre}>{titre}</h2>
-      {children}
+    <section className="bandeau" data-carte-alertes="" aria-label={titre} style={{ marginBottom: bas }}>
+      <div className="pile-tete">
+        <div style={{ flex: '1 1 320px', minWidth: 0 }}>
+          <h2 className="groupe-titre">{titre}</h2>
+          <p className="phrase" style={{ paddingBlock: '4px 0' }}>{children}</p>
+        </div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>{gestes}</div>
+      </div>
     </section>
   );
 }
-
-const st = {
-  carte: {
-    display: 'flex', flexDirection: 'column', gap: 8, padding: '14px 16px',
-    background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)',
-    maxWidth: 900, width: '100%', boxSizing: 'border-box', fontFamily: 'var(--font)',
-  },
-  titre: { margin: 0, fontSize: 15, fontWeight: 700, color: 'var(--text)', fontFamily: 'var(--font)' },
-  texte: { margin: 0, fontSize: 13, lineHeight: 1.45, color: 'var(--text2)' },
-  boutons: { display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 2 },
-  bouton: { minHeight: 44, flexShrink: 0 },
-};

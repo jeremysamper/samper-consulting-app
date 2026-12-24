@@ -126,6 +126,20 @@
   font-weight: var(--g2);
 }
 .sc-barre-espaces .sc-barre-ligne[aria-current="page"] .sc-barre-icone { color: var(--barre-actif-icone); }
+/* Caisse, en bouton rapide de l'espace Salle : le fond le plus clair de la
+   barre, toujours en tête, même quand la barre est repliée. */
+.sc-barre-espaces .sc-barre-rapide,
+.sc-barre-espaces .sc-barre-rapide[aria-current="page"] {
+  min-height: 48px;
+  margin-bottom: 8px;
+  background: var(--barre-rapide);
+  color: var(--barre-rapide-texte);
+  font-size: var(--t3);
+  font-weight: var(--g3);
+}
+.sc-barre-espaces .sc-barre-rapide .sc-barre-icone,
+.sc-barre-espaces .sc-barre-rapide[aria-current="page"] .sc-barre-icone { color: var(--barre-rapide-texte); }
+.sc-barre-espaces .sc-barre-rapide:focus-visible { outline: 2px solid var(--barre-actif-texte); outline-offset: 2px; }
 .sc-barre-espaces button:focus-visible { outline: 2px solid var(--barre-actif-texte); outline-offset: -2px; }
 
 .sc-barre-etab-cadre { position: relative; }
@@ -201,30 +215,26 @@
 .sc-barre-espaces[data-repliee] .sc-barre-chevron { display: none; }
 .sc-barre-espaces[data-repliee] .sc-barre-espace { height: 0; padding: 4px 0; }
 
-/* Bandeau des espaces : une rangée de pilules, dans la barre du haut ou sur sa
-   propre ligne dessous. */
+/* Bandeau des espaces, écrit à même la barre du haut (ou sur sa propre ligne
+   dessous) : ni fond ni cadre. L'espace ouvert se lit à son encre pleine et à
+   un trait court sous son nom, qui glisse de l'un à l'autre (.mvt-pilule,
+   ramenée ici à ce trait). */
 .sc-espaces {
   position: relative;
   display: flex;
   flex-shrink: 0;
-  gap: 2px;
   max-width: 100%;
-  box-sizing: border-box;
-  padding: 3px;
-  border-radius: var(--r-full);
-  background: var(--surface);
   overflow-x: auto;
   scrollbar-width: none;
 }
 .sc-espaces::-webkit-scrollbar { display: none; }
-.sc-espaces[data-dessous] { width: 100%; }
 .sc-espace {
   position: relative;
   flex: 0 0 auto;
-  min-height: 38px;
+  min-height: 44px;
   padding: 0 16px;
   border: 0;
-  border-radius: var(--r-full);
+  border-radius: 0;
   background: transparent;
   color: var(--text2);
   font-family: var(--font);
@@ -232,16 +242,38 @@
   font-weight: var(--g2);
   white-space: nowrap;
   cursor: pointer;
-  transition: background-color var(--mvt-1) var(--courbe), color var(--mvt-2) var(--courbe), scale var(--mvt-1) var(--courbe-ressort);
+  transition: color var(--mvt-2) var(--courbe), scale var(--mvt-1) var(--courbe-ressort);
 }
-.sc-espaces[data-dessous] .sc-espace { flex: 1 0 auto; padding: 0 8px; }
-.sc-espace[aria-current] { background: var(--accent); color: var(--on-accent); }
-.sc-espaces[data-pilule] .sc-espace[aria-current] { background: transparent; }
+.sc-espaces[data-place="dessous"] .sc-espace { padding: 0 11px; }
+.sc-espace[aria-current] { color: var(--text); font-weight: var(--g3); }
+.sc-espaces .mvt-pilule { background: none; }
+.sc-espaces .mvt-pilule::after,
+.sc-espaces:not([data-pilule]) .sc-espace[aria-current]::after {
+  content: '';
+  position: absolute;
+  inset: auto 16px 5px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--accent-encre);
+}
+.sc-espaces[data-place="dessous"] :is(.mvt-pilule, .sc-espace)::after { inset-inline: 11px !important; }
 @media (hover: hover) {
-  .sc-espace:not([aria-current]):hover { background: var(--selection); color: var(--text); }
+  .sc-espace:not([aria-current]):hover { color: var(--text); }
 }
-.sc-espace:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -4px; }
-.sc-espace[aria-current]:focus-visible { outline-color: var(--on-accent); }
+.sc-espace:focus-visible { outline: 2px solid var(--accent-encre); outline-offset: -4px; border-radius: var(--r); }
+
+/* Au téléphone, les espaces sont sous le pouce : un picto au-dessus de chaque
+   nom, et le même trait court, posé en haut. Un module peut prendre leur place
+   le temps d'une tâche (BordsTelephone.jsx, <PiedModule>). */
+.sc-pied { --marge: 14px; position: relative; z-index: 40; flex: 0 0 auto; background: var(--bg); color: var(--text); font-family: var(--font); }
+.sc-pied-module:not(:empty) + .sc-espaces { display: none; }
+.sc-pied-module[data-ici] { --marge: 14px; position: sticky; bottom: 0; z-index: 5; background: var(--bg); }
+/* « Administração » est plus long que « Sala » : une case ne descend jamais sous son mot. */
+.sc-espaces[data-place="bas"] { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(min-content, 1fr); }
+.sc-espaces[data-place="bas"] .sc-espace { display: grid; justify-items: center; align-content: center; gap: 3px; min-height: 62px; padding: 6px 6px 4px; font-size: calc(var(--t1) + 1px); line-height: 1.2; }
+.sc-espaces[data-place="bas"] :is(.mvt-pilule, .sc-espace)::after { inset: 0 0 auto !important; width: 40px; margin-inline: auto; border-radius: 0 0 2px 2px; }
+.sc-espace-point { position: absolute; top: 9px; left: calc(50% + 10px); width: 8px; height: 8px; border-radius: 50%; background: var(--danger-fill); }
+@media (max-width: 339.98px) { .sc-espaces[data-place="bas"] .sc-espace { font-size: var(--t1); } }
 
 /* Barre du haut de cette coque : le titre cède sa place le premier. */
 .sc-tete-espaces {
@@ -254,12 +286,15 @@
   column-gap: 12px;
   box-sizing: border-box;
   height: var(--app-header-h);
-  padding: 0 16px 0 24px;
+  /* Le titre, ou le premier espace, commence sur la marge de la page. */
+  --tete-bord: var(--marge);
+  padding: 0 16px 0 var(--tete-bord);
 }
+@media (max-width: 767.98px) { .sc-tete-espaces { --marge: 14px; } }
 .sc-tete-espaces[hidden] { display: none; }
 .sc-tete-espaces[data-dessous] { grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: 58px 46px; }
-.sc-tete-espaces[data-dessous] > .sc-espaces { grid-column: 1 / -1; grid-row: 2; }
-.sc-tete-espaces[data-tiroir] { grid-template-columns: auto minmax(0, 1fr) auto; column-gap: 4px; padding: 0 8px; }
+.sc-tete-espaces[data-dessous] > .sc-espaces { grid-column: 1 / -1; grid-row: 2; margin-left: calc(var(--marge) - var(--tete-bord) - 11px); }
+.sc-tete-espaces[data-tiroir] { --tete-bord: 8px; grid-template-columns: auto minmax(0, 1fr) auto; column-gap: 4px; padding-right: 8px; }
 .sc-tete-titre {
   margin: 0;
   overflow: hidden;
@@ -268,5 +303,7 @@
   color: var(--text);
   font-size: var(--t4);
   font-weight: var(--g2);
+  /* La boîte coupe ce qui dépasse : la ligne garde la place des « g » et des « p ». */
+  line-height: 1.4;
 }
 .sc-tete-outils { position: relative; display: flex; align-items: center; gap: 2px; }

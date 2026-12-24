@@ -1,5 +1,4 @@
 import React from 'react';
-import { pls } from './Planning.styles.js';
 import { typeHoraire } from './planningModeles.js';
 
 // Aides partagées par les écrans du planning (lot E : sorties de Planning.jsx).
@@ -16,7 +15,7 @@ export const roleFamily = (role) => {
 // Pied de grille (lot L5) : coût du jour arrondi au franc et part des
 // ventes, écrits comme la carte du coût (chfEntier et pctTexte de comptaUi).
 export const chfEntier = (v) => Math.round(Number(v) || 0).toLocaleString('fr-CH', { maximumFractionDigits: 0 });
-export const pctJour = (p) => `${(Math.round(p * 1000) / 10).toLocaleString('fr-CH', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} %`;
+export const pctJour = (p) => `${(Math.round(p * 1000) / 10).toLocaleString('fr-CH', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}\u00a0%`;
 
 // Un service « à pourvoir » (lot L5) : type, heures, et pourquoi il l'est.
 // Bouton quand qui gère le planning peut l'ouvrir pour le donner à
@@ -26,19 +25,19 @@ export const pctJour = (p) => `${(Math.round(p * 1000) / 10).toLocaleString('fr-
 export function ServiceAPourvoir({ shift, raison, qui, onOuvrir = null, style = null, idJour = null }) {
   const contenu = (
     <>
-      <span style={pls.aPourvoirType}>{typeHoraire(shift.typeShift).label}</span>
-      <span style={pls.aPourvoirHeures} data-no-translate>{shift.debut}-{shift.fin}</span>
-      <span style={pls.aPourvoirRaison}>
-        <span>{raison === 'absence' ? 'Absence de' : 'Proposé par'}</span> <span data-no-translate>{qui}</span>
+      <span className="pg-point" style={{ color: 'var(--warning-strong)' }} aria-hidden="true" />
+      <span className="pg-heures" data-no-translate>{shift.debut}-{shift.fin}</span>
+      <span className="pg-detail">
+        <span>{typeHoraire(shift.typeShift).label}</span>, <span>{raison === 'absence' ? 'absence de' : 'proposé par'}</span> <span data-no-translate>{qui}</span>
       </span>
     </>
   );
   return onOuvrir ? (
-    <button type="button" id={idJour ? `${idJour}-apv-${shift.id}` : undefined} aria-labelledby={idJour ? `${idJour}-apv-${shift.id} ${idJour}` : undefined} style={{ ...pls.aPourvoirItem, cursor: 'pointer', ...style }} onClick={() => onOuvrir(shift)} data-service-a-pourvoir={raison}>
+    <button type="button" className="pg-horaire" id={idJour ? `${idJour}-apv-${shift.id}` : undefined} aria-labelledby={idJour ? `${idJour}-apv-${shift.id} ${idJour}` : undefined} style={style} onClick={() => onOuvrir(shift)} data-service-a-pourvoir={raison}>
       {contenu}
     </button>
   ) : (
-    <div style={{ ...pls.aPourvoirItem, ...style }} data-service-a-pourvoir={raison}>{contenu}</div>
+    <div className="pg-horaire" style={style} data-service-a-pourvoir={raison}>{contenu}</div>
   );
 }
 

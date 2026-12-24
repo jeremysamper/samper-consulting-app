@@ -1,5 +1,5 @@
 // ─────────────────────────────────────────────────────────────────────────────
-// « Je règle les factures » et accueil du module Inventaire, sans React.
+// « Régler les factures » et accueil du module Inventaire, sans React.
 //
 // Les factures d'un périmètre sont rangées par période d'inventaire : une
 // période se clôt le jour d'un inventaire du périmètre, la suivante démarre

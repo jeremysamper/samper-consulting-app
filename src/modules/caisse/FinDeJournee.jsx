@@ -1,6 +1,6 @@
 import React from 'react';
 import { notify } from '../../components/toast/index.js';
-import { Panneau, ligneStyle } from '../../components/ui/index.jsx';
+import { ligneStyle } from '../../components/ui/index.jsx';
 import { BoutonActions, st as fs } from '../../components/ui/Fenetres.jsx';
 import { useReglagesModule } from '../../hooks/useReglagesModule.js';
 import { zurichToday } from '../../utils/zurichTime.js';
@@ -62,14 +62,14 @@ export default function FinDeJournee({ etablissement, user, boutons, plats, onCh
   return (
     <div style={st.page} data-caisse-fin-journee="">
       <p style={st.texte}>
-        Voici les produits comptés qui gardent des portions aujourd'hui. Pour chacun, passez le reste en perte ou remettez la case à zéro. Rien n'est écrit en perte sans votre validation.
+        Portions restantes aujourd&apos;hui. Passez-les en perte ou remettez-les à zéro.
       </p>
       {!peutPerte && cases.length > 0 && (
-        <p style={st.texte}>Vous ne déclarez pas les pertes : la remise à zéro reste possible.</p>
+        <p style={st.texte}>Votre rôle permet seulement la remise à zéro.</p>
       )}
       {!cases.length && <p style={st.texte}>Aucun produit compté ne garde de portion aujourd'hui.</p>}
       {cases.length > 0 && (
-        <Panneau style={st.panneau}>
+        <div className="bandes">
           {cases.map((c, i) => (
             <div key={c.platId} style={ligneStyle({ derniere: i === cases.length - 1 })} data-fin-journee-produit={c.platId}>
               <span style={st.nom}>
@@ -91,14 +91,14 @@ export default function FinDeJournee({ etablissement, user, boutons, plats, onCh
                   },
                   {
                     titre: 'Remettre à zéro',
-                    detail: "La case revient en vente, sans nombre. Aucune perte n'est écrite.",
+                    detail: "Retour en vente sans quantité, aucune perte.",
                     onClick: () => remettreAZero(c),
                   },
                 ] }]}
               />
             </div>
           ))}
-        </Panneau>
+        </div>
       )}
       {perte && peutPerte && (
         <FenetreDeclaration
@@ -120,9 +120,8 @@ export default function FinDeJournee({ etablissement, user, boutons, plats, onCh
 }
 
 const st = {
-  page: { display: 'flex', flexDirection: 'column', gap: 16, marginTop: 16, minWidth: 0, maxWidth: 720 },
+  page: { display: 'flex', flexDirection: 'column', gap: 16, marginTop: 16, minWidth: 0 },
   texte: { margin: 0, color: 'var(--text2)', fontSize: 'var(--t2)', lineHeight: 1.5 },
-  panneau: { padding: '4px 18px' },
   nom: { display: 'flex', flexDirection: 'column', gap: 2, flex: '1 1 auto', minWidth: 0, padding: '8px 0', fontWeight: 'var(--g2)' },
   reste: { color: 'var(--text3)', fontSize: 'var(--t1)', fontWeight: 'var(--g1)' },
   num: { fontFamily: 'var(--font-num)' },

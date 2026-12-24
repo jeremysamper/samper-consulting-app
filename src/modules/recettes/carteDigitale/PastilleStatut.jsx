@@ -1,24 +1,14 @@
 import React from 'react';
+import { Etat } from '../../../components/ui/index.jsx';
 import { LIBELLES_STATUTS } from '../../../carteDigitale/statuts.js';
 import { zurichDateHeure } from '../../../utils/zurichTime.js';
 
 // Statut d'une version : un point de couleur et son mot. Un statut ne se dit
 // jamais par la seule couleur.
-const ENCRE = {
-  publiee: 'var(--success-text)',
-  programmee: 'var(--info-text)',
-  brouillon: 'var(--text2)',
-  archivee: 'var(--text3)',
-};
+const TON = { publiee: 'success', programmee: 'info' };
 
 export function PastilleStatut({ statut }) {
-  const encre = ENCRE[statut] || 'var(--text2)';
-  return (
-    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 'var(--t1)', color: encre, whiteSpace: 'nowrap' }}>
-      <span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: 'var(--r-full)', background: encre, flexShrink: 0 }} />
-      {LIBELLES_STATUTS[statut] || statut}
-    </span>
-  );
+  return <Etat ton={TON[statut] || 'neutre'}>{LIBELLES_STATUTS[statut] || statut}</Etat>;
 }
 
 const leA = (iso) => {

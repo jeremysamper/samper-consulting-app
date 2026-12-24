@@ -10,6 +10,8 @@ import {
 } from '../../utils/etiquettesDlc.js';
 import { DernierLot, imprimerLot } from './impressionEtiquettes.jsx';
 import { hs } from './HACCP.styles.js';
+import { fen } from '../../components/ui/fenetreStyles.js';
+import { Btn, encadreStyle } from '../../components/ui/index.jsx';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // ÉTIQUETTE RAPIDE - une recette, un mode, N étiquettes
@@ -28,11 +30,10 @@ import { hs } from './HACCP.styles.js';
 
 const rs = {
   ligne: { display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' },
-  stepBtn: { width: 44, height: 44, flexShrink: 0, background: 'var(--btn-fond)', borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--btn-bord)', borderRadius: '50%', fontSize: 'var(--t4)', fontWeight: 'var(--g2)', color: 'var(--btn-texte)', cursor: 'pointer', fontFamily: 'var(--font)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 0 },
+  stepBtn: { width: 44, height: 44, flexShrink: 0, borderWidth: 0, background: 'transparent', color: 'var(--text)', fontSize: 'var(--t5)', lineHeight: 1, cursor: 'pointer' },
   qteInput: { width: 64, padding: '10px 6px', borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--champ-bord)', borderRadius: 'var(--r)', fontSize: 'var(--t3)', fontWeight: 'var(--g3)', textAlign: 'center', color: 'var(--text)', background: 'var(--surface)', fontFamily: 'var(--font)', outline: 'none' },
-  apercu: { background: 'var(--zone)', border: '1px solid var(--rule-soft)', borderRadius: 'var(--r)', padding: '12px 14px', fontSize: 'var(--t2)', color: 'var(--text)', lineHeight: 1.55 },
+  apercu: { background: 'var(--zone-demi)', borderRadius: 'var(--r)', padding: '12px 14px', fontSize: 'var(--t2)', color: 'var(--text)', lineHeight: 1.55 },
   info: { fontSize: 'var(--t1)', color: 'var(--text2)', lineHeight: 1.5 },
-  avert: { padding: '10px 0 10px 12px',  borderLeft: '2px solid var(--warning-bd)',  fontSize: 'var(--t1)', color: 'var(--warning-text)', lineHeight: 1.45 },
 };
 
 const EtiquetteRapideModal = ({ recette, etabId, user, onClose }) => {
@@ -102,7 +103,7 @@ const EtiquetteRapideModal = ({ recette, etabId, user, onClose }) => {
         <div style={hs.modalHeader}>
           <div style={{ minWidth: 0 }}>
             <div style={hs.modalTitle}>Étiquette DLC</div>
-            <div style={{ fontSize: 'var(--t2)', color: 'var(--text2)', marginTop: 2 }}>{recette.nom}</div>
+            <div style={fen.sousTitre}>{recette.nom}</div>
           </div>
           <button type="button" className="ui-fermer" style={hs.closeBtn} onClick={onClose} aria-label="Fermer">×</button>
         </div>
@@ -115,7 +116,7 @@ const EtiquetteRapideModal = ({ recette, etabId, user, onClose }) => {
           />
 
           {!eligible ? (
-            <div style={rs.avert}>
+            <div style={encadreStyle('alerte')}>
               <strong>{motifNonEligible(recette)}</strong> : cette préparation ne peut pas
               sortir en {mode.label.toLowerCase()}. La durée de surgélation se renseigne
               dans la fiche, rubrique durées de vie.
@@ -156,8 +157,8 @@ const EtiquetteRapideModal = ({ recette, etabId, user, onClose }) => {
               </div>
 
               <div style={rs.apercu}>
-                <div>{duree} jour{duree > 1 ? 's' : ''} en {mode.label.toLowerCase()}, {mode.temperature}</div>
-                <div style={{ fontWeight: 'var(--g3)', color: 'var(--lien)' }}>
+                <div>{`${duree} ${duree > 1 ? 'jours' : 'jour'}`}, <span>{mode.label}</span>, <span>{mode.temperature}</span></div>
+                <div style={{ fontSize: 'var(--t3)', fontWeight: 'var(--g3)' }}>
                   À consommer jusqu'au {formatDateFr(dlc)}
                 </div>
                 {mode.avertissement && <div style={{ fontWeight: 'var(--g3)' }}>{mode.avertissement}</div>}
@@ -175,18 +176,13 @@ const EtiquetteRapideModal = ({ recette, etabId, user, onClose }) => {
             )}
           </div>
 
-          <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end', flexWrap: 'wrap' }}>
-            <button type="button" style={hs.cancelBtn} onClick={onClose}>Fermer</button>
-            <button
-              type="button"
-              style={{ ...hs.saveBtn, opacity: !eligible || busy ? 0.5 : 1 }}
-              disabled={!eligible || busy}
-              onClick={imprimer}
-            >
+          <div style={{ ...hs.pied, marginTop: 0 }}>
+            <Btn onClick={onClose}>Fermer</Btn>
+            <Btn variant="primary" disabled={!eligible || busy} onClick={imprimer}>
               {busy
                 ? (agent ? 'Envoi…' : 'Génération…')
                 : `Imprimer ${quantite} étiquette${quantite > 1 ? 's' : ''}`}
-            </button>
+            </Btn>
           </div>
         </div>
       </div>

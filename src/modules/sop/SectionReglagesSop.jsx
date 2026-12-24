@@ -1,9 +1,10 @@
 import React from 'react';
+import { Btn, Rangee } from '../../components/ui/index.jsx';
 import { Fenetre, st as fs } from '../../components/ui/Fenetres.jsx';
 import { notify } from '../../components/toast/index.js';
 import { supabase } from '../../services/supabase.js';
 import { dbService } from '../../services/dbService.js';
-import { ui } from '../compte/sections/reglagesUi.jsx';
+import { ChoixPilules } from '../compte/sections/reglagesUi.jsx';
 import { ChoixMultiple } from '../compte/sections/reglagesMaisonUi.jsx';
 import { CaseReglage, EtatModule } from '../compte/sections/reglagesModulesUi.jsx';
 import { JOURS_SEMAINE } from '../haccp/JoursCreneau.jsx';
@@ -95,25 +96,28 @@ export default function SectionReglagesSop({ etablissement }) {
   if (status !== 'ready') return <EtatModule status={status} />;
 
   return (
-    <div style={ui.liste} data-section-reglages="sop">
-      <p style={st.intro}>Pour chaque procédure : sa fréquence, qui la fait et le rappel. Le contenu des procédures se rédige dans le module SOP.</p>
-      {sops.length === 0 && <p style={st.intro}>Aucune procédure pour le moment.</p>}
-      <div style={st.liste}>
+    <div data-section-reglages="sop">
+      <p className="phrase">Fréquence, personnes et rappel de chaque procédure. Le contenu s&apos;écrit dans le module SOP.</p>
+      <div className="bandes">
+        {sops.length === 0 && <p>Aucune procédure pour le moment.</p>}
         {sops.map((s) => (
-          <button key={s.id} type="button" style={st.ligne} onClick={() => setEdition(s)} data-sop-reglage="">
-            <span style={st.titre} data-no-translate="">{s.titre}</span>
-            <span style={st.detail}>
-              <span>{FREQUENCES.find((f) => f.id === s.frequence)?.label || 'Ponctuelle'}</span>
-              <span>, </span>
-              {s.roles_designes?.length
-                ? s.roles_designes.map((r, i) => (
-                  <React.Fragment key={r}>{i > 0 && ', '}<span>{ROLES.find((x) => x.id === r)?.label || r}</span></React.Fragment>
-                ))
-                : <span>toute l'équipe</span>}
-              {s.rappel_actif && <><span>, </span><span>avec rappel</span></>}
-              {avecMenage && s.menage_checklist && <><span>, </span><span>checklist de ménage</span></>}
-            </span>
-          </button>
+          <Rangee
+            key={s.id} brut titre={s.titre} data-sop-reglage="" onClick={() => setEdition(s)}
+            detail={(
+              <>
+                <span>{FREQUENCES.find((f) => f.id === s.frequence)?.label || 'Ponctuelle'}</span>
+                {', '}
+                {s.roles_designes?.length
+                  ? s.roles_designes.map((r, i) => (
+                    <React.Fragment key={r}>{i > 0 && ', '}<span>{ROLES.find((x) => x.id === r)?.label || r}</span></React.Fragment>
+                  ))
+                  : <span>toute l'équipe</span>}
+                {s.rappel_actif && <>{', '}<span>avec rappel</span></>}
+                {avecMenage && s.menage_checklist && <>{', '}<span>checklist de ménage</span></>}
+              </>
+            )}
+            droite={<span className="regl-action">Modifier</span>}
+          />
         ))}
       </div>
       {edition && (
@@ -182,38 +186,33 @@ function FenetreSop({ sop, avecMenage = false, categories = [], onClose, onSaved
   return (
     <Fenetre
       id="sop-reglage"
-      titre="Régler la procédure"
-      sousTitre={<span data-no-translate="">{sop.titre}</span>}
+      titre={sop.titre}
       onClose={onClose}
       largeur={560}
       pied={(
         <>
-          <button type="button" style={fs.secondaire} onClick={onClose}>Annuler</button>
-          <button type="button" style={{ ...fs.primaire, opacity: enCours ? 0.6 : 1 }} disabled={enCours} onClick={enregistrer}>Enregistrer</button>
+          <Btn onClick={onClose}>Annuler</Btn>
+          <Btn variant="primary" disabled={enCours} onClick={enregistrer}>Enregistrer</Btn>
         </>
       )}
     >
-      <label style={fs.section}>
-        <span style={fs.label}>Fréquence</span>
-        <select style={fs.champ} value={f.frequence} onChange={(e) => setF({ ...f, frequence: e.target.value })}>
-          {FREQUENCES.map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}
-        </select>
-      </label>
       <div style={fs.section}>
-        <span style={fs.label}>Qui la fait</span>
-        <ChoixMultiple label="Qui la fait" options={ROLES} valeurs={f.roles} onChange={(roles) => setF({ ...f, roles })} />
+        <span style={fs.label}>Fréquence</span>
+        <ChoixPilules label="Fréquence" valeur={f.frequence} options={FREQUENCES} onChange={(v) => setF({ ...f, frequence: v })} />
+      </div>
+      <div style={fs.section}>
+        <span style={fs.label}>Rôles</span>
+        <ChoixMultiple label="Rôles" options={ROLES} valeurs={f.roles} onChange={(roles) => setF({ ...f, roles })} />
         <span style={fs.remarque}>Aucun rôle choisi : toute l'équipe.</span>
       </div>
       <div style={fs.section}>
         <CaseReglage libelle="Rappeler la procédure" coche={f.rappelActif} onChange={(v) => setF({ ...f, rappelActif: v })} />
         {f.rappelActif && (
           <>
-            <label style={fs.section}>
+            <div style={fs.section}>
               <span style={fs.label}>Moment du rappel</span>
-              <select style={fs.champ} value={f.moment} onChange={(e) => setF({ ...f, moment: e.target.value })}>
-                {MOMENTS.map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}
-              </select>
-            </label>
+              <ChoixPilules label="Moment du rappel" valeur={f.moment} options={MOMENTS} onChange={(v) => setF({ ...f, moment: v })} />
+            </div>
             {f.moment === 'heure' && (
               <label style={fs.section}>
                 <span style={fs.label}>Heure</span>
@@ -230,7 +229,7 @@ function FenetreSop({ sop, avecMenage = false, categories = [], onClose, onSaved
       {avecMenage && (
         <div style={fs.section} data-sop-menage="">
           <CaseReglage libelle="Contrôle après le ménage" coche={f.checklist} onChange={(v) => setF({ ...f, checklist: v })} />
-          <span style={fs.remarque}>Les étapes de la procédure deviennent les points du contrôle, à la fin de chaque ménage.</span>
+          <span style={fs.remarque}>Les étapes de la procédure sont vérifiées après chaque ménage.</span>
           {f.checklist && (
             <>
               {optionsCategories.length > 0 && (
@@ -246,7 +245,7 @@ function FenetreSop({ sop, avecMenage = false, categories = [], onClose, onSaved
                 <span style={fs.remarque}>Aucun type choisi : tous les ménages.</span>
               </div>
               <CaseReglage libelle="Double validation" coche={f.doubleValidation} onChange={(v) => setF({ ...f, doubleValidation: v })} />
-              <span style={fs.remarque}>Une autre personne valide le contrôle de celle qui l'a rempli.</span>
+              <span style={fs.remarque}>Contrôle validé par une deuxième personne.</span>
               <CaseReglage libelle="Photo demandée" coche={f.photo} onChange={(v) => setF({ ...f, photo: v })} />
             </>
           )}
@@ -255,16 +254,3 @@ function FenetreSop({ sop, avecMenage = false, categories = [], onClose, onSaved
     </Fenetre>
   );
 }
-
-const st = {
-  intro: { margin: '0 0 8px', fontSize: 'var(--t2)', color: 'var(--text2)', lineHeight: 1.45 },
-  liste: { display: 'flex', flexDirection: 'column' },
-  ligne: {
-    display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 2, width: '100%', minHeight: 'var(--ligne-aeree)',
-    padding: '8px 0', background: 'transparent', borderWidth: 0, borderStyle: 'none', borderRadius: 0,
-    borderBottomWidth: 1, borderBottomStyle: 'solid', borderBottomColor: 'var(--rule-soft)',
-    textAlign: 'left', cursor: 'pointer', fontFamily: 'var(--font)', color: 'var(--text)',
-  },
-  titre: { fontSize: 'var(--t2)', fontWeight: 'var(--g2)' },
-  detail: { fontSize: 'var(--t1)', color: 'var(--text2)' },
-};

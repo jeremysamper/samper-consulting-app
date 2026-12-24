@@ -89,13 +89,15 @@ export function apresQuartDeTour(el) {
 }
 
 // ── Dessin de chaque type ─────────────────────────────────────────────────
+// --plan-trait (app.css) : en sombre, murs, porte, bar et pilier se tracent
+// plus bas que les tables ; en clair il n'existe pas et l'encre sert.
 function Dessin({ el }) {
   const horizontal = Number(el.largeur) >= Number(el.hauteur);
   const plein = { position: 'absolute', inset: 0, boxSizing: 'border-box' };
 
   switch (el.type) {
     case 'mur':
-      return <div style={{ ...plein, background: 'var(--text2)', borderRadius: 2 }} />;
+      return <div style={{ ...plein, background: 'var(--plan-trait, var(--text2))', borderRadius: 2 }} />;
 
     case 'baie':
       // Deux traits et le verre entre eux, comme sur un plan d'architecte.
@@ -118,9 +120,9 @@ function Dessin({ el }) {
         <svg viewBox="0 0 100 100" preserveAspectRatio="none" style={{ ...plein, width: '100%', height: '100%', overflow: 'visible' }}>
           <g transform={`rotate(${Number(el.rotation) || 0} 50 50)`}>
             <path d="M0,100 L0,0 A100,100 0 0 1 100,100 Z" fill="var(--surface2)" opacity="0.7" />
-            <path d="M0,0 A100,100 0 0 1 100,100" fill="none" stroke="var(--text3)"
+            <path d="M0,0 A100,100 0 0 1 100,100" fill="none" stroke="var(--plan-trait, var(--text3))"
               strokeWidth="1.2" strokeDasharray="4 3" vectorEffect="non-scaling-stroke" />
-            <line x1="0" y1="100" x2="0" y2="0" stroke="var(--text2)" strokeWidth="3"
+            <line x1="0" y1="100" x2="0" y2="0" stroke="var(--plan-trait, var(--text2))" strokeWidth="3"
               vectorEffect="non-scaling-stroke" />
           </g>
         </svg>
@@ -131,7 +133,7 @@ function Dessin({ el }) {
       return (
         <div style={{
           ...plein, background: 'var(--surface2)', borderRadius: el.type === 'bar' ? 8 : 6,
-          borderWidth: 2, borderStyle: 'solid', borderColor: 'var(--text3)',
+          borderWidth: 2, borderStyle: 'solid', borderColor: 'var(--plan-trait, var(--text3))',
           display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 3,
         }}>
           <Libelle el={el} />
@@ -139,7 +141,7 @@ function Dessin({ el }) {
       );
 
     case 'pilier':
-      return <div style={{ ...plein, background: 'var(--text3)', borderRadius: 3 }} />;
+      return <div style={{ ...plein, background: 'var(--plan-trait, var(--text3))', borderRadius: 3 }} />;
 
     case 'plante':
       return (

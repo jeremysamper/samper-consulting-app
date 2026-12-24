@@ -398,8 +398,8 @@ test('service fermé et historique court : pas de valeur, la pension est portée
 });
 
 test('phrase de la pension : lue, en échec avec Réessayer, sinon rien', () => {
-  assert.deepEqual(phrasePension('pret'), { texte: "Les hôtes en pension comptent dans la prévision. Source : les séjours de l'Hébergement.", reessayer: false });
-  assert.deepEqual(phrasePension('erreur'), { texte: "Les séjours n'ont pas pu être lus : la prévision ne compte pas les hôtes en pension.", reessayer: true });
+  assert.deepEqual(phrasePension('pret'), { texte: "Hôtes en pension compris, d'après les séjours de l'Hébergement.", reessayer: false });
+  assert.deepEqual(phrasePension('erreur'), { texte: "Séjours non lus. Les hôtes en pension ne sont pas comptés.", reessayer: true });
   assert.equal(phrasePension('eteinte'), null);
   assert.equal(phrasePension('chargement'), null);
 });

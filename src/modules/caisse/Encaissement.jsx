@@ -1,8 +1,9 @@
 import React from 'react';
-import { ChefHat, Check, FileWarning, Minus, Plus, ShoppingBag, WifiOff } from 'lucide-react';
+import { ChefHat, Check, FileWarning, Minus, Plus, ShoppingBag, TriangleAlert, WifiOff } from 'lucide-react';
 import { Btn, Input, SegmentedTabs } from '../../components/ui/index.jsx';
 import { notify } from '../../components/toast/index.js';
 import { useBackLayer } from '../../hooks/useBackLayer.js';
+import { usePageActive } from '../../components/parcours/pageActive.js';
 import * as caisse from '../../services/caisseService.js';
 import * as tpe from '../../services/caisseTpeService.js';
 import FeuilleTerminal from './tpe/FeuilleTerminal.jsx';
@@ -13,6 +14,7 @@ import { PARTS_MAX, PARTS_MIN, POURBOIRES_POURCENT, partParPlat, partsEgales, po
 import FeuilleBonCadeau from './bonsCadeaux/FeuilleBonCadeau.jsx';
 import { manquesLegauxCaisse } from './reglages.js';
 import { rappelAvantReglement } from './accueilCaisse.js';
+import { nombreSansPrix } from './sansPrix.js';
 import ListeManques from './ListeManques.jsx';
 import ChoixSejour from '../hebergement/ChoixSejour.jsx';
 import { LIBELLE_CHAMBRE, boutonChambreVisible } from './noteChambre.js';
@@ -209,7 +211,9 @@ export default function Encaissement({
   // l'encaissement derrière elle.
   const terminalOuvert = React.useRef(false);
   useBackLayer(true, fermer, 'caisse-encaissement');
+  const pageActive = usePageActive();
   React.useEffect(() => {
+    if (!pageActive) return undefined;
     const echap = (e) => {
       if (e.key !== 'Escape' || e.defaultPrevented || terminalOuvert.current) return;
       if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target?.tagName || '')) return;
@@ -218,7 +222,7 @@ export default function Encaissement({
     };
     document.addEventListener('keydown', echap, true);
     return () => document.removeEventListener('keydown', echap, true);
-  }, [fermer]);
+  }, [fermer, pageActive]);
 
   const dejaPose = poses.reduce((s, p) => s + centimes(p.montant), 0) / 100;
   const reste = Math.max(0, Math.round((total - dejaPose) * 100) / 100);
@@ -424,6 +428,7 @@ export default function Encaissement({
   }
 
   const enAttente = lignes.filter((l) => l.statut === 'en_attente').length;
+  const sansPrix = nombreSansPrix(lignes);
 
   // ── Sans réseau : la vente est gardée, sans numéro ni quittance ──
   if (garde) {
@@ -538,7 +543,7 @@ export default function Encaissement({
         {sansReseau && (!reglageHorsLigne || (!horsLigne && !verdictHorsLigne.raison)) && (
           <div style={st.horsLigne} data-cadre="" role="alert">
             <WifiOff size={20} strokeWidth={1.75} aria-hidden="true" style={{ flexShrink: 0 }} />
-            <span>Pas de réseau : la caisse n'encaisse pas hors ligne. Le ticket reste ouvert, encaissez dès que le réseau revient.</span>
+            <span>Pas de réseau. Encaissez ce ticket dès que la connexion revient.</span>
           </div>
         )}
         {sansReseau && reglageHorsLigne && (horsLigne || verdictHorsLigne.raison) && (
@@ -546,7 +551,7 @@ export default function Encaissement({
             <WifiOff size={20} strokeWidth={1.75} aria-hidden="true" style={{ flexShrink: 0 }} />
             <span style={st.alerteTexte}>
               {horsLigne
-                ? "Pas de réseau : seules les espèces s'encaissent. La vente est gardée sur cet appareil et reçoit son numéro quand le réseau revient."
+                ? "Pas de réseau : espèces seulement. Le ticket recevra son numéro au retour de la connexion."
                 : verdictHorsLigne.raison}
             </span>
             {/* Réseau présent mais resté muet : le navigateur ne dira pas son
@@ -562,7 +567,7 @@ export default function Encaissement({
             <span>
               <span>Encaissement impossible : la quittance doit porter les coordonnées de la maison.</span>
               {' '}<span>Il manque :</span> <ListeManques manques={manquesLegal} />.
-              {' '}<span>Un responsable les saisit dans les réglages de la caisse, rubrique TVA et clôture. Le ticket reste ouvert.</span>
+              {' '}<span>Un responsable les saisit dans les réglages de la caisse, rubrique TVA et clôture.</span>
             </span>
           </div>
         )}
@@ -576,10 +581,21 @@ export default function Encaissement({
           </div>
         )}
 
+        {sansPrix > 0 && (
+          <div style={st.horsLigne} data-cadre="" role="status" data-caisse-sans-prix="">
+            <TriangleAlert size={20} strokeWidth={1.75} aria-hidden="true" style={{ flexShrink: 0, color: 'var(--warning-text)' }} />
+            <span>
+              <span style={st.num} data-no-translate>{sansPrix}</span>
+              {' '}<span>{sansPrix > 1 ? 'articles sans prix comptent pour CHF 0.' : 'article sans prix compte pour CHF 0.'}</span>
+              {' '}<span>Vérifiez avant d'encaisser.</span>
+            </span>
+          </div>
+        )}
+
         <div className="caisse-addition">
           <div className="caisse-addition-grille">
             {/* ── Partage : mode, plats ou parts, pourboire ── */}
-            <section ref={carteGauche} style={st.carte} data-cadre="" data-caisse-partage={remiseOuverte ? 'remise' : mode}>
+            <section ref={carteGauche} className="caisse-volet" data-caisse-partage={remiseOuverte ? 'remise' : mode}>
               {remiseOuverte ? (
                 <Remise ticket={ticket} lignes={lignes} onFait={() => { setRemiseOuverte(false); setPoses((courant) => courant.filter((p) => p.tpe)); setChoix({}); reload?.(); }} onFermer={() => setRemiseOuverte(false)} />
               ) : (
@@ -601,7 +617,7 @@ export default function Encaissement({
                         <span style={st.sousTitre}>Montant de ce paiement</span>
                         <Input value={montant} onChange={(e) => setMontant(e.target.value)} placeholder={chf(reste)} type="text" inputMode="decimal" style={st.champ} />
                       </label>
-                      <p style={st.aide}>Pour payer en plusieurs moyens, changez le montant puis touchez le moyen : le reste se met à jour.</p>
+                      <p style={st.aide}>Paiement en plusieurs fois : changez le montant, puis touchez le moyen de paiement.</p>
                     </div>
                   )}
 
@@ -684,13 +700,13 @@ export default function Encaissement({
                   <div style={st.bloc}>
                     <span style={st.sousTitre}>Pourboire, à part</span>
                     <div className="caisse-pourboires" data-caisse-pourboires="">
-                      <Btn variant={choixPourboire === 'aucun' ? 'primary' : 'ghost'} onClick={() => setChoixPourboire('aucun')} style={st.pilule}>Aucun</Btn>
+                      <Btn choisi={choixPourboire === 'aucun'} onClick={() => setChoixPourboire('aucun')} style={st.pilule}>Aucun</Btn>
                       {POURBOIRES_POURCENT.map((p) => (
-                        <Btn key={p} variant={choixPourboire === String(p) ? 'primary' : 'ghost'} onClick={() => setChoixPourboire(String(p))} style={st.pilule}>
-                          <span>{p}</span> <span>%</span>
+                        <Btn key={p} choisi={choixPourboire === String(p)} onClick={() => setChoixPourboire(String(p))} style={st.pilule}>
+                          <span><span>{p}</span> <span>%</span></span>
                         </Btn>
                       ))}
-                      <Btn variant={choixPourboire === 'libre' ? 'primary' : 'ghost'} onClick={() => setChoixPourboire('libre')} style={st.pilule}>Autre</Btn>
+                      <Btn choisi={choixPourboire === 'libre'} onClick={() => setChoixPourboire('libre')} style={st.pilule}>Autre</Btn>
                     </div>
                     {choixPourboire === 'libre' && (
                       <Input value={pourboire} onChange={(e) => setPourboire(e.target.value)} placeholder="0.00" type="text" inputMode="decimal" style={st.champ} />
@@ -701,7 +717,7 @@ export default function Encaissement({
             </section>
 
             {/* ── Récap et paiement ── */}
-            <section style={st.carte} data-cadre="" data-caisse-recap="">
+            <section className="caisse-volet caisse-volet--compte" data-caisse-recap="">
               <div style={st.grand}>
                 <span style={st.grandLibelle}>Total</span>
                 <span style={st.grandValeur} data-caisse-total=""><span>{chf(total)}</span> <span style={st.devise}>CHF</span></span>
@@ -712,13 +728,12 @@ export default function Encaissement({
                   <span style={st.num}>{chf(t.tva)}</span>
                 </div>
               ))}
-              <Btn variant={aEmporter ? 'primary' : 'ghost'} disabled={horsLigne} onClick={() => setAEmporter((v) => !v)} style={st.btnEmporter} ariaLabel="À emporter">
+              <Btn choisi={aEmporter} disabled={horsLigne} onClick={() => setAEmporter((v) => !v)} style={st.btnEmporter} ariaLabel="À emporter">
                 <ShoppingBag size={20} strokeWidth={1.75} aria-hidden="true" />
                 <span>{aEmporter ? 'À emporter : oui' : 'À emporter'}</span>
               </Btn>
-              {aEmporter && <p style={st.aide}>La TVA à emporter s'applique aux catégories réglées pour cela ; l'alcool reste au taux normal. La quittance le dit.</p>}
+              {aEmporter && <p style={st.aide}>TVA à emporter sur les catégories prévues. L&apos;alcool reste au taux normal.</p>}
 
-              {poses.length > 0 && <div style={st.separateur} />}
               {poses.map((p, i) => (p.tpe ? (
                 <div key={p.tpe} style={st.pose} data-caisse-pose="terminal">
                   <span style={st.poseNomTerminal}>
@@ -759,20 +774,20 @@ export default function Encaissement({
                   <Btn variant="ghost" onClick={() => setPoses(poses.filter((_, j) => j !== i))} style={st.btn44}>Retirer</Btn>
                 </div>
               )))}
-              <div style={{ ...st.grand, ...st.reste }} data-cadre="">
+              <div className="caisse-reste" style={st.grand}>
                 <span style={st.grandLibelle}>Reste à payer</span>
                 <span style={st.grandValeur} data-caisse-reste=""><span>{chf(reste)}</span> <span style={st.devise}>CHF</span></span>
               </div>
               {lectureTpe === 'echec' && !horsLigne && (
                 <div style={st.horsLigne} data-cadre="" role="alert">
-                  <span style={st.alerteTexte}>Les paiements par carte de ce ticket n'ont pas pu être lus. Encaisser sans les relire pourrait oublier une carte déjà acceptée.</span>
+                  <span style={st.alerteTexte}>Paiements par carte non lus. Relisez-les avant d&apos;encaisser : une carte a peut-être déjà été acceptée.</span>
                   <Btn variant="primary" onClick={() => { setLectureTpe('lecture'); chargerTpe(true); }} style={st.btn44}>Réessayer</Btn>
                 </div>
               )}
               {paiementEnRoute && !feuille && (
                 <div style={st.horsLigne} data-cadre="" role="alert" data-caisse-en-route="">
                   <span style={st.alerteTexte}>{paiementEnRoute.statut === 'incertain'
-                    ? "Un paiement par carte attend d'être éclairci : regardez le terminal."
+                    ? "Un paiement par carte est à vérifier sur le terminal."
                     : 'Un paiement par carte est en route sur le terminal.'}</span>
                   <Btn variant="primary" onClick={reprendreEnRoute} style={st.btn44}>Reprendre</Btn>
                 </div>
@@ -785,7 +800,7 @@ export default function Encaissement({
               )}
               {peutRemiser ? (
                 <Btn
-                  variant={remiseOuverte ? 'primary' : 'ghost'}
+                  aria-expanded={remiseOuverte}
                   disabled={horsLigne}
                   onClick={() => {
                     setRemiseOuverte((v) => !v);
@@ -796,21 +811,20 @@ export default function Encaissement({
                   Remise ou offert
                 </Btn>
               ) : (
-                <p style={st.aide}>Remise ou offert : demandez à un responsable, il le pose avec un motif.</p>
+                <p style={st.aide}>Remise ou offert : demandez à un responsable.</p>
               )}
 
               {especes ? (
                 <>
-                  <div style={st.separateur} />
                   <div style={st.bloc} data-caisse-especes="">
                     <div style={st.grand}>
                       <span style={st.grandLibelle}>À payer en espèces</span>
                       <span style={st.grandValeur}><span>{chf(duEspeces)}</span> <span style={st.devise}>CHF</span></span>
                     </div>
                     <div style={st.sousTitre}>Reçu du client</div>
-                    <div style={st.rang}>
+                    <div className="touches touches--libres" style={{ '--case': '84px' }}>
                       {billets.map((b) => (
-                        <Btn key={b} variant="primary" disabled={enCours || !peutPayer} onClick={() => validerEspeces(b)} style={st.btnMoyen}>
+                        <Btn key={b} disabled={enCours || !peutPayer} onClick={() => validerEspeces(b)}>
                           <span style={st.num}>{chf(b)}</span>
                         </Btn>
                       ))}
@@ -828,15 +842,14 @@ export default function Encaissement({
                 </>
               ) : (reste > 0 || poses.length === 0) && (
                 <>
-                  <div style={st.separateur} />
                   <div style={st.payerTitre} data-caisse-payer="">
                     <span style={st.payerLibelle}><span>Payer</span> <span style={st.num}>{chf(part)}</span> <span>CHF</span></span>
                     {tip > 0 && <span style={st.petit}><span>pourboire en plus :</span> <span style={st.num}>{chf(tip)}</span></span>}
                   </div>
                   {mode === 'plat' && rienAPayer && <p style={st.aide}>Cochez au moins un plat.</p>}
-                  <div style={st.moyens} data-caisse-moyens="">
+                  <div className="touches touches--libres" data-caisse-moyens="">
                     {reglages.moyens_paiement.map((m, i) => (
-                      <Btn key={m.cle + i} variant="primary" disabled={enCours || !peutPayer || !tpePret || rienAPayer || (horsLigne && m.cle !== 'especes') || (m.cle === 'carte' && Boolean(terminal) && Boolean(paiementEnRoute))} onClick={() => toucherMoyen(m)} style={st.btnMoyen}>
+                      <Btn key={m.cle + i} variant={i === 0 ? 'primary' : 'ghost'} disabled={enCours || !peutPayer || !tpePret || rienAPayer || (horsLigne && m.cle !== 'especes') || (m.cle === 'carte' && Boolean(terminal) && Boolean(paiementEnRoute))} onClick={() => toucherMoyen(m)} style={st.btnMoyen}>
                         {reglages.perso?.moyens_paiement ? <span data-no-translate>{m.libelle}</span> : m.libelle}
                       </Btn>
                     ))}
@@ -858,7 +871,7 @@ export default function Encaissement({
                       </p>
                       <div style={st.rang}>
                         {utilisables.length > 1 && utilisables.map((t) => (
-                          <Btn key={t.id} variant={t.id === terminal.id ? 'primary' : 'ghost'} onClick={() => { retenirTerminal(ticket.etablissement_id, t.id); setTerminalRetenu(t.id); }} style={st.btn44}>
+                          <Btn key={t.id} choisi={t.id === terminal.id} onClick={() => { retenirTerminal(ticket.etablissement_id, t.id); setTerminalRetenu(t.id); }} style={st.btn44}>
                             <span data-no-translate>{t.nom}</span>
                           </Btn>
                         ))}
@@ -968,20 +981,20 @@ function Remise({ ticket, lignes, onFait, onFermer }) {
 
   return (
     <div style={st.bloc} data-caisse-remise="">
-      <div style={st.sousTitre}>Sur quoi</div>
+      <div style={st.sousTitre}>Articles concernés</div>
       <div style={st.rang}>
-        <Btn variant={cible === '' ? 'primary' : 'ghost'} onClick={() => setCible('')} style={st.btn44}>Tout le ticket</Btn>
+        <Btn choisi={cible === ''} onClick={() => setCible('')} style={st.btn44}>Tout le ticket</Btn>
         {lignes.map((l) => (
-          <Btn key={l.id} variant={cible === l.id ? 'primary' : 'ghost'} onClick={() => setCible(l.id)} style={st.btn44}>
+          <Btn key={l.id} choisi={cible === l.id} onClick={() => setCible(l.id)} style={st.btn44}>
             <span style={st.num}>{Number(l.quantite)}</span> <span data-no-translate>{l.libelle}</span>
           </Btn>
         ))}
       </div>
-      <div style={st.sousTitre}>Quoi</div>
+      <div style={st.sousTitre}>Type de remise</div>
       <div style={st.rang}>
-        <Btn variant={genre === 'pourcent' ? 'primary' : 'ghost'} onClick={() => setGenre('pourcent')} style={st.btn44}>Remise en %</Btn>
-        <Btn variant={genre === 'montant' ? 'primary' : 'ghost'} onClick={() => setGenre('montant')} style={st.btn44}>Remise en CHF</Btn>
-        <Btn variant={genre === 'offert' ? 'primary' : 'ghost'} onClick={() => setGenre('offert')} style={st.btn44}>Offert</Btn>
+        <Btn choisi={genre === 'pourcent'} onClick={() => setGenre('pourcent')} style={st.btn44}>Remise en %</Btn>
+        <Btn choisi={genre === 'montant'} onClick={() => setGenre('montant')} style={st.btn44}>Remise en CHF</Btn>
+        <Btn choisi={genre === 'offert'} onClick={() => setGenre('offert')} style={st.btn44}>Offert</Btn>
       </div>
       {genre !== 'offert' && (
         <Input value={valeur} onChange={(e) => setValeur(e.target.value)} placeholder={genre === 'pourcent' ? 'Pourcentage' : 'Montant en CHF'} type="text" inputMode="decimal" style={st.champ} />
@@ -989,7 +1002,7 @@ function Remise({ ticket, lignes, onFait, onFermer }) {
       <div style={st.sousTitre}>Motif</div>
       <div style={st.rang}>
         {MOTIFS_RAPIDES.map((m) => (
-          <Btn key={m} variant={motif === m ? 'primary' : 'ghost'} onClick={() => setMotif(m)} style={st.btn44}>{m}</Btn>
+          <Btn key={m} choisi={motif === m} onClick={() => setMotif(m)} style={st.btn44}>{m}</Btn>
         ))}
       </div>
       <Input value={motif} onChange={(e) => setMotif(e.target.value)} placeholder="Motif de la remise" style={st.champ} />
@@ -1010,8 +1023,7 @@ const st = {
   },
   feuille: {
     background: 'var(--surface)',
-    borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--border)',
-    borderRadius: 'var(--r-lg)', padding: '20px 22px', width: 920, maxWidth: '100%',
+    borderWidth: 0, borderRadius: 'var(--r-lg)', padding: '20px 22px', width: 920, maxWidth: '100%',
     maxHeight: '92vh', overflowY: 'auto', boxShadow: 'var(--sh-lg)', boxSizing: 'border-box',
     display: 'flex', flexDirection: 'column', gap: 10,
   },
@@ -1021,13 +1033,10 @@ const st = {
   grandLibelle: { fontSize: 15, color: 'var(--text2)' },
   grandValeur: { fontSize: 34, fontWeight: 600, fontFamily: 'var(--font-num)', lineHeight: 1.1, color: 'var(--text)' },
   devise: { fontSize: 15, fontWeight: 500, color: 'var(--text2)' },
-  reste: { padding: '10px 12px', borderRadius: 'var(--r)', background: 'var(--piste)' },
-  rendu: { padding: '10px 12px', borderRadius: 'var(--r-lg)', background: 'var(--success-bg-soft)' },
+  rendu: { padding: '10px 0' },
   pose: {
     display: 'flex', alignItems: 'center', gap: 10, minHeight: 48, fontSize: 15, color: 'var(--text)',
-    borderBottomWidth: 1, borderBottomStyle: 'solid', borderBottomColor: 'var(--border)',
   },
-  poseNom: { flex: 1, minWidth: 0 },
   poseNomTerminal: { flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2 },
   petit: { fontSize: 13, color: 'var(--text2)' },
   alerteTexte: { flex: 1, minWidth: 0 },
@@ -1039,27 +1048,18 @@ const st = {
   rang: { display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'flex-end' },
   champLabel: { display: 'flex', flexDirection: 'column', gap: 4, flex: '1 1 160px', minWidth: 0 },
   champ: { minHeight: 44, minWidth: 0, width: '100%', boxSizing: 'border-box' },
-  moyens: { display: 'flex', gap: 8, flexWrap: 'wrap' },
-  btnMoyen: { minHeight: 64, fontSize: 18, flex: '1 1 130px' },
+  btnMoyen: { minHeight: 60, fontSize: 'var(--t3)' },
   btnEmporter: { minHeight: 52, fontSize: 16, gap: 10, alignSelf: 'flex-start' },
   btnAction: { minHeight: 56, fontSize: 16, flex: '1 1 160px' },
   btn44: { minHeight: 44, flexShrink: 0 },
   pied: { display: 'flex', gap: 10, flexWrap: 'wrap', justifyContent: 'flex-end', marginTop: 6 },
-  separateur: { height: 1, background: 'var(--border)', margin: '6px 0' },
   horsLigne: {
     display: 'flex', alignItems: 'center', gap: 10, padding: '10px 12px', borderRadius: 'var(--r-lg)',
     background: 'var(--warning-bg-soft, var(--surface2))', color: 'var(--text)', fontSize: 14, lineHeight: 1.35,
   },
-  // ── Addition partagée (L1) : deux cartes imbriquées (filet, pas d'ombre) ──
-  carte: {
-    background: 'var(--zone)', borderRadius: 'var(--r-lg)', padding: 16, boxSizing: 'border-box',
-    borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--rule-soft)',
-    display: 'flex', flexDirection: 'column', gap: 12, minWidth: 0,
-  },
   plat: {
     display: 'grid', gridTemplateColumns: '44px minmax(0, 1fr) auto', alignItems: 'center', columnGap: 8,
     minHeight: 'var(--ligne-aeree)', padding: '4px 0', fontSize: 'var(--t3)', color: 'var(--text)',
-    borderBottomWidth: 1, borderBottomStyle: 'solid', borderBottomColor: 'var(--rule-soft)',
   },
   platRegle: { color: 'var(--text3)' },
   partLigne: { gridTemplateColumns: 'minmax(0, 1fr) auto' },
@@ -1072,22 +1072,22 @@ const st = {
     borderWidth: 2, borderStyle: 'solid', borderColor: 'var(--text)', background: 'var(--surface)',
   },
   caseCochee: { background: 'var(--accent)', borderColor: 'var(--accent)', color: 'var(--on-accent)' },
-  caseRegle: { background: 'var(--piste)', borderColor: 'var(--rule-soft)', color: 'var(--text3)' },
+  caseRegle: { background: 'var(--piste)', borderColor: 'transparent', color: 'var(--text3)' },
   platNom: { display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0, overflowWrap: 'anywhere' },
   platPrix: { fontFamily: 'var(--font-num)', fontSize: 'var(--t3)', textAlign: 'right', whiteSpace: 'nowrap' },
   regle: { display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 'var(--t1)', color: 'var(--success-text)' },
   point: { width: 8, height: 8, borderRadius: '50%', background: 'var(--success-fill)', flexShrink: 0 },
   pas: { display: 'inline-flex', alignItems: 'center', gap: 6 },
   pasBtn: {
-    width: 44, height: 44, borderRadius: '50%', display: 'grid', placeItems: 'center', padding: 0, cursor: 'pointer',
+    width: 44, height: 44, borderRadius: 'var(--r-full)', display: 'grid', placeItems: 'center', padding: 0, cursor: 'pointer',
     borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--btn-bord)', background: 'var(--btn-fond)', color: 'var(--btn-texte)',
   },
   pasTexte: { fontSize: 'var(--t2)', minWidth: 54, textAlign: 'center' },
   partsRang: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' },
   partsNombre: { fontFamily: 'var(--font-num)', fontWeight: 'var(--g-chiffre)', fontSize: 'var(--t6)', minWidth: 40, textAlign: 'center' },
-  pilule: { minHeight: 44, padding: '0 6px', width: '100%', minWidth: 0 },
+  pilule: { minHeight: 44 },
   tvaLigne: { display: 'flex', justifyContent: 'space-between', gap: 12, fontSize: 'var(--t2)', color: 'var(--text3)' },
-  btnRemise: { minHeight: 48, width: '100%', fontSize: 'var(--t3)' },
+  btnRemise: { minHeight: 44, alignSelf: 'flex-start', marginLeft: -8 },
   payerTitre: { display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 12, flexWrap: 'wrap' },
   payerLibelle: { fontSize: 'var(--t4)', fontWeight: 'var(--g2)', color: 'var(--text)' },
 };

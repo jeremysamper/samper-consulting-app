@@ -13,6 +13,7 @@
 // ─────────────────────────────────────────────────────────────
 import { parse as parseUnit, parseQuantity, normalizeUnit, toAppUnit } from './UnitParser.js';
 import { splitAllergenesText } from '../../../utils/allergenes.js';
+import { lireClasseur } from '../../../utils/lireClasseur.js';
 
 // xlsx (~143 Ko gzip) chargé à la demande, uniquement quand on parse réellement
 // un classeur. Évite d'alourdir le bundle des modules qui importent ce util.
@@ -283,7 +284,7 @@ export function buildFromMapping(rows, headerRowIndex, map, catHint = null) {
     if (!rec._vu.portions) rec._warnings.push('Portions non renseignées, 4 par défaut');
     delete rec._etapesBuffer; delete rec._nuances; delete rec._notes; delete rec._vu;
     const flagged = rec.ingredients.filter(i => i._import.warning).length;
-    if (flagged > 0) rec._warnings.push(`${flagged} ligne(s) ingrédient à vérifier`);
+    if (flagged > 0) rec._warnings.push(`Lignes d'ingrédient à vérifier : ${flagged}`);
     if (rec.ingredients.length === 0) rec._warnings.push('Aucun ingrédient détecté');
     return rec;
   });
@@ -462,7 +463,7 @@ function parseFicheTechnique(rows) {
   const flagged = ingredients.filter(i => i._import.warning).length;
   const allerg = litAllergenes(allergenesRaw);
   const warnings = [...allerg._warnAllergenes];
-  if (flagged > 0) warnings.push(`${flagged} ligne(s) ingrédient à vérifier`);
+  if (flagged > 0) warnings.push(`Lignes d'ingrédient à vérifier : ${flagged}`);
   if (ingredients.length === 0) warnings.push('Aucun ingrédient détecté');
   // Mieux vaut la valeur par défaut signalée qu'un « 250 portions » lu dans
   // « Rendement : 250 ml » : le champ est modifiable dans l'aperçu d'import.
@@ -545,7 +546,7 @@ function parseMultiSheet(wb, XLSX) {
     rec.etapes = rec._etapesBuffer.sort((a, b) => a.ordre - b.ordre).map(e => e.texte);
     delete rec._etapesBuffer;
     const flagged = rec.ingredients.filter(i => i._import.warning).length;
-    if (flagged > 0) rec._warnings.push(`${flagged} ligne(s) ingrédient à vérifier`);
+    if (flagged > 0) rec._warnings.push(`Lignes d'ingrédient à vérifier : ${flagged}`);
     return rec;
   });
 }
@@ -562,8 +563,7 @@ function findHeaderRow(rows) {
 // Point d'entrée principal.
 export async function parseWorkbook(arrayBuffer) {
   const XLSX = await loadXLSX();
-  const data = new Uint8Array(arrayBuffer);
-  const wb = XLSX.read(data, { type: 'array' });
+  const wb = lireClasseur(XLSX, arrayBuffer);
   if (!wb.SheetNames.length) throw new Error('Classeur vide.');
 
   // Format multi-feuilles (template officiel) ?
