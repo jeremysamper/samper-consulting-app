@@ -117,6 +117,11 @@ test('la page des réglages s\'ouvre à toute personne connectée, et à personn
   assert.equal(peutOuvrirPage('compte', {}, {}), false);
 });
 
+test('« Bugs et idées » s\'ouvre à tous les rôles, même sans aucun droit, et à personne sans rôle', () => {
+  for (const role of ROLES) for (const [nom, droits] of variantes(role)) assert.equal(peutOuvrirPage('signalements', { role }, droits), true, `${role}, ${nom}`);
+  assert.equal(peutOuvrirPage('signalements', {}, {}), false);
+});
+
 test('les trois sections d\'origine restent au consultant qui a les Outils consultant', () => {
   for (const role of ROLES) {
     assert.equal(peutAdministrerCompte({ role }, defaultPermissions[role]), role === 'consultant', role);

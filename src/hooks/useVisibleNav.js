@@ -8,6 +8,7 @@ import { visibleDepuisEspaces } from '../utils/espaces.js';
 import { useEspaces } from './useEspaces.js';
 import { useUnreadPrivateMessages } from './useUnreadPrivateMessages.js';
 import { useGroupesAlerte } from './useGroupesAlerte.js';
+import { useSignalementsAlerte } from '../modules/signalements/signalementsService.js';
 import { canManageModule } from '../data/demoData.js';
 import { usePointsEtat } from '../modules/points/pointsEtat.js';
 import { entreeMenuVisible } from '../modules/points/bareme.js';
@@ -66,7 +67,10 @@ export function useVisibleNav({ user, etablissement, perms, page = null, pret = 
   const groupesAPreparer = useGroupesAlerte(etablissement?.id, {
     enabled: visibleNav.some((item) => item.id === 'groupes'),
   });
-  const badges = React.useMemo(() => ({ messages: unreadMessages, groupes: groupesAPreparer }), [unreadMessages, groupesAPreparer]);
+  // Bugs et idées : ce que le consultant n'a pas encore lu ; chez les autres,
+  // les réponses reçues depuis leur dernière visite.
+  const signalements = useSignalementsAlerte(user);
+  const badges = React.useMemo(() => ({ messages: unreadMessages, groupes: groupesAPreparer, signalements }), [unreadMessages, groupesAPreparer, signalements]);
 
   return { visibleNav, espaces, badges, points };
 }

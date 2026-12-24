@@ -313,7 +313,7 @@ export default function Groupes({ user, etablissement }) {
     setFicheId(id);
   }, [canEdit]);
 
-  // « Modifier dans Groupes » d'une réservation de groupe (Réservations) : clé
+  // « Ouvrir le groupe » d'une réservation de groupe (Réservations) : clé
   // ponctuelle lue à l'arrivée, événement si le module est déjà monté. La fiche
   // s'ouvre une fois les groupes lus ; un groupe plus ancien que la fenêtre
   // chargée l'élargit d'abord, une seule fois.

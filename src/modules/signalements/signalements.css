@@ -1,0 +1,41 @@
+/* ─────────────────────────────────────────────────────────────────────────────
+   Module Bugs et idées. Bandeaux, listes, lignes et mots à choisir viennent
+   d'app.css ; il ne reste ici que le formulaire et le texte d'un signalement.
+   ───────────────────────────────────────────────────────────────────────────── */
+.sig-page { container-type: inline-size; container-name: sig; min-width: 0; }
+
+/* Le message à gauche, d'où il vient à droite ; l'un sous l'autre au téléphone
+   et dans une fenêtre. */
+.sig-champs { display: grid; gap: 18px; min-width: 0; }
+.sig-colonne { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+.sig-champ { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.sig-erreur { padding: 0; }
+.sig-photo { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; min-width: 0; }
+.sig-photo > img { display: block; width: 72px; height: 72px; border-radius: var(--r-sm); object-fit: cover; }
+.sig-photo-gestes { display: flex; flex-wrap: wrap; gap: 0 12px; min-width: 0; }
+.sig-photo > .ui-btn, .sig-photo-gestes > .ui-btn:first-child { margin-left: -8px; }
+.sig-pied { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; padding-top: 18px; font-size: var(--t2); }
+.sig-pied > .ui-btn { margin-right: 0 !important; }
+@container sig (min-width: 860px) {
+  .sig-champs { grid-template-columns: minmax(0, 7fr) minmax(0, 4fr); gap: 18px 56px; }
+  .sig-erreur { grid-column: 1 / -1; }
+}
+@container sig (max-width: 559.98px) { .sig-pied > .ui-btn { flex: 1 1 100%; } }
+
+.sig-tete { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; min-width: 0; padding-bottom: 10px; }
+.sig-tete > :first-child { min-width: 0; }
+.sig-tete > .ui-btn { margin-right: 0 !important; }
+
+/* Le texte d'un signalement : deux lignes dans la liste, entier dans sa fenêtre. */
+.sig-extrait, .sig-reponse { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.sig-reponse { margin-top: 4px; color: var(--text); }
+.sig-reponse-mot { font-weight: var(--g3); }
+.sig-message { margin: 0; color: var(--text); font-size: var(--t2); line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
+.sig-image > img { display: block; max-width: 100%; max-height: 320px; border-radius: var(--r); object-fit: contain; }
+.sig-retour { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+/* Au téléphone, l'état passe sous le texte : il ne l'écrase pas. */
+@container sig (max-width: 559.98px) {
+  .sig-ligne, .sig-ligne > .rangee-bouton { flex-wrap: wrap; }
+  .sig-ligne .rangee-corps { flex-basis: 100%; }
+  .sig-ligne .rangee-droite { margin-left: 0; }
+}

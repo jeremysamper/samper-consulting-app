@@ -25,6 +25,7 @@ import { poserReservationDuGroupe } from './groupesVersReservations.js';
 import { TABLES_CATALOGUE, refusCatalogue } from './gardesCatalogue.js';
 import { journalQr, poserQr, refusQr } from './gardesQr.js';
 import { poserNoteFrais } from './gardesNotesFrais.js';
+import { poserSignalement } from './gardesSignalements.js';
 import { VUE_VERSIONS, lireVueVersions, poserCarteDigitale, refusCarteDigitale } from './gardesCarteDigitale.js';
 import { REFUS_VERSIONS, TABLE_VERSIONS, versionnerDevis } from './versionsDevis.js';
 import {
@@ -433,6 +434,8 @@ function avantEcriture(type, table, ligne, avant) {
   if (table === 'demandes') poserDemande(type, ligne, avant, { uid: sessionUid, maintenant });
   // Notes de frais : déclencheur notes_frais_avant_ecriture.
   if (table === 'notes_frais') poserNoteFrais(type, ligne, avant, { uid: sessionUid, maintenant });
+  // Bugs et idées : déclencheur signalements_avant_ecriture.
+  if (table === 'signalements') poserSignalement(type, ligne, avant, { uid: sessionUid, maintenant });
   // Planning, lot C : numéro, auteur, instantané, écarts et destinataires.
   if (table === TABLE_PUBLICATIONS && type === 'INSERT') poserPublication(db, ligne, { uid: sessionUid, maintenant, cle: uuid() });
   // Planning, lot D : colonnes de garde du pointage, écrites par

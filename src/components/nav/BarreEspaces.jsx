@@ -1,8 +1,10 @@
 import React from 'react';
 import { Check, ChevronDown, ChevronUp, ChevronsUpDown, PanelLeftClose, PanelLeftOpen, Settings, Store, X } from 'lucide-react';
 import SamperMark from '../brand/SamperMark.jsx';
+import SigneBeta from '../brand/SigneBeta.jsx';
 import NavBadge from './NavBadge.jsx';
 import { getModuleIcon } from '../../modules/moduleIcons.js';
+import { ENTREE_SIGNALEMENTS } from '../../modules/moduleConfig.js';
 import { ACCUEIL_ESPACE, decouperEntrees, entreeOuverte, idPageEspace } from '../../utils/espaces.js';
 import { ICONES_ACCUEIL } from './iconesEspaces.js';
 import { MOD_LABEL } from '../shortcuts/KeyboardShortcuts.jsx';
@@ -11,7 +13,7 @@ import { MOD_LABEL } from '../shortcuts/KeyboardShortcuts.jsx';
 // Barre latérale des quatre espaces (22.12.2026). Trois zones :
 //   haut fixe      logo (mène à l'accueil permis), repli, établissement
 //   centre         l'espace ouvert : son accueil, puis ses modules
-//   pied fixe      Réglages, puis la personne
+//   pied fixe      Bugs et idées, Réglages, puis la personne
 // Fixe à gauche, elle se replie en icônes ; jusqu'à 1000 px, c'est un tiroir
 // (`tiroir`), fermé par le voile, Échap, sa croix ou le geste retour.
 //
@@ -189,6 +191,7 @@ export default function BarreEspaces({
           <button type="button" className="sc-barre-logo" onClick={aller(pageLogo)} aria-label="Accueil" title="Accueil" aria-current={page === pageLogo ? 'page' : undefined}>
             <SamperMark size={34} background="none" scale={1.2} color="var(--barre-actif-texte)" title={null} />
             <span className="sc-barre-texte sc-barre-marque" data-no-translate="" aria-hidden="true">Jouanet</span>
+            <SigneBeta />
           </button>
           {tiroir ? (
             <button type="button" className="sc-barre-repli" onClick={(e) => { e.stopPropagation(); onFermer(); }} aria-label="Fermer le menu" title="Fermer le menu">
@@ -253,6 +256,11 @@ export default function BarreEspaces({
       </nav>
 
       <div className="sc-barre-pied">
+        <Ligne
+          Icone={getModuleIcon(ENTREE_SIGNALEMENTS.id)} libelle={ENTREE_SIGNALEMENTS.label} repliee={rail} actif={page === ENTREE_SIGNALEMENTS.id}
+          badge={<NavBadge itemId={ENTREE_SIGNALEMENTS.id} badges={badges} style={{ ...PASTILLE, ...(rail ? PASTILLE_REPLIEE : null) }} />}
+          onClick={aller(ENTREE_SIGNALEMENTS.id)}
+        />
         <Ligne Icone={Settings} libelle="Réglages" repliee={rail} actif={page === 'compte'} onClick={aller('compte')} />
         <button type="button" className="sc-barre-ligne sc-barre-personne" title="Mon compte" onClick={(e) => { e.stopPropagation(); onCompte(); }}>
           <span className="sc-barre-avatar" aria-hidden="true" data-no-translate="">{initiales}</span>
