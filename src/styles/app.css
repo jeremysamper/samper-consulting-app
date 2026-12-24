@@ -699,7 +699,9 @@ html[data-theme="dark"] [data-chambre] {
   --warning-bg: var(--warning-bg-soft);
   --info-bg: var(--info-bg-soft);
 }
-:is(html[data-theme="dark"], .jouanet-service) [data-plan-element]:not(.pdf-render-root *) { --plan-trait: var(--champ-bord); }
+/* Le décor du plan (murs, porte, bar, pilier) : au-dessus de 3 sur le sol, plus
+   bas que les tables. */
+:is(html[data-theme="dark"], .jouanet-service) [data-plan-element]:not(.pdf-render-root *) { --plan-trait: color-mix(in oklab, var(--champ-bord), var(--text3) 25%); }
 /* Un point d'état du plan de salle ou de la caisse est trop petit pour l'aplat
    ou le filet de sa couleur : en sombre, il prend le ton vif de la même teinte.
    Celui de l'accent reste entre l'aplat et l'encre, loin du bleu d'une table
