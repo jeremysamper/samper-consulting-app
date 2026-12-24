@@ -150,6 +150,13 @@ export const SECTIONS = [
     motsCles: 'barre latérale tablette téléphone ordinateur glisser', groupe: 'appareil', portee: 'appareil', garde: toutLeMonde,
     charger: () => import('./sections/SectionMenuGestes.jsx'),
   },
+  // L'app se met à jour seule à 4 h du matin (src/pwa/majAuto.js) : ici, on
+  // cherche ou on installe sans attendre la nuit.
+  {
+    id: 'mise_a_jour', libelle: "Mise à jour de l'app", detail: "Rechercher une nouvelle version, l'installer sans attendre la nuit",
+    motsCles: 'version actualiser rafraîchir recharger forcer installer nouveauté écran blanc bug', groupe: 'appareil', portee: 'appareil', garde: toutLeMonde,
+    charger: () => import('./sections/SectionMiseAJour.jsx'),
+  },
   // Ouverte à qui voit Réservations, ouvre la Caisse ou les Messages (plan 15,
   // lot 2 : l'avis d'un nouveau message) : un appareil abonné
   // reçoit les réservations en ligne (seulement si la personne voit

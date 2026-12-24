@@ -245,7 +245,7 @@ export default function EditeurVersion({ versionId, etabId, platsMaison, recette
   );
 
   return (
-    <div ref={racine} style={se.page} className="cd-editeur">
+    <div ref={racine} style={se.page} className="cd-editeur" data-brouillon={sale && modifiable ? '' : undefined}>
       <EcranTache
         titre={<span data-no-translate="">{titre}</span>}
         etat={<><PastilleStatut statut={version.statut} /> <span>{quandVersion(version)}</span>{sale && modifiable ? <span>, modifications non enregistrées</span> : null}</>}

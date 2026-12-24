@@ -105,7 +105,7 @@ export default function ApercuCarte({ etabId, version, etats, disponibilites, su
     <Fenetre id="carte-digitale-apercu" titre="Aperçu de la carte" sousTitre="Ce que le client voit sur son téléphone, tel jour." largeur={460} onClose={onClose}>
       <label style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
         <span style={fst.label}>Jour de l'aperçu</span>
-        <input type="date" value={jour} onChange={(e) => e.target.value && setJour(e.target.value)} style={fst.champ} />
+        <input type="date" data-saisie-libre="" value={jour} onChange={(e) => e.target.value && setJour(e.target.value)} style={fst.champ} />
       </label>
       <ApercuPage vue={vue} jour={jour} apparence={apparence} />
     </Fenetre>

@@ -104,12 +104,16 @@ function niveauAge(depuis, seuils = null) {
 // par le navigateur. Le premier peut se taire tant que personne n'a touché
 // l'écran (règle des navigateurs). Jamais bloquant.
 let contexteSon = null;
+function reveillerSon() {
+  const Ctx = window.AudioContext || window.webkitAudioContext;
+  if (!Ctx) return false;
+  contexteSon = contexteSon || new Ctx();
+  if (contexteSon.state === 'suspended') contexteSon.resume().catch(() => {});
+  return true;
+}
 function bip() {
   try {
-    const Ctx = window.AudioContext || window.webkitAudioContext;
-    if (!Ctx) return;
-    contexteSon = contexteSon || new Ctx();
-    if (contexteSon.state === 'suspended') contexteSon.resume().catch(() => {});
+    if (!reveillerSon()) return;
     const t = contexteSon.currentTime;
     const osc = contexteSon.createOscillator();
     const gain = contexteSon.createGain();
@@ -122,6 +126,16 @@ function bip() {
     osc.start(t);
     osc.stop(t + 0.4);
   } catch { /* son impossible : rien */ }
+}
+
+// Le son et l'écran qui ne s'éteint pas ne s'accordent qu'après un geste. L'app
+// se recharge la nuit (mise à jour) : le premier toucher du matin les redemande.
+// À la souris, le geste compte quand elle appuie ; au doigt, quand il se lève.
+const GESTES = ['mousedown', 'touchend'];
+function auGeste(faire) {
+  const options = { capture: true, passive: true };
+  GESTES.forEach((g) => document.addEventListener(g, faire, options));
+  return () => GESTES.forEach((g) => document.removeEventListener(g, faire, options));
 }
 
 // Plein écran du navigateur, quand il existe et qu'il sert : une app installée
@@ -392,18 +406,25 @@ const Kds = ({ user, etablissement, isActive = true }) => {
     if (!isActive || !navigator.wakeLock) return undefined;
     let lock = null;
     let released = false;
+    let enCours = false;
+    const rendre = () => { try { lock && lock.release(); } catch { /* déjà relâché */ } };
     const acquire = async () => {
+      if (enCours || document.hidden || (lock && !lock.released)) return;
+      enCours = true;
       try {
         lock = await navigator.wakeLock.request('screen');
+        if (released) rendre(); // écran quitté entre-temps
       } catch { /* refusé (batterie, permission) : non bloquant */ }
+      enCours = false;
     };
     acquire();
-    const onVisible = () => { if (!document.hidden && !released) acquire(); };
-    document.addEventListener('visibilitychange', onVisible);
+    document.addEventListener('visibilitychange', acquire);
+    const finGestes = auGeste(acquire);
     return () => {
       released = true;
-      document.removeEventListener('visibilitychange', onVisible);
-      try { lock && lock.release(); } catch { /* déjà relâché */ }
+      document.removeEventListener('visibilitychange', acquire);
+      finGestes();
+      rendre();
     };
   }, [isActive]);
 
@@ -432,6 +453,10 @@ const Kds = ({ user, etablissement, isActive = true }) => {
     if (bonsConnus.current && reglagesKds.son && isActive && cles.some((c) => !bonsConnus.current.has(c))) bip();
     bonsConnus.current = new Set([...(bonsConnus.current || []), ...cles]);
   }, [clesFile, reglagesKds.son, isActive]);
+  React.useEffect(() => {
+    if (!reglagesKds.son || !isActive) return undefined;
+    return auGeste(() => { try { reveillerSon(); } catch { /* son impossible : rien */ } });
+  }, [reglagesKds.son, isActive]);
   const recap = recapitulatif(bonsVus);
   const aFaireAuPoste = (id) => rangerBons(filtrerParPoste(bons, id), { figes, maintenant })
     .file.filter((b) => !b.sortant).length;

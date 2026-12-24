@@ -49,7 +49,7 @@ export default function RegistreHaccp({
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16, minWidth: 0 }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-        <input type="date" aria-label="Jour" style={{ ...hs.datePicker, minHeight: 44, minWidth: 200 }} value={date} onChange={e => e.target.value && setDate(e.target.value)} />
+        <input type="date" data-saisie-libre="" aria-label="Jour" style={{ ...hs.datePicker, minHeight: 44, minWidth: 200 }} value={date} onChange={e => e.target.value && setDate(e.target.value)} />
         <div style={{ fontSize: 'var(--t2)', color: 'var(--text)' }}>
           <N>{moisLabel}</N> : <N>{duMois.length}</N> {duMois.length > 1 ? 'relevés' : 'relevé'}, <N>{horsPlageMois.length}</N> trop chaud ou trop froid.
         </div>

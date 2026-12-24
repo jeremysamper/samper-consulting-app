@@ -17,6 +17,9 @@ import { useDebouncedCallback } from '../../hooks/useDebounce.js';
 //   parse     : transforme la chaîne saisie avant `onCommit` (ex: Number)
 //   onFocus / onBlur : chaînés après la gestion interne du focus
 //   ...rest   : props passées telles quelles à l'élément (style, placeholder, type…)
+//
+// Le texte part seul vers l'appelant : il ne retient pas la mise à jour de la
+// nuit (data-saisie-libre, src/pwa/saisieEnCours.js).
 export function DebouncedField({ value, onCommit, delay = 400, as = 'input', parse, onFocus, onBlur, ...rest }) {
   const [local, setLocal] = React.useState(value ?? '');
   const localRef = React.useRef(local);
@@ -57,6 +60,7 @@ export function DebouncedField({ value, onCommit, delay = 400, as = 'input', par
   const Tag = as;
   return (
     <Tag
+      data-saisie-libre=""
       {...rest}
       value={local}
       onChange={handleChange}

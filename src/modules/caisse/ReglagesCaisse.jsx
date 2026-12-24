@@ -508,7 +508,7 @@ function SectionProduits({ rangement, boutons, ecrire, idReel, etablissementId }
         retourLigne
       />
       <div style={st.rang}>
-        <Input value={recherche} onChange={(e) => setRecherche(e.target.value)} placeholder="Chercher un produit" style={st.champ} />
+        <Input data-saisie-libre="" value={recherche} onChange={(e) => setRecherche(e.target.value)} placeholder="Chercher un produit" style={st.champ} />
         <Btn
           variant="ghost"
           onClick={() => setChoisis(tousChoisis ? [] : produits.map((a) => a.id))}

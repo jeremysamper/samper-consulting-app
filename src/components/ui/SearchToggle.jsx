@@ -59,7 +59,7 @@ export default function SearchToggle({ value, onChange, placeholder = 'Recherche
   }
 
   return (
-    <div ref={rootRef} className="search-toggle no-print" style={style}>
+    <div ref={rootRef} className="search-toggle no-print" style={style} data-saisie-libre="">
       <Search size={14} style={{ flexShrink: 0, opacity: 0.6 }} />
       <input
         ref={inputRef}

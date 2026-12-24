@@ -152,6 +152,7 @@ export default function EcranChiffreJour({
         {choix === 'autre' && (
           <input
             type="date"
+            data-saisie-libre=""
             aria-label="Jour"
             value={dateAutre || ''}
             max={aujourdhui}

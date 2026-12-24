@@ -615,7 +615,7 @@ const Planning = ({ user, etablissement, initialTab }) => {
       {activeTab === 'pointage' && (
       <div style={pls.tabs} className="no-print">
         <div style={{ flex: 1 }} />
-        <input type="date" aria-label="Jour affiché" value={jourPointageDemande} onChange={e => setPointageDate(e.target.value)} style={pls.datePicker} />
+        <input type="date" data-saisie-libre="" aria-label="Jour affiché" value={jourPointageDemande} onChange={e => setPointageDate(e.target.value)} style={pls.datePicker} />
       </div>
       )}
 

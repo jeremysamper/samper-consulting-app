@@ -83,7 +83,7 @@ export function ChampEntier({ label, valeur, min, max, unite, onValider, desacti
   return (
     <span style={st.nombre}>
       <input
-        type="text" inputMode="numeric" value={texte} aria-label={label} disabled={desactive}
+        type="text" inputMode="numeric" data-saisie-libre="" value={texte} aria-label={label} disabled={desactive}
         onChange={(e) => setTexte(e.target.value)} onBlur={valider}
         onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }}
         style={{ ...st.champ, width: largeur, flex: '0 0 auto', textAlign: 'right', fontFamily: 'var(--font-num)' }}

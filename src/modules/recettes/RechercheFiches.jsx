@@ -30,7 +30,7 @@ export default function RechercheFiches({ value, onChange, placeholder = "Nom d'
   }, []);
 
   return (
-    <div ref={racineRef} className="rc-recherche" data-recherche-fiches="">
+    <div ref={racineRef} className="rc-recherche" data-recherche-fiches="" data-saisie-libre="">
       <Search size={18} strokeWidth={1.75} aria-hidden="true" style={{ flexShrink: 0 }} />
       <input
         ref={champRef}

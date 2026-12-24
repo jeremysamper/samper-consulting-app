@@ -113,8 +113,11 @@ export default function Cloture({ etablissementId, onDocument, onChange, termina
 
   const jours = [...(etat.a_cloturer || []).map((x) => x.jour), etat.jour].filter((v, i, a) => a.indexOf(v) === i);
 
+  // Un comptage commencé retient la mise à jour de l'app.
+  const compte = [fond, comptees, motif, ...Object.values(boucles)].some((x) => String(x || '').trim());
+
   return (
-    <div style={st.racine} data-caisse-cloture="">
+    <div style={st.racine} data-caisse-cloture="" data-brouillon={compte ? '' : undefined}>
       {faite && <Resultat cloture={faite} onDocument={onDocument} onFermer={() => setFaite(null)} avecCartes={reels.length > 0} bouclements={bouclesFaits} />}
 
       {!faite && (

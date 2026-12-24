@@ -2,7 +2,8 @@ import React from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App.jsx';
 import { borneAuLancement } from './modules/planning/borne/borneAppareil.js';
-import { initPwa } from './pwa/registerPwa.js';
+import { initPwa, rechargerApp } from './pwa/registerPwa.js';
+import { installerMajAuto } from './pwa/majAuto.js';
 import { installPreloadErrorRecovery } from './utils/preloadErrorRecovery.js';
 import { installDefilementSouris } from './utils/defilementSouris.js';
 import { installerAppui, installerRefus } from './utils/mouvement.js';
@@ -62,7 +63,7 @@ class RootErrorBoundary extends React.Component {
           <section className="migration-panel">
             <h1>L'application a rencontré une erreur.</h1>
             <p className="intro">Rechargez la page ; si cela se reproduit, prévenez votre consultant.</p>
-            <button type="button" className="ui-btn ui-btn--primary migration-bouton" onClick={() => window.location.reload()}>Recharger la page</button>
+            <button type="button" className="ui-btn ui-btn--primary migration-bouton" onClick={rechargerApp}>Recharger la page</button>
           </section>
         </main>
       );
@@ -100,5 +101,8 @@ requestAnimationFrame(() => {
 });
 setTimeout(dismissPreSplash, 1500);
 
-// Service worker PWA : app shell hors-ligne + stratégie de mise à jour 'prompt'.
+// Service worker PWA : app hors ligne, et la nouvelle version téléchargée qui
+// attend son heure. Elle s'installe à 4 h du matin (src/pwa/majAuto.js), jamais
+// pendant qu'on travaille.
 initPwa();
+installerMajAuto();

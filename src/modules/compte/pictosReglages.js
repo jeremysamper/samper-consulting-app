@@ -1,7 +1,7 @@
 import {
   Armchair, Banknote, Bell, BellRing, BookOpen, CalendarCheck, CalendarDays, ChartColumn, CircleUser, Clock, CloudSun, Coins, ConciergeBell, CookingPot,
   Contrast, Copy, CreditCard, EyeOff, FileText, FlaskConical, Flower2, GraduationCap, Hand, Hotel, House, Image, KeyRound, Languages, LayoutGrid, LayoutList,
-  Mail, Monitor, NotebookText, Palette, PanelLeft, Plug, QrCode, Percent, Receipt, ReceiptSwissFranc, Rocket, Rows3, ShoppingBag, Sparkles, SunMoon, Table2, Tablet, Tags,
+  Mail, Monitor, NotebookText, Palette, PanelLeft, Plug, QrCode, Percent, Receipt, RefreshCw, ReceiptSwissFranc, Rocket, Rows3, ShoppingBag, Sparkles, SunMoon, Table2, Tablet, Tags,
   Target, Timer, TrendingUp, Type, UserCog, UserX, Users, UtensilsCrossed, WifiOff,
 } from 'lucide-react';
 import { getModuleIcon } from '../moduleIcons.js';
@@ -52,6 +52,7 @@ const PICTOS = {
   apparence_contraste: Contrast,
   langue: Languages,
   demarrage_gestes: Hand,
+  mise_a_jour: RefreshCw,
   menu_perso: PanelLeft,
   menu_maison: LayoutList,
   logo: Image,

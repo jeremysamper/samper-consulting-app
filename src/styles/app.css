@@ -2120,6 +2120,12 @@ h1 {
   background: rgba(0, 0, 0, 0.45);
 }
 
+/* Voile d'une installation (src/pwa/registerPwa.js) : l'app repart sur la même
+   page, l'écran dit pourquoi il s'efface une seconde. */
+.maj-voile { position: fixed; inset: 0; z-index: 2147483000; display: grid; align-content: center; justify-items: center; gap: 10px; padding: 24px; background: var(--bg); color: var(--text); font-family: var(--font); font-size: var(--t4); text-align: center; animation: mvt-voile var(--mvt-2) var(--courbe) backwards; }
+.maj-voile-part { color: var(--text2); font-family: var(--font-num); font-size: var(--t2); }
+.maj-voile-part:empty { display: none; }
+
 .toast-stack {
   position: fixed;
   right: 18px;

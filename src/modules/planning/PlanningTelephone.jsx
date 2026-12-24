@@ -67,7 +67,7 @@ export default function PlanningTelephone({ absencesVisibles, barrePub, canWrite
             les jours : la barre collée ne change pas de hauteur. */}
         <div style={pls.mobileJourChoix}>
           <button type="button" style={pls.mobileTodayBtn} onClick={goToTodayMobile} disabled={isToday}>Aujourd'hui</button>
-          <input type="date" aria-label="Choisir un jour" value={jourDemande} onChange={e => { if (e.target.value) setMobileDate(e.target.value); }} style={pls.mobileDateInput} />
+          <input type="date" data-saisie-libre="" aria-label="Choisir un jour" value={jourDemande} onChange={e => { if (e.target.value) setMobileDate(e.target.value); }} style={pls.mobileDateInput} />
         </div>
       </div>
 

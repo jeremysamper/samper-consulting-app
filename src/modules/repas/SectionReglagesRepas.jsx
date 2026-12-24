@@ -28,7 +28,7 @@ function ChampPlage({ plage, onValider, desactive }) {
     if (d !== plage?.debut || f !== plage?.fin) onValider({ debut: d, fin: f });
   };
   return (
-    <span style={st.plage}>
+    <span style={st.plage} data-saisie-libre="">
       <input type="time" aria-label="Début" value={debut} disabled={desactive} style={st.heure}
         onChange={(e) => setDebut(e.target.value)} onBlur={() => valider(debut, fin)} />
       <span style={stm.unite}>à</span>

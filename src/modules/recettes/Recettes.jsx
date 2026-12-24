@@ -684,7 +684,7 @@ const RecetteDetail = ({ recette, photo = null, user, etablissement, onBack, can
               <span style={{fontSize: 'var(--t1)', color:'var(--text2)'}}>Portions :</span>
               <button type="button" className="touch-target" style={rs.portBtn} onClick={() => pasPortions(-1)} aria-label="Une portion de moins">−</button>
               <input
-                type="number" min="0.1" step="1" inputMode="decimal"
+                type="number" min="0.1" step="1" inputMode="decimal" data-saisie-libre=""
                 value={saisiePortions !== null ? saisiePortions : fmtPortions(portions)}
                 onChange={e => { setSaisiePortions(e.target.value); changePortions(parseNombre(e.target.value)); }}
                 onFocus={e => e.target.select()}
@@ -730,7 +730,7 @@ const RecetteDetail = ({ recette, photo = null, user, etablissement, onBack, can
                   {base > 0 ? (
                     <div style={{minWidth:0}}>
                       <input
-                        type="number" min="0" step="any" inputMode="decimal"
+                        type="number" min="0" step="any" inputMode="decimal" data-saisie-libre=""
                         value={enSaisie ? saisieQte.texte : fmtQte(base * ratio)}
                         onChange={e => changeQuantite(idx, base, e.target.value)}
                         onFocus={e => e.target.select()}
@@ -1326,6 +1326,7 @@ const IngredientSearchModal = ({ recettes, recettesCachees = [], plats, onPick, 
           <input
             autoFocus
             style={is.input}
+            data-saisie-libre=""
             value={query}
             onChange={e => setQuery(e.target.value)}
             placeholder="Ex : poivre, gluten, noisette, crème…"

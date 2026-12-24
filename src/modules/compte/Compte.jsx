@@ -15,6 +15,7 @@ import { allerAncre } from '../../utils/ancreReglage.js';
 import { MODULES, signauxDe } from './registreReglages.js';
 import { PORTEES, chercher, fratrieDe, navigationVisible, ongletDe, titreEntree, titreSection } from './navigationReglages.js';
 import { PICTO_CARTE, pictoDe } from './pictosReglages.js';
+import { EtatMiseAJour } from './sections/EtatMiseAJour.jsx';
 import './reglages.css';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -373,6 +374,7 @@ export default function Compte({ user, etablissement, shellMode = 'ordinateur', 
           </ul>
         </nav>
       )}
+      {!enRecherche && <EtatMiseAJour />}
     </div>
   );
 

@@ -51,6 +51,7 @@ const PRESENTATION = {
   langue: { titre: "Langue d'affichage", alias: ['langue', 'traduction', 'anglais', 'english', 'espanol', 'deutsch', 'italiano', 'portugues'] },
   demarrage: { entree: 'demarrage_gestes', onglet: 'Démarrage', alias: ['page de demarrage', 'page au demarrage', 'accueil'] },
   menu_gestes: { entree: 'demarrage_gestes', onglet: 'Menu et gestes', alias: ['geste de retour', 'menu deplie', 'presentation du menu'] },
+  mise_a_jour: { alias: ['mise a jour', 'mises a jour', 'version', "version de l'app", 'forcer la mise a jour', "actualiser l'app", "recharger l'app"] },
   menu_perso: { titre: 'Ma navigation', alias: ['menu', 'mon menu', 'ma navigation', 'ranger mes modules'] },
   menu_maison: { titre: "Navigation de l'équipe", alias: ['menu', "menu de l'etablissement", 'navigation commune', "navigation de l'equipe"] },
   logo: { alias: ['logo', 'logo de la maison', 'image de la maison'] },
@@ -274,7 +275,7 @@ export const SUJETS = [
     alias: ['visuel', 'apparence', 'apparence et navigation', 'navigation', 'affichage'],
     exemples: [['Thème', ['apparence']], ['texte', ['apparence']], ['menus', ['menu_perso', 'menu_maison', 'demarrage_gestes']], ['logo', ['logo']], ['langue', ['langue']]],
     groupes: [
-      { id: 'appareil', libelle: 'Sur cet appareil', portee: 'appareil', items: ['apparence', 'langue', 'demarrage_gestes'] },
+      { id: 'appareil', libelle: 'Sur cet appareil', portee: 'appareil', items: ['apparence', 'langue', 'demarrage_gestes', 'mise_a_jour'] },
       { id: 'moi', libelle: 'Pour moi dans cet établissement', portee: 'personne', items: ['menu_perso'] },
       { id: 'equipe', libelle: "Pour toute l'équipe", portee: 'maison', items: ['logo', 'menu_maison'] },
     ],

@@ -97,7 +97,7 @@ function LibelleStatut({ valeur, placeholder, desactive, onValider }) {
   };
   return (
     <input
-      type="text" value={texte} maxLength={40} placeholder={placeholder} disabled={desactive}
+      type="text" data-saisie-libre="" value={texte} maxLength={40} placeholder={placeholder} disabled={desactive}
       onChange={(e) => setTexte(e.target.value)} onBlur={valider}
       onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }}
       style={st.champ}

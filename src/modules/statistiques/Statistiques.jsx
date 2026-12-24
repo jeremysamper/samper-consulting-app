@@ -200,11 +200,11 @@ function Filtres({ vue, bornes, bornesComp, aujourdhui, perimetres, services, on
         <>
           <label style={st.champ}>
             <span>Début</span>
-            <input type="date" style={st.select} value={bornes.debut} onChange={(e) => changerDate('debut', e.target.value)} />
+            <input type="date" data-saisie-libre="" style={st.select} value={bornes.debut} onChange={(e) => changerDate('debut', e.target.value)} />
           </label>
           <label style={st.champ}>
             <span>Fin</span>
-            <input type="date" style={st.select} value={bornes.fin} onChange={(e) => changerDate('fin', e.target.value)} />
+            <input type="date" data-saisie-libre="" style={st.select} value={bornes.fin} onChange={(e) => changerDate('fin', e.target.value)} />
           </label>
         </>
       ) : null}

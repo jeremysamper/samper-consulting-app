@@ -519,7 +519,7 @@ const Commande = ({ user, etablissement }) => {
                           </div>
                           <div style={s.qtyWrap}>
                             <input
-                              type="number" min="0" step="any"
+                              type="number" min="0" step="any" data-saisie-libre=""
                               value={draftQty[item.id] !== undefined ? draftQty[item.id] : (item.quantite ?? '')}
                               placeholder="Qté"
                               aria-labelledby={`commande-lbl-qte commande-nom-${item.id}`}

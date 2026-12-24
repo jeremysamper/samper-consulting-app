@@ -91,7 +91,7 @@ export default function RegistreMois({ sejours, chambres, occupants, lignes, reg
       <div className="module-actions">
         <label style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 13, color: 'var(--text2)' }}>
           <span>Mois</span>
-          <input type="month" style={{ ...h.saisie, width: 'auto' }} value={mois} onChange={(ev) => ev.target.value && setMois(ev.target.value)} />
+          <input type="month" data-saisie-libre="" style={{ ...h.saisie, width: 'auto' }} value={mois} onChange={(ev) => ev.target.value && setMois(ev.target.value)} />
         </label>
         <Btn onClick={exporterRegistre} disabled={!registre.length}>Exporter le registre (CSV)</Btn>
         <Btn onClick={exporterHesta} disabled={!stats.parPays.length}>Exporter HESTA (CSV)</Btn>

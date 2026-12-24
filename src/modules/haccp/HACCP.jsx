@@ -1005,11 +1005,16 @@ const HACCP = ({ user, etablissement, ecranReglage = null }) => {
   );
 
   const champDate = (
-    <input type="date" aria-label="Jour" style={{ ...hs.datePicker, minHeight: 44, minWidth: 200, alignSelf: 'flex-start' }} value={dateFilter} onChange={e => e.target.value && setDateFilter(e.target.value)} />
+    <input type="date" data-saisie-libre="" aria-label="Jour" style={{ ...hs.datePicker, minHeight: 44, minWidth: 200, alignSelf: 'flex-start' }} value={dateFilter} onChange={e => e.target.value && setDateFilter(e.target.value)} />
   );
 
+  // Un relevé commencé puis quitté retient la mise à jour de l'app, tant qu'il
+  // vaut encore (src/pwa/saisieEnCours.js).
+  const releveCommence = brouillonCleRef.current === cleBrouillon
+    && Object.values(brouillon).some((l) => l?.valeur || l?.choisies?.length || l?.autre);
+
   return (
-    <div style={hs.root}>
+    <div style={hs.root} data-brouillon={releveCommence ? '' : undefined}>
       {enEchecRelecture && <BandeauNonActualise onRetry={relire} />}
 
       {ecran === ECRAN_ACCUEIL ? (

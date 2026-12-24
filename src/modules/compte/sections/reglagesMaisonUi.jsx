@@ -57,6 +57,7 @@ export function ChampNombre({ label, valeur, unite, min, max, onValider }) {
       <input
         type="text"
         inputMode="decimal"
+        data-saisie-libre=""
         value={texte}
         aria-label={label}
         onChange={(e) => setTexte(e.target.value)}
