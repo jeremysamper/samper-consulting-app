@@ -1131,7 +1131,7 @@ html[data-mouvement="reduit"],
     height var(--mvt-2) var(--courbe);
 }
 .mvt-pilule:not([data-posee]),
-.pdf-render-root .mvt-pilule,
+.pdf-render-root .mvt-pilule { display: none; }
 
 /* Pastille qui vole d'un point à un autre (voler() de mouvement.js) : posée
    sur le corps de la page, hors de tout écran, elle ne reçoit aucun toucher. */
