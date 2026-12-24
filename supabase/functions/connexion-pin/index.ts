@@ -10,13 +10,22 @@
 // verifyOtp lui-même (la limite de débit de GoTrue porte alors sur l'adresse
 // de la maison). confirmer pose ensuite not_after à 4 h, heure de Zurich.
 //
+// Le même PIN pointe à la borne (24.12.2026) : la borne déclarée garde son
+// propre jeton, la personne choisit son prénom puis tape son PIN. Aucune
+// session n'est ouverte : la base enregistre l'arrivée ou le départ.
+//
 // POST JSON { action, ... } ; réponse { ok: true, ... } ou { ok: false, erreur }.
 //   ouvrir      { identifiant, mot_de_passe, nom } jeton, poste { id, nom, ... }
-//   personnes   { jeton_poste }                  poste, personnes [{ id, prenom, initiale }]
+//   personnes   { jeton_poste }                  poste, personnes [{ id, prenom, initiale, a_un_pin }]
 //   entrer      { jeton_poste, user_id, pin }    token_hash
 //   inscrire    { jeton_poste, code, pin }       token_hash
 //   confirmer   { jeton_poste }, Authorization   expire_le
-//   changer_pin { nouveau_pin }, Authorization   rien
+//   changer_pin { nouveau_pin }, Authorization   rien ; pose aussi un premier PIN
+//   borne_personnes { jeton_borne }              nom, etablissement_nom, personnes
+//   pointer     { jeton_borne, user_id, pin, client_uuid, event_at? }
+//                                                raison, type, heure, prenom, nom
+// Les deux actions de la borne rendent leurs refus dans raison, comme
+// l'ancienne pointer_borne : code_faux, sans_code, bloque, attente, revoquee...
 // Statut 200 pour toute réponse { ok }, refus compris. 400 REQUETE_INVALIDE
 // (corps, action ou champ mal formé), 405 hors POST, 500 ERREUR_SERVEUR.
 // PIN_ETEINT, REQUETE_INVALIDE et ERREUR_SERVEUR valent pour toute action.
@@ -31,7 +40,8 @@
 //   PIN_ORIGINES_SUP  facultatif : origines exactes séparées par des virgules
 //                     (préversion, pour l'essai sur l'iPad)
 // Les tables du mode PIN ne se lisent que par les fonctions mode_pin_* de la
-// base (migration 20261210b_mode_pin.sql), exécutables par service_role seul ;
+// base (migrations 20261210b_mode_pin.sql et 20261224_code_pin_unique.sql),
+// exécutables par service_role seul ;
 // le compte de l'établissement, par etablissement_acces_ouvrir (migration
 // 20261224_etablissement_acces.sql), qui compte aussi les refus.
 // Journal sans secret : ni PIN, ni code, ni jeton, ni mot de passe, ni
@@ -39,8 +49,8 @@
 
 import { createClient, type SupabaseClient } from 'jsr:@supabase/supabase-js@2';
 import {
-  RE_ID, RE_JETON, RE_PIN, chargeJwt, egalTempsConstant, hex, interrupteurActif, jetonPorteur,
-  jetonPosteNeuf, methodesJwt, normaliserCode, originesAdmises, pinEvident, poivreValable, reseauDe,
+  RE_ID, RE_JETON, RE_PIN, RE_UUID, chargeJwt, egalTempsConstant, hex, interrupteurActif, heureDuGeste,
+  jetonPorteur, jetonPosteNeuf, methodesJwt, normaliserCode, originesAdmises, pinEvident, poivreValable, reseauDe,
 } from './logique.js';
 
 type Corps = Record<string, unknown>;
@@ -230,6 +240,31 @@ async function changerPin(req: Request, corps: Corps, poivre: string): Promise<R
   return r.ok ? { ok: true } : { ok: false, erreur: r.erreur };
 }
 
+async function bornePersonnes(corps: Corps): Promise<Reponse> {
+  const jeton = texte(corps, 'jeton_borne', RE_JETON);
+  return rpc('mode_pin_borne_personnes', { p_jeton_empreinte: await sha256(jeton) });
+}
+
+// Un pointage : l'essai est compté comme un code faux avant la comparaison,
+// puis devient l'arrivée ou le départ. event_at : heure du geste d'un pointage
+// gardé sans réseau ; la base juge de sa validité.
+async function pointer(corps: Corps, poivre: string): Promise<Reponse> {
+  const jeton = texte(corps, 'jeton_borne', RE_JETON);
+  const userId = texte(corps, 'user_id', RE_ID);
+  const pin = texte(corps, 'pin', RE_PIN);
+  const clientUuid = texte(corps, 'client_uuid', RE_UUID);
+  const geste = heureDuGeste(corps.event_at);
+  if (geste === undefined) throw new RequeteInvalide('event_at');
+  const essai = await rpc('mode_pin_borne_tentative', {
+    p_jeton_empreinte: await sha256(jeton), p_user_id: userId, p_client_uuid: clientUuid, p_event_at: geste,
+  });
+  // Refus, ou pointage déjà enregistré (doublon) : rien à comparer.
+  if (!essai.ok || essai.doublon) return essai;
+  const juste = egalTempsConstant(await empreintePin(poivre, userId, pin), String(essai.empreinte ?? ''));
+  if (!juste) return essai.si_echec as Reponse;
+  return rpc('mode_pin_borne_pointer', { p_tentative_id: essai.tentative_id, p_client_uuid: clientUuid });
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: enTetes(req) });
   if (req.method !== 'POST') return repondre(req, 405, { ok: false, erreur: 'REQUETE_INVALIDE' });
@@ -262,9 +297,11 @@ Deno.serve(async (req: Request) => {
       case 'inscrire': reponse = await inscrire(corps, poivre); break;
       case 'confirmer': reponse = await confirmer(req, corps); break;
       case 'changer_pin': reponse = await changerPin(req, corps, poivre); break;
+      case 'borne_personnes': reponse = await bornePersonnes(corps); break;
+      case 'pointer': reponse = await pointer(corps, poivre); break;
       default: throw new RequeteInvalide('action');
     }
-    journal('reponse', { action, ok: reponse.ok, erreur: reponse.erreur ?? null, ms: Date.now() - debut });
+    journal('reponse', { action, ok: reponse.ok, erreur: reponse.erreur ?? (reponse.ok ? null : reponse.raison ?? null), ms: Date.now() - debut });
     return repondre(req, 200, reponse);
   } catch (e) {
     if (e instanceof RequeteInvalide) {

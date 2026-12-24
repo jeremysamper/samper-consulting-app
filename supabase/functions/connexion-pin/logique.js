@@ -25,6 +25,16 @@ export const RE_JETON = /^[0-9a-f]{64}$/;
 export const RE_PIN = /^[0-9]{4}$/;
 export const RE_ID = /^[A-Za-z0-9_-]{1,64}$/;
 export const RE_CODE = /^[23456789ABCDEFGHJKMNPQRSTUVWXYZ]{8}$/;
+export const RE_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+// Heure du geste d'un pointage gardé sans réseau : null pour un pointage en
+// ligne, une date ISO sinon, undefined si elle est illisible.
+export function heureDuGeste(brut) {
+  if (brut === undefined || brut === null) return null;
+  if (typeof brut !== 'string' || brut.length > 40) return undefined;
+  const t = Date.parse(brut);
+  return Number.isNaN(t) ? undefined : new Date(t).toISOString();
+}
 
 // Jeton d'un poste neuf : 256 bits au hasard, en hexadécimal.
 export function jetonPosteNeuf() {

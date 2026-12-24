@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  ORIGINES, RE_CODE, RE_ID, RE_JETON, RE_PIN, chargeJwt, egalTempsConstant, hex, interrupteurActif, jetonPorteur,
+  ORIGINES, RE_CODE, RE_ID, RE_JETON, RE_PIN, RE_UUID, chargeJwt, egalTempsConstant, hex, heureDuGeste, interrupteurActif, jetonPorteur,
   jetonPosteNeuf, methodesJwt, normaliserCode, originesAdmises, pinEvident, poivreValable, reseauDe,
 } from './logique.js';
 
@@ -24,6 +24,15 @@ test('pinEvident : environ 3 % des PIN refusés', () => {
   let refuses = 0;
   for (let n = 0; n < 10000; n += 1) if (pinEvident(String(n).padStart(4, '0'))) refuses += 1;
   assert.ok(refuses > 200 && refuses < 400, `${refuses} refusés`);
+});
+
+test('borne : identifiant du geste et heure du geste', () => {
+  assert.ok(RE_UUID.test('3f2b8c1e-0d4a-4f6b-9a77-1c2d3e4f5a6b'));
+  assert.ok(!RE_UUID.test('3f2b8c1e0d4a4f6b9a771c2d3e4f5a6b'));
+  assert.equal(heureDuGeste(undefined), null);
+  assert.equal(heureDuGeste(null), null);
+  assert.equal(heureDuGeste('2026-12-24T09:12:00.000Z'), '2026-12-24T09:12:00.000Z');
+  for (const brut of ['hier', '', 12, {}, '2026-12-24T09:12:00.000Z'.padEnd(60, ' ')]) assert.equal(heureDuGeste(brut), undefined, String(brut));
 });
 
 test('reseauDe : une IPv6 compte par réseau de 64 bits, une IPv4 par adresse', () => {
