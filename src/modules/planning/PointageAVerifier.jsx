@@ -20,13 +20,6 @@ const point = {
   display: 'inline-block', width: 8, height: 8, borderRadius: 'var(--r-full)', background: 'var(--warning-strong)', flexShrink: 0,
 };
 
-// Point de la grille : une image nommée « Pointage à vérifier ». Posé dans le
-// texte de l'horaire, il entre dans le nom que la case assemble par
-// aria-labelledby, et se lit aussi quand la case n'est pas une commande.
-export function PointAVerifier({ style = null }) {
-  return <span className="no-print" role="img" aria-label={LIBELLE_A_VERIFIER} title={LIBELLE_A_VERIFIER} data-pointage-a-verifier="" style={{ ...point, ...style }} />;
-}
-
 // Marque lisible (listes) : le point et sa phrase.
 export function MarqueAVerifier({ style = null }) {
   return (

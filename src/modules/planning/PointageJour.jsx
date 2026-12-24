@@ -1,5 +1,6 @@
 import React from 'react';
 import { LIBELLE_CLOS_D_OFFICE, aVerifier, closDOffice, heuresPointees } from './pointageRegles.js';
+import { BlocPrevu } from './PrevuPointe.jsx';
 import { MarqueAVerifier } from './PointageAVerifier.jsx';
 import { Btn, NavPeriode, SegmentedTabs } from '../../components/ui/index.jsx';
 import { activable } from './ShiftCell.jsx';
@@ -9,6 +10,8 @@ import { userDisplay } from '../../utils/userDisplay.js';
 // Écran « L'équipe aujourd'hui » (lot E : sorti de Planning.jsx) : les
 // pointages du jour choisi, en tableau à bandes à l'ordinateur et à la
 // tablette, une fiche par personne au téléphone (planning.css, .pj-* et .pt-*).
+// Deux côtés, nommés en tête : l'horaire prévu, sur le fond de son service, et
+// ce qui a été pointé, sans fond.
 // Toucher une ligne ou une fiche ouvre le détail de l'horaire, où un pointage
 // se corrige ou s'efface.
 
@@ -81,11 +84,16 @@ export default function PointageJour({ aujourdhui, canPointShift, dureeLisible, 
                         <span className="pt-nom" data-no-translate>{userDisplay(shift.userId).name}</span>
                         <EtatPointage shift={shift} />
                       </div>
-                      <div>Prévu de {shift.debut} à {shift.fin}{shift.poste ? `, ${shift.poste}` : ''}</div>
-                      <div className="pt-trois">
-                        <span><small>Arrivée</small>{shift.pointageDebut || '-'}</span>
-                        <span><small>Départ</small>{shift.pointageFin || '-'}</span>
-                        <span><small>Réel</small>{heuresReel ? dureeLisible(heuresReel) : '-'}</span>
+                      <div className="pt-cotes">
+                        <div className="pt-cote"><span className="pt-mot">Prévu</span><BlocPrevu shift={shift} poste /></div>
+                        <div className="pt-cote">
+                          <span className="pt-mot">Pointé</span>
+                          <span className="pt-trois">
+                            <span><small>Arrivée</small>{shift.pointageDebut || '-'}</span>
+                            <span><small>Départ</small>{shift.pointageFin || '-'}</span>
+                            <span><small>Durée</small>{heuresReel ? dureeLisible(heuresReel) : '-'}</span>
+                          </span>
+                        </div>
                       </div>
                       {clos && <div style={{ color: 'var(--warning-text)' }}>{LIBELLE_CLOS_D_OFFICE}</div>}
                       {aVerifier(shift) && <MarqueAVerifier />}
@@ -112,7 +120,10 @@ export default function PointageJour({ aujourdhui, canPointShift, dureeLisible, 
       {barre}
       {allShifts.length === 0 ? <p className="pt-dit">Aucun horaire pour cette date.</p> : (
         <div className="pj">
-          <div className="pj-rang pj-tete"><span>Employé</span><span>Prévu</span><span>Arrivée</span><span>Départ</span><span>Durée</span><span>Statut</span><span /></div>
+          <div className="pj-rang pj-tete">
+            <strong className="pj-cote-prevu">Prévu</strong><strong className="pj-cote-pointe">Pointé</strong>
+            <span>Employé</span><span>Horaire</span><span>Arrivée</span><span>Départ</span><span>Durée</span><span>Statut</span><span />
+          </div>
           {sections.map(sec => (
             <React.Fragment key={sec.id || 'tous'}>
               {nomSection(sec)}
@@ -127,11 +138,11 @@ export default function PointageJour({ aujourdhui, canPointShift, dureeLisible, 
                   return (
                     <div key={shift.id} className="pj-rang" onClick={() => ouvrirDetail(shift)}>
                       <span {...activable(() => ouvrirDetail(shift))}><strong data-no-translate>{userDisplay(shift.userId).name}</strong>{shift.poste && <small>{shift.poste}</small>}</span>
-                      <span>{shift.debut} à {shift.fin}{heuresPrev != null && <small>{dureeLisible(heuresPrev)} prévues</small>}</span>
-                      <span>{shift.pointageDebut || '-'}</span>
-                      <span>{shift.pointageFin || (enPoste ? 'En cours' : '-')}{clos && <small style={{ color: 'var(--warning-text)' }}>{LIBELLE_CLOS_D_OFFICE}</small>}</span>
-                      <span>{heuresReel ? dureeLisible(heuresReel) : '-'}{ecartMin !== 0 && <small style={{ color: ecartMin > 0 ? 'var(--success-text)' : 'var(--danger-text)' }} data-no-translate>{ecartMin > 0 ? '+' : '-'}{dureeLisible(Math.abs(ecartMin) / 60)}</small>}</span>
-                      <span><EtatPointage shift={shift} />{aVerifier(shift) && <MarqueAVerifier style={{ marginTop: 4 }} />}</span>
+                      <span><BlocPrevu shift={shift} /></span>
+                      <span className="pj-heure">{shift.pointageDebut || '-'}</span>
+                      <span className="pj-heure">{shift.pointageFin || (enPoste ? <span className="pj-encours">En cours</span> : '-')}{clos && <small style={{ color: 'var(--warning-text)' }}>{LIBELLE_CLOS_D_OFFICE}</small>}</span>
+                      <span className="pj-heure">{heuresReel ? dureeLisible(heuresReel) : '-'}{ecartMin !== 0 && <small style={{ color: ecartMin > 0 ? 'var(--success-text)' : 'var(--danger-text)' }} data-no-translate>{ecartMin > 0 ? '+' : '-'}{dureeLisible(Math.abs(ecartMin) / 60)}</small>}</span>
+                      <span className="pj-statut"><EtatPointage shift={shift} />{aVerifier(shift) && <MarqueAVerifier />}</span>
                       {/* Pointage en un geste depuis la liste (iPad du restaurant, compte partagé) */}
                       <span className="pj-geste no-print" onClick={e => e.stopPropagation()}>
                         {canPointShift(shift) && !shift.pointageDebut && <Btn variant="success" onClick={() => pointerArrivee(shift)}>Arrivée</Btn>}

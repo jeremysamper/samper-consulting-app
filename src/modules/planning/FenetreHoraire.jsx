@@ -1,6 +1,7 @@
 import React from 'react';
 import { Fenetre } from './planningUi.jsx';
 import { Btn } from '../../components/ui/index.jsx';
+import { fen } from '../../components/ui/Fenetres.jsx';
 import { pls } from './Planning.styles.js';
 import { TYPES_HORAIRE } from './planningModeles.js';
 import { calcHeures } from './soldesHeures.js';
@@ -12,10 +13,13 @@ import { controleHoraire } from './controleHoraire.js';
 import { champsModifies } from './saisieHoraire.js';
 import { aVerifier } from './pointageRegles.js';
 import { DetailAVerifier, GarderPointage } from './PointageAVerifier.jsx';
+import { LignePointe } from './PrevuPointe.jsx';
 
 // Fenêtre « Nouvel horaire » ou « Modifier l'horaire » (lot E : sortie de
 // Planning.jsx) : la saisie, son contrôle (chevauchement, règles CCNT),
 // l'enregistrement et la suppression. Son état reste au parent.
+// Les champs sont l'horaire prévu. Ce qui a été pointé se lit au-dessus, à part,
+// et se corrige dans la fenêtre du détail, jamais ici.
 // Pointage à vérifier (lot D) : en tête, la raison, « Garder le pointage » et
 // la correction manuelle (fenêtre du détail), sous la condition de la
 // correction. Lus sur l'horaire enregistré, pas sur la saisie en cours.
@@ -96,15 +100,19 @@ export default function FenetreHoraire({
   return (
     <Fenetre id="planning-horaire" titre={editForm.id ? 'Modifier l\'horaire' : 'Nouvel horaire'} onClose={() => setShowEditModal(false)} largeur={460}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-          {enregistre && aVerifier(enregistre) && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }} data-horaire-a-verifier="">
+          {enregistre?.pointageDebut && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }} data-horaire-pointe="" data-horaire-a-verifier={aVerifier(enregistre) ? '' : undefined}>
               <DetailAVerifier shift={enregistre} />
-              {canWrite && canPointShift(enregistre) && (
-                <div style={{ ...pls.pied, justifyContent: 'flex-start', marginTop: 0 }}>
-                  <GarderPointage shift={enregistre} moi={moi} onGarde={surGarde} />
-                  <Btn onClick={() => ouvrirCorrection(enregistre)}>Corriger manuellement</Btn>
-                </div>
-              )}
+              <div style={{ ...pls.pied, marginTop: 0 }}>
+                <span style={{ marginRight: 'auto' }}><LignePointe shift={enregistre} dejaDit /></span>
+                {canWrite && canPointShift(enregistre) && (
+                  <>
+                    <GarderPointage shift={enregistre} moi={moi} onGarde={surGarde} />
+                    <Btn onClick={() => ouvrirCorrection(enregistre)}>Corriger manuellement</Btn>
+                  </>
+                )}
+              </div>
+              <h3 style={{ ...fen.rubrique, margin: '6px 0 0' }}>Prévu</h3>
             </div>
           )}
           {/* Chaque champ est relié à son libellé (lot B de l'audit du planning). */}
