@@ -38,12 +38,18 @@ const titreDe = (mot) => MOTS.find(([, m]) => new RegExp(`^(?:${m.source})$`).te
 // Où un bout de phrase s'arrête.
 const COUPES = /[;\n!?]+|[.,](?=\s|$)|(?<![a-z])(?:puis|ensuite|suivie?s? (?:de |du |d'une? |d'))(?![a-z])/g;
 
+// « 16h : apéro / 18h45 : souper / livraison des fleurs à 11h » : la barre et le tiret
+// séparent, dès qu'il y a une heure de trop et que chaque moment a la sienne.
+const TRAITS = [/ ?[/|] ?/g, / [-\u2013\u2014] /g];
+
 const LIEUX = "(?:terrasse|jardin(?: d'hiver)?|salle|veranda|cave|caveau|carnotzet|chapelle|eglise|bar|lounge|salon|grange|tente|pergola|mezzanine|piscine|parc|cour|foyer|restaurant|rooftop|temple|mairie)";
 const OU = new RegExp(`(?<![a-z])(?:sur|dans|en|au|a la|a l'|devant|sous|pres de)(?: ?(?:la|le|les|l'|notre|une|un))? ?(${LIEUX})(?![a-z])(?: ([a-z][a-z'-]+(?: [a-z][a-z'-]+)?))?`);
 const DEHORS = /(?<![a-z])(dehors|en plein air|a l'exterieur|a l'interieur)(?![a-z])/;
 // Une pause se nomme par son heure ; un brunch du lendemain, par son jour.
-function titrePrecis(titre, mot, heure) {
-  if (titre === 'Brunch' && mot.includes('lendemain')) return 'Brunch du lendemain';
+const LENDEMAIN = /(?<![a-z])(?:(?:le |du )?lendemain|le jour d'apres|(?:the )?next day)(?![a-z])/;
+const LENDEMAIN_DEVANT = new RegExp(`${LENDEMAIN.source}(?: matin)?,? ?(?:(?:un|le|a|vers) )?$`);
+function titrePrecis(titre, lendemain, heure) {
+  if (titre === 'Brunch' && lendemain) return 'Brunch du lendemain';
   if (titre === 'Pause' && heure) return heure < '12:00' ? 'Pause du matin' : "Pause de l'après-midi";
   return titre;
 }
@@ -73,6 +79,9 @@ const PAS_TOUS_AVANT = /(?:dont|incluant|including|davon|di cui|tables? (?:ronde
 const PAS_TOUS_APRES = /^ ?(?:\w+ )?(?:en plus|de plus|supplement|en moins|de moins|more|extra|additional|mehr|zusatzlich|in piu|sans |allerg|intoler|en chaise|a mobilite|par table|per table|pro tisch)/;
 const pourTous = (t, n) => !PAS_TOUS_AVANT.test(t.slice(Math.max(0, n.a - 24), n.a)) && !PAS_TOUS_APRES.test(t.slice(n.b, n.b + 40));
 
+const REPERE = /(?<![a-z])(?:apres|avant|pendant|after|before|during|nach|vor|wahrend) (?:la |le |les |l'|the |dem |der )?$/;
+// « Gâteau par vous », « apéro à 17h si possible » : de petits mots qui changent tout.
+const PRECISION = /(?<![a-z])(?:par (?:vous|nous|moi|eux|lui|elles?)|si possible|if possible|wenn moglich|by (?:you|us)|von (?:ihnen|uns)|pour (?:les |nos |mes |leurs )?enfants|[a-z]+ (?:demi-)?heures? (?:avant|apres|plus tard)|d'une (?:demi-)?heure)(?![a-z])/;
 const majuscule = (s) => /^\p{Lu}/u.test(s);
 const grande = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 
@@ -92,32 +101,72 @@ export function lireDeroule(ctx, { heures, nombres, principal = null, places, nb
     if (x.index > debut && !x[0].includes('?')) bouts.push([debut, x.index]);
     debut = x.index + x[0].length;
   }
+  const compter = (l, [x, y]) => l.filter((h) => h.a >= x && h.b <= y).length;
+  const motsDans = ([x, y]) => [...t.slice(x, y).matchAll(UN_MOT)].length;
+  const detailler = (bout, trait) => {
+    if (compter(heures, bout) <= motsDans(bout)) return [bout];
+    const parts = [];
+    let x = bout[0];
+    [...t.slice(...bout).matchAll(trait)].forEach((c) => {
+      const y = bout[0] + c.index;
+      if (heures.some((h) => h.a < y + c[0].length && h.b > y)) return;
+      parts.push([x, y]);
+      x = y + c[0].length;
+    });
+    parts.push([x, bout[1]]);
+    return parts.every((p) => !motsDans(p) || compter(heures, p)) ? parts : [bout];
+  };
+  // « Mairie 15h », « le bus arrive 11h30 » : un mot que la lecture n'a pas pris annonce
+  // l'heure qui le suit.
+  const annonce = (x, y) => y > x && (masque(ctx, x, y).split(/[^a-z0-9' -]/).pop().match(/[a-z]{2,}/g) || []).some((mot) => !vides.has(mot));
+  // « Brunch dimanche », « souper la veille » : un autre jour que celui du groupe.
+  const [leJour, ...autresJours] = places.filter((p) => p.role === 'demandee');
+  const semaine = (iso) => new Date(`${iso}T00:00:00Z`).getUTCDay() || 7;
+  const unAutreJour = (p) => p.iso !== leJour.iso && (Boolean(leJour.fin) || !p.jourDit || p.jourDit !== semaine(leJour.iso));
+  const ailleurs = (titre, x, y) => !changement && ((autresJours.some((p) => p.a >= x && p.b <= y && unAutreJour(p)) && !(leJour.a >= x && leJour.b <= y))
+    || (titre !== 'Brunch' && /(?<![a-z])(?:la veille|(?:le |du )lendemain|le jour (?:d'avant|d'apres))(?![a-z])/.test(t.slice(x, y))));
   const moments = [];
   const ecartes = [];
-  bouts.forEach(([a, b]) => {
-    const mots = [...t.slice(a, b).matchAll(UN_MOT)].map((x) => ({ a: a + x.index, b: a + x.index + x[0].length, mot: x[0] }));
-    if (!mots.length) return;
+  TRAITS.reduce((l, trait) => l.flatMap((bout) => detailler(bout, trait)), bouts).forEach(([a, b]) => {
     const siennes = heures.filter((h) => h.a >= a && h.b <= b);
+    // « Apéritif après la cérémonie à 16h » : la cérémonie situe l'apéritif, l'heure est
+    // la sienne. « Apéro à 17h avant le repas à 19h30 » : chacun a la sienne.
+    const mots = [...t.slice(a, b).matchAll(UN_MOT)].map((x) => ({ a: a + x.index, b: a + x.index + x[0].length, mot: x[0] }))
+      .filter((m, i, tous) => tous.length < 2 || !REPERE.test(t.slice(a, m.a)) || siennes.some((h) => h.a >= (i ? tous[i - 1].a : a) && h.b <= m.a));
+    if (!mots.length) return;
     // « 17h apéro 19h30 repas » : l'heure ouvre chaque moment. Sinon c'est le mot.
-    const devant = siennes.length >= mots.length && siennes[0].a < mots[0].a && mots.every((m, i) => siennes[i].a < m.a);
-    const bornes = mots.map((m, i) => (i === 0 ? a : devant ? siennes[i].a : m.a));
+    // « 17h apéro 19h repas 2h fin » : l'heure de plus ouvre autre chose qu'un moment.
+    const ouvre = mots.map((m, i) => siennes.filter((h) => h.a >= (i ? mots[i - 1].b : a) && h.b <= m.a).pop());
+    const enTete = () => mots.every((m, i) => /^[^a-z0-9]*$/.test(t.slice(ouvre[i].b, m.a)))
+      && /^(?:[^a-z0-9]|(?:a|de|des|le|vers) )*$/.test(masque(ctx, a, siennes[0].a))
+      && !(ouvre[0].fin && ouvre[1] && ouvre[0].fin > ouvre[1].debut)
+      && siennes.every((h) => ouvre.includes(h) || h.finale || h.jusqua || /^[ :]*(?!(?:a|au|aux|avec|dans|en|et|pour|puis|sur) )[a-z]/.test(t.slice(h.b, b)));
+    const devant = ouvre.every(Boolean) && !annonce(a, siennes[0].a) && (siennes.length === mots.length || enTete());
+    // « Repas 19h30 et le lendemain brunch » : le jour va au moment qui le suit.
+    const debutDe = (m, i) => { const x = devant ? ouvre[i].a : m.a; return x - (LENDEMAIN_DEVANT.exec(t.slice(mots[i - 1].b, x))?.[0].length || 0); };
+    const bornes = mots.map((m, i) => (i === 0 ? a : debutDe(m, i)));
     mots.forEach((m, i) => {
       const [de, ou] = [bornes[i], bornes[i + 1] ?? b];
       const pris = [[m.a, m.b]];
       const dedans = (x) => x.a >= de && x.b <= ou;
       const dites = siennes.filter(dedans);
-      const fin = dites.find((h) => h.jusqua || h.finale);
-      const depart = dites.find((h) => h !== fin);
+      const fin = dites.find((h) => (h.jusqua || h.finale) && !(devant && h === ouvre[i]));
+      // « Mairie 15h apéro 16h30 », « de 9h à 17h avec pause à 10h » : l'heure écrite
+      // devant n'est la sienne que si rien d'autre ne la prend.
+      const sienne = (h) => { const lien = t.slice(h.b, m.a); return !/(?<![a-z])(?:avec|with|mit|con)(?![a-z])/.test(lien) && (!annonce(de, h.a) || /(?<![a-z])(?:pour|par|for)(?![a-z])/.test(lien)); };
+      const depart = devant ? ouvre[i] : dites.find((h) => h !== fin && h.a >= m.a) || dites.find((h) => h !== fin && h.a < m.a && sienne(h));
       const titre = titreDe(m.mot);
-      if (HESITE.test(t.slice(a, b)) || !estUnMoment(titre, m.mot, t.slice(de, ou), t.slice(m.b, ou), changement)) { ecartes.push([m.a, m.b]); return; }
-      const minuit = /(?<![a-z])(jusqu'a )?minuit(?![a-z])/.exec(t.slice(de, ou));
+      const lendemain = titre === 'Brunch' && LENDEMAIN.exec(t.slice(de, ou));
+      if (lendemain) pris.push([de + lendemain.index, de + lendemain.index + lendemain[0].length]);
+      if (ailleurs(titre, de, ou) || HESITE.test(t.slice(a, b)) || !estUnMoment(titre, m.mot, t.slice(de, ou), t.slice(m.b, ou), changement)) { ecartes.push([m.a, m.b]); return; }
+      const minuit = /(?<![a-z]|avant |apres )(jusqu'a )?minuit(?![a-z])/.exec(t.slice(de, ou));
       [depart, fin].filter(Boolean).forEach((h) => pris.push([h.a, h.b]));
       if (minuit) pris.push([de + minuit.index, de + minuit.index + minuit[0].length]);
       // Le nombre du groupe est déjà celui de tous ; celui d'un repas n'est le
       // sien que s'il en réunit au moins la moitié.
       const duGroupe = (n) => !changement && n === principal;
       const [siens, autres] = [nombres.filter((n) => dedans(n) && duGroupe(n)), nombres.filter((n) => dedans(n) && !duGroupe(n))];
-      const partie = ['repas', 'brunch'].includes(genreMoment(titre)) && !/midi|soir/.test(titre) && !m.mot.includes('lendemain');
+      const partie = ['repas', 'brunch'].includes(genreMoment(titre)) && !/midi|soir/.test(titre) && !lendemain;
       // « Finalement 75 personnes et repas à 20 h » : le nombre est dit à part.
       const aPart = (n) => n.b <= m.a && / (?:et|and|und|e) /.test(t.slice(n.b, m.a + 1));
       const combien = autres.filter((n) => !aPart(n) && pourTous(t, n) && (!partie || n.max * 2 >= (nbGroupe || 0))).sort((x, y) => y.max - x.max).slice(0, 1);
@@ -137,7 +186,7 @@ export function lireDeroule(ctx, { heures, nombres, principal = null, places, nb
       ];
       if (!heure && !fin && autour.length) { if (changement) ecartes.push([m.a, m.b]); return; }
       moments.push({
-        a: m.a, dite: ctx.original(a, b).trim(), pris, autour, titre: titrePrecis(titre, m.mot, heure),
+        a: m.a, dite: ctx.original(a, b).trim(), pris, autour: [...autour, ...(PRECISION.exec(t.slice(de, ou)) || [])], titre: titrePrecis(titre, lendemain, heure),
         heure, fin: depart?.fin || fin?.debut || (minuit?.[1] ? '00:00' : ''), lieu: lieu?.nom || '',
         nb: combien[0]?.max || null,
         plats: titre === 'En-cas' && !/en.cas/.test(m.mot) ? grande(ctx.original(m.a, m.b)) : '',
@@ -149,12 +198,13 @@ export function lireDeroule(ctx, { heures, nombres, principal = null, places, nb
   while (!changement && moments.length && genreMoment(moments[0].titre) === 'soiree' && !moments[0].heure) moments.shift();
   const seuls = moments.filter((m, i) => m.heure || !moments.some((x, j) => j !== i && x.titre === m.titre));
   const lus = lireMoments(seuls.map(({ heure, fin, titre, lieu, nb, plats }, i) => ({ id: `m-${i + 1}`, heure, fin, titre, lieu, nb: nb && (changement || nb !== nbGroupe) ? nb : null, plats })));
-  const rien = { deroule: null, moments: lus, ecarte: ecartes.length > 0, pris: [], entiers: [] };
+  const rien = { deroule: null, moments: lus, ecarte: ecartes.length > 0, pris: [], entiers: [], nommes: seuls.flatMap((m) => m.pris) };
   if (changement) return { ...rien, moments: lus.map((m, i) => ({ ...m, autour: seuls[i].autour.join(' ') })) };
   if (seuls.length < 2) return { ...rien, moments: lus.map((m, i) => ({ ...m, autour: seuls[i].autour.join(' '), dite: seuls[i].dite })) };
   // Deux jours, deux déroulés : la phrase reste à la brigade.
   const [de, ou] = [seuls[0].a, seuls[seuls.length - 1].a];
-  const jours = places.filter((p) => p.role !== 'rappel' && p.role !== 'venue');
+  // « Apéro le samedi » redit le jour du mariage : ce n'en est pas un second.
+  const jours = places.filter((p) => p.role !== 'rappel' && p.role !== 'venue' && (p.role !== 'demandee' || p === leJour || unAutreJour(p)));
   if (jours.length > 1 && jours.some((p) => p.a > de && p.a < ou)) return { ...rien, moments: [] };
   return {
     ...rien, deroule: trierDeroule(lus),

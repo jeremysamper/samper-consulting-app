@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  aDesPlats, accorder, ajouterMoment, deplacerRepas, derouleEcrit, heureDeFin, heurePrincipale, lieuxConnus, lireMoments, menuEcrit,
+  aDesPlats, accorder, ajouterMoment, deplacerRepas, derouleDepuisBase, derouleEcrit, derouleVersBase, heureDeFin, heurePrincipale, lieuxConnus, lireMoments, menuEcrit,
   momentEnClair, nouveauMoment, platsDuMoment, postesDuDeroule, relierDeroule, relierPlat, sansLiensPerdus,
 } from './deroule.js';
 import { libelleDuGroupe, libelleMenuDuGroupe, motMenu, typeMenu } from './typesGroupe.js';
@@ -205,4 +205,95 @@ test('une ligne pour le PDF, et les lieux de la maison', () => {
   assert.equal(momentEnClair(JOURNEE[0], { nbGroupe: 80 }), '17h00  Apéritif, Terrasse, 120 personnes');
   assert.equal(momentEnClair(m('16:00', 'Apéritif', { fin: '18:00' })), '16h00-18h00  Apéritif');
   assert.deepEqual(lieuxConnus([{ deroule: JOURNEE }, { deroule: [m('', 'x', { lieu: 'Salle' })] }, { deroule: [m('', 'x', { lieu: 'Salle' })] }]), ['Salle', 'Terrasse']);
+});
+
+// ── Les plats tels qu'on les écrit ─────────────────────────────────────────
+const pour = (plats, plus = {}) => postesDuDeroule({ nbPax: 45, nbEnfants: null, nbVegetariens: 4, deroule: [m('19:30', 'Repas', { plats: plats.join('\n') })], ...plus }).map((p) => `${p.portions} ${p.libelle}${p.vege ? ' (vege)' : ''}`);
+
+test('« Souper » est un repas : son menu compte, et l\'heure du groupe le suit', () => {
+  ['Souper', 'Souper de gala', 'Repas et gâteau', 'Dîner et dessert'].forEach((titre) => {
+    const g = { nbPax: 80, typeGroupe: 'mariage', deroule: [m('19:30', titre, { plats: 'Filet de bœuf' })] };
+    assert.equal(menuEcrit(g), true, titre);
+    assert.equal(heurePrincipale(g.deroule, 'mariage'), '19:30', titre);
+    assert.equal(deplacerRepas(g.deroule, '19:30', '20:00', 'mariage')[0].heure, '20:00', titre);
+  });
+  ['Soupe de minuit', 'Buffet de nuit', 'Gâteau', 'Pièce montée', 'Buffet de desserts'].forEach((titre) => assert.equal(heurePrincipale([m('23:00', titre)], 'mariage'), '', titre));
+});
+
+test('le plat des enfants se fait pour eux, et les autres sans eux', () => {
+  assert.deepEqual(pour(['Bœuf', 'Enfants : nuggets'], { nbEnfants: 10 }), ['35 Bœuf', '10 Nuggets, enfants']);
+  assert.deepEqual(pour(['Bœuf', '6 enfants : nuggets'], { nbEnfants: 0 }), ['39 Bœuf', '6 Nuggets, enfants']);
+  // Sans plat pour eux, ils mangent celui de tous, et la synthèse ne dit pas le contraire.
+  assert.deepEqual(pour(['Raclette'], { nbEnfants: 10 }), ['45 Raclette']);
+  const ecrit = { id: 'e', nom: 'E', dateEvenement: '2027-06-12', typeGroupe: 'groupe', nbPax: 45, nbEnfants: 10, deroule: [m('19:30', 'Repas', { plats: 'Raclette' })] };
+  assert.equal(calculerSynthese({ groupes: [ecrit], menus: [], debut: '2027-06-12', fin: '2027-06-12' }).compte.enfants, 0);
+});
+
+test('un plat à partager, un nombre devant, un prix : rien ne devient une quantité fausse', () => {
+  assert.deepEqual(pour(['Planchette valaisanne pour 4 personnes', 'Côte de bœuf pour 2 personnes', 'Fondue dès 2 personnes', 'Fondue chinoise, minimum 2 personnes']), [
+    '45 Planchette valaisanne pour 4 personnes', '45 Côte de bœuf pour 2 personnes', '45 Fondue dès 2 personnes', '45 Fondue chinoise, minimum 2 personnes']);
+  assert.deepEqual(pour(['Risotto pour 5 personnes', 'Bœuf pour 40 personnes']), ['5 Risotto', '40 Bœuf']);
+  assert.deepEqual(pour(['45 filet de bœuf', '45 truites', '120 croûtes au fromage'], { nbPax: 90 }), ['45 Filet de bœuf', '45 Truites', '120 Croûtes au fromage']);
+  assert.deepEqual(pour(['6 huîtres', '100 g de beurre', '2022 Fendant', '30 pièces de croûtes']), ['45 6 huîtres', '45 100 g de beurre', '45 2022 Fendant', '45 30 pièces de croûtes']);
+  assert.deepEqual(pour(['Forfait boissons 18 par personne', 'Café 4.50 par personne', 'Boissons, 2 par personne', 'Pain, 0,25 par personne']), [
+    '45 Forfait boissons 18 par personne', '45 Café 4.50 par personne', '90 Boissons', '12 Pain']);
+});
+
+test('un menu végétarien collé en entier reste celui des végétariens', () => {
+  assert.deepEqual(pour(['Foie gras', 'Filet de bœuf', 'Menu végétarien :', 'Velouté de courge', 'Risotto']), ['45 Foie gras', '45 Filet de bœuf', '4 Velouté de courge (vege)', '4 Risotto (vege)']);
+  assert.deepEqual(pour(['Filet', 'Menu végétarien :', 'Entrée : velouté', 'Plat : risotto', 'Dessert : sorbet']), ['45 Filet', '4 Velouté (vege)', '4 Risotto (vege)', '4 Sorbet (vege)']);
+  assert.deepEqual(pour(['Plats végétariens :', 'Risotto', 'Lasagne', '', 'Tarte']), ['4 Risotto (vege)', '4 Lasagne (vege)', '45 Tarte']);
+  assert.deepEqual(pour(['Végétariens (6) :', 'Risotto', 'Tarte']), ['6 Risotto (vege)', '45 Tarte']);
+});
+
+test('un service écrit sans plat se lit encore en cuisine', () => {
+  assert.deepEqual(pour(['Salade', 'Raclette', 'Dessert']), ['45 Salade', '45 Raclette', '45 Dessert']);
+  assert.deepEqual(pour(['Foie gras', 'Poisson', 'Viande', 'Fromages', 'Dessert']), ['45 Foie gras', '45 Poisson', '45 Viande', '45 Fromages', '45 Dessert']);
+  assert.deepEqual(pour(['Entrée : saumon', 'Plat : filet', 'Dessert : tarte']), ['45 Saumon', '45 Filet', '45 Tarte']);
+  assert.deepEqual(pour(['Entrées :', 'Saumon', 'Plat principal :', 'Viande : bœuf']), ['45 Saumon', '45 Bœuf']);
+  // Trois titres nus ne font pas un menu.
+  assert.equal(menuEcrit({ nbPax: 45, typeGroupe: 'groupe', deroule: [m('19:30', 'Repas', { plats: 'Entrée\nPlat\nDessert' })] }), false);
+});
+
+test("l'heure changée sur une ancienne version déplace le moment qui la portait", () => {
+  const g = { heure: '19:30', typeGroupe: 'mariage', deroule: [m('17:00', 'Apéritif'), m('19:30', 'Repas', { plats: 'Bœuf' })] };
+  const brut = derouleVersBase(g);
+  assert.deepEqual(brut.map((x) => x.duGroupe || false), [false, true]);
+  assert.deepEqual(derouleDepuisBase(brut, '19:30').map((x) => ['duGroupe' in x, x.heure]), [[false, '17:00'], [false, '19:30']]);
+  assert.deepEqual(derouleDepuisBase(brut, '20:30').map((x) => [x.heure, x.plats]), [['17:00', ''], ['20:30', 'Bœuf']]);
+  assert.deepEqual(derouleDepuisBase(brut, '').map((x) => x.heure), ['17:00', '19:30']);
+  // L'heure du groupe est celle de l'arrivée : le repas garde la sienne.
+  assert.deepEqual(derouleDepuisBase(derouleVersBase({ ...g, heure: '18:00' }), '18:30').map((x) => x.heure), ['17:00', '19:30']);
+  assert.equal(derouleVersBase({ ...g, deroule: [] }), null);
+  assert.deepEqual(derouleDepuisBase(null, '19:30'), []);
+});
+
+test('un autre titre ferme le menu des végétariens', () => {
+  assert.deepEqual(pour(['Menu végétarien :', 'Velouté', 'Risotto', 'Menu viande :', 'Terrine', 'Bœuf']).slice(-2), ['45 Terrine', '45 Bœuf']);
+  assert.deepEqual(pour(['Plats végétariens :', 'Risotto', 'Lasagne', 'Plats de viande :', 'Bœuf']).slice(-1), ['45 Bœuf']);
+  assert.deepEqual(pour(['Menu végétarien :', 'Velouté', 'Risotto', 'Pour tous', 'Tarte']).slice(-1), ['45 Tarte']);
+  assert.deepEqual(pour(['Menu végétarien :', '1er plat :', 'Velouté', '2e plat :', 'Risotto']).filter((x) => /Vel|Ris/.test(x)), ['4 Velouté (vege)', '4 Risotto (vege)']);
+  // Un paragraphe par service, puis le menu des autres.
+  assert.deepEqual(pour(['Bœuf', '', 'Menu végétarien', '', 'Entrée', 'Velouté', '', 'Plat', 'Risotto', '', 'Dessert', 'Sorbet']), ['45 Bœuf', '4 Velouté (vege)', '4 Risotto (vege)', '4 Sorbet (vege)']);
+  assert.deepEqual(pour(['Menu végétarien', '', 'Entrée', 'Velouté', '', 'Plat', 'Risotto', '', 'Entrée', 'Saumon', '', 'Plat', 'Bœuf']).slice(-2), ['45 Saumon', '45 Bœuf']);
+  assert.deepEqual(pour(['Bœuf', '', 'Menu végétarien (4)', 'Velouté', 'Risotto']), ['45 Bœuf', '4 Velouté (vege)', '4 Risotto (vege)']);
+  assert.deepEqual(pour(['Bœuf', 'Menu végétarien (4)', 'Tarte']), ['45 Bœuf', '4 Menu végétarien', '45 Tarte']);
+});
+
+test("les enfants mangent l'entrée et le dessert de tous", () => {
+  const E = { nbEnfants: 10 };
+  assert.deepEqual(pour(['Entrée : salade', 'Plat : bœuf', 'Enfants : nuggets', 'Dessert : tarte'], E), ['45 Salade', '35 Bœuf', '10 Nuggets, enfants', '45 Tarte']);
+  assert.deepEqual(pour(['Gâteau au chocolat', 'Enfants : sirop'], { nbPax: 12, nbEnfants: 12, deroule: [m('14:00', 'Gâteau', { plats: 'Gâteau au chocolat\nEnfants : sirop' })] }), ['12 Gâteau au chocolat', '12 Sirop, enfants']);
+  assert.deepEqual(pour(['Bœuf', '', 'Menu enfant :', 'Nuggets', 'Glace'], E), ['35 Bœuf', '10 Nuggets, enfants', '10 Glace, enfants']);
+  assert.deepEqual(pour(['Raclette', '10 enfants'], E), ['45 Raclette', '10 Enfants']);
+});
+
+test('un titre qui a son plat à la ligne suivante ne se cuisine pas', () => {
+  assert.deepEqual(pour(['Entrée', 'Foie gras', 'Plat', 'Bœuf', 'Dessert', 'Pièce montée']), ['45 Foie gras', '45 Bœuf', '45 Pièce montée']);
+  assert.deepEqual(pour(['Entrée : terrine', 'Plat principal :', 'Poisson : perche', 'Dessert : tarte']), ['45 Terrine', '45 Perche', '45 Tarte']);
+});
+
+test('« 3 x croûtes par personne », « un saladier pour six »', () => {
+  assert.deepEqual(pour(['3 x croûtes au fromage par personne', '45 x bœuf', '12 x menu à 65 par personne']), ['135 Croûtes au fromage', '45 Bœuf', '12 Menu à 65 par personne']);
+  assert.deepEqual(pour(['Salade verte, 1 saladier pour 6 personnes', 'Plateau de fromages par table de 8 personnes']), ['45 Salade verte, 1 saladier pour 6 personnes', '45 Plateau de fromages par table de 8 personnes']);
 });

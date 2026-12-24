@@ -9,12 +9,12 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { sortAllergenes } from '../../../utils/allergenes.js';
-import { accorder, deplacerRepas, genreMoment, heurePrincipale, lireMoments, momentEnClair } from '../deroule.js';
+import { accorder, deplacerRepas, genreMoment, heurePrincipale, lireMoments, momentEnClair, suivreLaCase } from '../deroule.js';
 import { normalizeSearch } from '../../../utils/searchText.js';
 import { zurichAjouterJours } from '../../../utils/zurichTime.js';
 import { joursDe } from './disponibilite.js';
 import { momentsDits, reprendreDeroule, suivreLaNote } from './momentsDits.js';
-import { questionsPour, reponsesEnClair, reponsesLues, typeDe } from './questions.js';
+import { dansLeDeroule, questionsPour, reponsesEnClair, reponsesLues, typeDe } from './questions.js';
 
 // « Liste jointe. Une allergie aux noix » : un point entre deux textes, jamais
 // deux.
@@ -69,6 +69,8 @@ export function nouvelleDemande({ id, date = null, maintenant = null, auteur = '
     // Notée par une version d'avant le déroulé : ce qui y manque n'a pas été
     // effacé, il n'a jamais été gardé.
     ancienne: false,
+    // La dernière note lue par cette version, quand une ancienne l'a corrigée depuis.
+    noteLue: null,
     auteur, creeLe: maintenant, majLe: maintenant,
   };
 }
@@ -107,21 +109,34 @@ export function fusionner(d, lue, lueAvant = null) {
   // Un déroulé corrigé à la main reste : l'heure de la note déplace son repas, et
   // un moment qu'il n'a pas s'écrit pour la brigade.
   if (tenues.has('deroule')) {
-    const { deroule, heure, neufs } = suivreLaNote(d, lu, avant, suite.type);
-    if (!tenues.has('heure')) suite.heure = heure || d.heure;
-    suite.deroule = deplacerRepas(deroule, d.heure, suite.heure, suite.type);
+    // Tout repart du déroulé tel qu'on l'a corrigé, et de ce que la note disait à
+    // ce moment-là : « apéro à 18 », en route vers « 18 h », ne laisse rien.
+    const repere = d.repere || { deroule: d.deroule, heure: d.heure, lu: avant, reste: d.reste };
+    const suivi = suivreLaNote({ ...d, ...repere }, lu, repere.lu, suite.type);
+    const { deroule, heure } = suivi;
+    // Renommé ou retiré à la main : il ne revient pas. Celui que la brigade lisait déjà reste.
+    const ecrit = (m) => (repere.reste || []).some((x) => genreMoment(x) === genreMoment(m.titre) || x.includes(m.titre));
+    const retire = (m) => suivi.dejaDits.some((x) => x.titre === m.titre && x.heure === m.heure && !ecrit(x));
+    const neufs = suivi.neufs.filter((m) => !retire(m));
+    if (!tenues.has('heure')) suite.heure = heure || repere.heure;
+    suite.deroule = deplacerRepas(deroule, repere.heure, suite.heure, suite.type);
+    suite.repere = repere;
+    if (lu.autreHeure && suite.heure !== lu.heure) suite.reste = lu.autreHeure;
     if (lu.deroule?.length) suite.reste = [...suite.reste, ...neufs.map((m) => enUneLigne(m, suite.nbMax)).filter((x) => !suite.reste.includes(x))];
     else suite.reste = sansLeSeul(suite.reste, lu, d.deroule, suite.type, neufs.length > 0);
   } else {
     // Celui d'un ancien groupe : les heures dites cette fois vont à leurs moments.
+    let dite = lu.heure;
     if (d.acquis?.deroule?.length) {
       const repris = reprendreDeroule(d.acquis, lu, suite.type);
       suite.deroule = repris.deroule;
+      dite = repris.heure;
       if (!tenues.has('heure')) suite.heure = repris.heure;
       suite.reste = sansLeSeul(suite.reste, lu, d.acquis.deroule, suite.type);
     }
-    // Une heure corrigée à la main déplace le repas de la note.
-    if (tenues.has('heure')) suite.deroule = deplacerRepas(suite.deroule, heurePrincipale(suite.deroule, suite.type), suite.heure, suite.type);
+    // Une heure corrigée à la main déplace le repas de la note, une seule fois : le
+    // déroulé que la case a déjà déplacé n'est pas relu.
+    if (tenues.has('heure') && suite.deroule !== d.deroule) suite.deroule = suivreLaCase(suite.deroule, dite, suite.heure, suite.type);
   }
   // Une allergie connue ne s'efface pas parce qu'une autre est dite.
   if (acquis.allergenesIds?.length && !tenues.has('allergenesIds')) suite.allergenesIds = sortAllergenes([...new Set([...acquis.allergenesIds, ...(lu.allergenesIds || [])])]);
@@ -136,6 +151,22 @@ export function fusionner(d, lue, lueAvant = null) {
   }
   suite.lues = reponsesLues(suite);
   return suite;
+}
+
+// Ce que la note disait à l'ouverture. Une ancienne version l'a corrigée depuis ? Elle y a
+// déjà lu ses dates : « samedi » garde son jour, seul le reste se relit.
+export function lectureDepart(d, lire) {
+  const { dates, periode, rappel, limite } = lire(d.note || '');
+  return { ...lire(d.noteLue ?? d.note ?? ''), dates, periode, rappel, limite };
+}
+
+// Une note corrigée sur une ancienne version : le déroulé gardé par la base est celui
+// d'avant, la note se relit entièrement.
+export function relireLaNote(d) {
+  if (typeof d.noteLue !== 'string') return d;
+  const suite = { ...d, noteLue: null };
+  if (!d.mains.includes('deroule')) return { ...suite, deroule: [] };
+  return d.mains.includes('heure') ? suite : { ...suite, heure: heurePrincipale(d.deroule, d.type) || d.heure };
 }
 
 const enUneLigne = (m, nbGroupe) => momentEnClair(m, { nbGroupe }).replace(/ {2,}/g, ' ');
@@ -177,6 +208,7 @@ export function poser(d, champs) {
   const poses = accorder(d, champs);
   Object.keys(champs).forEach((c) => { if (c in VIDES) mains.add(cle(c)); });
   const suite = { ...d, ...poses, mains: [...mains] };
+  if ('deroule' in champs || 'heure' in champs) suite.repere = null;
   suite.lues = reponsesLues(suite);
   return suite;
 }
@@ -279,10 +311,11 @@ export function pourLaBrigade(d) {
   if (d.nbApero && !d.deroule.some((m) => m.nb && genreMoment(m.titre) === 'aperitif')) lignes.push(`Apéritif : ${d.nbApero} personnes`);
   lignes.push(...reponsesEnClair(d));
   if (d.chambres) lignes.push(`Chambres : ${d.chambres}`);
+  const ecrite = (label) => lignes.some((l) => normalizeSearch(l).includes(normalizeSearch(label)));
   // Un bout de note que l'une des réponses dit déjà ne se répète pas :
   // « projecteur » tombe, « cocktail dehors » reste.
   const motifs = questionsPour(d).filter((q) => d.lues?.[q.id]?.length && !(q.id in d.reponses))
-    .flatMap((q) => (q.reponses || []).filter(([label, m]) => m && d.lues[q.id].includes(label)).map(([, m]) => m));
+    .flatMap((q) => (q.reponses || []).filter(([label, m]) => m && d.lues[q.id].includes(label) && (!q.deroule || dansLeDeroule(label, d.deroule) || ecrite(label))).map(([, m]) => m));
   d.reste.forEach((bout) => {
     const plie = normalizeSearch(bout);
     if (motifs.some((m) => m.test(plie) && !motsUtiles(plie.replace(m, ' ')))) return;
@@ -423,8 +456,19 @@ function menuVersContenu({ menuNumero, menuType, type }) {
 const menuDuContenu = ({ menuNumero, menuType, menuTypeNumero }) => (menuNumero || !menuType || !menuTypeNumero
   ? { menuNumero: menuNumero || null, menuType: null } : { menuNumero: menuTypeNumero, menuType });
 
+// Le déroulé en toutes lettres, dans le seul champ qu'une ancienne version donne à la
+// brigade : un groupe confirmé là-bas garde ses heures, ses lieux et ses plats.
+const pourAncienne = (deroule) => deroule.map((m) => [
+  enUneLigne(m), String(m.plats || '').split('\n').map((x) => x.trim()).filter(Boolean).join(', '),
+].filter(Boolean).join(' : '));
+// Ce qui ne sert qu'à l'écran ouvert : la base ne le garde pas.
+const DE_L_ECRAN = ['enAttente', 'heureVidee', 'repasVide', 'avantCase', 'noteLue', 'repere'];
+
 export function versBase(d, etablissementId) {
-  const contenu = Object.fromEntries(Object.entries(d).filter(([k]) => !COLONNES.includes(k) && k !== 'enAttente'));
+  const contenu = Object.fromEntries(Object.entries(d).filter(([k]) => !COLONNES.includes(k) && !DE_L_ECRAN.includes(k)));
+  contenu.reste = [...d.reste, ...pourAncienne(lireMoments(d.deroule))];
+  // Ce que cette version a lu : la base le garde quand une ancienne réécrit la demande.
+  contenu.vu = { note: String(d.noteLue ?? d.note ?? '').slice(0, 8000), heure: d.heure || '' };
   Object.assign(contenu, menuVersContenu(d));
   contenu.note = String(contenu.note || '').slice(0, 8000);
   const jours = d.dates.map((x) => x.date).sort();
@@ -447,11 +491,17 @@ export function depuisBase(ligne) {
   const base = nouvelleDemande({ id: ligne.id });
   const lu = Object.fromEntries(Object.entries(contenu).filter(([k, v]) => k in base && v !== undefined));
   const liste = (v) => (Array.isArray(v) ? v : []);
+  const vu = contenu.vu && typeof contenu.vu === 'object' ? contenu.vu : null;
+  const garde = lireMoments(lu.deroule);
+  const redits = new Set(pourAncienne(garde));
+  const noteLue = typeof vu?.note === 'string' && vu.note !== String(lu.note || '') ? vu.note : null;
   return {
-    ...base, ...lu, ...menuDuContenu(contenu), ancienne: lu.ancienne === true || !('deroule' in contenu),
+    ...base, ...lu, ...menuDuContenu(contenu), noteLue, ancienne: lu.ancienne === true || !('deroule' in contenu),
     dates: liste(lu.dates).filter((x) => /^\d{4}-\d{2}-\d{2}$/.test(x?.date || '')),
-    allergenesIds: liste(lu.allergenesIds), reste: liste(lu.reste), demandes: liste(lu.demandes), reporteDe: liste(lu.reporteDe), mains: liste(lu.mains), dits: liste(lu.dits), faits: liste(lu.faits),
-    deroule: lireMoments(lu.deroule),
+    allergenesIds: liste(lu.allergenesIds), reste: liste(lu.reste).filter((x) => !redits.has(x)), demandes: liste(lu.demandes), reporteDe: liste(lu.reporteDe), mains: liste(lu.mains), dits: liste(lu.dits), faits: liste(lu.faits),
+    // L'heure corrigée sur une ancienne version déplace le repas ; quand la note l'est
+    // aussi, elle seule ne le déplacerait pas dans un déroulé tenu à la main.
+    deroule: vu && (noteLue === null || (liste(lu.mains).includes('heure') && liste(lu.mains).includes('deroule'))) ? suivreLaCase(garde, vu.heure, lu.heure, lu.type) : garde,
     cles: lu.cles && typeof lu.cles === 'object' ? lu.cles : {},
     acquis: lu.acquis && typeof lu.acquis === 'object' && !Array.isArray(lu.acquis) ? lu.acquis : {},
     reponses: lu.reponses && typeof lu.reponses === 'object' ? lu.reponses : {},

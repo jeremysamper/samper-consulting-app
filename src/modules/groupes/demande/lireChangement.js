@@ -17,7 +17,7 @@ import { enPhrases } from './demande.js';
 import { joursDe } from './disponibilite.js';
 import { dateIso, jourSemaine } from './jours.js';
 import { J_LONGS, M_TOUS, UNITES_APRES } from './lireDates.js';
-import { D, ENFANTS, G, lireDemande, MOTS_VIDES, NB, plier, POINT, valeurNombre, VEGETARIENS } from './lireDemande.js';
+import { D, ENFANTS, G, LIAISONS, lireDemande, MOTS_VIDES, NB, plier, POINT, valeurNombre, VEGETARIENS } from './lireDemande.js';
 import { titresDits } from './lireDeroule.js';
 import { apparier, arriveeAPart, momentNomme } from './momentsDits.js';
 import { COLLECTIFS, JOURS, UNITES_CONVIVES } from './motsDemande.js';
@@ -54,7 +54,7 @@ const CREUX = new Set((
   + 'reduire reduit reduisent monter monte montent descendre descend descendent augmenter augmente baisser baisse group everyone alle '
   + 'move moved change changed new instead now only arrive arrival verschieben verlegen neu neue neuer jetzt nur ankunft spostare nuovo nuova adesso solo arrivo'
 ).split(' '));
-const utiles = (t) => (t.match(/[a-z]{3,}|(?<![a-z])(?:dj|tv)(?![a-z])|\d+/g) || []).filter((x) => !MOTS_VIDES.has(x) && !CREUX.has(x));
+const utiles = (t) => (t.match(/[a-z]{3,}|(?<![a-z])(?:dj|tv)(?![a-z])|\d+/g) || []).filter((x) => LIAISONS.has(x) || (!MOTS_VIDES.has(x) && !CREUX.has(x)));
 
 // La phrase autour d'une place : ce qui est devant, ce qui est derrière.
 function phraseAutour(t, a, b) {
@@ -166,18 +166,28 @@ function momentsDuGroupe(base) {
   const connus = base.deroule || [];
   const principal = momentPrincipal(connus, base.type);
   const aPart = arriveeAPart(connus, base.type);
-  const nomme = (titre) => connus.length > 0 && (aPart || genreMoment(titre) !== 'accueil');
+  // Un déroulé sans repas : celui que l'on nomme est celui du groupe, comme sans
+  // déroulé.
+  const sansRepas = base.type !== 'seminaire' && !connus.some((m) => genreMoment(m.titre) === 'repas');
+  const leRepas = (titre) => sansRepas && genreMoment(titre) === 'repas';
+  const nomme = (titre) => connus.length > 0 && (aPart || genreMoment(titre) !== 'accueil') && !leRepas(titre);
   const duGroupe = (m) => (principal ? m.id === principal.id && (!base.heure || m.heure === base.heure) : heurePrincipale([{ ...m, heure: '12:00' }], base.type) !== '');
+  // Ceux qui mangent sont ceux du groupe, même si l'heure du groupe est celle de
+  // l'arrivée ; un repas qui a son nombre à lui le garde.
+  const compte = (m) => (base.type !== 'seminaire' && m.id === principal?.id ? !m.nb : duGroupe(m));
   return {
-    connus, nomme, duGroupe, arriveeSeule: (t) => aPart && ARRIVEE.test(t),
+    connus, nomme, leRepas, duGroupe, compte, arriveeSeule: (t) => aPart && ARRIVEE.test(t),
     // La phrase parle d'un autre moment que le repas.
-    horsDuRepas: (t) => titresDits(t).filter(nomme).some((titre) => { const m = momentNomme(connus, titre); return !m || !duGroupe(m); }),
+    horsDuRepas: (t) => titresDits(t).filter(nomme).some((titre) => { const m = momentNomme(connus, titre); return !m || !compte(m); }),
   };
 }
 const poserMoment = (pose, id, champs) => {
   pose.moments = [...(pose.moments || []).filter((m) => m.id !== id), { ...(pose.moments || []).find((m) => m.id === id), id, ...Object.fromEntries(Object.entries(champs).filter(([, v]) => v)) }];
 };
 
+const TOUT = /(?<![a-z])(?:tout(?! le monde)|toute la (?:soiree|journee|fete)|l'ensemble|everything|alles|tutto)(?![a-z])/;
+// 23 h 30 et une heure de plus : 0 h 30.
+const tourner = (heure, minutes) => { const [h, m] = heure.split(':').map(Number); const n = (h * 60 + m + minutes + 1440) % 1440; return `${deux(Math.floor(n / 60))}:${deux(n % 60)}`; };
 function lireHeuresDecalees(note, base, pose) {
   const { connus, nomme, duGroupe } = momentsDuGroupe(base);
   const poser = (minutes, p) => {
@@ -194,9 +204,12 @@ function lireHeuresDecalees(note, base, pose) {
     }
     const heure = decalerHeure(base.heure, minutes);
     if (!heure) return false;
+    // « On décale tout d'une heure » : chaque moment, pas seulement le repas.
+    const tout = !titres.length && TOUT.test(p.toute);
     const annonce = new RegExp(`${VERBE_DATE}|retard|finalement|plutot|(?:ils|elles|on|nous|le groupe|they|we|sie|wir) (?:arriv|vien|sera|seront|serons|will|komm)`).test(p.avant);
     if (!annonce && !vise && !rienDAutre(p)) return false;
     pose.heure = heure;
+    if (tout) connus.filter((m) => m.heure).forEach((m) => poserMoment(pose, m.id, { heure: tourner(m.heure, minutes), fin: m.fin && tourner(m.fin, minutes) }));
     return ANNONCER;
   };
   note.prendre(`(?:d'|de |by |um |di )?${DUREE} (?:(?<tot>${EN_AVANT})|(?<tard>${EN_ARRIERE}))(?![a-z])`, (g, p) => poser(minutesDe(g.duree) * (g.tot ? -1 : 1), p));
@@ -366,7 +379,7 @@ export function lireChangement(texte, { aujourdhui, base }) {
   if (!source.trim()) return {};
   const note = atelier(source, base.nom);
   const pose = { aGarder: [] };
-  const { connus, nomme, duGroupe, arriveeSeule, horsDuRepas } = momentsDuGroupe(base);
+  const { connus, nomme, leRepas, duGroupe, compte, arriveeSeule, horsDuRepas } = momentsDuGroupe(base);
   note.prendre(APPEL, () => ', ');
   lireMenu(note, base, pose);
   lireDuree(note, base, pose);
@@ -375,7 +388,7 @@ export function lireChangement(texte, { aujourdhui, base }) {
   lireDatesDecalees(note, base, aujourdhui, pose);
 
   const duClient = new Set(utiles(plier(base.nom || '').t));
-  const dits = (t) => utiles(t).filter((m) => !duClient.has(m));
+  const dits = (t) => utiles(t).filter((m) => !duClient.has(m) && !(connus.length && LIAISONS.has(m)));
   const chiffres = (s) => String(s || '').replace(/\D/g, '').replace(/^(?:00|0)?(?:41)?0?/, '');
   const reste = [];
   const heures = [];
@@ -417,9 +430,11 @@ export function lireChangement(texte, { aujourdhui, base }) {
     const nommes = quelques ? [] : (x.moments || []).filter((m) => nomme(m.titre));
     const { paires, neufs } = apparier(connus, nommes);
     const clairs = nommes.length > 0 && !neufs.length && nommes.every((m) => !dits(m.autour).length || (ANNONCE.test(t) && !AUTRE_AFFAIRE.test(m.autour)));
-    const compris = clairs && nommes.every((m) => !dits(m.autour).length);
+    // « Plus de gâteau », « gâteau avant le repas » : rien n'en est tiré, la phrase reste.
+    const muet = (m) => !m.heure && !m.fin && !m.lieu && !m.nb && /(?<![a-z])(?:plus|moins|sans|avec|avant|apres|pendant|par|pour)(?![a-z])/.test(t);
+    const compris = clairs && nommes.every((m) => !dits(m.autour).length && !muet(m));
     // « Apéro avec 120 personnes » : son nombre, pas celui du groupe.
-    const aLui = clairs && [...paires].some(([id, m]) => m.nb && !duGroupe(connus.find((c) => c.id === id)));
+    const aLui = clairs && [...paires].some(([id, m]) => m.nb && !compte(connus.find((c) => c.id === id)));
     // Un menu que lireMenu n'a pas pris : « menu 2 pour les adultes ».
     let refuse = Boolean(quelques || x.menuDit || x.limite || (x.nbApero && !aLui) || x.chambres || (x.heureFin && !compris) || x.surprise);
     // La phrase cite un nom : elle se garde entière.
@@ -447,10 +462,15 @@ export function lireChangement(texte, { aujourdhui, base }) {
       if (aLire) refuse = true;
       else {
         paires.forEach((m, id) => {
-          const sien = duGroupe(connus.find((c) => c.id === id));
-          if (sien && m.heure) heures.push({ heure: m.heure, phrase });
-          const champs = { heure: m.heure, fin: m.fin, lieu: m.lieu, nb: sien ? null : m.nb };
+          const connu = connus.find((c) => c.id === id);
+          if (duGroupe(connu) && m.heure) heures.push({ heure: m.heure, phrase });
+          const champs = { heure: m.heure, fin: m.fin, lieu: m.lieu, nb: compte(connu) ? null : m.nb };
           if (Object.values(champs).some(Boolean)) poserMoment(pose, id, champs);
+        });
+        // « Apéro à 18 h et repas à 20 h », quand le déroulé n'a que l'apéritif.
+        (x.moments || []).filter((m) => leRepas(m.titre)).forEach((m) => {
+          if (m.heure) heures.push({ heure: m.heure, phrase });
+          if (m.nb) pose.nb ??= m.nb;
         });
       }
     } else if (heure && !quelques) {
@@ -482,7 +502,7 @@ export function lireChangement(texte, { aujourdhui, base }) {
       else refuse = true;
     }
     if (refuse || entiere) garder(phrase, aLire);
-    else if (nommes.length && !compris) garder(phrase);
+    else if (nommes.length && !compris) garder(phrase, true);
     else if (!compris) sans.forEach((s) => garder(s));
   });
 

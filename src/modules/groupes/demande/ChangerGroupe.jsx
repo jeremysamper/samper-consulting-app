@@ -159,7 +159,8 @@ export default function ChangerGroupe({ groupe, saisie = null, ctx, onChoix, onD
     if (termine.current) return;
     if (vue.current.id === premier.id && vue.current.modifieAt !== premier.modifieAt) notify('Un collègue a modifié ce groupe. Les cases sont à jour.', 'info');
     vue.current = premier;
-    setD((p) => (lire.current ? relire(p) : lireDansLeBrouillon(p, {}, premier, duree)));
+    // Sans la lecture, ce que la note disait à la reprise reste à savoir pour elle.
+    setD((p) => (lire.current ? relire(p) : { ...lireDansLeBrouillon(p, {}, premier, duree), repere: p.repere, dejaDits: p.dejaDits }));
   }, [premier, duree, relire, prete]);
 
   // ── La date ──────────────────────────────────────────────────────────────

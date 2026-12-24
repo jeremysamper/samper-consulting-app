@@ -33,7 +33,7 @@ begin
       'coalesce(nullif(btrim(g.occasion), ''''), v_type) || coalesce('', menu n°'' || g.menu_numero, '', menu '' || case g.menu_type when ''mariage'' then ''Mariage'' when ''anniversaire'' then ''Anniversaire'' when ''seminaire'' then ''Séminaire'' when ''groupe'' then ''Groupe'' when ''apero_dinatoire'' then ''Apéro dînatoire'' end || '' n°'' || g.menu_type_numero, ''''),',
       'v_type || coalesce('', menu n°'' || g.menu_numero, ''''),');
     v_ancien := replace(v_ancien,
-      E'\n    -- Un appareil encore sur l''ancienne version renvoie la demande sans ces clés.\n    new.contenu := coalesce((select jsonb_object_agg(e.key, e.value) from jsonb_each(old.contenu) e where e.key in (''deroule'', ''menuType'', ''menuTypeNumero'', ''ancienne'')), ''{}''::jsonb) || new.contenu;',
+      E'\n    -- Un appareil encore sur l''ancienne version renvoie la demande sans ces clés.\n    new.contenu := coalesce((select jsonb_object_agg(e.key, e.value) from jsonb_each(old.contenu) e where e.key in (''deroule'', ''menuType'', ''menuTypeNumero'', ''ancienne'', ''vu'')), ''{}''::jsonb) || new.contenu;',
       '');
     if v_ancien ~ '\.(occasion|menu_type|menu_type_numero|deroule)\M|''menuTypeNumero''' then
       raise exception 'groupes_deroule (retour): une colonne reste mentionnée dans %', v_nom;

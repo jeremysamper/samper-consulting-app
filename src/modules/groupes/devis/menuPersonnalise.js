@@ -373,7 +373,12 @@ export function ecritureGroupeDepuisDevis(devis, { menuDe = () => null, groupe =
     nbEnfants: Number(groupe.nbEnfants) || 0,
     nbVegetariens: Number(groupe.nbVegetariens) || 0,
   };
+  // Le menu s'écrit en bloc (menuVersDB, hooks/useGroupes.js) : son numéro, son
+  // type et celui du groupe partent ensemble dès que l'un des trois change.
+  const bloc = ['menuNumero', 'typeGroupe', 'menuType'];
+  const autreMenu = bloc.some((k) => k in champs && (actuel[k] ?? null) !== (champs[k] ?? null));
   Object.keys(champs).forEach((k) => {
+    if (autreMenu && bloc.includes(k)) return;
     const a = actuel[k];
     const n = champs[k];
     if (k === 'menuPersonnalise' ? meme(a, n) : (a ?? null) === (n ?? null)) delete champs[k];

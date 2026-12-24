@@ -217,7 +217,7 @@ export const aussiNote = (d) => questionsPour(d)
 // Les réponses que le déroulé montre déjà. Les pauses ont toutes le même genre, et
 // les repas d'un séminaire aussi : leur titre, sinon leur heure, les distingue.
 const TITRE_DU_MOMENT = { 'Le matin': 'Pause du matin', "L'après-midi": "Pause de l'après-midi", Midi: 'Repas de midi', Soir: 'Repas du soir' };
-function dansLeDeroule(label, deroule) {
+export function dansLeDeroule(label, deroule) {
   const titre = normalizeSearch(TITRE_DU_MOMENT[label] || label);
   if (deroule.some((m) => normalizeSearch(m.titre) === titre)) return true;
   const genre = genreMoment(titre);

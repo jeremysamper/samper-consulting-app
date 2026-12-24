@@ -240,7 +240,7 @@ export function calculerSynthese({ groupes, menus = [], menuDe = null, debut, fi
 
   actifs.forEach((g) => {
     couverts += Math.max(0, Number(g.nbPax) || 0);
-    enfants += convives(g).enfants;
+    if (g.menuNumero || !menuEcrit(g)) enfants += convives(g).enfants;
     const production = productionEffective({ groupe: g, menuDe: lire, menus });
     const manque = ceQuiManque(g, production);
     if (manque) {

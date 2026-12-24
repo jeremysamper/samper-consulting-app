@@ -81,10 +81,11 @@ insert into essai.resultats (nom, ok) select 'le déroulé repasse le groupe à 
 update public.groupe_evenements set statut = 'pret' where id = 'g1';
 truncate vu;
 select essai.comme(:'patron') \g /dev/null
+insert into vu select 'dernier numéro', essai.jouer($q$update public.groupe_evenements set menu_type = 'groupe', menu_type_numero = 12 where id = 'g1'$q$);
 insert into vu select 'ecrit', essai.jouer($q$update public.groupe_evenements set occasion = 'Baptême', menu_type = 'groupe', menu_type_numero = 3 where id = 'g1'$q$);
 insert into vu select 'type inconnu', essai.jouer($q$update public.groupe_evenements set menu_type = 'baptême' where id = 'g1'$q$);
 insert into vu select 'type sans numéro', essai.jouer($q$update public.groupe_evenements set menu_type_numero = null where id = 'g1'$q$);
-insert into vu select 'numéro hors liste', essai.jouer($q$update public.groupe_evenements set menu_type_numero = 6 where id = 'g1'$q$);
+insert into vu select 'numéro hors liste', essai.jouer($q$update public.groupe_evenements set menu_type_numero = 13 where id = 'g1'$q$);
 insert into vu select 'deroule en objet', essai.jouer($q$update public.groupe_evenements set deroule = '{}' where id = 'g1'$q$);
 insert into vu select 'sans rien changer', essai.jouer($q$update public.groupe_evenements set statut = 'lu' where id = 'g1'$q$);
 insert into vu select 'réécrit pareil', essai.jouer($q$update public.groupe_evenements set occasion = 'Baptême', menu_type = 'groupe', menu_type_numero = 3 where id = 'g1'$q$);
@@ -108,13 +109,13 @@ update public.groupe_evenements set menu_type = 'groupe', menu_type_numero = 3, 
 truncate vu;
 select essai.comme(:'patron') \g /dev/null
 insert into public.groupe_demandes (id, etablissement_id, statut, contenu)
-values ('d1', 'etab-essai', 'en_cours', '{"note":"Lou","menuNumero":null,"menuType":"groupe","menuTypeNumero":3,"ancienne":false,"deroule":[{"id":"m1","titre":"Repas"}]}');
+values ('d1', 'etab-essai', 'en_cours', '{"note":"Lou","menuNumero":null,"menuType":"groupe","menuTypeNumero":3,"ancienne":false,"vu":{"note":"Lou","heure":""},"deroule":[{"id":"m1","titre":"Repas"}]}');
 insert into vu select 'ancien front', essai.jouer($q$update public.groupe_demandes set contenu = '{"note":"Lou, 079","menuNumero":null}' where id = 'd1'$q$);
 reset role;
 insert into essai.resultats (nom, ok) select 'demande : l''ancien front écrit', valeur = '1' from vu;
 insert into essai.resultats (nom, ok)
 select 'demande : le déroulé et le menu restent, la note suit',
-       contenu = '{"note":"Lou, 079","menuNumero":null,"menuType":"groupe","menuTypeNumero":3,"ancienne":false,"deroule":[{"id":"m1","titre":"Repas"}]}'::jsonb
+       contenu = '{"note":"Lou, 079","menuNumero":null,"menuType":"groupe","menuTypeNumero":3,"ancienne":false,"vu":{"note":"Lou","heure":""},"deroule":[{"id":"m1","titre":"Repas"}]}'::jsonb
   from public.groupe_demandes where id = 'd1';
 update public.groupe_demandes set contenu = '{"note":"Lou","menuNumero":2,"menuType":null,"menuTypeNumero":null,"ancienne":false,"deroule":[]}' where id = 'd1';
 insert into essai.resultats (nom, ok)

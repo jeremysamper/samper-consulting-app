@@ -109,10 +109,11 @@ export default function GroupeFiche({
   const meta = metaStatut(groupe.statut);
 
   // Ce que la cuisine produit : les plats choisis, chacun pour ses couverts.
-  const production = useMemo(
-    () => productionEffective({ groupe, menuDe: lireMenu, menus }),
-    [groupe, lireMenu, menus]
-  );
+  const production = useMemo(() => {
+    const p = productionEffective({ groupe, menuDe: lireMenu, menus });
+    // Un menu écrit dans le déroulé n'attend aucun choix.
+    return !groupe.menuNumero && menuEcrit(groupe) ? { ...p, aChoisir: [] } : p;
+  }, [groupe, lireMenu, menus]);
   // Choix saisis, ou menu entièrement servi (apéro dînatoire) : la fiche
   // montre la production. Sinon, le menu de la saison en attendant.
   // Les plats écrits dans le déroulé se lisent dans leur moment, pas dans le menu.

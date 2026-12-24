@@ -362,6 +362,18 @@ test('gestes de lignes à côté d’un bloc menu : jamais de ligne dans le bloc
   assert.equal(dup.contenu.blocs[2].plats.length, 3);
 });
 
+test('un devis relié qui change de menu : numéro, type et type du groupe partent ensemble', () => {
+  const vendre = (typeVendu, numero, groupe) => {
+    const bloc = blocDepuisMenu({ ...MODELE, id: `${typeVendu}-${numero}`, typeGroupe: typeVendu, numero }, { convives: { adultes: 40 } });
+    const { champs } = ecritureGroupeDepuisDevis({ id: 'd9', numero: 'D', typeGroupe: 'anniversaire', contenu: normaliser({ convives: { adultes: 40 }, blocs: [bloc] }) }, { menuDe, groupe: { typeGroupe: 'anniversaire', nbPax: 40, nbEnfants: 0, nbVegetariens: 0, menuPersonnalise: null, ...groupe } });
+    return ['menuNumero', 'typeGroupe', 'menuType'].map((k) => (k in champs ? champs[k] : 'rien'));
+  };
+  assert.deepEqual(vendre('groupe', 3, { menuNumero: 3, menuType: null }), [3, 'anniversaire', 'groupe']);
+  assert.deepEqual(vendre('groupe', 2, { menuNumero: 3, menuType: 'groupe' }), [2, 'anniversaire', 'groupe']);
+  assert.deepEqual(vendre('anniversaire', 3, { menuNumero: 3, menuType: 'groupe' }), [3, 'anniversaire', null]);
+  assert.deepEqual(vendre('groupe', 3, { menuNumero: 3, menuType: 'groupe' }), ['rien', 'rien', 'rien']);
+});
+
 test('suppléments : ni le nom de la fête ni le menu d’un autre type n’ajoutent une ligne à zéro', () => {
   [{ occasion: 'Baptême' }, { typeGroupe: 'anniversaire', menuType: 'groupe' }].forEach((plus) => {
     assert.deepEqual(lignesSupplements({ groupe: { ...groupeCas1(), ...plus }, menu: MODELE, complements: COMPLEMENTS, menus: MENUS }), []);

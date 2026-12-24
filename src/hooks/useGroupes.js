@@ -5,7 +5,7 @@ import { dbService } from '../services/dbService.js';
 import { addDays, isoDate, parseLocalDate } from '../utils/dateHelpers.js';
 import { zurichToday } from '../utils/zurichTime.js';
 import { enLigneMaintenant, lireDerniereLecture, noterLecture } from '../services/offline/lecturesHorsLigne.js';
-import { derouleEcrit, lireMoments, sansLiensPerdus } from '../modules/groupes/deroule.js';
+import { derouleDepuisBase, derouleVersBase } from '../modules/groupes/deroule.js';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // useGroupes - groupes réservés d'un établissement (table groupe_evenements).
@@ -128,7 +128,7 @@ export function mapGroupeFromDB(row) {
     // Le nom que le client donne à sa fête, et le déroulé moment par moment
     // (deroule.js).
     occasion: row.occasion || '',
-    deroule: lireMoments(row.deroule),
+    deroule: derouleDepuisBase(row.deroule, row.heure ? String(row.heure).slice(0, 5) : ''),
     createdBy: row.created_by || null,
     createdAt: row.created_at || null,
   };
@@ -157,14 +157,9 @@ function contenuVersDB(g) {
     ...('choix' in g ? { choix: g.choix && typeof g.choix === 'object' ? g.choix : {} } : {}),
     // De même pour le déroulé et le nom : un écran qui ne les connaît pas ne les
     // efface pas.
-    ...('deroule' in g ? { deroule: derouleVersDB(g.deroule) } : {}),
+    ...('deroule' in g ? { deroule: derouleVersBase(g) } : {}),
     ...('occasion' in g ? { occasion: texte(g.occasion) } : {}),
   };
-}
-
-function derouleVersDB(deroule) {
-  const moments = sansLiensPerdus(derouleEcrit(deroule));
-  return moments.length ? moments : null;
 }
 
 // Les colonnes de la migration 20261224 : si la base ne les a pas encore, une

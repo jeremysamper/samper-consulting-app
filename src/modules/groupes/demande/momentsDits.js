@@ -45,6 +45,17 @@ export function apparier(connus, dits) {
   return { paires, neufs: suivants.filter((dit) => !(seul && repas(dit) && prendre(dit, (m) => repas(m) && !serviceDit(m)))) };
 }
 
+// Deux déroulés n'en font qu'un : rien de ce qui était dans le premier ne s'efface, ce que
+// le second dit d'un moment l'emporte.
+export function unirDeroules(connus, dits) {
+  const { paires, neufs } = apparier(connus, dits);
+  const pris = new Set(connus.map((m) => m.id));
+  return { paires, deroule: [
+    ...connus.map((m) => { const dit = paires.get(m.id); return dit ? { ...preciser(m, dit), plats: dit.plats || m.plats, liens: { ...m.liens, ...dit.liens } } : m; }),
+    ...neufs.map((m) => ({ ...m, id: pris.has(m.id) ? `d-${m.id}` : m.id })),
+  ] };
+}
+
 // Le moment nommé, sans son heure : le seul de ce nom, sinon le seul de ce genre.
 // Rend null quand on ne peut pas trancher.
 export function momentNomme(connus, titre) {
@@ -69,7 +80,7 @@ export const preciser = (m, { heure = '', fin = '', lieu = '', nb = null }) => (
 // Le repas passe de 19 h 30 à midi : l'apéritif de 17 h et la soirée ne tiennent
 // plus, leurs heures se redemandent. À moins de deux heures près, elles restent,
 // sauf si le repas passe de l'autre côté. `sauf` : les moments que la note dit.
-function recaler(deroule, avant, apres, sauf) {
+export function recaler(deroule, avant, apres, sauf) {
   if (!avant || !apres || avant === apres) return deroule;
   const [de, vers] = [minutesDuMoment({ titre: '', heure: avant }), minutesDuMoment({ titre: '', heure: apres })];
   return deroule.map((m) => {
@@ -95,6 +106,17 @@ export function momentsDits(lu, connus = [], type = '') {
   return estAccueil(lu.seul) && !arriveeAPart(connus, type) ? [] : [lu.seul];
 }
 
+// « À midi, gâteau à 15 h » : midi n'est l'heure d'aucun moment nommé, c'est celle
+// du groupe.
+const heureAPart = (lu, dits) => lu.heureAPart || (lu.heure && !dits.some((m) => m.heure === lu.heure || m.fin === lu.heure) ? lu.heure : '');
+// Le groupe change d'heure : son repas suit, les autres se recalent.
+function changerDHeure(deroule, avant, heure, type, sauf = []) {
+  const deplace = deplacerRepas(deroule, avant, heure, type);
+  const bouge = deplace.find((m, i) => m !== deroule[i]);
+  const suivi = bouge ? deplace.map((m) => (m === bouge ? aLHeure(deroule.find((x) => x.id === m.id), m.heure) : m)) : deplace;
+  return recaler(suivi, avant, heure, new Set([...sauf, ...(bouge ? [bouge.id] : [])]));
+}
+
 // Le déroulé d'un ancien groupe, avec ce que la note dit cette fois. Rend
 // { deroule, heure } : l'heure du groupe et celle de son repas vont ensemble.
 export function reprendreDeroule(acquis, lu, type) {
@@ -118,15 +140,14 @@ export function reprendreDeroule(acquis, lu, type) {
       }),
     ];
     const heure = heurePrincipale(unis, type);
-    const deroule = trierDeroule(recaler(unis, sienne, heure, new Set([...paires.keys(), ...neufs.map((m) => m.id), ...unis.slice(connus.length).map((m) => m.id)])));
+    const nommes = [...paires.keys(), ...unis.slice(connus.length).map((m) => m.id)];
+    const aPart = heurePrincipale(dits, type) ? '' : heureAPart(lu, dits);
+    if (aPart) return { deroule: trierDeroule(changerDHeure(unis, avant, aPart, type, nommes)), heure: aPart };
+    const deroule = trierDeroule(recaler(unis, sienne, heure, new Set(nommes)));
     if (!heurePrincipale(dits, type)) return { deroule, heure: avant || heure };
     return { deroule, heure: type === 'seminaire' && lu.heure && lu.heure < heure ? lu.heure : heure };
   }
-  if (lu.heure) {
-    const deplace = deplacerRepas(connus, avant, lu.heure, type);
-    const bouge = deplace.find((m, i) => m !== connus[i]);
-    return { deroule: recaler(bouge ? deplace.map((m) => (m === bouge ? aLHeure(connus.find((x) => x.id === m.id), m.heure) : m)) : deplace, avant, lu.heure, new Set(bouge ? [bouge.id] : [])), heure: lu.heure };
-  }
+  if (lu.heure) return { deroule: changerDHeure(connus, avant, lu.heure, type), heure: lu.heure };
   // « Le soir », d'un groupe qui venait à midi : les heures sont à redire.
   if (lu.moment && avant && (avant < '16:00') !== (lu.moment === 'midi')) return { deroule: connus.map((m) => (m.heure || m.fin ? { ...m, heure: '', fin: '' } : m)), heure: '' };
   return { deroule: connus, heure: avant };
@@ -143,12 +164,15 @@ export function suivreLaNote(d, lu, avant, type) {
   const [ici, vus] = [lire(lu), avant ? lire(avant) : null];
   const principal = momentPrincipal(d.deroule, type);
   // « Apéro à 17 h », seul : l'heure de l'apéritif, pas celle du groupe.
-  const heureDite = (x, { dits, paires }) => {
-    if (!dits.length || (type === 'seminaire' && x.heure && dits.every((m) => !m.heure || x.heure < m.heure))) return x.heure || '';
-    return principal ? paires.get(principal.id)?.heure || '' : heurePrincipale(dits, type);
+  const heureDite = (x, { dits, paires }, ecrite = false) => {
+    const lue = ecrite && x.autreHeure ? '' : x.heure || '';
+    if (!dits.length || (type === 'seminaire' && lue && dits.every((m) => !m.heure || lue < m.heure))) return lue;
+    return (principal ? paires.get(principal.id)?.heure : heurePrincipale(dits, type)) || heureAPart({ ...x, heure: lue }, dits);
   };
-  const dite = heureDite(lu, ici);
-  const heure = dite && (!avant || dite !== heureDite(avant, vus)) ? dite : '';
+  const disait = avant ? heureDite(avant, vus) : '';
+  // Le repas a son heure écrite à la main : « le DJ arrive à 16 h » n'est pas la sienne.
+  const dite = heureDite(lu, ici, Boolean(principal) && principal.heure !== disait);
+  const heure = dite !== disait ? dite : '';
   const neuve = (m, champ) => {
     const dit = ici.paires.get(m.id)?.[champ];
     return dit && vus && dit !== vus.paires.get(m.id)?.[champ] ? dit : '';
@@ -158,5 +182,5 @@ export function suivreLaNote(d, lu, avant, type) {
     const [h, fin, lieu, nb] = [m.id === principal?.id ? '' : neuve(m, 'heure'), neuve(m, 'fin'), neuve(m, 'lieu'), neuve(m, 'nb')];
     return h || fin || lieu || nb ? preciser(m, { heure: h, fin, lieu, nb }) : m;
   });
-  return { deroule, heure, neufs: ici.neufs };
+  return { deroule, heure, neufs: ici.neufs, dejaDits: vus?.neufs || [] };
 }

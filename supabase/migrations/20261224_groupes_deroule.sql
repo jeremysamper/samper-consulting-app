@@ -63,7 +63,7 @@ begin
   if not exists (select 1 from pg_constraint where conrelid = 'public.groupe_evenements'::regclass and conname = 'groupe_evenements_menu_type_numero_check') then
     alter table public.groupe_evenements
       add constraint groupe_evenements_menu_type_numero_check
-      check ((menu_type is null) = (menu_type_numero is null) and coalesce(menu_type_numero, 1) between 1 and 5);
+      check ((menu_type is null) = (menu_type_numero is null) and coalesce(menu_type_numero, 1) between 1 and 12);
   end if;
 end
 $migration$;
@@ -112,7 +112,7 @@ begin
         array['coalesce(nullif(btrim(g.occasion), ''''), v_type) || coalesce('', menu n°'' || g.menu_numero, '', menu '' || case g.menu_type when ''mariage'' then ''Mariage'' when ''anniversaire'' then ''Anniversaire'' when ''seminaire'' then ''Séminaire'' when ''groupe'' then ''Groupe'' when ''apero_dinatoire'' then ''Apéro dînatoire'' end || '' n°'' || g.menu_type_numero, ''''),']),
       ('public.groupe_demandes_avant_ecriture()', 1,
         array['(new\.saisie_finie_le := coalesce\(old\.saisie_finie_le, case when new\.statut = ''en_cours'' then null else now\(\) end\);)'],
-        array[E'\\1\n    -- Un appareil encore sur l''ancienne version renvoie la demande sans ces clés.\n    new.contenu := coalesce((select jsonb_object_agg(e.key, e.value) from jsonb_each(old.contenu) e where e.key in (''deroule'', ''menuType'', ''menuTypeNumero'', ''ancienne'')), ''{}''::jsonb) || new.contenu;'])
+        array[E'\\1\n    -- Un appareil encore sur l''ancienne version renvoie la demande sans ces clés.\n    new.contenu := coalesce((select jsonb_object_agg(e.key, e.value) from jsonb_each(old.contenu) e where e.key in (''deroule'', ''menuType'', ''menuTypeNumero'', ''ancienne'', ''vu'')), ''{}''::jsonb) || new.contenu;'])
     ) as t(nom, mentions, motifs, remplacements)
   loop
     v_def := pg_get_functiondef(v_fonction.nom::regprocedure);

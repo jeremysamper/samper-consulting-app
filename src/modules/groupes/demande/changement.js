@@ -9,14 +9,15 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { sortAllergenes } from '../../../utils/allergenes.js';
+import { normalizeSearch } from '../../../utils/searchText.js';
 import { zurichAjouterJours } from '../../../utils/zurichTime.js';
-import { accorder, deplacerRepas, derouleEcrit } from '../deroule.js';
+import { accorder, deplacerRepas, derouleEcrit, genreMoment, momentPrincipal, nouveauMoment, suivreLaCase } from '../deroule.js';
 import { choixEstVide, convives, normaliserChoix, rubriquesDuChoix, selectionRubrique } from '../choixMenu.js';
 import { menuEffectif } from '../devis/menuPersonnalise.js';
 import { motMenu, typeMenu } from '../typesGroupe.js';
 import { cleTelephone, contactDe, contactDuGroupe, finDuSejour, langueNotee, nouvelleDemande } from './demande.js';
 import { joursDe } from './disponibilite.js';
-import { preciser } from './momentsDits.js';
+import { preciser, recaler, reprendreDeroule, unirDeroules } from './momentsDits.js';
 
 const texte = (v) => String(v || '').trim();
 const enNombre = (v) => (Number.isInteger(v) && v >= 0 ? v : null);
@@ -102,17 +103,26 @@ export function lireDansLeBrouillon(d, lu, groupe, jours = 1) {
   ['type', 'occasion', 'nom', 'modifications'].forEach((champ) => { if (!tenues.has(champ)) suite[champ] = depart[champ]; });
   // Un menu dit dans la note est l'un de ceux du type que le groupe a déjà.
   if (!tenues.has('menuNumero')) suite.menuType = depart.menuType;
-  // Le repas suit l'heure du groupe, et l'heure du groupe son repas corrigé.
+  // Le repas suit l'heure du groupe, et l'heure du groupe son repas corrigé. À
+  // chaque frappe, tout repart du groupe, ou du déroulé tel qu'on l'a corrigé avec
+  // ce que la note disait alors.
   const tenu = tenues.has('deroule');
-  if (tenu && !tenues.has('heure') && !lu.heure) suite.heure = d.heureDuDeroule ?? depart.heure;
-  suite.deroule = deplacerRepas(tenu ? d.deroule : depart.deroule, tenu ? d.heure : depart.heure, suite.heure, suite.type);
-  // « L'apéro passe à 18 h » : lui seul. Corrigé à la main, le déroulé ne prend que
-  // ce que la note vient de dire.
   const dits = lu.moments || [];
-  if (dits.length && (!tenu || JSON.stringify(dits) !== JSON.stringify(d.momentsLus || []))) {
-    suite.deroule = suite.deroule.map((m) => { const dit = dits.find((x) => x.id === m.id); return dit ? preciser(m, dit) : m; });
-  }
-  suite.momentsLus = dits;
+  const repere = tenu ? d.repere || { deroule: d.deroule, heure: d.heure, heureLue: d.dejaDits?.heure ? lu.heure : d.heureLue, moments: d.dejaDits ? dits.filter((m) => d.dejaDits.moments.includes(m.id)) : d.momentsLus || [] } : { deroule: depart.deroule, heure: depart.heure, moments: [] };
+  if (tenu && !tenues.has('heure')) suite.heure = lu.heure && lu.heure !== repere.heureLue ? lu.heure : repere.heure;
+  const aLaMain = tenues.has('heure');
+  suite.deroule = (aLaMain ? suivreLaCase : deplacerRepas)(repere.deroule, repere.heure, suite.heure, suite.type);
+  // Du soir à midi, les heures des autres moments se redemandent.
+  if (!tenu && !(aLaMain && suite.deroule === repere.deroule)) suite.deroule = recaler(suite.deroule, repere.heure, suite.heure, new Set([...dits.map((m) => m.id), ...suite.deroule.filter((m) => !repere.deroule.includes(m)).map((m) => m.id)]));
+  // « L'apéro passe à 18 h » : lui seul. L'heure du groupe, corrigée à la main, reste
+  // celle de son repas.
+  const principal = tenues.has('heure') ? momentPrincipal(repere.deroule, suite.type) : null;
+  const tient = (m, champ) => champ === 'heure' && principal?.id === m.id && principal.heure === repere.heure;
+  suite.deroule = suite.deroule.map((m) => {
+    const [dit, deja] = [dits, repere.moments].map((liste) => liste.find((x) => x.id === m.id));
+    return dit ? preciser(m, Object.fromEntries(Object.entries(dit).filter(([champ, v]) => v !== deja?.[champ] && !tient(m, champ)))) : m;
+  });
+  Object.assign(suite, { repere: tenu ? repere : null, dejaDits: null, momentsLus: dits, heureLue: lu.heure || '' });
   suite.nbMin = suite.nbMax;
   if (!tenues.has('brigade')) suite.brigade = aLaSuite(depart.brigade, lu.reste || []);
   return suite;
@@ -122,7 +132,7 @@ export function lireDansLeBrouillon(d, lu, groupe, jours = 1) {
 export function corriger(d, champs) {
   const poses = accorder(d, champs);
   const suite = { ...d, ...poses, mains: [...new Set([...d.mains, ...Object.keys(champs)])] };
-  if ('deroule' in champs) suite.heureDuDeroule = suite.heure;
+  if ('deroule' in champs || 'heure' in champs) suite.repere = null;
   if ('nbMax' in champs) suite.nbMin = suite.nbMax;
   if ('dates' in champs) suite.periode = null;
   return suite;
@@ -130,18 +140,25 @@ export function corriger(d, champs) {
 
 // Une demande commencée pour un client qui a déjà son groupe : sa note se relit
 // comme un changement, ses cases remplies à la main se reprennent.
+// Son déroulé complète celui du groupe : rien de ce qui y était ne s'efface.
 export function reprendreSaisie(groupe, demande, jours = 1) {
   const d = { ...brouillonDe(groupe, jours), note: demande?.note || '' };
   if (!demande) return d;
+  const { paires, deroule: uni } = unirDeroules(d.deroule, demande.deroule || []);
   const [seule] = demande.dates;
   const cases = {
     dates: demande.dates.length === 1 ? [{ date: seule.date, fin: seule.fin || finDuSejour(seule.date, jours), jourDit: null }] : null,
     heure: demande.heure, nbMax: demande.nbMax, enfants: demande.enfants, vegetariens: demande.vegetariens,
     telephone: demande.telephone, email: demande.email, allergenesIds: demande.allergenesIds, allergiesNote: demande.allergiesNote,
-    deroule: demande.deroule || [],
+    deroule: demande.deroule?.length ? uni : [],
   };
   const remplies = Object.entries(cases).filter(([champ, v]) => demande.mains.includes(champ === 'nbMax' ? 'nb' : champ) && v !== null && v !== '' && v?.length !== 0);
-  return remplies.length ? corriger(d, Object.fromEntries(remplies)) : d;
+  if (!remplies.length) return d;
+  const suite = corriger(d, Object.fromEntries(remplies));
+  // Ce que la note disait est déjà dans ce déroulé, corrigé depuis.
+  if (demande.mains.includes('deroule')) suite.dejaDits = { heure: Boolean(demande.heure), moments: [...paires.keys()] };
+  if (suite.dejaDits?.heure) Object.assign(suite, { deroule: deplacerRepas(suite.deroule, suite.heure, demande.heure, suite.type), heure: demande.heure });
+  return suite;
 }
 
 // Tout le séjour, ou un seul de ses jours : la saisie passe de l'un à l'autre. La
@@ -151,7 +168,11 @@ export function changerDeJours(groupe, d, jours, avant = groupe) {
   const suite = { ...brouillonDe(groupe, jours), note: d.note };
   const propres = ['dates', 'brigade', 'modifications', ...(memeDeroule(avant.deroule, groupe.deroule) ? [] : ['deroule'])];
   const champs = d.mains.filter((c) => !propres.includes(c));
-  return champs.length ? corriger(suite, Object.fromEntries(champs.map((c) => [c, d[c]]))) : suite;
+  if (!champs.length) return suite;
+  const corrige = corriger(suite, Object.fromEntries(champs.map((c) => [c, d[c]])));
+  if (!champs.includes('deroule')) return corrige;
+  // Ce que la note disait est déjà dans ce déroulé.
+  return { ...corrige, momentsLus: d.momentsLus, heureLue: d.heureLue, ...(d.heure !== brouillonDe(avant).heure ? { heure: d.heure } : {}) };
 }
 
 // ── Ce qui change ──────────────────────────────────────────────────────────
@@ -385,9 +406,19 @@ export function completerAncienne(d, ancien) {
   const tenue = (champ) => d.mains.includes(champ);
   const suite = { ...d };
   if (!d.occasion && !tenue('occasion') && ancien.occasion) suite.occasion = ancien.occasion;
-  if (!d.deroule.length && !tenue('deroule') && ancien.deroule?.length) suite.deroule = deplacerRepas(ancien.deroule, texte(ancien.heure).slice(0, 5), d.heure, d.type || ancien.typeGroupe);
-  if (!d.menuNumero && !tenue('menuDit') && ancien.menuType && (!d.type || d.type === ancien.typeGroupe)) Object.assign(suite, { menuNumero: ancien.menuNumero, menuType: ancien.menuType });
-  return ['occasion', 'deroule', 'menuNumero'].some((champ) => suite[champ] !== d[champ]) ? suite : d;
+  if (!tenue('deroule') && ancien.deroule?.length) {
+    // « Apéro à 17 h » : l'apéritif du groupe reporté, pas un apéritif dînatoire.
+    const faux = d.type === 'apero_dinatoire' && ancien.typeGroupe !== d.type && !tenue('type') && !/dinatoire/.test(normalizeSearch(d.note))
+      && ancien.deroule.some((m) => genreMoment(m.titre) === 'repas');
+    if (faux) suite.type = ancien.typeGroupe;
+    const dit = { heure: faux ? '' : d.heure, moment: d.moment, deroule: d.deroule, seul: faux && d.heure ? nouveauMoment({ titre: 'Apéritif', heure: d.heure }) : null };
+    const repris = reprendreDeroule({ deroule: ancien.deroule, heure: texte(ancien.heure).slice(0, 5) }, dit, suite.type || ancien.typeGroupe);
+    suite.deroule = repris.deroule;
+    if (!tenue('heure')) suite.heure = repris.heure;
+    else suite.deroule = deplacerRepas(suite.deroule, repris.heure, d.heure, suite.type || ancien.typeGroupe);
+  }
+  if (!d.menuNumero && !tenue('menuDit') && ancien.menuType && (!suite.type || suite.type === ancien.typeGroupe)) Object.assign(suite, { menuNumero: ancien.menuNumero, menuType: ancien.menuType });
+  return ['type', 'heure', 'occasion', 'deroule', 'menuNumero'].some((champ) => suite[champ] !== d[champ]) ? suite : d;
 }
 
 // La nouvelle date est dite : les groupes reportés reviennent, chacun avec ses
@@ -395,7 +426,7 @@ export function completerAncienne(d, ancien) {
 // demande créerait (versGroupes) ; un jour de plus est un groupe neuf.
 export function reprendreReporte(demande, anciens, lot) {
   const d = completerAncienne(demande, anciens[0]);
-  const repris = d === demande ? {} : { occasion: d.occasion, deroule: d.deroule, menuNumero: d.menuNumero, menuType: d.menuType };
+  const repris = d === demande ? {} : { ...(d.type ? { typeGroupe: d.type } : {}), heure: d.heure || '', occasion: d.occasion, deroule: d.deroule, menuNumero: d.menuNumero, menuType: d.menuType };
   return lot.map(({ groupe: cree, convives: compte }, i) => {
     const groupe = { ...cree, ...repris };
     const ancien = anciens[i];

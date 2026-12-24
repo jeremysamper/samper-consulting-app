@@ -15,12 +15,13 @@ import DemandePrix from './DemandePrix.jsx';
 import DemandeQuestions, { AussiNote, ReponsesMaison } from './DemandeQuestions.jsx';
 import DemandeSuite, { FenetreEnsuite, Moment, ouvrirEmail, ouvrirSms } from './DemandeSuite.jsx';
 import {
-  cleTelephone, commeAvant, conclure, contactDuGroupe, dejaConnue, estFixe, estOuverte, estVide, fusionner, jourChoisi, jourRetenu, manques, memeClient, menuApresType, menuDitPour,
-  DOUBLON, nouvelleDemande, poser, pourLaBrigade, repondre, suiteEnVigueur, texteBrigade, versGroupes,
+  cleTelephone, commeAvant, conclure, contactDuGroupe, dejaConnue, estFixe, estOuverte, estVide, fusionner, jourChoisi, jourRetenu, lectureDepart, manques, memeClient, menuApresType, menuDitPour,
+  DOUBLON, nouvelleDemande, poser, relireLaNote, pourLaBrigade, repondre, suiteEnVigueur, texteBrigade, versGroupes,
 } from './demande.js';
 import { aRevoir, completerAncienne, effetsDuSejour, reprendreReporte } from './changement.js';
 import { joursDe, lePire, sansReserve } from './disponibilite.js';
 import { cleNeuve } from './jours.js';
+import { unirDeroules } from './momentsDits.js';
 import { chargerLecture } from './lecture.js';
 import { civilite } from './messages.js';
 import { ACompleter, DateLue, montrerManques } from './piecesDemande.jsx';
@@ -169,24 +170,23 @@ export default function DemandeEcran({ demande = null, modele = null, date = nul
   const noter = useCallback((note) => changer((p) => {
     if (!lire.current) return { ...p, note };
     const lu = lire.current(note, { aujourdhui, faits: p.faits });
-    const suite = fusionner({ ...p, note }, lu, lueAvant.current);
+    const suite = fusionner({ ...relireLaNote(p), note }, lu, lueAvant.current);
     lueAvant.current = lu;
     return suite;
   }), [changer, aujourdhui]);
 
-  const noteDepart = demande?.note || '';
-  const faitsDepart = demande?.faits;
+  const { note: noteDepart = '', noteLue = null, faits: faitsDepart } = demande || {};
   useEffect(() => {
     let vivant = true;
     chargerLecture().then((f) => {
       if (!vivant || !f) return;
       lire.current = f;
-      lueAvant.current = f(noteDepart, { aujourdhui, faits: faitsDepart });
-      // Ce qui a été tapé avant que la lecture n'arrive.
-      if (actuelle.current.note !== noteDepart) noter(actuelle.current.note);
+      lueAvant.current = lectureDepart({ note: noteDepart, noteLue }, (n) => f(n, { aujourdhui, faits: faitsDepart }));
+      // Ce qui a été tapé avant que la lecture n'arrive, ou sur une ancienne version.
+      if (actuelle.current.note !== (noteLue ?? noteDepart)) noter(actuelle.current.note);
     });
     return () => { vivant = false; };
-  }, [noter, noteDepart, faitsDepart, aujourdhui]);
+  }, [noter, noteDepart, noteLue, faitsDepart, aujourdhui]);
 
   const poserChamps = useCallback((champs) => {
     // Au téléphone, la réponse à une date se lit sous la note ; sous les cases
@@ -253,8 +253,10 @@ export default function DemandeEcran({ demande = null, modele = null, date = nul
     if (genre === 'groupe') { onOuvrirGroupe(groupe, x); return; }
     actuelle.current = estOuverte(autre) ? autre : { ...autre, statut: 'en_cours', motif: '' };
     surLaBase.current = true;
-    lueAvant.current = lire.current?.(autre.note, { aujourdhui, faits: autre.faits }) || null;
+    lueAvant.current = lire.current ? lectureDepart(autre, (n) => lire.current(n, { aujourdhui, faits: autre.faits })) : null;
     noter([autre.note, x.note].filter((t) => t.trim()).join('\n'));
+    // Les moments et les plats écrits à la main la rejoignent aussi.
+    if (x.mains.includes('deroule') && x.deroule.length) poserChamps({ deroule: unirDeroules(actuelle.current.deroule, x.deroule).deroule });
   };
 
   // ── La suite ─────────────────────────────────────────────────────────────
@@ -389,7 +391,7 @@ export default function DemandeEcran({ demande = null, modele = null, date = nul
               connu={{
                 fiches: connue ? [] : fiches, classee, ancien: connue || repris === ancien?.id ? null : ancien,
                 onFiche: prendreFiche, onReprendre: () => rejoindre(connue),
-                onAncien: (g) => { setRepris(g.id); changer((p) => commeAvant(p, g)); },
+                onAncien: (g) => { setRepris(g.id); changer((p) => { const x = commeAvant(p, g); return lueAvant.current ? fusionner(x, lueAvant.current, lueAvant.current) : x; }); },
               }}
             />
             <DemandeDeroule d={d} cuisine={cuisine} lieux={lieux} aEcrire={aEcrire} onPoser={poserChamps} />
