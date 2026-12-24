@@ -4,7 +4,7 @@ import { hs } from './HACCP.styles.js';
 import ActionsCorrectives, { Mesure, PlageTexte } from './ActionsCorrectives.jsx';
 import ChampTemperature from './ChampTemperature.jsx';
 import { joursEntre, verdictReleve } from './haccpJour.js';
-import PastillePoints, { porteurPoints } from '../points/PastillePoints.jsx';
+import PastillePoints from '../points/PastillePoints.jsx';
 import { usePastillesPoints } from '../points/IndicateursPoints.jsx';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -107,7 +107,9 @@ const ZoneTile = ({ zone, last, today, trend, actif, valeur, choix, canWrite, en
               )}
             </div>
           )}
-          {canWrite && !actif && <button type="button" style={{ ...st.relever, ...porteurPoints(pointsZone) }} onClick={onOuvrir}>Relever<PastillePoints n={pointsZone} /></button>}
+          {/* La pastille suit le mot : posée en coin, elle tombait sur la
+              température, écrite juste au-dessus. */}
+          {canWrite && !actif && <button type="button" style={st.relever} onClick={onOuvrir}>Relever<PastillePoints n={pointsZone} coin="ligne" /></button>}
         </div>
       </div>
 
@@ -149,7 +151,7 @@ const st = {
   droite: { display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 6, flexShrink: 0 },
   relever: {
     minHeight: 44, padding: '8px 18px', background: 'var(--btn-fond)', color: 'var(--btn-texte)', borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--btn-bord)', borderRadius: 'var(--r-full)',
-    cursor: 'pointer', fontFamily: 'var(--font)', fontSize: 'var(--t2)', fontWeight: 'var(--g2)',
+    cursor: 'pointer', fontFamily: 'var(--font)', fontSize: 'var(--t2)', fontWeight: 'var(--g2)', whiteSpace: 'nowrap',
   },
   cadre: { flex: '1 1 50px' },
   champ: {
