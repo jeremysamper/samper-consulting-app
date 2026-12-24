@@ -2573,13 +2573,14 @@ export function installLegacySupabase() {
     },
 
     // ─── COMMANDE (liste de produits a commander, partagee par etablissement) ───
-    async listCommandeItems(etabId) {
+    // strict : cf. _readFailed - remonte l'erreur au lieu de renvoyer [].
+    async listCommandeItems(etabId, { strict = false } = {}) {
       let q = client.from('commande_items').select('*')
         .order('categorie', { ascending: true })
         .order('nom', { ascending: true });
       if (etabId) q = q.eq('etablissement_id', etabId);
       const { data, error } = await q;
-      if (error) { console.error('[listCommandeItems]', error); return []; }
+      if (error) return _readFailed('[listCommandeItems]', error, strict);
       return (data || []).map(this.mapCommandeItemFromDB);
     },
 
