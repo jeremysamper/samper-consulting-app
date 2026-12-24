@@ -12,8 +12,9 @@ import { listerDemandes, traiterDemande } from './reservationEnLigne.js';
 // attend une réponse. Elle doit se voir sans chercher dans quel jour elle est
 // tombée, et se traiter d'un geste. Confirmer ou refuser prévient le client
 // par e-mail (quand l'envoi est branché), sinon le toast rappelle de l'appeler.
-// Rien ne s'affiche tant qu'il n'y a aucune demande. `style` ajuste les marges
-// du bloc là où il est posé (en tête de l'accueil du module).
+// Rien ne s'affiche tant qu'il n'y a aucune demande. En jaune, comme les
+// demandes en cours des groupes : ce qui attend une réponse. `style` ajuste les
+// marges du bloc là où il est posé (en tête de l'accueil du module).
 // ─────────────────────────────────────────────────────────────────────────────
 
 const SERVICES = { midi: 'Midi', soir: 'Soir', brunch: 'Brunch' };
@@ -45,8 +46,8 @@ export default function DemandesEnLigne({ etablissementId, refreshKey, onTraitee
   if (!demandes.length) return null;
 
   return (
-    <section aria-label="Demandes en ligne à confirmer" style={{ marginTop: 18, minWidth: 0, ...style }}>
-      <h2 style={{ display: 'flex', alignItems: 'center', gap: 10, margin: '0 0 12px', fontSize: 'var(--t4)', fontWeight: 'var(--g2)', color: 'var(--text)' }}>
+    <section className="bandeau ton-soleil resa-demandes" aria-label="Demandes en ligne à confirmer" style={{ marginTop: 18, minWidth: 0, ...style }}>
+      <h2 style={{ display: 'flex', alignItems: 'center', gap: 10, margin: 0, fontSize: 'var(--t4)', fontWeight: 'var(--g2)', color: 'var(--text)' }}>
         <span aria-hidden="true" style={{ width: 9, height: 9, borderRadius: '50%', background: 'var(--warning-strong)', flexShrink: 0 }} />
         {demandes.length === 1 ? '1 demande en ligne à confirmer' : `${demandes.length} demandes en ligne à confirmer`}
       </h2>
