@@ -3,6 +3,8 @@ import { alertLegacy } from '../../legacy/legacyApi.js';
 import { CRENEAU_LABELS, CTRL_TYPES, FREQ_OPTIONS, ZONE_TYPES } from './HACCP.constants.js';
 import { hs } from './HACCP.styles.js';
 import { heureEnMinutes } from './HACCP.utils.js';
+import { peutEtreNegatif } from './haccpJour.js';
+import ChampTemperature from './ChampTemperature.jsx';
 import { JOURS_SEMAINE } from './JoursCreneau.jsx';
 import { ChoixMultiple } from '../compte/sections/reglagesMaisonUi.jsx';
 import { LigneInterrupteur } from '../roles/Interrupteur.jsx';
@@ -64,21 +66,21 @@ export const ZoneForm = ({ zone, onSave, onDelete, onCancel }) => {
             {/* Températures */}
             <div>
               <div style={hs.rubrique}>Plage de conformité</div>
-              <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit, minmax(104px, 1fr))',gap:10}}>
+              <div style={{display:'grid',gridTemplateColumns:`repeat(auto-fit, minmax(${peutEtreNegatif(f) ? 140 : 104}px, 1fr))`,gap:10}}>
                 <div style={hs.field}>
                   <label style={hs.fLabel}>Cible *</label>
-                  <input type="number" step="0.5" style={hs.fInput} placeholder="ex. 4"
-                    value={f.cible} onChange={e=>setF({...f,cible:e.target.value})}/>
+                  <ChampTemperature zone={f} step="0.5" style={hs.fInput} placeholder="ex. 4"
+                    valeur={f.cible} onValeur={cible=>setF({...f,cible})}/>
                 </div>
                 <div style={hs.field}>
                   <label style={hs.fLabel}>Min autorisé</label>
-                  <input type="number" step="0.5" style={hs.fInput} placeholder="ex. 0"
-                    value={f.min??''} onChange={e=>setF({...f,min:e.target.value})}/>
+                  <ChampTemperature zone={f} step="0.5" style={hs.fInput} placeholder="ex. 0"
+                    valeur={f.min} onValeur={min=>setF({...f,min})}/>
                 </div>
                 <div style={hs.field}>
                   <label style={hs.fLabel}>Max autorisé</label>
-                  <input type="number" step="0.5" style={hs.fInput} placeholder="Vide = aucun"
-                    value={f.max??''} onChange={e=>setF({...f,max:e.target.value})}/>
+                  <ChampTemperature zone={f} step="0.5" style={hs.fInput} placeholder="Vide = aucun"
+                    valeur={f.max} onValeur={max=>setF({...f,max})}/>
                 </div>
                 <div style={hs.field}>
                   <label style={hs.fLabel}>Unité</label>

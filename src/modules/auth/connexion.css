@@ -19,7 +19,10 @@
 /* Le logo : fixe d'une étape à l'autre, jamais recadré. 26 px libres autour,
    une demi-hauteur de capitale à 420 px de large. */
 .cx-marque { display: flex; align-items: center; justify-content: center; min-width: 0; height: calc(clamp(168px, 32vw, 262px) + var(--cx-sur)); padding: var(--cx-sur) 26px 0; background: var(--cx-marque); }
-.cx-marque > img { display: block; width: 420px; max-width: 100%; height: auto; }
+.cx-logo { display: flex; align-items: flex-start; gap: 6px; min-width: 0; }
+.cx-logo > img { display: block; flex: 0 1 auto; min-width: 0; width: 420px; height: auto; }
+.cx-logo > .sc-signe-beta { translate: none; color: var(--cx-marque-encre); }
+.cx--ecran .cx-logo > .sc-signe-beta { font-size: var(--t2); }
 
 .cx-zone { display: flex; flex-direction: column; min-width: 0; padding: 37px calc(52px + var(--cx-d)) calc(35px + var(--cx-sous)) calc(52px + var(--cx-g)); }
 .cx-haut { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 44px; }
@@ -37,7 +40,7 @@
 }
 @media (min-width: 1280px) {
   .cx--ecran { --cx-forme: 464px; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-  .cx--ecran > .cx-marque > img { width: 474px; }
+  .cx--ecran .cx-logo > img { width: 474px; }
 }
 /* Fenêtre d'iPad étroite (écran partagé) : le logo reste entier, les onglets
    perdent leur picto. */
@@ -179,7 +182,7 @@ html[data-mouvement="reduit"] .cx .cx-code > input:focus ~ span[data-actif]:empt
 /* ─── Téléphone ─── */
 .cx--telephone { --cx-forme: 440px; }
 .cx--telephone > .cx-marque { justify-content: space-between; gap: 16px; height: calc(83px + var(--cx-sur)); padding: var(--cx-sur) calc(24px + var(--cx-d)) 0 calc(20px + var(--cx-g)); }
-.cx--telephone > .cx-marque > img { width: 151px; }
+.cx--telephone .cx-logo > img { width: 151px; }
 .cx .cx-marque > .cx-geste { color: var(--cx-marque-encre); font-size: calc(var(--t2) + 1px); font-weight: var(--g1); }
 .cx .cx-marque > .cx-geste:focus-visible { outline-color: var(--cx-marque-encre); }
 .cx--telephone > .cx-zone { padding: 0 calc(24px + var(--cx-d)) max(18px, var(--cx-sous)) calc(24px + var(--cx-g)); }
