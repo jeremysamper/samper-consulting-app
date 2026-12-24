@@ -119,11 +119,12 @@ function couvertsService(jour, svc) {
   return jour[`couverts_${svc}`] || 0;
 }
 
-// Le nom du service dans sa couleur, puis ses couverts en grand.
-function TeteService({ svc, n }) {
+// Les couverts d'un service en grand. Son nom, dans sa couleur, n'est écrit
+// qu'au téléphone : ailleurs, la colonne le porte.
+function TeteService({ svc = null, n }) {
   return (
     <span className="sem-couverts">
-      <b>{SERVICE_META[svc].label}</b>
+      {svc && <b>{SERVICE_META[svc].label}</b>}
       {n > 0
         ? <><strong data-no-translate="">{n}</strong> <span>{n > 1 ? 'couverts' : 'couvert'}</span></>
         : <span>Aucune réservation</span>}
@@ -150,20 +151,34 @@ function Allergenes({ tags, max = 3 }) {
   return <span className="sem-allergies">{tags.slice(0, max).join(', ')}{tags.length > max ? ` +${tags.length - max}` : ''}</span>;
 }
 
-// ── Ordinateur, tablette : une rangée par jour, une case par service ─────
+// ── Ordinateur, tablette : une colonne pour les jours, une orange pour le
+// midi, une bleue pour le soir ; leurs noms restent en vue au défilement ───
+function TeteColonnes({ services }) {
+  return (
+    <div className="q-tete sem-noms">
+      <div>Jour</div>
+      {services.map((svc) => <div key={svc} style={teintesService(svc)}>{SERVICE_META[svc].label}</div>)}
+    </div>
+  );
+}
+
 function LigneJour({ jour, services, auj, onDayClick, onOpen, ferme = false }) {
   const tags  = Array.isArray(jour.tags_critiques) ? jour.tags_critiques : [];
   return (
     <div className="q-rang" data-aujourdhui={auj ? '' : undefined}>
-      <button type="button" className="q-case sem-date" onClick={() => onDayClick(jour.date_service)} title="Ouvrir la journée">
-        <TeteJour jour={jour} auj={auj} ferme={ferme} />
-        <Allergenes tags={tags} />
-      </button>
+      {/* La case entière ouvre la journée : le clic du bouton remonte jusqu'à elle.
+          Le bouton, lui, suit le défilement et garde le jour en vue. */}
+      <div className="q-case sem-jour" onClick={() => onDayClick(jour.date_service)}>
+        <button type="button" className="sem-date" title="Ouvrir la journée">
+          <TeteJour jour={jour} auj={auj} ferme={ferme} />
+          <Allergenes tags={tags} />
+        </button>
+      </div>
       {services.map((svc) => {
         const n = couvertsService(jour, svc);
         return (
-          <div key={svc} className="q-case sem-service" style={teintesService(svc)} onClick={() => onDayClick(jour.date_service)}>
-            <TeteService svc={svc} n={n} />
+          <div key={svc} role="group" aria-label={SERVICE_META[svc].label} className="q-case sem-service" style={teintesService(svc)} onClick={() => onDayClick(jour.date_service)}>
+            <TeteService n={n} />
             <ListeService resas={jour.resas[svc] || []} onOpen={onOpen} />
           </div>
         );
@@ -177,7 +192,7 @@ function CarteJour({ jour, services, auj, onDayClick, onOpen, ferme = false }) {
   const tags  = Array.isArray(jour.tags_critiques) ? jour.tags_critiques : [];
   const avecResas = services.filter((svc) => (jour.resas[svc] || []).length > 0);
   return (
-    <div className="bandeau" data-aujourdhui={auj ? '' : undefined} style={{ '--pan-haut': '12px' }}>
+    <div className="bandeau sem-telephone" data-aujourdhui={auj ? '' : undefined} style={{ '--pan-haut': '12px' }}>
       <button type="button" className="sem-telephone-tete" onClick={() => onDayClick(jour.date_service)}>
         <TeteJour jour={jour} auj={auj} ferme={ferme} />
       </button>
@@ -271,7 +286,8 @@ export default function VueSemaine({ etablissementId, onDayClick, onOpenResa, re
 
       {/* ── Planning 7 jours ── */}
       {semaine !== null && !semaineVide && (
-        <>
+        <div className={isMobile ? undefined : 'sem-colonnes'}>
+          {!isMobile && <TeteColonnes services={services} />}
           <div className={isMobile ? 'bandeaux' : 'quadrille'}>
             {semaine.map((jour) => {
               const Jour = isMobile ? CarteJour : LigneJour;
@@ -288,7 +304,7 @@ export default function VueSemaine({ etablissementId, onDayClick, onOpenResa, re
               );
             })}
           </div>
-        </>
+        </div>
       )}
 
       {/* ── Légende ── */}
