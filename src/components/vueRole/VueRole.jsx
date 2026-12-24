@@ -112,9 +112,7 @@ export default function VueRole({ roleVu, autreVue, onChoisir }) {
     window.addEventListener(EVENEMENT_VUE_ROLE, ouvrir);
     return () => window.removeEventListener(EVENEMENT_VUE_ROLE, ouvrir);
   }, []);
-  // Sur /demo, le bandeau de la démo tient déjà ce coin : le bouton passe au-dessus.
-  const auDessus = typeof document !== 'undefined' && document.getElementById('demo-bandeau') ? 68 : 12;
-  const gauche = { left: `calc(${largeurMenu} + 12px)`, bottom: `calc(env(safe-area-inset-bottom, 0px) + var(--bas-coque, 0px) + ${auDessus}px)` };
+  const gauche = { left: `calc(${largeurMenu} + 12px)` };
 
   const choisir = (role) => {
     setOuvert(false);

@@ -1,0 +1,63 @@
+/* Bandeau de la démo : une bande en haut de la page, et l'app commence dessous.
+   Posé par-dessus l'app, il couvrait la barre du bas (unités et « Envoyer » de
+   la commande, 24.12.2026). --demo-haut est sa hauteur, mesurée par
+   BandeauDemo.jsx : 0 quand il est caché (service en plein écran de la caisse).
+   Cette feuille n'est chargée que sur /demo. */
+.demo-bandeau {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 900;
+  box-sizing: border-box;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 20px;
+  padding: env(safe-area-inset-top, 0px) max(20px, env(safe-area-inset-right, 0px)) 0 max(20px, env(safe-area-inset-left, 0px));
+  background: var(--toast-fond);
+  color: var(--toast-texte);
+  font-family: var(--font);
+  font-size: var(--t2);
+  line-height: 1.2;
+}
+.demo-bandeau > span { font-weight: var(--g3); white-space: nowrap; }
+.demo-bandeau > :is(select, button) {
+  min-width: 0;
+  min-height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+  font-family: inherit;
+  font-size: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.demo-bandeau > select { flex: 0 1 auto; text-overflow: ellipsis; }
+.demo-bandeau > select > option { background: var(--surface); color: var(--text); }
+.demo-bandeau > :is(select, button):focus-visible { outline: 2px solid currentColor; outline-offset: -4px; }
+.demo-bandeau-suite { margin-left: auto; }
+@media (max-width: 599px) {
+  .demo-bandeau { gap: 0 12px; padding-inline: 14px; font-size: var(--t1); }
+  .demo-bandeau > select { flex: 1 1 64px; font-size: var(--t1) !important; }
+}
+@media print { .demo-bandeau { display: none; } }
+
+/* L'app prend la place qui reste (« html » : app.css, chargée après, a le même
+   sélecteur). */
+html #root { padding-top: calc(env(safe-area-inset-top, 0px) + var(--demo-haut, 0px)); }
+:root { --ecran-h: calc(100dvh - var(--demo-haut, 0px)); }
+#root .cx { min-height: var(--ecran-h); }
+#root .cx--ecran > .cx-marque { height: var(--ecran-h); }
+
+/* Ce qui est accroché au bord haut de l'écran part du bas de la bande. */
+.sc-barre-espaces,
+.borne,
+.resa-plein,
+.kds[data-kds-plein="oui"],
+#root [style*="position: fixed"][style*="inset: 0px"] { top: var(--demo-haut, 0px) !important; }
+@media (max-width: 760px) {
+  html .toast-stack { top: calc(12px + env(safe-area-inset-top, 0px) + var(--demo-haut, 0px)); }
+}

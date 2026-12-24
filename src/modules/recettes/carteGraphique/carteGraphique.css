@@ -29,7 +29,7 @@
 @container cg (min-width: 760px) {
   .cg-corps { grid-template-columns: minmax(0, 1fr) calc(var(--debord, 0px) + clamp(296px, 35%, 460px)); }
   .cg-page { padding-right: 28px; }
-  .cg-cote > div { position: sticky; top: calc(-1 * var(--marge, 24px)); max-height: calc(100dvh - var(--app-header-h, 60px)); overflow-y: auto; }
+  .cg-cote > div { position: sticky; top: calc(-1 * var(--marge, 24px)); max-height: calc(var(--ecran-h, 100dvh) - var(--app-header-h, 60px)); overflow-y: auto; }
 }
 
 /* La page et ses zones. Le papier reste clair dans les deux thèmes : les traits

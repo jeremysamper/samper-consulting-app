@@ -12230,7 +12230,6 @@ export const UI_GLOSSARY_DE = {
   "Démo": "Demo",
   "Démo, données fictives": "Demo, fiktive Daten",
   "Remettre les données de démonstration à zéro": "Demodaten zurücksetzen",
-  "Réduire le bandeau de la démo": "Demoleiste zuklappen",
   "en salle": "im Gastraum",
   "Consultation seule": "Nur Ansicht",
   "Rôles qui peuvent modifier : {m}": "Rollen, die ändern dürfen: {m}",

@@ -12024,7 +12024,6 @@ export const UI_GLOSSARY_PT = {
   "Démo": "Demo",
   "Démo, données fictives": "Demo, dados fictícios",
   "Remettre les données de démonstration à zéro": "Repor os dados de demonstração",
-  "Réduire le bandeau de la démo": "Reduzir a barra da demo",
   "en salle": "na sala",
   "Consultation seule": "Apenas consulta",
   "Rôles qui peuvent modifier : {m}": "Funções que podem alterar: {m}",

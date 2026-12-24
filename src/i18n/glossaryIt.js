@@ -12029,7 +12029,6 @@ export const UI_GLOSSARY_IT = {
   "Démo": "Demo",
   "Démo, données fictives": "Demo, dati fittizi",
   "Remettre les données de démonstration à zéro": "Ripristina i dati dimostrativi",
-  "Réduire le bandeau de la démo": "Riduci la barra della demo",
   "en salle": "in sala",
   "Consultation seule": "Sola consultazione",
   "Rôles qui peuvent modifier : {m}": "Ruoli che possono modificare: {m}",
