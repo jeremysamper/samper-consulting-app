@@ -1,5 +1,6 @@
 import React from 'react';
 import ActionsCorrectives, { Mesure, PlageTexte } from './ActionsCorrectives.jsx';
+import ChampTemperature from './ChampTemperature.jsx';
 import { Btn, Etat } from '../../components/ui/index.jsx';
 import PastillePoints, { porteurPoints } from '../points/PastillePoints.jsx';
 import { usePastillesPoints } from '../points/IndicateursPoints.jsx';
@@ -23,9 +24,10 @@ import { inscrireGeste } from '../../services/tempsGagne.js';
 // Clavier : « suivant » (Entrée) passe au champ vide suivant ; après le
 // dernier, le focus va sur « Enregistrer », jamais d'enregistrement par
 // Entrée. Pas d'inputMode="decimal" : sur iPhone ce pavé n'a pas de touche
-// moins, un congélateur à -18 ne pourrait pas se saisir. Le premier champ vide
-// est focalisé par autoFocus, au rendu qui suit le toucher du bouton (écran
-// importé statiquement, rendu synchrone : le clavier s'ouvre sur iOS).
+// « suivant ». Le signe moins, absent de plusieurs pavés, est un bouton du
+// champ (ChampTemperature.jsx). Le premier champ vide est focalisé
+// par autoFocus, au rendu qui suit le toucher du bouton (écran importé
+// statiquement, rendu synchrone : le clavier s'ouvre sur iOS).
 //
 // Une ligne ne change pas de hauteur quand on tape : l'état (« Bon »,
 // « Enregistré ») prend la place du relevé déjà fait, sous la plage. Seul un
@@ -152,18 +154,19 @@ export default function ReleveGuide({
                 </div>
               </div>
               <div className="hr-saisie">
-                <input
-                  ref={el => { champs.current[z.id] = el; }}
+                <ChampTemperature
+                  zone={z}
+                  champRef={el => { champs.current[z.id] = el; }}
                   className="hr-champ"
                   data-haccp-valeur=""
                   data-hors-plage={verdict?.ton === 'danger' ? '' : undefined}
-                  type="number" step="0.1" enterKeyHint="next"
+                  step="0.1" enterKeyHint="next"
                   autoFocus={z.id === premierVide}
                   aria-labelledby={`haccp-temperature-de haccp-nom-${z.id}`}
                   placeholder={z.cible != null ? String(z.cible) : ''}
-                  value={ligne.valeur ?? ''}
+                  valeur={ligne.valeur}
                   disabled={fige}
-                  onChange={e => onLigne(z.id, { valeur: e.target.value })}
+                  onValeur={valeur => onLigne(z.id, { valeur })}
                   onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); suivant(z.id); } }}
                 />
                 <span data-no-translate="" className="hr-unite">{z.unite || '°C'}</span>
