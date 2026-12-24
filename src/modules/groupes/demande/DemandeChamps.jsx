@@ -3,7 +3,7 @@ import { Btn, Rangee } from '../../../components/ui/index.jsx';
 import PetitMot from '../../../components/ui/PetitMot.jsx';
 import { nomClient } from '../../../hooks/useResaClients.js';
 import { detailsClient } from '../../previsions/SuggestionsClients.jsx';
-import { metaType, typesProposes } from '../typesGroupe.js';
+import { metaType, nomEvenement, typesProposes } from '../typesGroupe.js';
 import { jourChoisi } from './demande.js';
 import { ecartTelephone } from './jours.js';
 import { typeDe } from './questions.js';
@@ -30,6 +30,9 @@ const HEURES = [{ id: '12:00', label: 'Midi' }, { id: '19:00', label: 'Soir' }];
 // nombre, entre ses deux touches. `unJour` : un seul jour d'un séjour.
 export function DemandeEssentiel({ d, aujourdhui, onPoser, onRetenir, fourchette = true, unJour = false, children }) {
   const type = typeDe(d);
+  // Un nom lu dans la note part avec le type qu'elle avait donné ; un nom écrit à
+  // la main, ou déjà enregistré, reste.
+  const nomLu = fourchette && !d.mains.includes('occasion');
   const types = typesProposes(type);
   const seule = d.dates.length === 1 ? d.dates[0] : null;
   // Un séminaire dure souvent plusieurs jours : sa fin se demande.
@@ -38,7 +41,7 @@ export function DemandeEssentiel({ d, aujourdhui, onPoser, onRetenir, fourchette
   const poserDate = (date) => onPoser({ dates: date ? [jourChoisi(d, date)] : [], periode: null });
   return (
     <section className="dmg-essentiel">
-      <Mots libelle="Type de groupe" choix={types.map((t) => ({ id: t.id, label: t.label }))} valeur={type || null} vidable={false} onChange={(v) => onPoser({ type: v, occasion: '' })} />
+      <Mots libelle="Type de groupe" choix={types.map((t) => ({ id: t.id, label: t.label }))} valeur={type || null} vidable={false} onChange={(v) => onPoser({ type: v, ...(nomLu ? { occasion: '' } : {}) })} />
       <div className="dmg-ligne">
         {d.dates.length > 1 ? (
           // Il hésite entre deux dates : on touche la sienne quand il la dit.
@@ -90,6 +93,7 @@ export function DemandeEssentiel({ d, aujourdhui, onPoser, onRetenir, fourchette
         </div>}
         <Champ nom="Enfants" className="dmg-case--court"><ChampNombre valeur={d.enfants} placeholder="0" onChange={(n) => onPoser({ enfants: n })} /></Champ>
         <Champ nom="Végétariens" className="dmg-case--court"><ChampNombre valeur={d.vegetariens} placeholder="0" onChange={(n) => onPoser({ vegetariens: n })} /></Champ>
+        <Champ nom="Nom de l'événement" className="dmg-case--nom"><input type="text" className="dmg-champ" value={d.occasion} maxLength={80} autoComplete="off" placeholder="Exemple : baptême" onChange={(e) => onPoser({ occasion: e.target.value })} /></Champ>
       </div>
       {children}
     </section>
@@ -124,7 +128,7 @@ function DejaConnu({ fiches, ancien, classee, onFiche, onAncien, onReprendre }) 
       )}
       {ancien && (
         <Rangee
-          titre={<><span>Déjà venu</span> : <span>{metaType(ancien.typeGroupe).label.toLowerCase()}</span></>}
+          titre={<><span>Déjà venu</span> : <span>{nomEvenement(ancien).toLowerCase()}</span></>}
           detail={<><DateLue date={ancien.dateEvenement} />, <PersonnesLues max={ancien.nbPax} />{ancien.allergiesNote ? <>, <span data-no-translate="">{ancien.allergiesNote}</span></> : null}</>}
           droite={<span className="dmg-geste">Recopier</span>}
           onClick={() => onAncien(ancien)}

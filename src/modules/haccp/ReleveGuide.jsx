@@ -2,7 +2,7 @@ import React from 'react';
 import ActionsCorrectives, { Mesure, PlageTexte } from './ActionsCorrectives.jsx';
 import ChampTemperature from './ChampTemperature.jsx';
 import { Btn, Etat } from '../../components/ui/index.jsx';
-import PastillePoints, { porteurPoints } from '../points/PastillePoints.jsx';
+import PastillePoints from '../points/PastillePoints.jsx';
 import { usePastillesPoints } from '../points/IndicateursPoints.jsx';
 import { creneauLePlusProche, parseHaccpNumber } from './HACCP.utils.js';
 import { verdictReleve } from './haccpJour.js';
@@ -137,9 +137,9 @@ export default function ReleveGuide({
           return (
             <div key={z.id} data-haccp-ligne={z.id} className="hr-ligne">
               <div className="hr-texte">
-                <div id={`haccp-nom-${z.id}`} className="hr-nom" style={porteurPoints(pastilles.pastille('releve_haccp', { zoneId: z.id }))}>
-                  {z.nom}
-                  <PastillePoints n={pastilles.pastille('releve_haccp', { zoneId: z.id })} />
+                <div id={`haccp-nom-${z.id}`} className="hr-nom">
+                  {z.nom}{' '}
+                  <PastillePoints n={pastilles.pastille('releve_haccp', { zoneId: z.id })} coin="ligne" />
                 </div>
                 <div className="hr-plage">
                   <PlageTexte zone={z} />.

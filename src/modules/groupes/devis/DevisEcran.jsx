@@ -10,7 +10,8 @@ import { fenetreOuverte } from '../../../components/ui/fenetreOuverte.js';
 import { lireVersionsDevis } from '../../../hooks/useFacturationGroupes.js';
 import { apresDepart, jouer } from '../../../utils/mouvement.js';
 import { readJson, removeStorageKeys, writeJson } from '../../../utils/storage.js';
-import { NUMEROS_MENU, NUMERO_COMPLEMENTS, TYPES_GROUPE, libelleGroupe } from '../typesGroupe.js';
+import NomGroupe from '../NomGroupe.jsx';
+import { NUMEROS_MENU, NUMERO_COMPLEMENTS, TYPES_GROUPE, metaType, typeMenu } from '../typesGroupe.js';
 import {
   ETATS_FACTURE, STATUTS_DEVIS, ajouterJours, chf, dateFr, etatDevis, etatFacture, suiviDevis,
 } from '../facturation/calculs.js';
@@ -171,6 +172,8 @@ export default function DevisEcran({ devis, ctx, onFermer, onRouvrir, onFacturer
 
   const idGroupe = enBase ? enBase.groupeEvenementId : form.groupeEvenementId;
   const groupeRelie = idGroupe ? ctx.groupes.find((g) => g.id === idGroupe) || null : null;
+  const menuDuGroupe = groupeRelie?.menuNumero && typeMenu(groupeRelie) !== groupeRelie.typeGroupe
+    ? ctx.menuDe(typeMenu(groupeRelie), groupeRelie.menuNumero) : null;
 
   // ── Versions ──
   const idDevis = devis?.id || null;
@@ -414,8 +417,8 @@ export default function DevisEcran({ devis, ctx, onFermer, onRouvrir, onFacturer
     if (groupeRelie && !base.blocs.some((b) => b.titre === TITRE_SUPPLEMENTS)) {
       const lignes = lignesSupplements({
         groupe: groupeRelie,
-        menu: ctx.menuDe(groupeRelie.typeGroupe, groupeRelie.menuNumero),
-        complements: ctx.menuDe(groupeRelie.typeGroupe, NUMERO_COMPLEMENTS),
+        menu: ctx.menuDe(typeMenu(groupeRelie), groupeRelie.menuNumero),
+        complements: ctx.menuDe(typeMenu(groupeRelie), NUMERO_COMPLEMENTS),
         menus: ctx.menus,
       });
       if (lignes.length) {
@@ -708,7 +711,7 @@ export default function DevisEcran({ devis, ctx, onFermer, onRouvrir, onFacturer
         <BoutonActions
           id="devis-plus" label="Plus" style={st.secondaire} titre={titreFenetres}
           sections={[{ items: [
-            groupeRelie ? { titre: 'Ouvrir le groupe', detail: libelleGroupe(groupeRelie.typeGroupe, groupeRelie.menuNumero), onClick: () => ctx.ouvrirGroupe(groupeRelie) } : null,
+            groupeRelie ? { titre: 'Ouvrir le groupe', detail: <NomGroupe g={groupeRelie} />, onClick: () => ctx.ouvrirGroupe(groupeRelie) } : null,
             !groupeRelie ? { titre: 'Relier à un groupe', detail: 'Nouveau groupe ou groupe existant', onClick: ouvrirAcceptation } : null,
             itemDegustation,
             !suivi?.factures.length ? { titre: 'Rouvrir le devis', detail: 'Retour au statut « envoyé », modifiable', onClick: () => statutVers('envoye') } : null,
@@ -860,7 +863,10 @@ export default function DevisEcran({ devis, ctx, onFermer, onRouvrir, onFacturer
                 </Champ>
                 <Champ label="Menu">
                   <select style={champ} value={formVu.menuNumero || ''} disabled={lecture} onChange={(e) => set('menuNumero', e.target.value ? Number(e.target.value) : null)}>
-                    <option value="">À définir</option>
+                    {/* Un groupe au menu d'un autre type : son menu se lit ici, le devis n'en porte pas le numéro. */}
+                    {menuDuGroupe && !formVu.menuNumero
+                      ? <option data-no-translate="" value="">{`${metaType(menuDuGroupe.typeGroupe).label} n°${menuDuGroupe.numero}, ${menuDuGroupe.nom}${menuDuGroupe.prixPax != null ? `, ${chf(menuDuGroupe.prixPax)} par personne` : ''}`}</option>
+                      : <option value="">À définir</option>}
                     {numeros.map((n) => {
                       const m = ctx.menuDe(formVu.typeGroupe, n);
                       return <option data-no-translate="" key={n} value={n}>{`n°${n}${m?.nom ? `, ${m.nom}` : ''}${m?.prixPax != null ? `, ${chf(m.prixPax)} par personne` : ''}`}</option>;

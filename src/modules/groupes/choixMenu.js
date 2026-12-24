@@ -1,5 +1,5 @@
 import { normalizeSearch } from '../../utils/searchText.js';
-import { NUMERO_COMPLEMENTS, plurielSection, rangSection } from './typesGroupe.js';
+import { NUMERO_COMPLEMENTS, plurielSection, rangSection, typeMenu } from './typesGroupe.js';
 
 // ═══════════════════════════════════════════════════════════════════════════
 // Menus à choix : saisons, règles de choix, ce que le client a coché, et ce
@@ -451,7 +451,7 @@ const parPersonneDe = (regle, ligne) => (
 export function postesProduction({ groupe, menu, complements, menus }) {
   const ctx = convives(groupe);
   const choix = normaliserChoix(groupe?.choix);
-  const rubriques = rubriquesDuChoix({ menu, complements, typeGroupe: groupe?.typeGroupe, dateISO: groupe?.dateEvenement });
+  const rubriques = rubriquesDuChoix({ menu, complements, typeGroupe: typeMenu(groupe), dateISO: groupe?.dateEvenement });
   const postes = [];
   const aChoisir = [];
 

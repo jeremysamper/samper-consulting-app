@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  aRevoir, baseDeLecture, brouillonDe, changerDeJours, contenuDuChangement, corriger, dateDuSejour, demandeDepuisGroupe, demandeReportee, differences,
+  aRevoir, baseDeLecture, brouillonDe, changerDeJours, completerAncienne, contenuDuChangement, corriger, dateDuSejour, demandeDepuisGroupe, demandeReportee, differences,
   ecritures, effets, effetsDuSejour, empechements, joursDuGroupe, lireDansLeBrouillon, reprendreReporte, reprendreSaisie,
 } from './changement.js';
 import { fusionner, nouvelleDemande, versGroupes } from './demande.js';
@@ -256,4 +256,44 @@ test('déplacé au même service, il ne prend pas sa propre place', () => {
   const couverts = { '2027-06-12': { midi: 10, soir: 70 } };
   assert.deepEqual(sansSaPlace(couverts, { date: '2027-06-12', service: 'soir', nb: 60 }), { '2027-06-12': { midi: 10, soir: 10 } });
   assert.equal(sansSaPlace(couverts, { date: '2027-06-19', service: 'soir', nb: 60 }), couverts);
+});
+
+// ── Le déroulé, la fête et le menu d'un autre type ──────────────────────────
+const moment = (heure, titre, id, plus = {}) => ({ id, heure, fin: '', titre, lieu: '', nb: null, plats: '', liens: {}, ...plus });
+const bapteme = {
+  ...groupe, id: 'b1', nom: 'Mme Rey', typeGroupe: 'anniversaire', occasion: 'Baptême', menuNumero: 3, menuType: 'groupe', heure: '19:30',
+  choix: { plat: { items: [{ id: 'x', libelle: 'Bœuf', quantite: 60 }], vege: null } },
+  deroule: [moment('17:00', 'Apéritif', 'a', { plats: 'Feuilletés' }), moment('19:30', 'Repas', 'r', { plats: 'Bœuf' })],
+};
+
+test('« apéro à 18h » dans un changement va à son moment, et s\'enregistre', () => {
+  const d = lire('apéro à 18h, 70 personnes', bapteme);
+  assert.deepEqual([d.heure, d.nbMax], ['19:30', 70]);
+  assert.deepEqual(d.deroule.map((m) => [m.heure, m.titre, m.plats]), [['18:00', 'Apéritif', 'Feuilletés'], ['19:30', 'Repas', 'Bœuf']]);
+  // Relire la même note ne change plus rien.
+  assert.deepEqual(lire(d.note, bapteme, d).deroule, d.deroule);
+});
+
+test('changer le type d\'un séjour : chaque jour garde son menu et ses plats', () => {
+  const jours3 = [jour(1, '2027-02-09'), jour(2, '2027-02-10'), jour(3, '2027-02-11')].map((g) => ({ ...g, menuNumero: 2, choix: { plat: { items: [{ id: 'x', libelle: 'Bœuf', quantite: 18 }], vege: null } } }));
+  const d = corriger(brouillonDe(jours3[0], 3), { type: 'groupe', menuType: 'seminaire', dates: [{ date: '2027-02-09', fin: '2027-02-11', jourDit: null }] });
+  const lot = ecritures(d, jours3, (i) => `n${i}`);
+  assert.equal(lot.length, 3);
+  lot.forEach(({ contenu }) => {
+    assert.deepEqual([contenu.typeGroupe, contenu.menuNumero, contenu.menuType], ['groupe', 2, 'seminaire']);
+    assert.equal('choix' in contenu, false);
+  });
+});
+
+test('reporté sur un ancien appareil : la fête, le menu et le déroulé reviennent du groupe', () => {
+  const d = demandeReportee([bapteme], { id: 'r3' });
+  const vieille = { ...d, ancienne: true, occasion: '', deroule: [], menuNumero: null, menuType: null, dates: [{ date: '2027-09-11', fin: null, jourDit: null }] };
+  const [revenu] = reprendreReporte(vieille, [bapteme], versGroupes(vieille));
+  assert.deepEqual([revenu.contenu.occasion, revenu.contenu.menuNumero, revenu.contenu.menuType], ['Baptême', 3, 'groupe']);
+  assert.deepEqual(revenu.contenu.deroule.map((m) => m.plats), ['Feuilletés', 'Bœuf']);
+  assert.equal('choix' in revenu.contenu, false);
+  // Vidé à la main, ou noté sur un appareil à jour : rien ne revient.
+  const videe = { ...vieille, mains: [...vieille.mains, 'deroule', 'occasion', 'menuDit'] };
+  assert.deepEqual(completerAncienne(videe, bapteme), videe);
+  assert.deepEqual(completerAncienne({ ...vieille, ancienne: false }, bapteme).deroule, []);
 });

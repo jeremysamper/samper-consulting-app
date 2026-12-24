@@ -5,15 +5,17 @@ import { Btn, Etat, Rangee } from '../../../components/ui/index.jsx';
 import { Fenetre } from '../../../components/ui/Fenetres.jsx';
 import { notify } from '../../../components/toast/index.js';
 import { useBackLayer } from '../../../hooks/useBackLayer.js';
-import { NUMERO_COMPLEMENTS, NUMEROS_MENU } from '../typesGroupe.js';
+import { momentDuMenu, relierDeroule } from '../deroule.js';
+import { NUMEROS_MENU, typeMenu } from '../typesGroupe.js';
 import { useLargeur } from '../useLargeur.js';
 import {
   aRevoir, baseDeLecture, brouillonDe, changerDeJours, corriger, differences, ecritures, effetsDuSejour, empechements, joursDuGroupe,
   lireDansLeBrouillon, reprendreSaisie,
 } from './changement.js';
-import { jourChoisi } from './demande.js';
+import { jourChoisi, menuApresType } from './demande.js';
 import { DemandeBrigade, DemandeClient, DemandeEssentiel, DemandeNote, Resume } from './DemandeChamps.jsx';
 import DemandeDate, { motEtat } from './DemandeDate.jsx';
+import DemandeDeroule from './DemandeDeroule.jsx';
 import DemandePrix from './DemandePrix.jsx';
 import { ReponsesMaison } from './DemandeQuestions.jsx';
 import { FenetreEnsuite } from './DemandeSuite.jsx';
@@ -21,6 +23,7 @@ import { joursDe, optionValable, sansReserve, serviceDe } from './disponibilite.
 import { cleNeuve } from './jours.js';
 import { chargerLectureChangement } from './lecture.js';
 import { ACompleter, DateLue, Liste, montrerManques, Mots, TexteLibre } from './piecesDemande.jsx';
+import { choixDesMenus } from './menusProposes.js';
 import { useDisponibilite } from './useDisponibilite.js';
 import { useTablesDuGroupe } from './useLecturesDemande.js';
 import './demande.css';
@@ -37,13 +40,13 @@ const AUCUN = { fiches: [], ancien: null, connue: null };
 
 // Ce qui change, l'ancienne valeur barrée.
 const AUTRES = {
-  type: 'type de groupe', nom: 'nom', contact: 'contact', allergies: 'allergies', modifications: 'modifications du menu', brigade: 'note pour la brigade',
+  type: 'type de groupe', occasion: "nom de l'événement", deroule: 'déroulé', nom: 'nom', contact: 'contact', allergies: 'allergies', modifications: 'modifications du menu', brigade: 'note pour la brigade',
 };
 const COMPTES = { duree: ['jour', 'jours'], nombre: ['personne', 'personnes'], enfants: ['enfant', 'enfants'], vegetariens: ['végétarien', 'végétariens'] };
 function Change({ champ, avant, apres }) {
   if (champ === 'date') return <><del><DateLue date={avant} annee={false} /></del> <DateLue date={apres} annee={avant.slice(0, 4) !== apres.slice(0, 4)} /></>;
   if (champ === 'heure') return <>{avant && <><del data-no-translate="">{avant}</del> </>}{apres ? <span data-no-translate="">{apres}</span> : <span>sans heure</span>}</>;
-  if (champ === 'menu') return <>{avant && <><del><span>menu n°</span><span data-no-translate="">{avant}</span></del> </>}{apres ? <><span>menu n°</span><span data-no-translate="">{apres}</span></> : <span>menu à définir</span>}</>;
+  if (champ === 'menu') return <>{avant && <><del>{avant}</del> </>}<span>{apres || 'menu à définir'}</span></>;
   const mot = COMPTES[champ];
   if (mot) return <>{avant > 0 && <><del data-no-translate="">{avant}</del> </>}<span data-no-translate="">{apres}</span> <span>{apres > 1 ? mot[1] : mot[0]}</span></>;
   return <span>{AUTRES[champ]}</span>;
@@ -80,7 +83,7 @@ function Allergies({ d, onPoser }) {
 // `saisie` : une demande commencée pour ce groupe, ou une note.
 export default function ChangerGroupe({ groupe, saisie = null, ctx, onChoix, onDevis, onAnnuler, onFermer }) {
   const {
-    etabId, etablissementNom, aujourdhui, enLigne, groupes, demandes, menus, menuDe, menusDuType, menusPrets, voirPrix, maison,
+    etabId, etablissementNom, aujourdhui, enLigne, groupes, demandes, menus, menuDe, menusPrets, voirPrix, maison, cuisine, lieux,
     creerGroupe, modifierGroupe, annulerGroupe, documentsDe, onFacture,
   } = ctx;
 
@@ -107,37 +110,39 @@ export default function ChangerGroupe({ groupe, saisie = null, ctx, onChoix, onD
   const cles = useRef({});
   const [mesure, largeur] = useLargeur();
 
-  const composesPour = useCallback((type) => menusDuType(type).filter((m) => m.numero !== NUMERO_COMPLEMENTS), [menusDuType]);
-  // Les menus du type : ceux que la maison a composés, sinon leurs numéros. Celui
-  // du groupe y est toujours.
-  const choixDeMenus = useMemo(() => {
-    const composes = composesPour(d.type);
-    const nu = (numero) => ({ numero, nom: '', prixPax: null, lignes: [] });
-    if (!composes.length) return NUMEROS_MENU.map(nu);
-    return !d.menuNumero || composes.some((m) => m.numero === d.menuNumero) ? composes
-      : [...composes, nu(d.menuNumero)].sort((a, b) => a.numero - b.numero);
-  }, [composesPour, d.type, d.menuNumero]);
+  // Les menus du type et ceux des autres ; sans aucun menu composé dans la
+  // maison, leurs numéros. Celui du groupe y est toujours.
+  const choix = useMemo(() => choixDesMenus(menus, d.type, d), [menus, d]);
 
   // ── La note ──────────────────────────────────────────────────────────────
   const lire = useRef(null);
   const termine = useRef(false);
   const relire = useCallback((p) => {
     if (!lire.current) return p;
-    const composes = composesPour(p.type);
+    const composes = choixDesMenus(menus, typeMenu(premier)).siens;
     const menusDits = composes.length ? composes.map((m) => ({ numero: m.numero, prix: m.prixPax })) : NUMEROS_MENU.map((numero) => ({ numero, prix: null }));
     const lu = lire.current(p.note, { aujourdhui, base: baseDeLecture(premier, menusDits, duree) });
     return lireDansLeBrouillon(p, seul ? { ...lu, nbJours: undefined } : lu, premier, duree);
-  }, [premier, duree, seul, composesPour, aujourdhui]);
+  }, [premier, duree, seul, menus, aujourdhui]);
   const changer = useCallback((f) => { setManquants([]); setD(f); }, []);
   const noter = (texte) => changer((p) => relire({ ...p, note: texte }));
   const poser = useCallback((champs) => {
     // Un autre type de groupe a d'autres menus.
-    changer((p) => corriger(p, 'type' in champs && champs.type !== p.type ? { ...champs, menuNumero: null } : champs));
-  }, [changer]);
+    changer((p) => corriger(p, 'type' in champs && champs.type !== p.type ? { ...champs, ...menuApresType(p, champs.type, choixDesMenus(menus, champs.type).siens.length > 0) } : champs));
+  }, [changer, menus]);
+  // Un menu qui n'est pas dans la liste s'écrit dans le déroulé.
+  const [aEcrire, setAEcrire] = useState({ id: null, fois: 0 });
+  const ecrireMenu = () => {
+    const { deroule, id } = momentDuMenu(d);
+    // Le menu écrit remplace celui de la maison : la cuisine ne prépare pas les
+    // deux.
+    poser({ ...(deroule !== d.deroule ? { deroule } : {}), menuNumero: null, menuType: null });
+    setAEcrire((p) => ({ id, fois: p.fois + 1 }));
+  };
   const choisirJours = (unSeul) => {
     const vus = joursVus(unSeul);
     setSeul(unSeul);
-    changer((p) => changerDeJours(vus[0], p, vus.length));
+    changer((p) => changerDeJours(vus[0], p, vus.length, premier));
   };
 
   // La lecture arrive après l'écran ; un collègue peut aussi modifier le groupe
@@ -154,7 +159,8 @@ export default function ChangerGroupe({ groupe, saisie = null, ctx, onChoix, onD
     if (termine.current) return;
     if (vue.current.id === premier.id && vue.current.modifieAt !== premier.modifieAt) notify('Un collègue a modifié ce groupe. Les cases sont à jour.', 'info');
     vue.current = premier;
-    setD((p) => (lire.current ? relire(p) : lireDansLeBrouillon(p, {}, premier, duree)));
+    // Sans la lecture, ce que la note disait à la reprise reste à savoir pour elle.
+    setD((p) => (lire.current ? relire(p) : { ...lireDansLeBrouillon(p, {}, premier, duree), repere: p.repere, dejaDits: p.dejaDits }));
   }, [premier, duree, relire, prete]);
 
   // ── La date ──────────────────────────────────────────────────────────────
@@ -202,7 +208,9 @@ export default function ChangerGroupe({ groupe, saisie = null, ctx, onChoix, onD
     setEnCours(true);
     termine.current = true;
     let ecrit = null;
-    for (const x of ecritures(d, jours, (i) => { cles.current[i] ||= cleNeuve(); return cles.current[i]; })) {
+    // Les fiches se relient seules quand le déroulé change ; un numéro corrigé ne
+    // remet pas le groupe « à lire ».
+    for (const x of ecritures(touche.has('deroule') ? { ...d, deroule: relierDeroule(d.deroule, cuisine) } : d, jours, (i) => { cles.current[i] ||= cleNeuve(); return cles.current[i]; })) {
       const { data, error } = x.genre === 'modifier' ? await modifierGroupe(x.id, x.contenu)
         : x.genre === 'creer' ? await creerGroupe(x.groupe, x.convives) : await annulerGroupe(x.id, true);
       if (error) { setEnCours(false); termine.current = false; notify(error, 'error'); return; }
@@ -237,6 +245,7 @@ export default function ChangerGroupe({ groupe, saisie = null, ctx, onChoix, onD
             </DemandeNote>
             <DemandeEssentiel d={d} aujourdhui={aujourdhui} onPoser={poser} onRetenir={retenir} fourchette={false} unJour={seul} />
             <DemandeClient d={d} connu={AUCUN} onPoser={poser} />
+            <DemandeDeroule d={d} cuisine={cuisine} lieux={lieux} aEcrire={aEcrire} onPoser={poser} />
             <Allergies d={d} onPoser={poser} />
             <section className="dmg-brigade" aria-labelledby="dmg-modifs-titre">
               <div className="dmg-tete"><h3 id="dmg-modifs-titre">Modifications du menu</h3></div>
@@ -246,7 +255,7 @@ export default function ChangerGroupe({ groupe, saisie = null, ctx, onChoix, onD
           </div>
           <div className="dmg-droite">
             <DemandeDate d={d} etatDe={etatDe} mois={mois} onMois={setMois} aujourdhui={aujourdhui} onRetenir={retenir} repliable={largeur > 0 && (largeur < 620 || (largeur < 900 && !d.dates.length && !possibles.length))} />
-            <DemandePrix d={d} menus={choixDeMenus} onMenu={(n) => poser({ menuNumero: n })} tous voirPrix={voirPrix} prets={menusPrets} />
+            <DemandePrix key={d.type} d={d} type={d.type} choix={choix} onMenu={poser} onEcrire={ecrireMenu} voirPrix={voirPrix} prets={menusPrets} />
             {d.demandes.length > 0 && <ReponsesMaison maison={maison} demandes={d.demandes} onEcrire={null} />}
           </div>
         </div>

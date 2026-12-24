@@ -15,7 +15,7 @@
 .dmg-date { order: 2; }
 .dmg-cols[data-date-par-case] .dmg-date { order: 3; }
 .dmg-client { order: 4; }
-.dmg-questions, .dmg-allergies { order: 5; }
+.dmg-deroule, .dmg-questions, .dmg-allergies { order: 5; }
 .dmg-prix { order: 6; }
 .dmg-reponses { order: 7; }
 .dmg-brigade { order: 8; }
@@ -135,8 +135,31 @@ textarea.dmg-champ { display: block; padding: 11px 13px; resize: none; overflow:
   .dmg-date > .dmg-reponse + .dmg-mois { margin-top: 0; }
 }
 
+/* Le déroulé : l'heure et le nom de chaque moment, puis ce qu'il contient. */
+.dmg-moments { display: grid; gap: 10px; margin: 10px 0 0; padding: 0; list-style: none; }
+.dmg-moments > li { min-width: 0; }
+.dmg-moments > li[data-ouvert] { padding-bottom: 10px; }
+.dmg-moment { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0 10px; min-width: 0; }
+.dmg-moment-plus { display: block; width: 100%; min-height: 40px; margin: 0; padding: 4px 0; border: 0; border-radius: 0; background: transparent; color: var(--text2); font: inherit; font-size: var(--t2); line-height: 1.45; text-align: left; overflow-wrap: anywhere; cursor: pointer; }
+.dmg-moment-plus:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+@media (hover: hover) { .dmg-moment-plus:hover { color: var(--text); } }
+@media (pointer: coarse) { .dmg-moment-plus { min-height: 44px; } }
+.dmg-moment-detail { display: grid; gap: 12px; min-width: 0; }
+.dmg-moment-detail > .dmg-ligne { margin-top: 0; }
+.dmg-moment-detail > .ui-btn { justify-self: start; }
+.dmg-fiches { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.dmg-fiches > li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; gap: 2px 14px; font-size: var(--t2); line-height: 1.4; }
+.dmg-fiches > li > :first-child { min-width: 0; overflow-wrap: anywhere; }
+.dmg-fiches .dmg-champ { font-size: var(--t2); text-overflow: ellipsis; }
+.dmg-moments + datalist + .dmg-ajouts, .dmg-dit ~ .dmg-ajouts { margin-top: 8px; }
+.dmg-case--nom { flex: 1 1 165px; }
+
 /* Les menus et leur prix : par personne, puis pour tout le groupe. */
-.dmg-prix > ul { display: grid; margin: 6px 0 0; padding: 0; list-style: none; }
+.dmg-prix ul { display: grid; margin: 6px 0 0; padding: 0; list-style: none; }
+.dmg-prix-type { margin-top: 14px; }
+.dmg-prix-type > h4 { margin: 0; color: var(--text2); font-size: var(--t2); font-weight: var(--g2); line-height: 1.4; }
+.dmg-prix-type > ul { margin-top: 0; }
+.dmg-gestes { display: flex; flex-wrap: wrap; gap: 0 14px; margin-top: 6px; }
 .dmg-prix li { display: grid; grid-template-columns: minmax(0, 1fr) 44px; align-items: center; min-width: 0; }
 .dmg-menu { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 1px 16px; min-width: 0; min-height: 60px; margin: 0; padding: 9px 0; border: 0; border-radius: 0; background: transparent; color: var(--text2); font: inherit; font-size: var(--t2); line-height: 1.4; text-align: left; cursor: pointer; }
 .dmg-menu-nom { justify-self: start; padding-bottom: 2px; color: var(--text); font-size: var(--t3); font-weight: var(--g2); overflow-wrap: anywhere; }
@@ -194,6 +217,7 @@ textarea.dmg-champ { display: block; padding: 11px 13px; resize: none; overflow:
 .dmg-avis { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .dmg-avis > li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 16px; font-size: var(--t3); }
 @container dmg (max-width: 619.98px) {
+  .dmg-fiches > li { grid-template-columns: minmax(0, 1fr); }
   .dmg-champ--date { width: 150px; padding-inline: 10px 6px; }
   .dmg-champ--heure { width: 108px; padding-inline: 10px 6px; }
   .dmg-champ--nombre { width: 64px; }

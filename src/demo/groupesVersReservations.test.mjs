@@ -17,6 +17,9 @@ test('la date, le service, le nombre, le contact et les notes', () => {
     notes_libres: 'Mariage, menu n°2. Dont 1 végétarien, 4 enfants. Allergies : 1 coeliaque',
   });
   assert.equal(champsReservation({ ...groupe, heure: '12:00:00' }).service, 'midi');
+  assert.match(champsReservation({ ...groupe, occasion: 'Baptême', menu_type: 'groupe', menu_type_numero: 3, menu_numero: null }).notes_libres, /^Baptême, menu Groupe n°3\./);
+  // Le menu choisi par un appareil pas encore à jour l'emporte.
+  assert.match(champsReservation({ ...groupe, menu_type: 'groupe', menu_type_numero: 3 }).notes_libres, /^Mariage, menu n°2\./);
   const sansHeure = champsReservation({ ...groupe, heure: null });
   assert.equal(sansHeure.heure_arrivee, '19:00:00');
   assert.match(sansHeure.notes_libres, /Heure à définir/);

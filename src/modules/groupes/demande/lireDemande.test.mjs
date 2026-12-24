@@ -74,7 +74,7 @@ test('ce que la brigade relira tient en peu de mots', () => {
   assert.deepEqual(lire('enterrement de mon père vendredi, environ 60').reste, ['enterrement de mon père']);
   assert.equal(lire('le 20.02, 18 couverts, sans gluten pour 2').reste, undefined);
   assert.equal(lire('le 20.02, 18 couverts, sans gluten pour 2').allergiesNote, 'sans gluten pour 2');
-  assert.deepEqual(lire('mariage le 12 juin 80 personnes, cérémonie à 15h, repas à 19h').reste, ['cérémonie à 15h']);
+  assert.equal(lire('mariage le 12 juin 80 personnes, cérémonie à 15h, repas à 19h').reste, undefined);
 });
 
 test('une note jetée à la volée remplit tout', () => {
@@ -187,10 +187,11 @@ test('heures', () => {
   assert.equal(d.heure, '09:00');
   assert.equal(d.heureFin, '17:00');
   assert.equal(lire('de 9 à 17h').heureFin, '17:00');
-  // Le repas passe avant la cérémonie, qui reste écrite pour la brigade.
+  // L'apéritif passe avant la cérémonie, et les deux sont au déroulé.
   const m = lire('cérémonie à 15h, apéro 16h30');
   assert.equal(m.heure, '16:30');
-  assert.deepEqual(m.reste, ['cérémonie à 15h', 'apéro 16h30'].slice(0, 1));
+  assert.equal(m.reste, undefined);
+  assert.deepEqual(m.deroule.map((x) => [x.heure, x.titre]), [['15:00', 'Cérémonie'], ['16:30', 'Apéritif']]);
   assert.equal(lire('10h 55 personnes').heure, '10:00');
   assert.equal(lire('10h 55 personnes').nbMax, 55);
 });
@@ -226,6 +227,40 @@ test('convives : enfants, végétariens, apéritif plus large que le repas', () 
   assert.equal(lire('35 personnes. Deux personnes sont végétariennes').vegetariens, 2);
   const m = lire('apéro 120 personnes, repas 80, mariage');
   assert.deepEqual([m.nbMax, m.nbApero, m.type], [80, 120, 'mariage']);
+});
+
+const moments = (note) => (lire(note).deroule || []).map((m) => [m.heure, m.fin, m.titre, m.lieu, m.nb]);
+
+test("le déroulé d'un mariage : chaque moment garde son heure, son lieu, son nombre", () => {
+  const note = "Mariage de Mme Dupont le 12 juin 2027, 80 personnes. Apéro à 17h sur la terrasse avec 120 personnes, repas à 19h30 en salle, soirée jusqu'à 2h avec soupe à l'oignon à minuit. 079 123 45 67";
+  const d = lire(note);
+  assert.deepEqual([d.nbMin, d.nbMax, d.nbApero, d.heure, d.heureFin], [80, 80, 120, '19:30', '02:00']);
+  assert.equal(d.reste, undefined);
+  assert.deepEqual(moments(note), [
+    ['17:00', '', 'Apéritif', 'Terrasse', 120], ['19:30', '', 'Repas', 'Salle', null],
+    ['', '02:00', 'Soirée', '', null], ['00:00', '', 'En-cas', '', null],
+  ]);
+  assert.equal(d.deroule[3].plats, "Soupe à l'oignon");
+});
+
+test('le déroulé : pauses, lieu au nom propre, heure devant le mot', () => {
+  assert.deepEqual(moments("séminaire, café d'accueil 8h30, pause 10h, lunch 12h, pause 15h30, apéro 18h au carnotzet").map((m) => [m[0], m[2], m[3]]), [
+    ['08:30', "Café d'accueil", ''], ['10:00', 'Pause du matin', ''], ['12:00', 'Repas de midi', ''], ['15:30', "Pause de l'après-midi", ''], ['18:00', 'Apéritif', 'Carnotzet'],
+  ]);
+  assert.deepEqual(moments('17h apéro 19h30 repas').map((m) => [m[0], m[2]]), [['17:00', 'Apéritif'], ['19:30', 'Repas']]);
+  const d = lire('Mariage 12 juin 2027, apéritif de 16h à 18h, souper à 19h avec 90 personnes en salle Mont Blanc, brunch du lendemain à 10h');
+  assert.deepEqual([d.heure, d.heureFin, d.nom, d.nbMax], ['19:00', undefined, undefined, 90]);
+  assert.deepEqual(d.deroule.map((m) => [m.heure, m.fin, m.lieu]), [['16:00', '18:00', ''], ['19:00', '', 'Salle Mont Blanc'], ['10:00', '', '']]);
+  // Un repas précédé d'un apéritif n'est pas un apéritif dînatoire.
+  assert.equal(lire('apéro 18h, repas 20h').type, undefined);
+});
+
+test("pas de déroulé sur un seul moment, une question ou deux jours", () => {
+  [
+    "Repas d'entreprise 40 personnes le 3 décembre 2027 à 19h", 'repas à midi, gâteau apporté par la famille', 'contemporains 1957, apéro puis raclette',
+    'Est-ce possible un apéro à 18h puis un repas à 20h ?', 'Vendredi 11 juin 2027 apéro à 18h, samedi 12 juin repas à 19h',
+  ].forEach((note) => assert.equal(lire(note).deroule, undefined, note));
+  assert.deepEqual(lire('repas à midi, gâteau apporté par la famille').reste, ['gâteau apporté par la famille']);
 });
 
 test('téléphone : suisse, étranger, jamais une date', () => {
@@ -417,4 +452,81 @@ test('un long texte se lit vite, quel qu’il soit', () => {
     lire(texte);
     assert.ok(performance.now() - debut < 1500, `graine ${graine}`);
   }
+});
+
+// ── Les moments, tels que les clients les écrivent ──────────────────────────
+const momentsLus = (note) => (lire(note).deroule || []).map((m) => `${m.heure || '?'} ${m.titre}${m.lieu ? ` @${m.lieu}` : ''}${m.nb ? ` x${m.nb}` : ''}`);
+const reste = (note) => (lire(note).reste || []).map((x) => x.charAt(0).toUpperCase() + x.slice(1));
+
+test('le nombre du groupe est celui du repas, pas celui de l\'apéritif', () => {
+  const anglais = lire('Aperitif at 5pm for 120 people and dinner at 7:30pm for 80 people on 12 June 2027');
+  assert.deepEqual([anglais.nbMax, anglais.heure], [80, '19:30']);
+  assert.deepEqual(momentsLus('Aperitif at 5pm for 120 people and dinner at 7:30pm for 80 people on 12 June 2027'), ['17:00 Apéritif x120', '19:30 Repas']);
+  assert.equal(lire("Apéro à 18h suivi d'une raclette pour 45 personnes le 12 mars 2027, 2 personnes en chaise roulante").nbMax, 45);
+  assert.equal(lire('Aperitivo alle 17 per 120 persone, pranzo alle 19 per 80 persone').nbMax, 80);
+  assert.equal(lire("Mariage le 12 juin 2027, vin d'honneur à 16h pour 150 personnes, repas à 19h pour 80 personnes").nbMax, 80);
+});
+
+test('une partie du groupe n\'est pas le nombre d\'un moment', () => {
+  [
+    'Mariage Dupont 12 juin 2027. Apéro à 17h, repas à 19h avec 80 adultes et 12 enfants',
+    '80 personnes, apéro 17h, repas à 19h30 avec 3 personnes sans gluten',
+    'Mariage 12 juin 2027, apéro 17h, repas à 19h30 en tables de 8 personnes, 80 personnes',
+    '80 personnes, apéro 17h, repas à 19h30, dont 5 personnes en chaise roulante',
+  ].forEach((note) => assert.deepEqual((lire(note).deroule || []).map((m) => m.nb), [null, null], note));
+  assert.equal(lire('Repas à 19h30 avec 80 personnes, 30 personnes en plus pour la soirée dès 22h').nbMax, 80);
+  assert.deepEqual(reste('80 personnes, apéro 17h, repas à 19h30 avec 3 personnes sans gluten'), ['Repas à 19h30 avec 3 personnes sans gluten']);
+});
+
+test('un séminaire commence à son arrivée, pas à sa première pause', () => {
+  assert.equal(lire("séminaire 20 personnes le 10 mars 2027 de 9h à 17h, pause du matin à 10h, pause de l'après-midi à 15h").heure, '09:00');
+  assert.equal(lire('Séminaire 15 personnes 4 mars 2027 dès 8h30, pause à 10h, lunch à 12h').heure, '08:30');
+  assert.equal(lire('séminaire 20 personnes le 10 mars 2027, livraison du matériel à 7h, pause à 10h, lunch à 12h').heure, '10:00');
+});
+
+test('un moment annulé, en option ou impossible n\'entre pas au déroulé, la brigade le lit', () => {
+  const annule = 'Mariage 12 juin 2027, 80 personnes, apéro annulé, repas à 19h30, gâteau à 22h';
+  assert.deepEqual(momentsLus(annule), ['19:30 Repas', '22:00 Gâteau']);
+  assert.deepEqual(reste(annule), ['Apéro annulé']);
+  assert.deepEqual(momentsLus('Mariage 80 personnes 12 juin 2027, apéro impossible avant 18h, repas à 20h, gâteau 22h'), ['20:00 Repas', '22:00 Gâteau']);
+  assert.deepEqual(reste('apéro en option à 17h, repas à 19h30, gâteau 22h'), ['Apéro en option à 17h']);
+  assert.deepEqual(momentsLus('Le client hésite entre un apéro à 17h et un repas à 19h'), []);
+});
+
+test('un repas corrigé dans la note n\'en fait pas deux, la correction reste à lire', () => {
+  const note = 'Apéro à 17h, repas à 19h. Finalement repas à 20h';
+  assert.deepEqual(momentsLus(note), ['17:00 Apéritif', '19:00 Repas']);
+  assert.deepEqual(reste(note), ['Finalement repas à 20h']);
+});
+
+test('deux heures dans la même phrase : la première, et la phrase reste à lire', () => {
+  assert.deepEqual(momentsLus('apéro à 17h ou 17h30, repas à 19h ou 19h30'), ['17:00 Apéritif', '19:00 Repas']);
+  assert.deepEqual(reste('apéro à 17h ou 17h30, repas à 19h ou 19h30'), ['Apéro à 17h ou 17h30', 'Repas à 19h ou 19h30']);
+  assert.deepEqual(momentsLus('apéro à 17h, repas à 19h30 avec discours à 21h'), ['17:00 Apéritif', '19:30 Repas']);
+  assert.deepEqual(reste('apéro à 17h, repas à 19h30 avec discours à 21h'), ['Repas à 19h30 avec discours à 21h']);
+  assert.deepEqual(reste("apéro à 17h, repas à 19h30 et feu d'artifice à 22h30"), ["Repas à 19h30 et feu d'artifice à 22h30"]);
+});
+
+test('le DJ, les livraisons et le repas du chauffeur ne sont pas des moments du groupe', () => {
+  const coulisses = 'Mariage Dupont 12 juin 2027, 80 personnes, apéro 17h, repas à 19h30, arrivée du DJ à 16h, livraison du gâteau à 15h';
+  assert.deepEqual(momentsLus(coulisses), ['17:00 Apéritif', '19:30 Repas']);
+  assert.deepEqual(reste(coulisses), ['Arrivée du DJ à 16h', 'Livraison du gâteau à 15h']);
+  assert.equal(lire('40 personnes, repas à 12h, repas chauffeur à 11h30, en car').heure, '12:00');
+  assert.deepEqual(momentsLus('mariage, arrivée des fleurs à 10h, apéro à 17h, repas à 19h'), ['17:00 Apéritif', '19:00 Repas']);
+  assert.deepEqual(momentsLus('mariage 80 personnes, repas à 19h, soirée avec DJ dès 22h'), ['19:00 Repas', '22:00 Soirée']);
+});
+
+test('« souper » est un repas, « puis » ne reste pas à lire', () => {
+  assert.deepEqual(momentsLus('apéro 17h, souper 19h30'), ['17:00 Apéritif', '19:30 Repas']);
+  assert.deepEqual(reste('apéro à 11h30 puis repas à 12h30'), []);
+  assert.deepEqual(reste('Aperitif at 5pm followed by dinner at 7pm for 40 people'), []);
+});
+
+test('ce qu\'un moment dit de plus reste écrit en entier', () => {
+  assert.deepEqual(reste('apéro 17h avec huîtres et champagne, repas 19h30 sans porc'), ['Apéro 17h avec huîtres et champagne', 'Repas 19h30 sans porc']);
+});
+
+test('une salle n\'est pas le nom du client', () => {
+  assert.equal(lire('45 pers salle Mont Blanc le 12 mars 2027').nom || '', '');
+  assert.equal(lire('mariage 12 juin 2027 80 pers terrasse rey 0791234567').nbMax, 80);
 });

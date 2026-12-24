@@ -246,7 +246,14 @@ export function genererGroupes() {
   const evenements = [
     { d: 2, h: '19:00', nom: 'Association des amis du vin', contact: 'Mme Bernard, 079 000 11 22', pax: 18, menu: 1, statut: 'lu', all: ['fruits_coque'], vege: 2, choisi: ['entree', 'plat', 'dessert'] },
     { d: 6, h: '12:00', nom: 'Repas d\'entreprise, Atelier Nord', contact: 'M. Simon, 079 000 33 44', pax: 24, menu: 2, statut: 'a_lire', all: [], vege: 3, choisi: ['entree', 'plat', 'dessert'] },
-    { d: 13, h: '19:30', nom: 'Anniversaire 50 ans, famille Roux', contact: 'Mme Roux, 079 000 55 66', pax: 32, menu: 1, statut: 'a_lire', all: ['lactose'], vege: 0, choisi: ['entree', 'plat'] },
+    {
+      d: 13, h: '19:30', type: 'anniversaire', menuType: 'groupe', nom: 'Famille Roux', contact: 'Mme Roux, 079 000 55 66', pax: 32, menu: 1, statut: 'a_lire', all: ['lactose'], vege: 0, choisi: ['entree', 'plat'],
+      deroule: [
+        { id: 'm-1', heure: '18:00', fin: '', titre: 'Apéritif', lieu: 'Terrasse', nb: 45, plats: 'Croûtes au fromage, 2 par personne\nFeuilletés', liens: { 'croutes au fromage': { platId: 'pl-croute', recetteIds: [] } } },
+        { id: 'm-2', heure: '19:30', fin: '', titre: 'Repas', lieu: 'Grande salle', nb: null, plats: '', liens: {} },
+        { id: 'm-3', heure: '22:00', fin: '00:30', titre: 'Soirée', lieu: 'Grande salle', nb: null, plats: '', liens: {} },
+      ],
+    },
     { d: -5, h: '12:00', nom: 'Club de randonnée', contact: 'M. Girard, 079 000 77 88', pax: 14, menu: 2, statut: 'pret', all: [], vege: 1, choisi: ['entree', 'plat', 'dessert'] },
   ];
   return evenements.map((e, i) => ({
@@ -254,8 +261,13 @@ export function genererGroupes() {
     etablissement_id: ETAB,
     date_evenement: jour(e.d),
     heure: e.h + ':00',
-    type_groupe: 'groupe',
-    menu_numero: e.menu,
+    type_groupe: e.type || 'groupe',
+    // Un menu pris dans un autre type se range à part (useGroupes.js, menuVersDB).
+    menu_numero: e.menuType ? null : e.menu,
+    menu_type: e.menuType || null,
+    menu_type_numero: e.menuType ? e.menu : null,
+    occasion: null,
+    deroule: e.deroule || null,
     nom: e.nom,
     contact: e.contact,
     nb_pax: e.pax,

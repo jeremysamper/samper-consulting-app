@@ -10,12 +10,15 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { normalizeSearch } from '../../../utils/searchText.js';
+import { genreMoment } from '../deroule.js';
 
 const TOUS = ['mariage', 'anniversaire', 'seminaire', 'groupe', 'apero_dinatoire'];
 const DEUIL = 'Repas de deuil';
+export const estUnDeuil = (d) => d.occasion === DEUIL;
 
 // `champ` : la réponse remplit une case de la demande au lieu d'un choix.
 // `reponses` : [ce que lit l'équipe, ce qui le dit déjà dans une note].
+// `deroule` : la réponse est le déroulé lui-même, dès qu'il a un moment.
 export const QUESTIONS = [
   {
     id: 'surprise', types: ['anniversaire'], champ: 'surprise', sujet: 'Surprise',
@@ -26,7 +29,7 @@ export const QUESTIONS = [
     fr: 'Quel âge fêtez-vous ?', en: 'Which birthday are you celebrating?', de: 'Welchen Geburtstag feiern Sie?', it: 'Quanti anni si festeggiano?',
   },
   {
-    id: 'moments', types: ['mariage'], plusieurs: true, sujet: 'Déroulé',
+    id: 'moments', types: ['mariage'], plusieurs: true, deroule: true, sujet: 'Déroulé',
     fr: "Que prévoyez-vous chez nous : l'apéritif, le repas, la soirée, un brunch le lendemain ?",
     en: 'What would you like to have here: the aperitif, the meal, the evening party, a brunch the next day?',
     de: 'Was möchten Sie bei uns feiern: den Apéro, das Essen, den Abend, einen Brunch am nächsten Tag?',
@@ -49,12 +52,12 @@ export const QUESTIONS = [
     reponses: [['Projecteur', /projecteur|beamer|projector|proiettore/], ['Écran', /\becran|\bscreen\b|leinwand/], ['Tableau blanc', /tableau|flip ?-?chart|paperboard/], ['Micro', /\bmicros?\b|microphone|mikro/], ['Visioconférence', /visio|\bzoom\b|\bteams\b|video ?conf/]],
   },
   {
-    id: 'pauses', types: ['seminaire'], plusieurs: true, sujet: 'Pauses',
+    id: 'pauses', types: ['seminaire'], plusieurs: true, deroule: true, sujet: 'Pauses',
     fr: 'Quelles pauses prévoir ?', en: 'Which breaks should we plan?', de: 'Welche Pausen sollen wir einplanen?', it: 'Quali pause dobbiamo prevedere?',
     reponses: [["Café d'accueil", /cafe d'accueil|accueil cafe|welcome coffee|begrussungskaffee/], ['Le matin', /pause (?:du |le )?matin|deux pauses|2 pauses/], ["L'après-midi", /pause (?:de |l')?l?'?apres-midi|deux pauses|2 pauses/]],
   },
   {
-    id: 'repas', types: ['seminaire'], plusieurs: true, sujet: 'Repas',
+    id: 'repas', types: ['seminaire'], plusieurs: true, deroule: true, sujet: 'Repas',
     fr: 'Quels repas prenez-vous chez nous ?', en: 'Which meals will you have here?', de: 'Welche Mahlzeiten nehmen Sie bei uns ein?', it: 'Quali pasti farete da noi?',
     reponses: [['Midi', /repas (?:de |a |du )?midi|lunch|mittagessen|pranzo/], ['Soir', /repas (?:du |le )?soir|souper|dinner|abendessen|\bcena\b/], ['Apéritif', /\baper/]],
   },
@@ -181,6 +184,7 @@ export function reponsesLues(d) {
 export const reponsesDe = (d) => ({ ...(d.lues || {}), ...(d.reponses || {}) });
 
 export function estRepondue(q, d) {
+  if (q.deroule && d.deroule?.length) return true;
   switch (q.champ) {
     case 'surprise': return d.surprise != null;
     case 'age': return Boolean(d.age);
@@ -210,6 +214,18 @@ export const aussiNote = (d) => questionsPour(d)
   .filter((q) => q.champ !== 'enfants' && lueDansLaNote(q, d))
   .sort((a, b) => Number(b.champ === 'allergies') - Number(a.champ === 'allergies'));
 
+// Les réponses que le déroulé montre déjà. Les pauses ont toutes le même genre, et
+// les repas d'un séminaire aussi : leur titre, sinon leur heure, les distingue.
+const TITRE_DU_MOMENT = { 'Le matin': 'Pause du matin', "L'après-midi": "Pause de l'après-midi", Midi: 'Repas de midi', Soir: 'Repas du soir' };
+export function dansLeDeroule(label, deroule) {
+  const titre = normalizeSearch(TITRE_DU_MOMENT[label] || label);
+  if (deroule.some((m) => normalizeSearch(m.titre) === titre)) return true;
+  const genre = genreMoment(titre);
+  const duGenre = deroule.filter((m) => genreMoment(m.titre) === genre);
+  if (label === 'Midi' || label === 'Soir') return duGenre.some((m) => m.heure && (m.heure < '16:00') === (label === 'Midi'));
+  return genre !== 'pause' && duGenre.length > 0;
+}
+
 const petite = (s) => (/^.\p{Lu}/u.test(s) ? s : s.charAt(0).toLowerCase() + s.slice(1));
 const DIT_LA_FIN = /depart|repart|\bfin\b|termin|jusqu/;
 
@@ -218,13 +234,16 @@ const DIT_LA_FIN = /depart|repart|\bfin\b|termin|jusqu/;
 export function reponsesEnClair(d) {
   const donnees = reponsesDe(d);
   const lignes = [];
+  const { deroule = [] } = d;
   questionsPour(d).filter((q) => !q.interne).forEach((q) => {
     if (q.champ && q.champ !== 'texte' && q.champ !== 'heureFin') return;
     if (q.champ === 'heureFin') {
-      if (d.heureFin && !d.reste.some((r) => /\d/.test(r) && DIT_LA_FIN.test(normalizeSearch(r)))) lignes.push(`${q.sujet} : ${d.heureFin.replace(':', ' h ').replace(/ 00$/, '')}`);
+      if (d.heureFin && !deroule.some((m) => m.fin === d.heureFin) && !d.reste.some((r) => /\d/.test(r) && DIT_LA_FIN.test(normalizeSearch(r)))) lignes.push(`${q.sujet} : ${d.heureFin.replace(':', ' h ').replace(/ 00$/, '')}`);
       return;
     }
-    const dites = [].concat(donnees[q.id] || []).map((x) => String(x).trim()).filter(Boolean);
+    // Un moment resté en toutes lettres (« apéro annulé ») ne se redit pas.
+    const enLettres = (label) => deroule.length > 0 && !(q.id in (d.reponses || {})) && d.reste.some((r) => genreMoment(r) !== 'autre' && genreMoment(r) === genreMoment(label));
+    const dites = [].concat(donnees[q.id] || []).map((x) => String(x).trim()).filter((x) => x && !(q.deroule && (dansLeDeroule(x, deroule) || enLettres(x))));
     if (dites.length) lignes.push(`${q.sujet} : ${q.champ === 'texte' ? dites.join(', ') : dites.map(petite).join(', ')}`);
   });
   return lignes;

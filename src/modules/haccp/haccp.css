@@ -31,10 +31,13 @@
 .haccp-carte:not(.pdf-render-root *) { padding-block: 22px; min-width: 0; }
 .haccp-jour:not(.pdf-render-root *) { gap: 0 !important; }
 .haccp-carte:not(.pdf-render-root *) > div:first-child { font-size: var(--t3) !important; }
-/* Un frigo : sa température et « Relever » devant, son nom à côté. */
+/* Un frigo : sa température et « Relever » devant, son nom à côté. Deux rangs
+   fixes, le chiffre puis le bouton : un frigo jamais relevé garde la place du
+   chiffre, et tous les boutons d'une rangée sont à la même hauteur. La largeur
+   suit la taille du texte choisie sur l'appareil. */
 .haccp-zone-haut:not(.pdf-render-root *) { flex-direction: row-reverse; justify-content: flex-end !important; gap: 14px !important; }
-.haccp-zone-chiffre:not(.pdf-render-root *) { align-items: flex-start !important; width: 98px; gap: 0 !important; }
-.haccp-zone-chiffre:not(.pdf-render-root *) > button { margin-left: -8px; }
+.haccp-zone-chiffre:not(.pdf-render-root *) { display: grid !important; grid-template-rows: minmax(calc(var(--t4) * 1.4), auto) auto; align-items: start !important; justify-items: start; width: calc(var(--t4) * 4.9); gap: 0 !important; }
+.haccp-zone-chiffre:not(.pdf-render-root *) > button { grid-row: 2; margin-left: -8px; }
 /* Le programme du jour reste dans l'export ; à l'écran, le bandeau du moment
    le dit heure par heure. */
 .haccp-impression:not(.pdf-render-root *) { display: none !important; }
@@ -90,6 +93,8 @@
 .hr-ligne:nth-child(even) { background: var(--ton-doux); }
 .hr-texte { min-width: 0; }
 .hr-nom { color: var(--text); font-size: var(--t2); font-weight: var(--g3); line-height: 1.3; }
+/* La pastille de points suit le nom ; passée à la ligne, elle part du même bord. */
+.hr-nom > .points-pastille { min-width: 0 !important; margin-left: 0 !important; padding: 0 !important; }
 .hr-plage { margin-top: 2px; color: var(--text2); font-size: var(--t2); line-height: 1.4; }
 .hr-etat { min-height: 20px; margin-top: 2px; color: var(--text2); font-size: var(--t1); line-height: 1.5; }
 .hr-saisie { display: flex; align-items: center; gap: 6px; }
@@ -108,6 +113,8 @@
 }
 @container hreleve (min-width: 760px) {
   .hr-liste { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  /* Deux champs voisins à la même hauteur, même si une plage passe à la ligne. */
+  .hr-ligne { align-items: start; }
   .hr-ligne:nth-child(even) { background: transparent; }
   .hr-ligne:is(:nth-child(4n+3), :nth-child(4n+4)) { background: var(--ton-doux); }
   .hr-ligne:last-child:nth-child(odd) { grid-column: 1 / -1; padding-right: calc(50% + max(14px, var(--debord, 14px))); }

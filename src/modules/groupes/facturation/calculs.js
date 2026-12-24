@@ -1,5 +1,5 @@
 import { convives, rubriquesDuChoix, tarif } from '../choixMenu.js';
-import { libelleGroupe, metaType } from '../typesGroupe.js';
+import { libelleDuGroupe, typeMenu } from '../typesGroupe.js';
 
 // ═══════════════════════════════════════════════════════════════════════════
 // Devis, factures et paiements des groupes : calculs purs (ni React ni DOM),
@@ -347,13 +347,13 @@ export function ecartArrondiTva(lignes, mode = 'ttc') {
 export function lignesDepuisGroupe({ groupe, menu, complements, menus }) {
   const ctx = convives(groupe || {});
   const lignes = [];
-  const titreMenu = groupe?.menuNumero ? libelleGroupe(groupe.typeGroupe, groupe.menuNumero) : metaType(groupe?.typeGroupe)?.label || 'Groupe';
+  const titreMenu = libelleDuGroupe(groupe);
   if (!menu) {
     lignes.push(nouvelleLigne({ libelle: titreMenu, quantite: ctx.total || 1, prixUnitaire: 0 }));
     return lignes;
   }
   const rubriques = rubriquesDuChoix({
-    menu, complements, typeGroupe: groupe?.typeGroupe, dateISO: groupe?.dateEvenement,
+    menu, complements, typeGroupe: typeMenu(groupe), dateISO: groupe?.dateEvenement,
   });
   const t = tarif({ menu, rubriques, choix: groupe?.choix, menus });
   const parPersonne = ctx.enfants > 0 ? ctx.adultes : ctx.total;

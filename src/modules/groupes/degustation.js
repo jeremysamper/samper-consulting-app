@@ -1,6 +1,6 @@
 import { ligneServieLe, phraseRegle } from './choixMenu.js';
 import { dateComplete } from './pdfGroupe.js';
-import { labelSection, libelleGroupe, lignesParSection, plurielSection } from './typesGroupe.js';
+import { labelSection, libelleDuGroupe, libelleGroupe, lignesParSection, plurielSection } from './typesGroupe.js';
 
 // ═══════════════════════════════════════════════════════════════════════════
 // Dégustation d'un mariage (17.12.2026) : fonctions pures, ni React, ni DOM,
@@ -162,7 +162,7 @@ export function sourceDepuisGroupe(groupe, { menu = null, sections = [], aPrecis
     email,
     dateMariage: groupe?.dateEvenement || '',
     reference: '',
-    titreMenu: [libelleGroupe(groupe?.typeGroupe, groupe?.menuNumero), String(menu?.nom || '').trim()].filter(Boolean).join(', '),
+    titreMenu: [libelleDuGroupe(groupe), String(menu?.nom || '').trim()].filter(Boolean).join(', '),
     sections,
     aPreciser,
     prixParPersonne: prixValide(prixModele),

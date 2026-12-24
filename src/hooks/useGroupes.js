@@ -5,6 +5,7 @@ import { dbService } from '../services/dbService.js';
 import { addDays, isoDate, parseLocalDate } from '../utils/dateHelpers.js';
 import { zurichToday } from '../utils/zurichTime.js';
 import { enLigneMaintenant, lireDerniereLecture, noterLecture } from '../services/offline/lecturesHorsLigne.js';
+import { derouleDepuisBase, derouleVersBase } from '../modules/groupes/deroule.js';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // useGroupes - groupes réservés d'un établissement (table groupe_evenements).
@@ -39,6 +40,7 @@ const MESSAGES_ERREUR = {
   '23503': 'Établissement introuvable.',
   '23514': 'Une des valeurs saisies est refusée (couverts, type ou numéro de menu).',
   '42501': "Vous n'avez pas les droits pour cette action.",
+  PGRST204: "La base n'accepte pas encore le déroulé, le nom de l'événement et le menu d'un autre type : rien n'a été enregistré.",
 };
 
 function messageErreur(error) {
@@ -77,6 +79,22 @@ export async function lireGroupes(etablissementId, debut, fin) {
   return (data || []).map(mapGroupeFromDB);
 }
 
+// Un menu pris dans un autre type se range à part (menu_type, menu_type_numero) et
+// menu_numero reste vide : un appareil encore sur l'ancienne version lit « menu à
+// définir », jamais un autre menu. menu_numero, dès qu'il est rempli, l'emporte.
+export function menuDepuisDB(row) {
+  if (row.menu_numero || !row.menu_type || !row.menu_type_numero) return { menuNumero: row.menu_numero ?? null, menuType: null };
+  return { menuNumero: row.menu_type_numero, menuType: row.menu_type };
+}
+export function menuVersDB({ menuNumero, menuType, typeGroupe }) {
+  const ailleurs = Boolean(menuNumero && menuType && menuType !== typeGroupe);
+  return {
+    menu_numero: ailleurs ? null : menuNumero || null,
+    menu_type: ailleurs ? menuType : null,
+    menu_type_numero: ailleurs ? menuNumero : null,
+  };
+}
+
 export function mapGroupeFromDB(row) {
   if (!row) return null;
   return {
@@ -85,7 +103,7 @@ export function mapGroupeFromDB(row) {
     dateEvenement: row.date_evenement,
     heure: row.heure ? String(row.heure).slice(0, 5) : '',
     typeGroupe: row.type_groupe,
-    menuNumero: row.menu_numero ?? null,
+    ...menuDepuisDB(row),
     nom: row.nom || '',
     contact: row.contact || '',
     nbPax: Number(row.nb_pax) || 0,
@@ -107,6 +125,10 @@ export function mapGroupeFromDB(row) {
     // écrit seulement par appliquerDevis et revenirAuModele (contrat commun).
     menuPersonnalise: row.menu_personnalise && typeof row.menu_personnalise === 'object' && !Array.isArray(row.menu_personnalise)
       ? row.menu_personnalise : null,
+    // Le nom que le client donne à sa fête, et le déroulé moment par moment
+    // (deroule.js).
+    occasion: row.occasion || '',
+    deroule: derouleDepuisBase(row.deroule, row.heure ? String(row.heure).slice(0, 5) : ''),
     createdBy: row.created_by || null,
     createdAt: row.created_at || null,
   };
@@ -121,7 +143,7 @@ function contenuVersDB(g) {
     date_evenement: g.dateEvenement,
     heure: g.heure ? g.heure : null,
     type_groupe: g.typeGroupe,
-    menu_numero: g.menuNumero || null,
+    ...menuVersDB(g),
     nom: String(g.nom || '').trim(),
     contact: texte(g.contact),
     nb_pax: Math.round(Number(g.nbPax) || 0),
@@ -133,7 +155,23 @@ function contenuVersDB(g) {
     // les connaît pas et ne doit pas les effacer. Il les fournit vides quand
     // le menu change, parce qu'ils désignaient les plats de l'ancien menu.
     ...('choix' in g ? { choix: g.choix && typeof g.choix === 'object' ? g.choix : {} } : {}),
+    // De même pour le déroulé et le nom : un écran qui ne les connaît pas ne les
+    // efface pas.
+    ...('deroule' in g ? { deroule: derouleVersBase(g) } : {}),
+    ...('occasion' in g ? { occasion: texte(g.occasion) } : {}),
   };
+}
+
+// Les colonnes de la migration 20261224 : si la base ne les a pas encore, une
+// écriture qui n'y met rien repart sans elles. Ce qui s'y trouverait ne se perd
+// jamais en silence : l'écriture est refusée, avec sa phrase.
+const COLONNES_NEUVES = ['deroule', 'occasion', 'menu_type', 'menu_type_numero'];
+async function ecrire(requete, contenu) {
+  const reponse = await requete(contenu);
+  if (String(reponse.error?.code) !== 'PGRST204') return reponse;
+  const neuves = COLONNES_NEUVES.filter((c) => c in contenu);
+  if (!neuves.length || neuves.some((c) => contenu[c] !== null)) return reponse;
+  return requete(Object.fromEntries(Object.entries(contenu).filter(([c]) => !COLONNES_NEUVES.includes(c))));
 }
 
 const entierOuNull = (v) => {
@@ -147,7 +185,8 @@ const entierOuNull = (v) => {
 function champsDevisVersDB(c = {}) {
   const db = {};
   if ('menuPersonnalise' in c) db.menu_personnalise = c.menuPersonnalise && typeof c.menuPersonnalise === 'object' ? c.menuPersonnalise : null;
-  if ('menuNumero' in c) db.menu_numero = c.menuNumero || null;
+  // Les trois ensemble : un menu d'un autre type resté derrière reviendrait.
+  if ('menuNumero' in c) Object.assign(db, menuVersDB(c));
   if ('typeGroupe' in c && c.typeGroupe) db.type_groupe = c.typeGroupe;
   if ('nbPax' in c) db.nb_pax = Math.round(Number(c.nbPax) || 0);
   if ('nbEnfants' in c) db.nb_enfants = entierOuNull(c.nbEnfants);
@@ -277,11 +316,10 @@ export function useGroupes(etablissementId) {
     // création dont la réponse s'est perdue retrouve le groupe, sans en faire
     // un deuxième.
     async function creer(groupe, devis = null) {
-      const { data, error } = await supabase
-        .from(TABLE)
-        .insert({ ...(groupe.id ? { id: groupe.id } : {}), ...contenuVersDB(groupe), ...(devis ? champsDevisVersDB(devis) : {}), etablissement_id: etablissementId })
-        .select()
-        .single();
+      const { data, error } = await ecrire(
+        (contenu) => supabase.from(TABLE).insert(contenu).select().single(),
+        { ...(groupe.id ? { id: groupe.id } : {}), ...contenuVersDB(groupe), ...(devis ? champsDevisVersDB(devis) : {}), etablissement_id: etablissementId },
+      );
       if (error && groupe.id && error.code === '23505') {
         const deja = await supabase.from(TABLE).select('*').eq('id', groupe.id).maybeSingle();
         if (deja.data) { remplacer(deja.data); return { data: mapGroupeFromDB(deja.data), error: null }; }
@@ -295,18 +333,16 @@ export function useGroupes(etablissementId) {
     // enfants et les végétariens partent avec le nombre, quand ils sont fournis :
     // la base les refuse dès qu'ils le dépassent, même le temps d'un envoi.
     async function modifier(id, groupe) {
-      const { data, error } = await supabase
-        .from(TABLE)
-        .update({
+      const { data, error } = await ecrire(
+        (contenu) => supabase.from(TABLE).update(contenu).eq('id', id).select().single(),
+        {
           ...contenuVersDB(groupe),
           ...('nbEnfants' in groupe ? { nb_enfants: entierOuNull(groupe.nbEnfants) } : {}),
           ...('nbVegetariens' in groupe ? { nb_vegetariens: entierOuNull(groupe.nbVegetariens) } : {}),
           ...(groupe.oublierMenuAjuste ? { menu_personnalise: null } : {}),
           ...('annule' in groupe ? { annule: Boolean(groupe.annule) } : {}),
-        })
-        .eq('id', id)
-        .select()
-        .single();
+        },
+      );
       if (error) return { data: null, error: String(error.code) === '23514' && 'nbEnfants' in groupe ? messageConvives(error) : messageErreur(error) };
       remplacer(data);
       return { data: mapGroupeFromDB(data), error: null };
@@ -427,7 +463,7 @@ export function useGroupes(etablissementId) {
     async function appliquerDevis(id, champs) {
       const db = champsDevisVersDB(champs);
       if (!Object.keys(db).length) return { data: groupesRef.current.find((g) => g.id === id) || null, error: null };
-      const { data, error } = await supabase.from(TABLE).update(db).eq('id', id).select().single();
+      const { data, error } = await ecrire((contenu) => supabase.from(TABLE).update(contenu).eq('id', id).select().single(), db);
       if (error) return { data: null, error: messageErreurDevis(error) };
       remplacer(data);
       return { data: mapGroupeFromDB(data), error: null };

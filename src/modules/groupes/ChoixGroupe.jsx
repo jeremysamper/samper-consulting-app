@@ -9,6 +9,7 @@ import {
   lignesLibresRemplies, metaSaison, normaliserChoix, phraseRegle, rubriquesDuChoix, saisonDeDate,
   selectionRubrique, tarif, versionVege,
 } from './choixMenu.js';
+import { typeMenu } from './typesGroupe.js';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Choix du client : la fiche de choix de la maison, cochée dans l'app.
@@ -77,9 +78,10 @@ export default function ChoixGroupe({
     if (!modifie) setBrouillon(brouillonDe(groupeRef.current));
   }, [empreinte, modifie]);
 
+  const typeGroupe = typeMenu(groupe);
   const rubriques = useMemo(() => rubriquesDuChoix({
-    menu, complements, typeGroupe: groupe.typeGroupe, dateISO: groupe.dateEvenement,
-  }), [menu, complements, groupe.typeGroupe, groupe.dateEvenement]);
+    menu, complements, typeGroupe, dateISO: groupe.dateEvenement,
+  }), [menu, complements, typeGroupe, groupe.dateEvenement]);
 
   const choix = brouillon.choix;
   const ctx = convives({
@@ -417,7 +419,7 @@ export default function ChoixGroupe({
       {rubEmprunt && (
         <EmpruntPlat
           menus={menus}
-          exclure={{ typeGroupe: groupe.typeGroupe, numero: groupe.menuNumero }}
+          exclure={{ typeGroupe, numero: groupe.menuNumero }}
           section={rubEmprunt.id}
           dateISO={groupe.dateEvenement}
           voirPrix={voirPrix}

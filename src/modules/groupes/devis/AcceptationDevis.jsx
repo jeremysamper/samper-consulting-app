@@ -2,7 +2,7 @@ import { useMemo, useRef, useState } from 'react';
 import { SegmentedTabs } from '../../../components/ui/index.jsx';
 import { Options, st } from '../../../components/ui/Fenetres.jsx';
 import { notify } from '../../../components/toast/index.js';
-import { libelleGroupe } from '../typesGroupe.js';
+import { libelleDuGroupe, libelleGroupe } from '../typesGroupe.js';
 import { chf, dateFr } from '../facturation/calculs.js';
 import { Champ, sf } from '../facturation/ui.jsx';
 import { calculer, contenuALOuverture, memeTotal } from './gestes.js';
@@ -207,7 +207,7 @@ export default function AcceptationDevis({ devis, ctx, dejaAccepte, contexteTaux
           <Champ label="Groupe">
             <select style={sf.champ} value={groupeId} onChange={(e) => setGroupeId(e.target.value)}>
               {proches.map((g) => (
-                <option data-no-translate="" key={g.id} value={g.id}>{`${dateFr(g.dateEvenement)}, ${libelleGroupe(g.typeGroupe, g.menuNumero)}, ${g.nom}, ${g.nbPax} couverts`}</option>
+                <option data-no-translate="" key={g.id} value={g.id}>{`${dateFr(g.dateEvenement)}, ${libelleDuGroupe(g)}, ${g.nom}, ${g.nbPax} couverts`}</option>
               ))}
             </select>
           </Champ>
