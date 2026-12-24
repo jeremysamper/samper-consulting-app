@@ -18,6 +18,9 @@ import { useReservationsJour } from './useReservationsJour.js';
 import { useReservations } from '../../hooks/useReservations.js';
 import { notify } from '../../components/toast/index.js';
 import { useDemandeEcran } from '../../services/demandeEcran.js';
+import { ouvrirGroupe } from '../../services/navigationService.js';
+import { getPermissionsForRole } from '../../data/demoData.js';
+import { isPageActiveForEtab, peutOuvrirPage } from '../moduleConfig.js';
 import { removeStorageKeys } from '../../utils/storage.js';
 import { zurichToday } from '../../utils/zurichTime.js';
 // Le champ de recherche reprend celui de Cartes & Recettes (.rc-recherche).
@@ -88,6 +91,10 @@ export default function Previsions({ user, etablissement }) {
   // Créer / modifier / annuler des réservations : droit « gérer » du module
   // (Rôles & accès, case « Modifier » ; défaut consultant/patron/resp_cuisine/hôte).
   const canEdit        = peutGererReservations(user?.role);
+  // Raccourci « Ouvrir le groupe » d'une réservation de groupe : seulement pour
+  // qui peut ouvrir le module Groupes, sinon il mènerait à un accès refusé.
+  const ouvrirSonGroupe = isPageActiveForEtab(etablissement, 'groupes') && peutOuvrirPage('groupes', user, getPermissionsForRole(user?.role))
+    ? (resa) => ouvrirGroupe(resa.groupe_evenement_id, resa.date_service) : null;
 
   const surPlanning = ecran === ECRAN_ACCUEIL;
   const aujourdhui = zurichToday();
@@ -216,6 +223,7 @@ export default function Previsions({ user, etablissement }) {
                 onResaUpdated={() => setRefreshKey((k) => k + 1)}
                 refreshKey={refreshKey}
                 canEdit={canEdit}
+                onOuvrirGroupe={ouvrirSonGroupe}
               />
             </div>
           )}
@@ -234,6 +242,7 @@ export default function Previsions({ user, etablissement }) {
           onResaUpdated={() => setRefreshKey((k) => k + 1)}
           refreshKey={refreshKey}
           canEdit={canEdit}
+          onOuvrirGroupe={ouvrirSonGroupe}
           onNouvelle={canEdit && etabId ? () => setShowForm(true) : null}
         />
       )}
@@ -275,6 +284,7 @@ export default function Previsions({ user, etablissement }) {
         <ReservationDetailModal
           resa={jourTrouvee.resas?.find((r) => r.id === resaTrouvee.id) || resaTrouvee}
           canEdit={canEdit}
+          onOuvrirGroupe={ouvrirSonGroupe}
           onStatut={canEdit ? jourTrouvee.changerStatut : undefined}
           onTraiter={canEdit ? traiterTrouvee : undefined}
           onEdit={canEdit ? (r) => { setResaTrouvee(null); setResaEnEdition(r); } : undefined}

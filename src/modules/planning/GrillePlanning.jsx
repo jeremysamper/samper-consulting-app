@@ -10,6 +10,7 @@ import PhoneLink from '../../components/PhoneLink.jsx';
 import { cleCase } from './planningGlisser.js';
 import ShiftCell from './ShiftCell.jsx';
 import { calcHeures } from './soldesHeures.js';
+import { heuresPointeesPar } from './prevuPointe.js';
 import { absenceDe } from '../../utils/absences.js';
 import { MarqueCcnt } from './ConformiteCcnt.jsx';
 import { cleCaseCcnt } from './conformiteCcnt.js';
@@ -36,6 +37,10 @@ export default function GrillePlanning({
   });
   const nbAPourvoir = nombreAPourvoir(aPourvoir);
   const heuresGrilleJour = heuresParJour({ shifts: shiftsGrille, dates: joursGrille });
+  // Heures pointées des jours affichés, à côté des heures prévues : la mesure
+  // du solde (heuresFaites). Rien ne s'écrit tant que personne n'a pointé.
+  const pointeesPersonne = heuresPointeesPar('userId', shiftsGrille, joursGrille);
+  const pointeesJour = heuresPointeesPar('date', shiftsGrille, joursGrille);
   const duesDe = (userId) => heuresDues({
     userId, debut: debutGrille, fin: finGrille, contrats: contratsEtab.contrats, absences: absencesVisibles, heuresSemaineEtab: heuresContractuelles(etablissement),
   });
@@ -185,14 +190,17 @@ export default function GrillePlanning({
                 <div role="rowheader" className="pg-nom">
                   <strong id={`${idPl}nom-${emp.id}`} data-no-translate>{emp.prenom} {emp.nom}</strong>
                   <span className="pg-contrat" data-heures-contrat={dues?.base || ''}>
-                    <b style={{ color: teinteHeures(totalHours, dues?.heures) }} data-no-translate>{dureeLisible(totalHours)}</b>
+                    <small>Prévu</small>{' '}<b style={{ color: teinteHeures(totalHours, dues?.heures) }} data-no-translate>{dureeLisible(totalHours)}</b>
                     {dues && (
                       <> <span>sur</span> <span data-no-translate>{dureeLisible(dues.heures)}</span>{dues.base === 'ccnt' && <> <span data-no-translate>CCNT</span></>}</>
                     )}
                   </span>
+                  {pointeesPersonne[emp.id] > 0 && (
+                    <span className="pg-contrat" data-heures-pointees=""><small>Pointé</small>{' '}<b data-no-translate>{dureeLisible(pointeesPersonne[emp.id])}</b></span>
+                  )}
                   {role?.label && <span>{role.label}</span>}
                   <span title={`Total ${currentMonthLabel}`}>
-                    <span data-no-translate>{dureeLisible(monthHours)}</span> <span>ce mois</span>
+                    <span data-no-translate>{dureeLisible(monthHours)}</span> <span>prévues ce mois</span>
                   </span>
                   <PhoneLink tel={phones[emp.id]} style={pls.phoneLink} />
                 </div>
@@ -224,11 +232,14 @@ export default function GrillePlanning({
                   <div className="pg-cout no-print" data-pied-cout="" data-no-translate>CHF {chfEntier(c.cout)}</div>
                 )}
                 <div>
-                  <span data-no-translate>{dureeLisible(heuresGrilleJour[d.date] || 0)}</span>
+                  <span>Prévu</span>{' '}<span data-no-translate>{dureeLisible(heuresGrilleJour[d.date] || 0)}</span>
                   {c && c.part != null && (
                     <span className="no-print">, <span data-no-translate>{pctJour(c.part)}</span> <span>des ventes</span></span>
                   )}
                 </div>
+                {pointeesJour[d.date] > 0 && (
+                  <div data-pied-pointe=""><span>Pointé</span>{' '}<span data-no-translate>{dureeLisible(pointeesJour[d.date])}</span></div>
+                )}
                 {c && c.minutesSansTaux > 0 && (
                   <div style={{ color: 'var(--warning-text)' }} className="no-print">
                     <span data-no-translate>{dureeLisible(c.minutesSansTaux / 60)}</span> <span>sans taux</span>

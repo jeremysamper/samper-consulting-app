@@ -65,7 +65,7 @@ function LigneResa({ resa, onOuvrir, onStatut, onTraiter, canEdit }) {
 // du plan à ses réservations, et la liste du plan remplace la liste du jour.
 export default function VueJour({
   etablissementId, date, onBack = null, retour, onResaUpdated, refreshKey, canEdit = true, onNouvelle = null,
-  vueInitiale = 'liste', compact = false,
+  vueInitiale = 'liste', compact = false, onOuvrirGroupe = null,
 }) {
   const {
     resas, loading, error, nonActualise, load, changerStatut, traiter: traiterJour,
@@ -152,6 +152,7 @@ export default function VueJour({
           resas={actives}
           canEdit={canEdit}
           onOpenResa={setSelectedResa}
+          onOuvrirGroupe={onOuvrirGroupe}
           resasNonActualisees={nonActualise}
           onRelireResas={load}
           onStatut={canEdit ? changerStatut : undefined}
@@ -221,6 +222,7 @@ export default function VueJour({
             load();
             onResaUpdated?.();
           }}
+          onOuvrirGroupe={onOuvrirGroupe}
           canEdit={canEdit}
         />
       )}

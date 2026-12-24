@@ -2,12 +2,14 @@ import React from 'react';
 import { Download } from 'lucide-react';
 import { ajouterJours, formatDuree, heuresSegment, typeHoraire } from './planningModeles.js';
 import { jourLong, libellePeriode } from './planningExport.js';
-import { formatSolde } from './soldesHeures.js';
+import { formatSolde, heuresFaites } from './soldesHeures.js';
 import { Btn, NavPeriode } from '../../components/ui/index.jsx';
 import { notify } from '../../components/toast/index.js';
 import MesConges from './MesConges.jsx';
 import { EtatPublicationEmploye, MarqueChangement } from './PublicationSemaine.jsx';
-import { aVerifier } from './pointageRegles.js';
+import { aVerifier, heuresPointees } from './pointageRegles.js';
+import { sansHorairePrevu } from './prevuPointe.js';
+import { LignePointe } from './PrevuPointe.jsx';
 import { PhraseAVerifier } from './PointageAVerifier.jsx';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -23,11 +25,20 @@ import { PhraseAVerifier } from './PointageAVerifier.jsx';
 // « Horaire provisoire » ou « Publié le … » sous la semaine, et la marque
 // d'un horaire changé depuis la publication.
 //
+// Prévu et pointé : l'horaire prévu sur le fond de son service, ce qui a été
+// pointé à côté, sans fond (LignePointe). Le total de la semaine dit les deux.
+//
 // Pointage à vérifier (lot D) : une phrase sous l'horaire de la personne ;
 // son solde compte alors l'horaire prévu (soldesHeures.js).
 // ─────────────────────────────────────────────────────────────────────────────
 
 const parHeure = (a, b) => (a.debut || '').localeCompare(b.debut || '');
+
+// Durée pointée, écrite après les heures ; rien sans départ.
+const dureePointee = (x) => {
+  const h = heuresPointees(x);
+  return h ? formatDuree(h) : null;
+};
 
 const quand = (date, aujourdhui) => {
   if (date === aujourdhui) return 'aujourd\'hui';
@@ -62,9 +73,9 @@ export default function MonPlanning({ userId, shifts, horairesCouvrent = null, a
   const semaine = lue ? semaineDemandee : semaineVue;
   const mesShifts = shifts.filter(s => s.userId === userId);
   const jours = Array.from({ length: 7 }, (_, i) => ajouterJours(semaine, i));
-  const totalSemaine = mesShifts
-    .filter(s => s.date >= jours[0] && s.date <= jours[6])
-    .reduce((t, s) => t + heuresSegment(s), 0);
+  const deLaSemaine = mesShifts.filter(s => s.date >= jours[0] && s.date <= jours[6]);
+  const totalSemaine = deLaSemaine.reduce((t, s) => t + heuresSegment(s), 0);
+  const pointeesSemaine = heuresFaites(deLaSemaine);
   const etatPublication = publication ? publication(semaine) : null;
   const marques = etatPublication?.marques || null;
 
@@ -129,6 +140,7 @@ export default function MonPlanning({ userId, shifts, horairesCouvrent = null, a
         />
         <div className="mh-doux">
           <span>{totalSemaine ? `${formatDuree(totalSemaine)} prévues` : 'Aucun horaire'}</span>
+          {pointeesSemaine > 0 && <span data-semaine-pointee=""><span data-no-translate>{formatDuree(pointeesSemaine)}</span> <span>pointées</span></span>}
           <EtatPublicationEmploye etat={etatPublication} />
           {onExporter && (
             <Btn small ariaLabel="Télécharger mon planning" onClick={() => onExporter(semaine)} style={{ marginLeft: 'auto', fontSize: 'var(--t2)' }}>
@@ -152,8 +164,15 @@ export default function MonPlanning({ userId, shifts, horairesCouvrent = null, a
                     const t = typeHoraire(x.typeShift);
                     return (
                       <div key={x.id} className="mh-horaire" style={{ '--bloc': t.bloc, '--teinte': t.teinte }}>
-                        <span className="mh-service">{x.debut} à {x.fin}</span>
-                        <span><span className="pg-type">{t.label}</span>, <span data-no-translate>{formatDuree(heuresSegment(x))}</span></span>
+                        {sansHorairePrevu(x)
+                          ? <span className="mh-prevu">Hors planning</span>
+                          : (
+                            <span className="mh-prevu">
+                              <span className="mh-service">{x.debut} à {x.fin}</span>
+                              <span><span className="pg-type">{t.label}</span>, <span data-no-translate>{formatDuree(heuresSegment(x))}</span></span>
+                            </span>
+                          )}
+                        <LignePointe shift={x} duree={dureePointee(x)} dejaDit />
                         {avecEchanges && x.date >= aujourdhui && (() => {
                           const e = parShift.get(x.id);
                           if (!e) return <Btn small className="mh-geste" disabled={enCours === x.id} onClick={() => agir(x.id, () => echanges.proposer(x.id), "Service proposé à l'équipe. Vous restez au planning jusqu'à la validation.")}>Proposer l'échange</Btn>;
