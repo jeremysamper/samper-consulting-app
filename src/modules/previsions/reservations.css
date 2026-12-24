@@ -26,6 +26,10 @@
   overflow-x: visible;
 }
 
+/* Les demandes venues du site : un seul bandeau jaune, le titre puis les fiches. */
+.bandeau.resa-demandes { --filet: color-mix(in srgb, var(--carte-soleil-texte) 24%, transparent); padding-bottom: 6px; }
+.resa-demandes > .grille { padding-block: 0; background: transparent; }
+
 /* Tablette debout : le champ se serre, tout tient sur une rangée. */
 @container resa (max-width: 899px) {
   .resa-tete .rc-recherche { flex-basis: 180px; }
