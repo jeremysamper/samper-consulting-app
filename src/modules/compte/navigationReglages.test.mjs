@@ -133,9 +133,9 @@ test('gardes fines : pourboires et double authentification', () => {
     if (!['consultant', 'patron'].includes(role)) assert.ok(!ids.has('caisse_pourboires'), `${role} voit les pourboires`);
   }
   assert.ok(navigationVisible(ctxDe('consultant')).index.some((d) => d.id === 'qr_connexion'));
+  // La Caisse est un module de la salle : le resp_cuisine ne la règle plus d'office.
   const resp = navigationVisible(ctxDe('resp_cuisine'));
-  assert.ok(resp.index.some((d) => d.id === 'caisse'), 'resp_cuisine règle la caisse');
-  assert.ok(!resp.index.some((d) => d.id === 'caisse_pourboires'));
+  assert.ok(!resp.index.some((d) => d.id === 'caisse' || d.id === 'caisse_pourboires'));
 });
 
 test('serveur et cuisinier : seulement leurs réglages personnels', () => {
@@ -286,13 +286,11 @@ test('recherche : formation mène à la formation de la maison, pour le consulta
   assert.deepEqual(premiers(consultant, 'formation', 2), ['caisse_formation', 'renvoi_caisse_mode_test']);
   assert.deepEqual(premiers(consultant, 'mode formation', 1), ['caisse_formation']);
   assert.equal(consultant.destination('caisse_formation').cle, 'section:caisse#test');
-  // Le patron et le responsable cuisine passent un poste en mode test : ils
-  // n'ouvrent pas la formation, elle ne sort donc pas pour eux.
-  for (const role of ['patron', 'resp_cuisine']) {
-    const nav = navigationVisible(ctxDe(role));
-    assert.deepEqual(premiers(nav, 'formation', 1), ['renvoi_caisse_mode_test'], role);
-    assert.equal(nav.destination('caisse_formation'), null, role);
-  }
+  // Le patron passe un poste en mode test : il n'ouvre pas la formation, elle ne
+  // sort donc pas pour lui.
+  const patron = navigationVisible(ctxDe('patron'));
+  assert.deepEqual(premiers(patron, 'formation', 1), ['renvoi_caisse_mode_test']);
+  assert.equal(patron.destination('caisse_formation'), null);
   // Maison sans caisse : ni l'une ni l'autre.
   const sansCaisse = navigationVisible(ctxDe('consultant', { etablissement: etab(TOUS.filter((m) => m !== 'caisse')) }));
   const ids = trouves(sansCaisse, 'formation');
@@ -302,7 +300,7 @@ test('recherche : formation mène à la formation de la maison, pour le consulta
 });
 
 test('recherche : hors ligne mène aux espèces sans réseau, plus à la réservation en ligne', () => {
-  for (const role of ['consultant', 'patron', 'resp_cuisine']) {
+  for (const role of ['consultant', 'patron']) {
     const nav = navigationVisible(ctxDe(role));
     for (const q of ['hors ligne', 'Hors-ligne', 'horsligne', 'sans réseau', 'offline']) {
       const ids = trouves(nav, q);
@@ -312,7 +310,7 @@ test('recherche : hors ligne mène aux espèces sans réseau, plus à la réserv
     assert.equal(nav.destination('caisse_hors_ligne').cle, 'section:caisse#especes-sans-reseau');
   }
   // Qui ne règle pas la caisse n'a aucune réponse, et surtout pas le faux ami.
-  for (const role of ['hote', 'serveur', 'cuisinier']) assert.deepEqual(trouves(navigationVisible(ctxDe(role)), 'hors ligne'), [], role);
+  for (const role of ['resp_cuisine', 'hote', 'serveur', 'cuisinier']) assert.deepEqual(trouves(navigationVisible(ctxDe(role)), 'hors ligne'), [], role);
   // « en ligne » mène toujours aux réservations en ligne.
   const consultant = navigationVisible(ctxDe('consultant'));
   assert.deepEqual(premiers(consultant, 'réservation en ligne', 1), ['reservation_en_ligne']);

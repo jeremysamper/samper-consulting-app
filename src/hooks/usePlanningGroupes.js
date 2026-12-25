@@ -28,7 +28,7 @@ const TABLES = ['planning_groupes', 'planning_groupe_membres', 'pointage_postes'
 const RELATION_ABSENTE = new Set(['42P01', 'PGRST205', 'PGRST202']);
 const RETRY_MIN_MS = 4000;
 const RETRY_MAX_MS = 30000;
-export const REFUS_CATEGORIES = "Pour modifier les catégories, demandez le droit « Gérer les catégories de l’équipe ».";
+export const REFUS_CATEGORIES = "Pour modifier les catégories, demandez ce droit à votre responsable.";
 const REFUS_AFFECTATION = 'Seuls les responsables du planning peuvent déplacer une personne dans une autre catégorie.';
 const REFUS_POSTES = 'Seuls le patron et votre consultant peuvent configurer les comptes de pointage partagés.';
 

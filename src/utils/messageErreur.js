@@ -67,7 +67,7 @@ export function messageErreur(err, contexte = '', parDefaut = MESSAGE_PAR_DEFAUT
   const statut = typeof err === 'object' ? Number(err.status ?? err.statusCode ?? 0) : 0;
 
   // Une procédure qui sert de checklist de ménage (lot 5 Hôtel, H13).
-  if (/^MENAGE_REGLAGE_RESERVE\b/.test(brut)) return 'Cette liste sert au contrôle du ménage. Pour la modifier, il faut faire partie de la direction ou avoir le droit « Inspecter ».';
+  if (/^MENAGE_REGLAGE_RESERVE\b/.test(brut)) return 'Cette liste sert au contrôle du ménage. Pour la modifier, demandez ce droit à votre responsable.';
   if (code && PAR_CODE[code]) return PAR_CODE[code];
   for (const [motif, phrase] of PAR_MOTIF) {
     if (motif.test(brut)) return phrase;

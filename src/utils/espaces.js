@@ -49,6 +49,10 @@ const spaSeul = (pages) => pages.some((i) => i.id === 'spa') && !pages.some((i) 
 
 // Hors des espaces : visibles de partout, dans aucun menu d'espace.
 export const MODULES_GLOBAUX = ['dashboard', 'messages', 'consultant_tools'];
+// Ouvert à toute l'équipe, mais rangé dans un seul espace : il n'ouvre pas cet
+// espace pour lui seul (25.12.2026, un cuisinier voyait Administratif pour sa
+// seule boutique). Il suit alors la personne, en fin de son premier espace.
+export const MODULES_DE_CHACUN = ['points'];
 
 const repartir = (espaces, modules) => modules.map((m) => [m, espaces]);
 
@@ -253,12 +257,15 @@ export function construireEspaces(autorises, config, { tous = false } = {}) {
   const utiles = new Set(tous ? IDS_ESPACES : []);
   if (!tous) {
     const ou = new Map(modules.map((i) => [i.id, IDS_ESPACES.filter((e) => places.get(e).includes(i.id))]));
-    ou.forEach((espaces) => { if (espaces.length === 1) utiles.add(espaces[0]); });
+    ou.forEach((espaces, id) => { if (espaces.length === 1 && !MODULES_DE_CHACUN.includes(id)) utiles.add(espaces[0]); });
     // Le module le moins partagé choisit d'abord : le Spa ouvre Chambres, et le
     // planning, présent partout, n'ouvre pas un espace de plus pour lui seul.
-    [...modules].sort((a, b) => ou.get(a.id).length - ou.get(b.id).length).forEach((i) => {
+    const deChacun = (i) => MODULES_DE_CHACUN.includes(i.id);
+    [...modules].sort((a, b) => deChacun(a) - deChacun(b) || ou.get(a.id).length - ou.get(b.id).length).forEach((i) => {
       const espaces = ou.get(i.id);
       if (!espaces.length || espaces.some((e) => utiles.has(e))) return;
+      const premier = deChacun(i) && IDS_ESPACES.find((e) => utiles.has(e));
+      if (premier) { places.get(premier).push(i.id); return; }
       utiles.add(espacesDuModule(i).find((e) => espaces.includes(e)) || espaces[0]);
     });
   }

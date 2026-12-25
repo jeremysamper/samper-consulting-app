@@ -256,7 +256,8 @@ test('espace utile : un module partagé ne suffit pas à ouvrir un espace de plu
   const pour = (etab, role) => construireEspaces(
     navItems.filter((i) => isModuleActiveForEtab(etab, i.permKey) && defaultPermissions[role][i.permKey] !== false), null,
   ).espaces.map((e) => e.id);
-  assert.deepEqual(pour(restaurant, 'cuisinier'), ['cuisine', 'administratif']);
+  // 25.12.2026 : ni Administratif pour la seule boutique, ni Salle : la cuisine.
+  for (const role of ['cuisinier', 'resp_cuisine']) for (const etab of [restaurant, hotel]) assert.deepEqual(pour(etab, role), ['cuisine'], role);
   assert.deepEqual(pour(restaurant, 'patron'), ['cuisine', 'salle', 'administratif'], 'pas de Chambres dans un restaurant');
   assert.deepEqual(pour(hotel, 'patron'), ['cuisine', 'salle', 'chambres', 'administratif']);
   assert.ok(pour(hotel, 'gouvernante').includes('chambres'));
@@ -264,6 +265,16 @@ test('espace utile : un module partagé ne suffit pas à ouvrir un espace de plu
   assert.ok(!pour(restaurant, 'serveur').includes('cuisine'));
   assert.deepEqual(construireEspaces(items('planning', 'demandes', 'passations', 'spa'), null).espaces.map((e) => e.id), ['chambres']);
   assert.deepEqual(construireEspaces(items('planning'), null).espaces.map((e) => e.id), ['administratif']);
+});
+
+test('Points et boutique suit la personne, sans ouvrir Administratif pour lui seul', () => {
+  const cuisinier = construireEspaces(items('points', 'mep', 'planning'), null);
+  assert.deepEqual(parEspace(cuisinier), { cuisine: ['planning', 'mep', 'points'] });
+  // Un menu déjà rangé par l'établissement donne la même chose.
+  assert.deepEqual(parEspace(construireEspaces(items('points', 'mep'), { v: 3, liste: [{ id: 'cuisine', modules: ['mep'] }, { id: 'administratif', modules: ['points'] }] })), { cuisine: ['mep', 'points'] });
+  // Qui a Administratif pour autre chose l'y retrouve, et nulle part ailleurs.
+  assert.deepEqual(parEspace(construireEspaces(items('points', 'mep', 'comptabilite'), null)), { cuisine: ['mep'], administratif: ['comptabilite', 'points'] });
+  assert.deepEqual(parEspace(construireEspaces(items('points'), null)), { administratif: ['points'] });
 });
 
 test('au-delà de neuf modules, sept restent en vue et le module ouvert se montre', () => {

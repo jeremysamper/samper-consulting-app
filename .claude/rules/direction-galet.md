@@ -97,7 +97,7 @@ Dans `src/components/ui/`, sauf mention. Aucun module ne redessine la sienne.
 - Une tâche s'ouvre par `EcranTache` : « Retour », le nom, l'action. Son bouton principal s'écrit `<Btn variant="primary"><Plus size={18} strokeWidth={1.75} aria-hidden="true" /><span>Ajouter…</span></Btn>` : au téléphone, il ne garde que son signe, 44 px, à côté du nom.
 - Au téléphone, la tête d'un écran tient sur une rangée (`.tete-courte`) : ce que l'on choisit à gauche, le bouton plein à droite, son signe seul quand le mot ne tient pas.
 - Une tête qui reste en haut écrit `top: calc(-1 * var(--haut-page, 0px))` : la coque pose `--haut-page`.
-- Deux colonnes à la tablette et à l'ordinateur quand une liste ouvre un détail (Fiches salle, Rôles, Réglages, Messages). La colonne blanche est collante : `top: calc(-1 * var(--marge, 24px))`, `max-height: calc(100dvh - var(--app-header-h, 60px))`. C'est `<main>` qui défile.
+- Deux colonnes à la tablette et à l'ordinateur quand une liste ouvre un détail (Fiches salle, Réglages, Messages). La colonne blanche est collante : `top: calc(-1 * var(--marge, 24px))`, `max-height: calc(100dvh - var(--app-header-h, 60px))`. C'est `<main>` qui défile.
 - Au téléphone, dans une ligne : un état long passe sous le texte, un seul geste reste au bout. Une partie droite qui ne rétrécit pas écrase le texte lettre par lettre sans rien faire déborder : le balayage le mesure (`serre`).
 - Un tableau d'import, une carte de prix : au téléphone, les colonnes de prix passent sous le nom.
 - Un nombre et son mot passent par `enNombre` (`hebergement/hotelUi.jsx`) ; zéro se dit par une phrase entière (« Aucune arrivée »), jamais « 0 arrivée ».
@@ -119,6 +119,7 @@ Une page, deux colonnes : les rubriques à gauche, la section à droite, une rec
 
 ## Écrans à part
 - Barre des quatre espaces (d'office dans tous les établissements depuis le 24.12.2026, `espaces.actif` n'est plus lu), accueils d'espace : `src/utils/espaces.js` (`ACCUEIL_ESPACE`, `REPARTITION`), `src/layouts/CoqueEspaces.jsx`. Un module partagé reste une seule page. Repliée, la barre n'a pas de texte : chaque entrée a son dessin (`moduleIcons.js`, `iconesEspaces.js`), jamais deux fois le même dans un espace, et la pastille se range à côté.
+- Rôles et accès (demandes de Jérémy du 25.12.2026) : une case par personne, rangée par pôle, avec l'interrupteur de son compte. La case ouvre la fiche, seule à l'écran : un interrupteur met le module dans le menu, puis une case par geste, dit en clair (`permet` et `label` de `moduleConfig.js`, calcul dans `modules/roles/droits.js`). Jamais « Modifier » ou « Gérer » seul, jamais une case grisée. Un refus dit le geste et renvoie au responsable. Un rôle n'ouvre que les modules de son pôle et de tous les pôles (`utils/poles.js`) ; un module de plus se donne à la personne.
 - Cartes & Recettes : mosaïque de plats, un ton par rangée, sous-recettes écrites sous le plat. Fiche recette : la photo, puis « Avec » et « Sans », une sous-recette par bande.
 - Fiches salle : la liste à gauche, le volet à droite (damier des allergènes, puis la fiche). L'ouverture est dans `ouvertureFiche.js`.
 - Caisse : pas de marge, un choix à toucher vite est une touche. KDS : un bon par colonne, uni, son bouton plein. Borne et connexion : jetons `--cx-*`, bouton principal en pilule selon les maquettes de Jérémy.
