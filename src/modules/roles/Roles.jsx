@@ -16,7 +16,7 @@ import { usePageActive } from '../../components/parcours/pageActive.js';
 import { messageErreur } from '../../utils/messageErreur.js';
 import Interrupteur from './Interrupteur.jsx';
 import { modulesDeLaPersonne, rangerEquipe, rangerModules } from './rangement.js';
-import { departDuRole, estAjustee, estReserveAUnAutreRole, etatModule, reglerAcces, reglerGeste } from './droits.js';
+import { departDuRole, ecartsDuRole, estAjustee, estReserveAUnAutreRole, etatModule, reglerAcces, reglerGeste } from './droits.js';
 import FenetreCodePin from '../auth/FenetreCodePin.jsx';
 import { gestesPermis, niveauSession, personnesPinMaison } from '../../services/postePartage.js';
 import { estSessionPin } from '../../services/sessionAppareil.js';
@@ -219,7 +219,7 @@ const Roles = ({ user, etablissement }) => {
   function revenirAuRole(personne) {
     if (!canEdit || ecartsParId === null) return;
     if (!confirmLegacy(`Rendre à ${personne.prenom} ${personne.nom} les droits de son rôle (${getRoleInfo(personne.role).label}) ?`)) return;
-    enregistrerEcarts(personne, {});
+    enregistrerEcarts(personne, ecartsDuRole(personne.role, ecartsRef.current[personne.id]));
   }
 
   // ═══════════════ USER CRUD ═══════════════
@@ -557,6 +557,7 @@ const Roles = ({ user, etablissement }) => {
               <p>Chaque personne commence avec les droits de son rôle. Ce que vous changez ici ne vaut que pour elle.</p>
               <p>Un rôle ouvre les modules de son pôle et ceux de tous les pôles. Vous pouvez aussi ouvrir un module d’un autre pôle.</p>
               <p>Une case vide retire ce geste à la personne. Le reste du module lui reste ouvert.</p>
+              <p>Un module que vous rallumez reprend les droits du rôle.</p>
               <p>Un module éteint dans l’établissement ne se montre pas ici.</p>
             </Precisions>
           </>
