@@ -9634,7 +9634,7 @@ export const UI_GLOSSARY_DE = {
   "Indiquez au moins le prénom ou le nom.": "Geben Sie mindestens Vor- oder Nachnamen an.",
   "séances, la dernière le": "Sitzungen, die letzte am",
   "Pas de coordonnées": "Keine Kontaktdaten",
-  'Vous n’avez pas encore de séance.': "Noch keine Sitzung",
+  'Ce client n’a pas encore de séance.': "Noch keine Sitzung",
   "Filtrer les clients": "Kunden filtern",
   "Recevoir un essai": "Test erhalten",
   'N’accepte pas les e-mails': "Möchte keine E-Mails",

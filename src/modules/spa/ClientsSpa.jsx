@@ -91,7 +91,7 @@ export default function ClientsSpa({
                 <span className="spa-client-suite">
                   {stat ? (
                     <><span data-no-translate>{stat.nb}</span> <span>{stat.nb > 1 ? 'séances, la dernière le' : 'séance, le'}</span> <span data-no-translate>{jourMois(stat.derniere)}</span></>
-                  ) : <span>Vous n’avez pas encore de séance.</span>}
+                  ) : <span>Ce client n’a pas encore de séance.</span>}
                 </span>
                 <span className="spa-client-suite">
                   {anniv && anniv.jours <= 30 && (anniv.jours === 0

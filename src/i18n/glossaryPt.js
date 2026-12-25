@@ -9429,7 +9429,7 @@ export const UI_GLOSSARY_PT = {
   "Indiquez au moins le prénom ou le nom.": "Indique pelo menos o nome próprio ou o apelido.",
   "séances, la dernière le": "sessões, a última a",
   "Pas de coordonnées": "Sem contactos",
-  'Vous n’avez pas encore de séance.': "Ainda sem sessão",
+  'Ce client n’a pas encore de séance.': "Ainda sem sessão",
   "Filtrer les clients": "Filtrar os clientes",
   "Recevoir un essai": "Receber um teste",
   'N’accepte pas les e-mails': "Não aceita e-mails",

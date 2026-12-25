@@ -9433,7 +9433,7 @@ export const UI_GLOSSARY_IT = {
   "Indiquez au moins le prénom ou le nom.": "Indichi almeno il nome o il cognome.",
   "séances, la dernière le": "sedute, l'ultima il",
   "Pas de coordonnées": "Nessun recapito",
-  'Vous n’avez pas encore de séance.': "Ancora nessuna seduta",
+  'Ce client n’a pas encore de séance.': "Ancora nessuna seduta",
   "Filtrer les clients": "Filtra i clienti",
   "Recevoir un essai": "Ricevi una prova",
   'N’accepte pas les e-mails': "Non accetta le e-mail",

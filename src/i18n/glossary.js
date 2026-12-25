@@ -9704,7 +9704,7 @@ export const UI_GLOSSARY = {
   "Indiquez au moins le prénom ou le nom.": "Give at least the first name or the surname.",
   "séances, la dernière le": "sessions, the last on",
   "Pas de coordonnées": "No contact details",
-  'Vous n’avez pas encore de séance.': "No session yet",
+  'Ce client n’a pas encore de séance.': "No session yet",
   "Filtrer les clients": "Filter clients",
   "Recevoir un essai": "Receive a test",
   'N’accepte pas les e-mails': "Does not accept emails",
