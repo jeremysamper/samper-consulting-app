@@ -1,12 +1,13 @@
-import { besoinsDeCarte, besoinsFondsDeCuisine, cleProduit } from './besoinsParCarte.js';
+import { besoinsFondsDeCuisine, cleProduit } from './besoinsParCarte.js';
 import { classerProduit, trierRayons } from './classerProduit.js';
 import { cleSouple, majuscule } from './lireLigne.js';
 import { produitDe, produitEcrit } from './gestes.js';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Ce que la carte à toucher montre : les produits d'une liste (une carte, les
-// fonds de cuisine), par rayon ou par plat, et tous les produits connus de la
-// maison, que le champ reconnaît quand on les écrit. Fonctions pures.
+// fonds de cuisine), par rayon ou par plat, puis ceux de toutes les autres
+// cartes, et tous les produits connus de la maison, que le champ reconnaît quand
+// on les écrit. Fonctions pures.
 // ─────────────────────────────────────────────────────────────────────────────
 
 const enProduit = (l) => ({ cle: l.cle, nom: majuscule(l.nom), rayon: l.rayon, manuel: false });
@@ -28,6 +29,16 @@ export function produitsParRayon(groupes) {
   return [...rayons.keys()].sort(trierRayons).map(rayon => ({
     id: rayon, titre: rayon, produits: rayons.get(rayon).sort((a, b) => a.nom.localeCompare(b.nom, 'fr')),
   }));
+}
+
+// La seconde partie de l'écran : les produits de toutes les autres cartes, par
+// rayon. Un produit que la première partie montre déjà n'y revient pas : une
+// seule touche par produit à l'écran.
+export function produitsDesAutres(groupesAutres, groupesMontres) {
+  const montres = new Set((groupesMontres || []).flatMap(lignesDe).filter(l => !l.preparation).map(l => cleSouple(l.nom)));
+  return produitsParRayon(groupesAutres)
+    .map(r => ({ ...r, produits: r.produits.filter(p => !montres.has(cleSouple(p.nom))) }))
+    .filter(r => r.produits.length > 0);
 }
 
 // Par plat, dans l'ordre de la carte et par catégorie. Les plats sans fiche (les
@@ -58,11 +69,10 @@ const poserDans = (connus) => (p) => {
 // Tous les produits que la maison connaît : Map(écriture souple -> produit).
 // Le premier trouvé donne son nom : les cartes, les fonds de cuisine, puis le
 // catalogue.
-export function produitsConnus({ cartes = [], ctx = null, catalogue = [] }) {
+export function produitsConnus({ groupes = [], catalogue = [] }) {
   const connus = new Map();
   const poser = poserDans(connus);
-  const groupes = [...(ctx ? cartes.flatMap(c => besoinsDeCarte(c, ctx).groupes) : []), ...besoinsFondsDeCuisine().groupes];
-  groupes.flatMap(lignesDe).filter(l => !l.preparation).forEach(l => poser(enProduit(l)));
+  [...groupes, ...besoinsFondsDeCuisine().groupes].flatMap(lignesDe).filter(l => !l.preparation).forEach(l => poser(enProduit(l)));
   catalogue.forEach(p => { if (p?.nom) poser({ cle: cleProduit(p.nom), nom: p.nom.trim(), rayon: classerProduit(p.nom, null, p.categorie), manuel: false }); });
   return connus;
 }

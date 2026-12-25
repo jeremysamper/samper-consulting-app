@@ -22,6 +22,9 @@ import { messageErreur } from '../utils/messageErreur.js';
 // cachées. Le rôle se passe en option : `useCartes(etabId, { role: user.role })`.
 // Masquer n'est pas archiver : la carte reste vivante et éditable pour le
 // consultant, elle disparaît simplement de la vue de la brigade.
+// `idsActives` donne à tous les rôles les identifiants des cartes en service,
+// cachées comprises, et rien d'autre : ni nom, ni dates. Commande en tire les
+// produits à commander, sans dire de quelle carte ils viennent.
 //
 // Genre (colonne `cartes.genre`, migration 20261122) : une carte de mets vit
 // dans Cartes & Recettes, une carte de boissons dans la Carte des boissons.
@@ -134,6 +137,7 @@ export function useCartes(etabId, { role, genre = 'mets' } = {}) {
     () => new Set(allCartes.filter(c => genreDe(c) === 'boissons').map(c => c.id)),
     [allCartes],
   );
+  const idsActives = React.useMemo(() => duGenre.filter(c => !c.archive).map(c => c.id), [duGenre]);
   const cartes = React.useMemo(() => visibles.filter(c => !c.archive), [visibles]);
   const archivedCartes = React.useMemo(() => visibles.filter(c => c.archive === true), [visibles]);
 
@@ -303,5 +307,5 @@ export function useCartes(etabId, { role, genre = 'mets' } = {}) {
     setAllCartes(prev => prev.filter(c => c.id !== id));
   }, [legacySB, demoData]);
 
-  return { cartes, archivedCartes, idsBoissons, status, reload, addCarte, renameCarte, archiveCarte, masquerCarte, deleteCarte, reorderCartes };
+  return { cartes, archivedCartes, idsActives, idsBoissons, status, reload, addCarte, renameCarte, archiveCarte, masquerCarte, deleteCarte, reorderCartes };
 }

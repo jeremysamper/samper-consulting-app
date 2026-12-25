@@ -54,21 +54,37 @@ export function contexteCommande({ plats = [], recettes = [], catalogue = [] } =
     recetteById: new Map(actives.map(r => [r.id, r])),
     produitById: new Map((catalogue || []).map(p => [p.id, p])),
     ctxRayon: contexteClassement({ catalogue, recettes: actives }),
+    classes: new Map(),
   };
+}
+
+// Le même beurre revient dans des dizaines de fiches : ce que son nom dit de lui
+// se cherche une fois, pas à chaque ligne.
+function classe(nom, categorie, ctx) {
+  const cle = `${nom}\n${categorie || ''}`;
+  if (!ctx.classes.has(cle)) {
+    ctx.classes.set(cle, {
+      cle: cleProduit(nom),
+      rayon: classerProduit(nom, ctx.ctxRayon, categorie),
+      preparation: estPreparation(nom, ctx.ctxRayon),
+      horsCommande: estNonCommandable(nom),
+    });
+  }
+  return ctx.classes.get(cle);
 }
 
 function ligneIngredient(ing, ctx) {
   const produit = ing?.produitId ? ctx.produitById.get(ing.produitId) : null;
   const nom = String((produit ? produit.nom : ing?.nom) || '').trim();
   if (!nom) return null;
-  if (!produit && estNonCommandable(nom)) return null;
-  const preparation = estPreparation(nom, ctx.ctxRayon);
+  const { cle, rayon, preparation, horsCommande } = classe(nom, produit ? produit.categorie : ing.categorie, ctx);
+  if (!produit && horsCommande) return null;
   return {
-    cle: cleProduit(nom),
+    cle,
     nom,
     quantite: formatQuantite(ing.quantite, ing.unite),
     unite: toCanonical(ing.unite).canonical,
-    rayon: classerProduit(nom, ctx.ctxRayon, produit ? produit.categorie : ing.categorie),
+    rayon,
     preparation,
   };
 }

@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { besoinsDeCarte, contexteCommande } from './besoinsParCarte.js';
-import { avecLignes, platsParCategorie, produitsConnus, produitsParRayon, trouverDans } from './rangements.js';
+import { avecLignes, platsParCategorie, produitsConnus, produitsDesAutres, produitsParRayon, trouverDans } from './rangements.js';
 
 const recettes = [
   { id: 'r1', nom: 'Burger (assemblage)', ingredients: [{ nom: 'Bœuf haché', quantite: 150, unite: 'g' }, { nom: 'Oignons rouges', quantite: 20, unite: 'g' }, { nom: 'Pesto', quantite: 15, unite: 'g' }] },
@@ -38,14 +38,28 @@ test('une carte des vins : un bloc par catégorie, pas un bloc par bouteille', (
   assert.equal(vus.flatMap(c => c.blocs[0].produits).length, 3);
 });
 
+test('autres cartes : leurs produits par rayon, sans ceux de la carte choisie', () => {
+  const autres = contexteCommande({
+    plats: [...plats, { id: 'p3', nom: 'Tarte', categorie: 'Desserts', carteIds: ['c3'], recettes: [{ recetteId: 'r4', ordre: 1 }] }],
+    recettes: [...recettes, { id: 'r4', nom: 'Tarte aux pommes', ingredients: [{ nom: 'Pommes', quantite: 1, unite: 'kg' }, { nom: 'oignon rouge', quantite: 1, unite: 'pcs' }, { nom: 'Pesto', quantite: 1, unite: 'g' }] }],
+  });
+  const groupes = (id) => besoinsDeCarte({ id }, autres).groupes;
+  const noms = (rayons) => rayons.flatMap(r => r.produits.map(p => p.nom)).sort();
+  const suite = produitsDesAutres([...groupes('c2'), ...groupes('c3')], groupes('c1'));
+  assert.deepEqual(noms(suite), ['Fendant 2024', 'Humagne 2022', 'Johannisberg 2023', 'Pommes']);
+  assert.ok(suite.every(r => r.produits.length > 0));
+  assert.deepEqual(noms(produitsDesAutres(groupes('c1'), groupes('c3'))), ['Basilic frais', 'Bœuf haché']);
+  assert.deepEqual(produitsDesAutres(groupes('c1'), groupes('c1')), []);
+});
+
 test('les produits connus se retrouvent par une écriture proche', () => {
-  const connus = avecLignes(produitsConnus({ cartes: [{ id: 'c1' }], ctx, catalogue }), [{ cle: 'nom:pinces', nom: 'Pinces', categorie: 'Autres', source: 'manual' }]);
+  const connus = avecLignes(produitsConnus({ groupes: besoinsDeCarte({ id: 'c1' }, ctx).groupes, catalogue }), [{ cle: 'nom:pinces', nom: 'Pinces', categorie: 'Autres', source: 'manual' }]);
   const trouver = trouverDans(connus);
   assert.equal(trouver('oignon rouge').nom, 'Oignons rouges');
   assert.equal(trouver('boeuf haché').nom, 'Bœuf haché');
   assert.equal(trouver('papier sulfurise').manuel, false);
   assert.equal(trouver('pince').manuel, true);
   assert.deepEqual([trouver('truc neuf').nom, trouver('truc neuf').manuel], ['Truc neuf', true]);
-  // Une carte que la personne ne voit pas ne donne aucun nom.
+  // Seules les cartes données servent.
   assert.equal([...connus.values()].some(p => p.nom === 'Fendant 2024'), false);
 });

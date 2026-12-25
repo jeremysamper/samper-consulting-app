@@ -2395,6 +2395,7 @@ export const UI_GLOSSARY_DE = {
   "5 kg oignons": "5 kg Zwiebeln",
   "Produits proposés": "Vorgeschlagene Produkte",
   "Produits de la carte": "Produkte der Karte",
+  "Produits des autres cartes": "Produkte der anderen Karten",
   "Ordre des produits": "Reihenfolge der Produkte",
   "Ligne à corriger": "Zu korrigierende Zeile",
   "Revenir à la carte": "Zurück zur Karte",

@@ -12,9 +12,9 @@ import { cleSouple, couper, ecrireQuantite, lireLignes, lireMorceau, proposer } 
 import {
   corriger, ecrire, parRayon, produitDe, regler, retirer, toucher, uniteDe, vider,
 } from './gestes.js';
-import { avecLignes, platsParCategorie, produitsConnus, produitsParRayon, trouverDans } from './rangements.js';
+import { avecLignes, platsParCategorie, produitsConnus, produitsDesAutres, produitsParRayon, trouverDans } from './rangements.js';
 import { useCommande } from './useCommande.js';
-import { ProduitsParPlat, ProduitsParRayon } from './CarteAToucher.jsx';
+import { ProduitsDesAutresCartes, ProduitsParPlat, ProduitsParRayon } from './CarteAToucher.jsx';
 import FeuilleCommande from './FeuilleCommande.jsx';
 import BarreCommande from './BarreCommande.jsx';
 import FenetreEnvoi from './FenetreEnvoi.jsx';
@@ -29,13 +29,18 @@ import './commande.css';
 // toucher ; à la tablette et à l'ordinateur les deux sont côte à côte. La
 // quantité et l'unité se règlent au pied de l'écran (BarreCommande.jsx).
 //
+// Les touches viennent en deux parties (demande de Jérémy, 25.12.2026) : la
+// carte choisie d'abord, puis les produits de toutes les autres cartes.
+//
 // Un produit touché vaut partout où il apparaît, quelle que soit la carte. Les
 // lignes vivent dans commande_items, partagée par l'établissement ; chaque
 // produit garde l'unité de sa dernière commande. Lecture d'une ligne écrite :
 // lireLigne.js, sans aucun appel à l'IA. Aucun montant.
 //
-// Visible de tous les rôles qui ont le module ; les cartes cachées restent au
-// seul consultant (useCartes).
+// Visible de tous les rôles qui ont le module. Seul le consultant choisit une
+// carte cachée (useCartes) ; pour les autres, ses produits sont dans la seconde
+// partie, sans le nom de la carte ni celui de ses recettes. Un plat sans fiche
+// s'y commande à son nom, comme sur les autres cartes.
 // ─────────────────────────────────────────────────────────────────────────────
 
 const FONDS = 'fonds';
@@ -47,7 +52,7 @@ const Commande = ({ user, etablissement }) => {
   const pont = dbService.getBridge();
   const { lignes, statut, changer, lire, relancer } = useCommande(etabId);
   // Cartes : source unique, cartes cachées filtrées selon le rôle.
-  const { cartes, status: cartesStatus } = useCartes(etabId, { role: user?.role, genre: 'tous' });
+  const { cartes, idsActives, status: cartesStatus } = useCartes(etabId, { role: user?.role, genre: 'tous' });
 
   // Fiches : plats, recettes et catalogue, lus pour tous les rôles du module.
   const [fiches, setFiches] = React.useState({ status: 'loading', plats: [], recettes: [], catalogue: [] });
@@ -90,11 +95,19 @@ const Commande = ({ user, etablissement }) => {
   ], [cartes]);
   const liste = listes.some(o => o.id === listeChoisie) ? listeChoisie : (cartes[0]?.id || FONDS);
   const [tri, setTri] = React.useState(() => (readText(CLE_TRI, '') === 'plat' ? 'plat' : 'rayon'));
-  const besoins = React.useMemo(() => {
-    if (liste === FONDS) return besoinsFondsDeCuisine();
-    const carte = cartes.find(c => c.id === liste);
-    return carte && ctx ? besoinsDeCarte(carte, ctx) : null;
-  }, [liste, cartes, ctx]);
+  // Toutes les cartes en service, cachées comprises, lues une fois.
+  const parCarte = React.useMemo(
+    () => new Map(ctx ? idsActives.map(id => [id, besoinsDeCarte({ id }, ctx)]) : []),
+    [idsActives, ctx],
+  );
+  const besoins = React.useMemo(
+    () => (liste === FONDS ? besoinsFondsDeCuisine() : parCarte.get(liste) || null),
+    [liste, parCarte],
+  );
+  const autres = React.useMemo(
+    () => produitsDesAutres([...parCarte].filter(([id]) => id !== liste).flatMap(([, b]) => b.groupes), besoins?.groupes),
+    [parCarte, liste, besoins],
+  );
   const rayons = React.useMemo(() => (liste === FONDS
     ? (besoins?.groupes || []).map(g => ({ id: g.id, titre: g.titre, produits: g.sections.flatMap(s => s.lignes) }))
     : produitsParRayon(besoins?.groupes)), [liste, besoins]);
@@ -110,8 +123,8 @@ const Commande = ({ user, etablissement }) => {
   };
 
   const connusMaison = React.useMemo(
-    () => produitsConnus({ cartes, ctx, catalogue: fiches.catalogue }),
-    [cartes, ctx, fiches.catalogue],
+    () => produitsConnus({ groupes: [...parCarte.values()].flatMap(b => b.groupes), catalogue: fiches.catalogue }),
+    [parCarte, fiches.catalogue],
   );
   const connus = React.useMemo(() => avecLignes(connusMaison, lignes), [connusMaison, lignes]);
   const connusRef = React.useRef(connus);
@@ -222,7 +235,7 @@ const Commande = ({ user, etablissement }) => {
     totalCount: commande.length,
     sansCompteurCoche: true,
     cartesLabel: ctx
-      ? cartes.filter(c => besoinsDeCarte(c, ctx).groupes.some(g => g.sections.some(s => s.lignes.some(l => !l.preparation && ligneDe(l))))).map(c => c.nom).filter(Boolean).join(', ')
+      ? cartes.filter(c => parCarte.get(c.id)?.groupes.some(g => g.sections.some(s => s.lignes.some(l => !l.preparation && ligneDe(l))))).map(c => c.nom).filter(Boolean).join(', ')
       : '',
     groups: parRayon(commande).map(g => ({
       categorie: g.categorie,
@@ -257,6 +270,12 @@ const Commande = ({ user, etablissement }) => {
   }
 
   const suiteTouches = { ligneDe, actifId, onToucher, onRegler };
+  const fichesEnEchec = fiches.status === 'error' && (
+    <div className="bandeau-alerte">
+      <span>Nous n’avons pas pu récupérer les fiches.</span>
+      <Btn onClick={() => setEssaiFiches(n => n + 1)}>Réessayer</Btn>
+    </div>
+  );
   return (
     <div className="commande-page" ref={racine} data-vue={surFeuille ? 'feuille' : 'carte'}>
       {/* Lu par les lecteurs d'écran devant le nom de chaque produit. */}
@@ -302,12 +321,7 @@ const Commande = ({ user, etablissement }) => {
                 </div>
               )}
             </div>
-            {liste !== FONDS && fiches.status === 'error' ? (
-              <div className="bandeau-alerte">
-                <span>Nous n’avons pas pu récupérer les fiches.</span>
-                <Btn onClick={() => setEssaiFiches(n => n + 1)}>Réessayer</Btn>
-              </div>
-            ) : !besoins ? (
+            {liste !== FONDS && fichesEnEchec ? fichesEnEchec : !besoins ? (
               <p className="phrase">Nous chargeons les fiches…</p>
             ) : besoins.groupes.length === 0 ? (
               <p className="phrase">Vous n’avez pas encore ajouté de plat à cette carte.</p>
@@ -316,6 +330,8 @@ const Commande = ({ user, etablissement }) => {
             ) : (
               <ProduitsParPlat categories={categories} estOuvert={(id) => ouvertsIci.has(id)} onBasculer={basculer} {...suiteTouches} />
             )}
+            {liste === FONDS && fichesEnEchec}
+            {autres.length > 0 && <ProduitsDesAutresCartes key={liste} rayons={autres} {...suiteTouches} />}
           </section>
 
           <FeuilleCommande lignes={commande} actifId={actifId} onRegler={onRegler} onRecrire={onRecrire} onRetirer={onRetirer} />

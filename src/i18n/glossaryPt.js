@@ -2330,6 +2330,7 @@ export const UI_GLOSSARY_PT = {
   "5 kg oignons": "5 kg cebolas",
   "Produits proposés": "Produtos propostos",
   "Produits de la carte": "Produtos da ementa",
+  "Produits des autres cartes": "Produtos das outras ementas",
   "Ordre des produits": "Ordem dos produtos",
   "Ligne à corriger": "Linha a corrigir",
   "Revenir à la carte": "Voltar à ementa",

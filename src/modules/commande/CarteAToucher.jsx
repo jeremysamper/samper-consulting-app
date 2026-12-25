@@ -41,18 +41,44 @@ function Touches({ produits, ligneDe, actifId, onToucher, onRegler }) {
 }
 
 // Par rayon, ou les fonds de cuisine : un bandeau par titre, tout est ouvert.
-export function ProduitsParRayon({ rayons, ...suite }) {
+export function ProduitsParRayon({ rayons, titre: Titre = 'h2', ...suite }) {
   return (
     <div className="bandes">
       {rayons.map(r => (
         <section key={r.id} className="commande-rayon">
-          <h2 className="groupe-titre">{r.titre}</h2>
+          <Titre className="groupe-titre">{r.titre}</Titre>
           <Touches produits={r.produits} {...suite} />
         </section>
       ))}
     </div>
   );
 }
+
+// Seconde partie : les produits de toutes les autres cartes. Ils sont parfois un
+// millier : un rayon s'ajoute quand la fin de la liste approche de l'écran, avant
+// d'être vue. Écrire dans le champ ne la redessine pas.
+export const ProduitsDesAutresCartes = React.memo(function ProduitsDesAutresCartes({ rayons, ...suite }) {
+  const [combien, setCombien] = React.useState(1);
+  const fin = React.useRef(null);
+  const reste = combien < rayons.length;
+  React.useEffect(() => {
+    if (!reste) return undefined;
+    const guet = new IntersectionObserver(
+      (vus) => { if (vus.some(v => v.isIntersecting)) setCombien(n => n + 1); },
+      { root: fin.current.closest('main'), rootMargin: '1200px 0px' },
+    );
+    guet.observe(fin.current);
+    return () => guet.disconnect();
+  }, [reste, combien]);
+  const id = React.useId();
+  return (
+    <section className="commande-autres" aria-labelledby={id}>
+      <h2 id={id} className="commande-autres-titre">Produits des autres cartes</h2>
+      <ProduitsParRayon rayons={rayons.slice(0, combien)} titre="h3" {...suite} />
+      {reste && <div ref={fin} aria-hidden="true" />}
+    </section>
+  );
+});
 
 // Par plat : un bandeau par plat, qui s'ouvre au toucher et dit ce qui est déjà
 // commandé.

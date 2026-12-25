@@ -2403,6 +2403,7 @@ export const UI_GLOSSARY_ES = {
   "5 kg oignons": "5 kg cebollas",
   "Produits proposés": "Productos propuestos",
   "Produits de la carte": "Productos de la carta",
+  "Produits des autres cartes": "Productos de las demás cartas",
   "Ordre des produits": "Orden de los productos",
   "Ligne à corriger": "Línea que corregir",
   "Revenir à la carte": "Volver a la carta",
