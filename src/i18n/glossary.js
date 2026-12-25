@@ -13135,6 +13135,7 @@ export const UI_GLOSSARY = {
   'Chaque personne commence avec les droits de son rôle. Ce que vous changez ici ne vaut que pour elle.': 'Each person starts with the rights of their role. What you change here applies to them only.',
   'Un rôle ouvre les modules de son pôle et ceux de tous les pôles. Vous pouvez aussi ouvrir un module d’un autre pôle.': 'A role opens the modules of its area and those of all areas. You can also open a module from another area.',
   'Une case vide retire ce geste à la personne. Le reste du module lui reste ouvert.': 'An empty box removes that action. The rest of the module stays open to the person.',
+  'Un module que vous rallumez reprend les droits du rôle.': 'A module you turn back on takes the rights of the role again.',
   'Un module éteint dans l’établissement ne se montre pas ici.': 'A module turned off for the site is not shown here.',
   'Créer et modifier les horaires': 'Create and edit schedules',
   "Modifier les catégories de l'équipe": 'Edit the team categories',

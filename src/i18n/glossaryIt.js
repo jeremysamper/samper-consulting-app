@@ -12864,6 +12864,7 @@ export const UI_GLOSSARY_IT = {
   'Chaque personne commence avec les droits de son rôle. Ce que vous changez ici ne vaut que pour elle.': 'Ogni persona inizia con i diritti del suo ruolo. Ciò che cambia qui vale solo per lei.',
   'Un rôle ouvre les modules de son pôle et ceux de tous les pôles. Vous pouvez aussi ouvrir un module d’un autre pôle.': 'Un ruolo apre i moduli del suo reparto e quelli di tutti i reparti. Può aprire anche un modulo di un altro reparto.',
   'Une case vide retire ce geste à la personne. Le reste du module lui reste ouvert.': 'Una casella vuota toglie quell’azione. Il resto del modulo rimane aperto alla persona.',
+  'Un module que vous rallumez reprend les droits du rôle.': 'Un modulo che riattiva riprende i diritti del ruolo.',
   'Un module éteint dans l’établissement ne se montre pas ici.': 'Un modulo spento nella struttura non appare qui.',
   'Créer et modifier les horaires': 'Creare e modificare gli orari',
   "Modifier les catégories de l'équipe": 'Modificare le categorie del team',

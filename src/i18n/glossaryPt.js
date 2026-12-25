@@ -12860,6 +12860,7 @@ export const UI_GLOSSARY_PT = {
   'Chaque personne commence avec les droits de son rôle. Ce que vous changez ici ne vaut que pour elle.': 'Cada pessoa começa com os direitos da sua função. O que alterar aqui só vale para ela.',
   'Un rôle ouvre les modules de son pôle et ceux de tous les pôles. Vous pouvez aussi ouvrir un module d’un autre pôle.': 'Uma função abre os módulos da sua área e os de todas as áreas. Também pode abrir um módulo de outra área.',
   'Une case vide retire ce geste à la personne. Le reste du module lui reste ouvert.': 'Uma caixa vazia retira essa ação. O resto do módulo continua aberto à pessoa.',
+  'Un module que vous rallumez reprend les droits du rôle.': 'Um módulo que volta a ligar retoma os direitos da função.',
   'Un module éteint dans l’établissement ne se montre pas ici.': 'Um módulo desligado no estabelecimento não aparece aqui.',
   'Créer et modifier les horaires': 'Criar e alterar os horários',
   "Modifier les catégories de l'équipe": 'Alterar as categorias da equipa',

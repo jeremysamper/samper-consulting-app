@@ -1,4 +1,5 @@
 import { getRolePermissions } from '../../data/demoData.js';
+import { horsDuPole } from '../../utils/poles.js';
 import { droitsAction, getDefaultManageRoles, manageableModules, rolesEcritureBase } from '../moduleConfig.js';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -55,6 +56,8 @@ export function gestesDuModule(role, permKey) {
   ];
 }
 
+const clesDesGestes = (role, permKey) => gestesDuModule(role, permKey).flatMap((g) => g.cles);
+
 function lire(role, depart, ecarts, permKey) {
   const acces = !estReserveAUnAutreRole(role, permKey) && valeur(role, depart, ecarts, permKey);
   if (!acces) return { acces, gestes: [] };
@@ -69,27 +72,40 @@ function lire(role, depart, ecarts, permKey) {
 
 // Un module pour une personne : ouvert ou non, ses gestes, et « ajuste » quand
 // elle n'a pas ce que donne son rôle. Un ancien écart qui dit la même chose que
-// le rôle n'ajuste plus rien.
+// le rôle n'ajuste plus rien. Un geste resté donné sur un module fermé compte :
+// la base le lit sans regarder le module (user_peut_gerer).
 export function etatModule(role, depart, ecarts, permKey) {
   const etat = lire(role, depart, ecarts, permKey);
   const duRole = lire(role, depart, {}, permKey);
-  const ajuste = etat.acces !== duRole.acces || etat.gestes.some((g, i) => etat.acces && duRole.acces && g.actif !== duRole.gestes[i].actif);
+  const reste = !etat.acces && clesDesGestes(role, permKey).some((cle) => ecarts[cle] === true && !valeurDuRole(role, depart, cle));
+  const ajuste = reste || etat.acces !== duRole.acces || etat.gestes.some((g, i) => etat.acces && duRole.acces && g.actif !== duRole.gestes[i].actif);
   return { ...etat, ajuste };
 }
 
 export const estAjustee = (role, depart, ecarts, modules) => modules.some((m) => etatModule(role, depart, ecarts, m.permKey).ajuste);
 
 // Écrit des valeurs dans les écarts. Une valeur égale à celle du rôle n'est plus
-// un écart : la clé part, et la personne suit son rôle.
+// un écart : la clé part, et la personne suit son rôle. Sauf un refus hors de son
+// pôle : la base ne connaît pas la règle des pôles et rouvrirait le module (la
+// Caisse à un responsable de cuisine), le refus reste donc écrit.
 function poser(role, depart, ecarts, valeurs) {
   const suite = { ...ecarts };
   for (const [cle, v] of Object.entries(valeurs)) {
-    if (v === valeurDuRole(role, depart, cle)) delete suite[cle]; else suite[cle] = v;
+    if (v === valeurDuRole(role, depart, cle) && (v || !horsDuPole(role, cle))) delete suite[cle]; else suite[cle] = v;
   }
   return suite;
 }
 
-export const reglerAcces = (role, depart, ecarts, permKey, ouvert) => poser(role, depart, ecarts, { [permKey]: ouvert });
+// Fermer un module retire aussi ses gestes, que la base juge à part. Le rouvrir
+// repart des gestes du rôle.
+export function reglerAcces(role, depart, ecarts, permKey, ouvert) {
+  const gestes = clesDesGestes(role, permKey).map((cle) => [cle, ouvert && valeurDuRole(role, depart, cle)]);
+  return poser(role, depart, ecarts, Object.fromEntries([[permKey, ouvert], ...gestes]));
+}
+
+// « Revenir aux droits du rôle » : plus aucun écart, sauf les refus hors du pôle
+// (même raison que dans poser).
+export const ecartsDuRole = (role, ecarts) => Object.fromEntries(Object.keys(ecarts || {}).filter((cle) => horsDuPole(role, cle)).map((cle) => [cle, false]));
 
 // Cocher un geste coche celui dont il a besoin ; décocher un geste décoche ceux
 // qui en dépendent. Aucune case ne reste grisée à attendre une autre.

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { droitsAction, manageableModules, roles } from '../moduleConfig.js';
-import { departDuRole, estAjustee, estReserveAUnAutreRole, etatModule, gestesDuModule, reglerAcces, reglerGeste } from './droits.js';
+import { departDuRole, ecartsDuRole, estAjustee, estReserveAUnAutreRole, etatModule, gestesDuModule, reglerAcces, reglerGeste } from './droits.js';
 
 const depart = (role, base = {}) => departDuRole(role, base);
 const actifs = (e) => e.gestes.filter((g) => g.actif).map((g) => g.id);
@@ -42,7 +42,6 @@ test('revenir à la valeur du rôle retire l’écart', () => {
   assert.deepEqual(reglerGeste('cuisinier', base, sans, 'mep', 'mep', true), {});
   const caisse = reglerAcces('cuisinier', base, {}, 'caisse', true);
   assert.deepEqual(caisse, { caisse: true });
-  assert.deepEqual(reglerAcces('cuisinier', base, caisse, 'caisse', false), {});
 });
 
 test('un ancien écart égal au rôle, ou d’un module disparu, n’ajuste rien', () => {
@@ -66,4 +65,35 @@ test('un module réservé reste fermé, même avec un écart', () => {
 
 test('un module fermé ne montre aucun geste', () => {
   assert.deepEqual(etatModule('cuisinier', depart('cuisinier'), { haccp: false }, 'haccp').gestes, []);
+});
+
+test('retirer un module hors du pôle écrit le refus : la base ouvre encore la Caisse au responsable de cuisine', () => {
+  const base = depart('resp_cuisine');
+  const donnee = reglerAcces('resp_cuisine', base, {}, 'caisse', true);
+  assert.deepEqual(donnee, { caisse: true });
+  const retiree = reglerAcces('resp_cuisine', base, donnee, 'caisse', false);
+  assert.deepEqual(retiree, { caisse: false });
+  assert.equal(etatModule('resp_cuisine', base, retiree, 'caisse').ajuste, false);
+  // Revenir au rôle garde ce refus, et retire le reste.
+  assert.deepEqual(ecartsDuRole('resp_cuisine', { caisse: true, 'manage:mep': false, haccp: false, pos: true }), { caisse: false });
+  assert.deepEqual(ecartsDuRole('patron', { caisse: false }), {});
+});
+
+test('fermer un module retire ses gestes, le rouvrir rend ceux du rôle', () => {
+  const base = depart('serveur');
+  const donne = reglerGeste('serveur', base, {}, 'groupes', 'groupes', true);
+  assert.deepEqual(donne, { 'manage:groupes': true });
+  const ferme = reglerAcces('serveur', base, donne, 'groupes', false);
+  assert.deepEqual(ferme, { groupes: false });
+  // Un droit que le rôle donne se refuse par écrit : la base ne lit que ce geste.
+  const cuisine = depart('cuisinier');
+  const sans = reglerAcces('cuisinier', cuisine, {}, 'mep', false);
+  assert.deepEqual(sans, { mep: false, 'manage:mep': false });
+  assert.deepEqual(reglerAcces('cuisinier', cuisine, sans, 'mep', true), {});
+});
+
+test('un geste resté donné sur un module fermé se voit', () => {
+  const base = depart('serveur');
+  assert.equal(etatModule('serveur', base, { 'manage:recettes': true }, 'recettes').ajuste, true);
+  assert.equal(etatModule('serveur', base, { 'manage:recettes': false }, 'recettes').ajuste, false);
 });
