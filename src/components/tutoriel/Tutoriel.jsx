@@ -118,7 +118,7 @@ export default function Tutoriel({ page, onFermer }) {
       if (!vivant) return;
       const { liste, depuis } = etapesPresentes(suite, (s) => Boolean(trouver(s.cible)));
       if (!liste.length) {
-        notify('Le tutoriel n’est pas disponible sur cet écran. Revenez à l’accueil du module, puis réessayez.', 'info');
+        notify('Nous n’avons pas pu afficher le tutoriel sur cet écran. Vous pouvez l’ouvrir depuis l’accueil du module.', 'info');
         finir();
         return;
       }

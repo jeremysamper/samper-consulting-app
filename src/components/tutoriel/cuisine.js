@@ -17,7 +17,7 @@ export const CUISINE = {
     {
       cible: '.cf-tete-nom button',
       titre: 'Cartes',
-      texte: 'Choisissez la carte à afficher. La bibliothèque réunit toutes vos recettes.',
+      texte: 'Choisissez la carte à afficher. Vous retrouvez toutes vos recettes dans la bibliothèque.',
     },
     {
       cible: '.cf-tete .rg',
@@ -27,23 +27,23 @@ export const CUISINE = {
     {
       cible: '.cf-tete [data-recherche-fiches]',
       titre: 'Recherche',
-      texte: 'Écrivez le nom d’un plat ou d’une recette pour le retrouver.',
+      texte: 'Cherchez un plat ou une recette par son nom.',
     },
     {
       cible: '.mo-ouvrir',
       titre: 'Plats',
-      texte: 'Touchez un plat pour ouvrir sa recette. Ses sous-recettes sont écrites juste en dessous.',
+      texte: 'Touchez un plat pour ouvrir sa recette. Ses sous-recettes sont indiquées sous son nom.',
       fermer: '.fr-retour',
       dedans: [
         {
           cible: '.fr-portions',
           titre: 'Nombre de portions',
-          texte: 'Changez le nombre de portions. Toutes les quantités suivent.',
+          texte: 'Changez le nombre de portions. Nous recalculons toutes les quantités.',
         },
         {
           cible: '.fr-lignes > li',
           titre: 'Quantités',
-          texte: 'Écrivez la quantité que vous avez pour recalculer la recette. La fiche enregistrée ne change pas.',
+          texte: 'Indiquez la quantité dont vous disposez. Nous recalculons la recette sans modifier la fiche.',
         },
         {
           cible: '.fr-nom .fr-allergenes',
@@ -53,7 +53,7 @@ export const CUISINE = {
         {
           cible: '[data-tuto="fiche-etiquette"]',
           titre: 'Étiquette DLC',
-          texte: 'Imprimez l’étiquette de la préparation avec sa date limite.',
+          texte: 'Imprimez une étiquette avec la date limite de la préparation.',
         },
       ],
     },
@@ -73,58 +73,58 @@ export const CUISINE = {
     {
       cible: '.mep-accueil-cartes .touches button',
       titre: 'Cartes',
-      texte: 'Touchez une carte pour remplir une liste avec ses recettes.',
+      texte: 'Choisissez une carte, puis préparez votre liste avec ses recettes.',
       fermer: RETOUR,
       dedans: [
         {
           cible: '.mep-prep',
           titre: 'Recettes',
-          texte: 'Touchez chaque recette à préparer. Elle s’ajoute à la liste et s’enregistre tout de suite.',
+          texte: 'Touchez chaque recette à préparer. Nous l’ajoutons aussitôt à votre liste.',
         },
         {
           cible: ['.mep-feuille', '.mep-vue'],
           titre: 'Dans la liste',
-          texte: 'Retrouvez les préparations choisies. Vous pouvez régler les quantités ou en ajouter une à la main.',
+          texte: 'Vérifiez les préparations choisies. Vous pouvez modifier les quantités ou ajouter une autre préparation.',
         },
         {
           cible: '.mep-pied .ui-btn--primary',
           titre: 'Terminé',
-          texte: 'Touchez ce bouton pour ouvrir la liste, prête à cocher.',
+          texte: 'Touchez ce bouton quand votre liste est complète. Vous pourrez ensuite cocher les préparations.',
         },
       ],
     },
     {
       cible: ['[data-tuto="mep-liste"]', '.mep-page .grille > button'],
       titre: 'Listes',
-      texte: 'Chaque liste montre son avancement. Touchez-la pour l’ouvrir.',
+      texte: 'Vérifiez l’avancement de chaque liste. Touchez une liste pour l’ouvrir.',
       fermer: RETOUR,
       dedans: [
         {
           cible: '.mep-case',
           titre: 'Préparations',
-          texte: 'Cochez une préparation quand elle est faite. Toute l’équipe le voit aussitôt.',
+          texte: 'Cochez une préparation quand elle est faite. Toute l’équipe voit le changement.',
         },
         {
           cible: '.mep-deux .groupe-titre',
           titre: 'Ordre de travail',
-          texte: 'Commencez par ce qui ne se congèle pas. Préparez le reste en avance, les jours calmes.',
+          texte: 'Commencez par les préparations qui ne se congèlent pas. Vous pouvez faire les autres à l’avance.',
         },
         {
           cible: '[id^="mep-jeter-"]',
           titre: 'Jeter',
-          texte: 'Déclarez ici une préparation jetée. Elle s’ajoute au registre des pertes.',
+          texte: 'Touchez ce bouton si vous jetez une préparation. Vous pourrez déclarer la perte sans ressaisir le produit.',
         },
       ],
     },
     {
       cible: '[data-tuto="mep-demain"]',
       titre: 'Mise en place de demain',
-      texte: 'Nous vous proposons une liste à partir des ventes et des couverts prévus.',
+      texte: 'Nous vous proposons une liste selon vos ventes et les couverts prévus.',
     },
     {
       cible: '[data-tuto="mep-nouvelle"]',
       titre: 'Nouvelle liste',
-      texte: 'Créez une liste vide avec son nom et sa date.',
+      texte: 'Donnez un nom et une date à votre liste, puis ajoutez les préparations.',
     },
   ],
 
@@ -132,42 +132,42 @@ export const CUISINE = {
     {
       cible: '.kds-reperes',
       titre: 'Bons à faire',
-      texte: 'Suivez ici les bons à faire et ceux qui attendent la suite.',
+      texte: 'Retrouvez le nombre de bons à faire et de bons en attente.',
     },
     {
       cible: '[data-kds-recap-bandeau]',
       titre: 'Récapitulatif',
-      texte: 'Lisez le total de chaque plat à sortir, toutes tables confondues.',
+      texte: 'Retrouvez la quantité totale de chaque plat pour toutes les tables.',
     },
     {
       cible: '.kds-bon-tete',
       titre: 'Bon de la table',
-      texte: 'Chaque table a un seul bon. Sa couleur change quand l’attente devient longue.',
+      texte: 'Vous recevez un seul bon pour chaque table. Sa couleur change quand l’attente est longue.',
     },
     {
       cible: '[data-kds-allergies="oui"]',
       titre: 'Allergies',
-      texte: 'Les allergies de la table sont écrites ici. Lisez-les avant de commencer.',
+      texte: 'Vérifiez les allergies de la table avant de commencer les plats.',
     },
     {
       cible: '.kds-plat-geste',
       titre: 'Plats',
-      texte: 'Touchez un plat quand il est prêt. Touchez-le encore pour le remettre à faire.',
+      texte: 'Touchez un plat quand il est prêt. En cas d’erreur, touchez-le une seconde fois.',
     },
     {
       cible: '.kds-valider',
       titre: 'Valider',
-      texte: 'Validez quand tous les plats sont prêts. Si la table attend une suite, son bon passe à la fin.',
+      texte: 'Validez quand tous les plats sont prêts. Si la table attend une suite, nous plaçons son bon après les autres.',
     },
     {
       cible: '.kds-tete .segmented-tab:last-child',
       titre: 'Terminés',
-      texte: 'Retrouvez les bons terminés. Vous pouvez les rouvrir en cas d’erreur.',
+      texte: 'Retrouvez les bons terminés. Vous pouvez rouvrir un bon en cas d’erreur.',
     },
     {
       cible: '[data-tuto="kds-plein"]',
       titre: 'Plein écran',
-      texte: 'Cachez le menu pour laisser toute la place aux bons.',
+      texte: 'Masquez le menu pour afficher les bons sur tout l’écran.',
     },
   ],
 
@@ -175,23 +175,23 @@ export const CUISINE = {
     {
       cible: '[data-haccp-action="releve"]',
       titre: 'Relevé des températures',
-      texte: 'Relevez les températures aux heures indiquées. Touchez ce bouton pour commencer.',
+      texte: 'Touchez ce bouton pour relever les températures aux heures prévues.',
       fermer: RETOUR,
       dedans: [
         {
           cible: '.hr-ligne',
           titre: 'Température',
-          texte: 'Écrivez la température lue sur l’appareil. La plage à respecter est écrite sous son nom.',
+          texte: 'Indiquez la température lue sur l’appareil. Les limites à respecter sont écrites sous son nom.',
         },
         {
           cible: '[data-haccp-photo]',
           titre: 'Photo de l’afficheur',
-          texte: 'Vous pouvez aussi prendre l’afficheur en photo. Nous lisons la température pour vous.',
+          texte: 'Vous pouvez aussi photographier l’afficheur. Nous lisons la température pour vous.',
         },
         {
           cible: '[data-haccp-enregistrer]',
           titre: 'Enregistrer',
-          texte: 'Enregistrez votre relevé. Si une température est anormale, cochez l’action faite et prévenez le chef.',
+          texte: 'Enregistrez votre relevé. Si une température est anormale, prévenez le chef, puis cochez l’action faite.',
         },
       ],
     },
@@ -203,17 +203,17 @@ export const CUISINE = {
     {
       cible: '[data-tuile="tracabilite"]',
       titre: 'Photos des étiquettes',
-      texte: 'Gardez en photo l’étiquette de chaque produit reçu.',
+      texte: 'Photographiez l’étiquette des produits reçus ou ouverts.',
     },
     {
       cible: '[data-tuile="controles"]',
       titre: 'Contrôles',
-      texte: 'Cochez les contrôles du jour quand ils sont faits.',
+      texte: 'Cochez chaque contrôle quand il est fait.',
     },
     {
       cible: '[data-tuile="releves"]',
       titre: 'Registre',
-      texte: 'Retrouvez les relevés jour par jour. Ils servent de preuve en cas de contrôle.',
+      texte: 'Retrouvez tous vos relevés, jour par jour. Vous pouvez les présenter en cas de contrôle.',
     },
   ],
 
@@ -221,22 +221,22 @@ export const CUISINE = {
     {
       cible: '.commande-choix',
       titre: 'Carte et rayons',
-      texte: 'Choisissez la carte, puis rangez ses produits par rayon ou par plat.',
+      texte: 'Choisissez une carte, puis affichez ses produits par rayon ou par plat.',
     },
     {
       cible: '.commande-plus',
       titre: 'Produits',
-      texte: 'Touchez un produit pour le commander. Chaque toucher augmente la quantité.',
+      texte: 'Touchez un produit pour l’ajouter à la commande. Touchez-le à nouveau pour augmenter la quantité.',
     },
     {
       cible: '.commande-saisie form',
       titre: 'Ajout à la main',
-      texte: 'Écrivez un produit et sa quantité pour l’ajouter à la commande.',
+      texte: 'Ajoutez un produit qui ne figure pas sur la carte. Indiquez aussi sa quantité.',
     },
     {
       cible: ['.commande-feuille', '.commande-vue'],
       titre: 'Ma commande',
-      texte: 'Relisez votre commande. Touchez une quantité pour la corriger.',
+      texte: 'Vérifiez votre commande. Touchez une quantité pour la modifier.',
     },
     {
       cible: '.commande-pied .ui-btn--primary',
@@ -249,7 +249,7 @@ export const CUISINE = {
     {
       cible: '[data-tuile="compte"]',
       titre: 'Compter le stock',
-      texte: 'Touchez ici pour commencer ou continuer le comptage.',
+      texte: 'Commencez le comptage ou reprenez celui qui est en cours.',
       fermer: RETOUR,
       dedans: [
         {
@@ -266,31 +266,31 @@ export const CUISINE = {
             {
               cible: '.cpt-ligne',
               titre: 'Quantité comptée',
-              texte: 'Écrivez la quantité en stock. Vous pouvez aussi toucher celle du dernier comptage pour la reprendre.',
+              texte: 'Indiquez la quantité en stock. Si elle n’a pas changé, touchez celle du dernier comptage.',
             },
             {
               cible: '.cpt-ajout',
               titre: 'Produit oublié',
-              texte: 'Ajoutez un produit qui manque dans la liste.',
+              texte: 'Ajoutez un produit qui ne figure pas dans la liste.',
             },
           ],
         },
         {
           cible: '[data-tuto="inventaire-terminer"]',
           titre: 'Terminer le comptage',
-          texte: 'Validez l’inventaire quand toutes les zones sont comptées.',
+          texte: 'Touchez ce bouton quand vous avez compté toutes les zones.',
         },
       ],
     },
     {
       cible: '[data-inventaire-carte]',
       titre: 'État de l’inventaire',
-      texte: 'Voyez ce qui est compté et ce qui reste à compter dans chaque zone.',
+      texte: 'Vérifiez ce qu’il vous reste à compter dans chaque zone.',
     },
     {
       cible: '[data-tuile="ecarts"]',
       titre: 'Écarts et documents',
-      texte: 'Comparez le stock compté au stock attendu et retrouvez vos anciens inventaires.',
+      texte: 'Comparez le stock compté au stock attendu. Vous retrouvez aussi vos anciens inventaires.',
     },
   ],
 
@@ -298,13 +298,13 @@ export const CUISINE = {
     {
       cible: '[data-tuto="pertes-declarer"]',
       titre: 'Déclarer une perte',
-      texte: 'Touchez ce bouton dès que vous jetez un produit.',
+      texte: 'Déclarez un produit dès que vous le jetez.',
       fermer: '[data-tuto="pertes-fermer"]',
       dedans: [
         {
           cible: '[data-tuto="pertes-produit"]',
           titre: 'Produit',
-          texte: 'Écrivez le nom du produit. Son prix se remplit s’il est dans votre catalogue.',
+          texte: 'Écrivez le nom du produit. S’il figure dans votre catalogue, nous indiquons son prix.',
         },
         {
           cible: '[aria-labelledby="pertes-motif"]',
@@ -314,19 +314,19 @@ export const CUISINE = {
         {
           cible: '[data-tuto="pertes-enregistrer"]',
           titre: 'Enregistrer la perte',
-          texte: 'Enregistrez votre déclaration. Elle s’ajoute au registre.',
+          texte: 'Enregistrez votre déclaration. Vous la retrouvez ensuite dans le registre.',
         },
       ],
     },
     {
       cible: '[data-perte-frequente]',
       titre: 'Produits fréquents',
-      texte: 'Touchez un produit souvent jeté pour le déclarer plus vite. Vérifiez seulement la quantité.',
+      texte: 'Touchez un produit que vous jetez souvent. Il vous suffit ensuite de vérifier la quantité.',
     },
     {
       cible: '[data-pertes-couleurs]',
       titre: 'Valeur des pertes',
-      texte: 'Suivez ce que coûtent les pertes et les catégories les plus touchées.',
+      texte: 'Suivez le coût de vos pertes. Vous voyez aussi les catégories les plus concernées.',
     },
     {
       cible: '.pertes-filtres',
@@ -339,7 +339,7 @@ export const CUISINE = {
     {
       cible: ['.cat-tete .segmented-tabs', '.cat-tete .segmented-tabs-replie'],
       titre: 'Produits et fournisseurs',
-      texte: 'Passez de la liste des produits à celle des fournisseurs.',
+      texte: 'Choisissez d’afficher vos produits ou vos fournisseurs.',
     },
     {
       cible: '.cat-filtres',
@@ -349,7 +349,7 @@ export const CUISINE = {
     {
       cible: ['.cat-ligne', '.tableau tbody tr'],
       titre: 'Prix des produits',
-      texte: 'Vérifiez le prix et le fournisseur de chaque produit. Ils servent à calculer le coût de vos recettes.',
+      texte: 'Vérifiez le prix de chaque produit. Nous l’utilisons pour calculer le coût de vos recettes.',
     },
     {
       cible: '[data-tuto="catalogue-nouveau"]',
@@ -359,7 +359,7 @@ export const CUISINE = {
     {
       cible: '[data-geste="catalogue-importer"]',
       titre: 'Importer',
-      texte: 'Ajoutez tous vos produits en une fois depuis un fichier Excel.',
+      texte: 'Importez tous vos produits en une seule fois depuis un fichier Excel.',
     },
   ],
 };

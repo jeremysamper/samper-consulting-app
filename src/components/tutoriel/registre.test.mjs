@@ -62,7 +62,7 @@ test('chaque texte est dans les cinq glossaires', async () => {
   const textes = new Set([
     'Tutoriel', 'Fermer le tutoriel', 'Retour', 'Suivant', 'Terminer', 'Commencer', 'Plus tard', 'sur',
     'Découvrez cet écran en quelques étapes.',
-    'Le tutoriel n’est pas disponible sur cet écran. Revenez à l’accueil du module, puis réessayez.',
+    'Nous n’avons pas pu afficher le tutoriel sur cet écran. Vous pouvez l’ouvrir depuis l’accueil du module.',
     ...etapes.flatMap((e) => [e.titre, e.texte]),
   ]);
   const manquants = [...textes].flatMap((t) => ['en', 'es', 'de', 'it', 'pt'].filter((l) => !lookupGlossary(t, l)).map((l) => `${l} : ${t}`));
