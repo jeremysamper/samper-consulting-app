@@ -568,6 +568,7 @@ const Documents = ({ user, etablissement }) => {
         {!sel.active && aDesActions(doc) && (
           <button
             type="button"
+            data-tuto="documents-actions"
             style={{ ...ds.menuBtn, margin: '-10px -12px -10px -8px' }}
             aria-label={`Actions pour ${doc.nom}`}
             onClick={(e) => { e.stopPropagation(); setActions(doc); }}
@@ -654,7 +655,7 @@ const Documents = ({ user, etablissement }) => {
             <>
               <GestesTete id="documents-gerer" titre="Documents" gestes={[
                 !sel.active && liste.length > 0 && { titre: 'Sélectionner', Icone: ListChecks, onClick: sel.enter },
-                { titre: 'Nouveau dossier', Icone: FolderPlus, onClick: () => setNouveauDossier('') },
+                { titre: 'Nouveau dossier', tuto: 'documents-dossier', Icone: FolderPlus, onClick: () => setNouveauDossier('') },
               ]} />
               {/* Un vrai bouton (clavier, lecteur d'écran) ; le champ fichier
                   reste masqué et s'ouvre par lui. Les actions restent dans
@@ -662,6 +663,7 @@ const Documents = ({ user, etablissement }) => {
                   dossier d'un mois hors de l'écran du téléphone. */}
               <button
                 type="button"
+                data-tuto="documents-ajouter"
                 style={{ ...ds.btnPrimaire, cursor: upload ? 'wait' : 'pointer', opacity: upload ? 0.7 : 1 }}
                 onClick={() => fileInputRef.current?.click()}
                 disabled={!!upload}

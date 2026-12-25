@@ -145,7 +145,7 @@ export default function SegmentedTabs({ tabs, active, onChange, size, retourLign
             type="button"
             role="tab"
             aria-selected={isActive}
-            className={`segmented-tab${isActive ? ' is-active' : ''}`}
+            className={`segmented-tab${isActive ? ' is-active' : ''}`} data-onglet={tab.id}
             onClick={() => onChange?.(tab.id)}
           >
             {tab.icon ? <span className="segmented-tab-icon">{tab.icon}</span> : null}

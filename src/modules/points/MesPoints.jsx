@@ -219,7 +219,7 @@ export default function MesPoints({ user, etablissement, permissions = null, bar
       </GroupeListe>
 
       <div className="paire" style={{ marginTop: 24 }}>
-        <section className="bandeau">
+        <section className="bandeau" data-tuto="points-gagner">
           <h2 className="groupe-titre">Gagner des points</h2>
           <p className="phrase">
             <span>Au plus</span>{' '}<span data-no-translate>{formatPoints(plafonds.jour)}</span>{' '}<span>points par jour et</span>{' '}

@@ -511,6 +511,7 @@ const SopList = ({ sops, sopTemplates = [], executions = [], user, canManage, et
                       ) : (
                         <Btn
                           style={ss.sopCardLancer}
+                          data-tuto="sop-lancer"
                           onClick={() => handleStart(sop)}
                           title={doneToday && sop.frequence === 'quotidien'
                               ? "Relancer (déjà validée aujourd’hui)"
@@ -1150,9 +1151,9 @@ const SopEditor = ({ sop, etabId, onBack, onSaved }) => {
   return (
     <div className="sop-edit">
       <div className="sop-tete">
-        <Btn onClick={onBack} style={ss.retourBtn}><ArrowLeft size={18} strokeWidth={1.75} aria-hidden="true" /><span>Retour</span></Btn>
+        <Btn onClick={onBack} data-tuto="sop-retour" style={ss.retourBtn}><ArrowLeft size={18} strokeWidth={1.75} aria-hidden="true" /><span>Retour</span></Btn>
         {!isNew && <Btn variant="danger" onClick={deleteSop}>Supprimer</Btn>}
-        <Btn variant="primary" onClick={save} disabled={saving} style={ss.retourBtn}>
+        <Btn variant="primary" onClick={save} disabled={saving} data-tuto="sop-creer" style={ss.retourBtn}>
           {saving ? 'Enregistrement…' : (isNew ? 'Créer' : 'Enregistrer')}
         </Btn>
       </div>
@@ -1260,7 +1261,7 @@ const SopEditor = ({ sop, etabId, onBack, onSaved }) => {
                 )}
               </div>
             ))}
-            <Btn onClick={() => addEtape(sIdx)} style={ss.addStepBtn}><Plus size={18} strokeWidth={2} aria-hidden="true" /><span>Ajouter une étape</span></Btn>
+            <Btn onClick={() => addEtape(sIdx)} data-tuto="sop-etape" style={ss.addStepBtn}><Plus size={18} strokeWidth={2} aria-hidden="true" /><span>Ajouter une étape</span></Btn>
           </section>
         ))}
 

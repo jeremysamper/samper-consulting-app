@@ -4,6 +4,8 @@
 export const PAGES_TUTORIEL = [
   // Cuisine
   'cartes', 'mep', 'kds', 'haccp', 'commande', 'inventaire', 'pertes', 'catalogue',
+  // Administratif
+  'planning', 'comptabilite', 'achats', 'notes_frais', 'statistiques', 'documents', 'points', 'sop', 'journal',
 ];
 
 // Écrans de service : le tutoriel ne s'y propose jamais de lui-même, il

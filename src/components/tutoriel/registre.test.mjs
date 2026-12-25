@@ -26,7 +26,8 @@ test('une étape : un titre, deux phrases courtes, une cible ; un écran ouvert 
     const phrases = e.texte.split(/(?:\.)\s+/);
     assert.ok(phrases.length <= 2, `${nom} : deux phrases au plus`);
     phrases.forEach((p) => assert.ok(p.split(/\s+/).length <= 25, `${nom} : ${p}`));
-    assert.doesNotMatch(e.texte, /[;:()]|veuillez|impossible/i, nom);
+    // Les deux-points d'une heure (19:00) ne sont pas une ponctuation.
+    assert.doesNotMatch(e.texte, /[;()]|:(?!\d\d)|veuillez|impossible/i, nom);
   });
 });
 
@@ -43,7 +44,7 @@ test('chaque cible existe encore dans l’app', () => {
   const code = lire(SRC).join('\n');
   // Un attribut posé d'un nom assemblé : `data-choix-${nom}`, `pertes-${nom}`,
   // `mep-jeter-${i.id}`, data-geste={id}.
-  const assembles = { 'pertes-motif': 'pertes-${nom}', 'mep-jeter-': 'mep-jeter-${' };
+  const assembles = { 'pertes-motif': 'pertes-${nom}', 'mep-jeter-': 'mep-jeter-${', 'ui-btn--success': 'ui-btn--${' };
   const perdus = [];
   etapes.forEach((e) => {
     [...selecteurs(e.cible), ...selecteurs(e.fermer)].forEach((s) => {

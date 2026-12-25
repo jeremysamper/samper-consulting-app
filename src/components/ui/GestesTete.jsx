@@ -26,13 +26,13 @@ export default function GestesTete({ id, titre, gestes, children = null }) {
   if (!liste.length) return null;
 
   const enMot = (g) => (
-    <Btn key={g.titre} onClick={g.onClick} disabled={g.disabled}>
+    <Btn key={g.titre} onClick={g.onClick} disabled={g.disabled} data-tuto={g.tuto}>
       {g.picto && <g.Icone size={18} strokeWidth={1.75} aria-hidden="true" />}
       <span>{g.titre}</span>
     </Btn>
   );
   const enSigne = (g) => (
-    <button key={g.titre} type="button" className="picto" aria-label={g.titre} title={g.titre} disabled={g.disabled} onClick={g.onClick}>
+    <button key={g.titre} type="button" className="picto" data-tuto={g.tuto} aria-label={g.titre} title={g.titre} disabled={g.disabled} onClick={g.onClick}>
       <g.Icone size={20} strokeWidth={1.75} aria-hidden="true" />
     </button>
   );

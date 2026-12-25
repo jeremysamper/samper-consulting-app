@@ -12,4 +12,13 @@ export const VIDEOS = {
   inventaire: { duree: 24, phrases: [[0, 'Compter le stock'], [3.3, 'Zones'], [6.1, 'Quantité comptée'], [11.9, 'Produit oublié'], [19.7, 'Terminer le comptage']] },
   pertes: { duree: 18, phrases: [[0, 'Déclarer une perte'], [3.5, 'Produit'], [11, 'Motif'], [13.8, 'Enregistrer la perte']] },
   catalogue: { duree: 14, phrases: [[0, 'Recherche'], [5.3, 'Prix des produits'], [9.9, 'Nouveau produit']] },
+  planning: { duree: 25, phrases: [[0, 'Ajouter'], [8.7, 'Horaires'], [15, 'Publication de la semaine'], [19.1, 'À traiter']] },
+  comptabilite: { duree: 25, phrases: [[0, 'Période'], [4.7, 'Chiffre du jour'], [7.6, 'Ventes par taux de TVA'], [11.3, 'Enregistrer'], [15.1, 'Charges fixes'], [20.4, 'Export fiduciaire']] },
+  achats: { duree: 18, phrases: [[0, 'Facture reçue'], [3.6, 'Photographier'], [6.9, 'Régler les factures'], [10.3, 'Marquer réglée'], [13.7, 'Échéances']] },
+  notes_frais: { duree: 18, phrases: [[0, 'Nouvelle note'], [3.6, 'Photographier le ticket'], [7.4, 'Total du ticket'], [10.8, 'Enregistrer'], [14, 'Traiter']] },
+  statistiques: { duree: 17, phrases: [[0, 'Chiffres'], [3.4, 'Période'], [6.2, 'Comparer'], [9.5, 'Plus'], [13, 'Analyses']] },
+  documents: { duree: 23, phrases: [[0, 'Dossiers'], [3.3, 'Ajouter'], [6.5, 'Nouveau dossier'], [13.8, 'Actions'], [17.2, 'Recherche']] },
+  points: { duree: 15, phrases: [[0, 'Cadeaux à remettre'], [3.3, 'Boutique'], [7.7, 'Équipe']] },
+  sop: { duree: 26, phrases: [[0, 'Lancer'], [7.6, 'Nouvelle procédure'], [10.6, 'Titre'], [14.9, 'Ajouter une étape'], [22.4, 'Créer']] },
+  journal: { duree: 15, phrases: [[0, 'Modifications'], [3.3, 'Recherche'], [8.2, 'Action'], [11.1, 'Exporter']] },
 };

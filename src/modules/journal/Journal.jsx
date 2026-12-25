@@ -266,7 +266,7 @@ export default function Journal({ etablissement, user }) {
   const geste = (
     <GestesTete
       id="journal-gestes" titre="Journal d'activité"
-      gestes={[{ titre: enExport ? 'Export en cours…' : 'Exporter', Icone: Download, picto: true, onClick: exporter, disabled: enExport || etat !== 'pret' }]}
+      gestes={[{ titre: enExport ? 'Export en cours…' : 'Exporter', tuto: 'journal-exporter', Icone: Download, picto: true, onClick: exporter, disabled: enExport || etat !== 'pret' }]}
     />
   );
 

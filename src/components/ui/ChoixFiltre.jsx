@@ -54,7 +54,7 @@ export default function ChoixFiltre({ libelle, valeur, options, onChange, defaut
   const pose = defaut !== undefined && valeur !== defaut;
   const enMot = Boolean(affiche) || (court && !pose);
   return (
-    <span className="choix-filtre" style={{ ...styles.enveloppe, ...(pose ? styles.actif : null), ...style }}>
+    <span className="choix-filtre" data-filtre={libelle} style={{ ...styles.enveloppe, ...(pose ? styles.actif : null), ...style }}>
       {enMot && <span aria-hidden="true" style={styles.court}>{affiche || libelle}</span>}
       <select
         aria-label={libelle}

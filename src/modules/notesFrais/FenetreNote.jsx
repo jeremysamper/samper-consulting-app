@@ -144,7 +144,7 @@ export default function FenetreNote({ note, etabId, userId, gere, onClose, onEcr
         {enCours || lectureSeule ? 'Fermer' : 'Annuler'}
       </button>
       {!lectureSeule && (
-        <button type="button" style={{ ...st.primaire, ...(enCours ? { opacity: 0.65, cursor: 'default' } : null) }} onClick={enregistrer} disabled={enCours}>
+        <button type="button" data-tuto="ndf-enregistrer" style={{ ...st.primaire, ...(enCours ? { opacity: 0.65, cursor: 'default' } : null) }} onClick={enregistrer} disabled={enCours}>
           {enCours ? 'Enregistrement…' : 'Enregistrer'}
         </button>
       )}
@@ -187,7 +187,7 @@ export default function FenetreNote({ note, etabId, userId, gere, onClose, onEcr
       ) : lectureSeule ? (
         <div style={s.tuile}>Vous n’avez aucune photo pour ce ticket.</div>
       ) : (
-        <button type="button" style={s.prendre} onClick={() => inputRef.current?.click()} disabled={enCours}>
+        <button type="button" data-tuto="ndf-photo" style={s.prendre} onClick={() => inputRef.current?.click()} disabled={enCours}>
           <Camera size={26} strokeWidth={1.75} aria-hidden="true" />
           <span style={s.prendreTitre}>Photographier le ticket</span>
           <span style={s.prendreDetail}>ou choisir une photo, un PDF</span>
@@ -202,7 +202,7 @@ export default function FenetreNote({ note, etabId, userId, gere, onClose, onEcr
         </div>
       ) : (
         <>
-          <label style={s.champ}>
+          <label data-tuto="ndf-total" style={s.champ}>
             <span style={st.label}>Total du ticket (CHF)</span>
             <input
               type="text"
