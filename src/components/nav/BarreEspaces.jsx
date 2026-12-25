@@ -4,7 +4,7 @@ import SamperMark from '../brand/SamperMark.jsx';
 import SigneBeta from '../brand/SigneBeta.jsx';
 import NavBadge from './NavBadge.jsx';
 import { getModuleIcon } from '../../modules/moduleIcons.js';
-import { ENTREE_SIGNALEMENTS } from '../../modules/moduleConfig.js';
+import { ENTREE_SIGNALEMENTS, ENTREE_TUTORIELS } from '../../modules/moduleConfig.js';
 import { ACCUEIL_ESPACE, decouperEntrees, entreeOuverte, idPageEspace } from '../../utils/espaces.js';
 import { ICONES_ACCUEIL } from './iconesEspaces.js';
 import { MOD_LABEL } from '../shortcuts/KeyboardShortcuts.jsx';
@@ -256,6 +256,7 @@ export default function BarreEspaces({
       </nav>
 
       <div className="sc-barre-pied">
+        <Ligne Icone={getModuleIcon(ENTREE_TUTORIELS.id)} libelle={ENTREE_TUTORIELS.label} repliee={rail} actif={page === ENTREE_TUTORIELS.id} onClick={aller(ENTREE_TUTORIELS.id)} />
         <Ligne
           Icone={getModuleIcon(ENTREE_SIGNALEMENTS.id)} libelle={ENTREE_SIGNALEMENTS.label} repliee={rail} actif={page === ENTREE_SIGNALEMENTS.id}
           badge={<NavBadge itemId={ENTREE_SIGNALEMENTS.id} badges={badges} style={{ ...PASTILLE, ...(rail ? PASTILLE_REPLIEE : null) }} />}

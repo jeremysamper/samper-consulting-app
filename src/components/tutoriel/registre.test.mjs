@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { PAGES_TUTORIEL, SANS_INVITATION } from './pagesTutoriel.js';
 import { TUTORIELS } from './registre.js';
 import { aplatir, selecteurs } from './tutorielLogique.js';
+import { VIDEOS } from './videos.js';
 import { loadGlossary, lookupGlossary } from '../../i18n/glossary.js';
 
 const SRC = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -67,4 +68,16 @@ test('chaque texte est dans les cinq glossaires', async () => {
   ]);
   const manquants = [...textes].flatMap((t) => ['en', 'es', 'de', 'it', 'pt'].filter((l) => !lookupGlossary(t, l)).map((l) => `${l} : ${t}`));
   assert.deepEqual(manquants, []);
+});
+
+test('chaque tutoriel a sa vidéo, son image et des phrases tirées de ses étapes', () => {
+  const dossier = path.resolve(SRC, '../public/tutoriels');
+  assert.deepEqual(Object.keys(VIDEOS).sort(), Object.keys(TUTORIELS).sort());
+  Object.entries(VIDEOS).forEach(([page, { duree, phrases }]) => {
+    ['mp4', 'jpg'].forEach((x) => assert.ok(fs.statSync(path.join(dossier, `${page}.${x}`)).size > 5000, `${page}.${x}`));
+    const titres = new Set(aplatir(TUTORIELS[page]).map((e) => e.titre));
+    phrases.forEach(([, titre]) => assert.ok(titres.has(titre), `${page} : ${titre}`));
+    assert.equal(phrases[0][0], 0, page);
+    phrases.forEach(([t], i) => assert.ok(t < duree && (!i || t > phrases[i - 1][0]), `${page} : instants`));
+  });
 });

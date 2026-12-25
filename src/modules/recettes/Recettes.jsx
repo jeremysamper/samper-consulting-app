@@ -1712,7 +1712,7 @@ const Recettes = ({ user, etablissement }) => {
               ariaLabel={canManageCartes ? 'Gérer' : 'Actions'}
               label={<MoreHorizontal size={22} strokeWidth={2} aria-hidden="true" />}
               titre={canManageCartes ? 'Gérer les cartes et les fiches' : 'Actions sur les fiches'}
-              sections={[...sectionsAjouter, ...sectionsGerer, { items: [ouvrirTutoriel && { titre: 'Tutoriel', onClick: ouvrirTutoriel }] }]}
+              sections={[...sectionsAjouter, ...sectionsGerer, { items: [ouvrirTutoriel && { titre: 'Tutoriel de cet écran', onClick: ouvrirTutoriel }] }]}
             />
           ) : (
             <>

@@ -2,7 +2,7 @@ import React from 'react';
 import { useApparenceCompte } from '../components/apparence/ContexteApparence.jsx';
 import { apparenceCoque } from '../components/apparence/fond.mjs';
 import '../components/apparence/apparence.css';
-import { navItems as NAV_ITEMS, ENTREE_COMPTE, ENTREE_SIGNALEMENTS, peutOuvrirCompte } from '../modules/moduleConfig.js';
+import { navItems as NAV_ITEMS, ENTREE_COMPTE, ENTREE_SIGNALEMENTS, ENTREE_TUTORIELS, peutOuvrirCompte } from '../modules/moduleConfig.js';
 import { getDemoData } from '../data/demoData.js';
 import { useTheme } from '../hooks/useTheme.js';
 import { useModuleLabels } from '../hooks/useModuleLabels.js';
@@ -73,7 +73,7 @@ const PAGES_BORD_A_BORD = new Set(['dashboard', 'cartes', 'fiches_salle']);
 // Pages hors navItems : réservées au consultant (ouvertes depuis le compte),
 // la mise en route (widget du tableau de bord) et « accueil », le temps que la
 // coque la remplace par l'accueil d'un espace.
-const PAGES_HORS_MENU = { factures: 'Factures', parametres: 'Paramètres', roles: 'Rôles et accès', compte: 'Réglages', [ENTREE_SIGNALEMENTS.id]: ENTREE_SIGNALEMENTS.label, accueil: 'Accueil', demarrage: 'Mise en route', briefing: 'Briefing du service', pointage: 'Planning & Pointage', faq: 'Aide' };
+const PAGES_HORS_MENU = { factures: 'Factures', parametres: 'Paramètres', roles: 'Rôles et accès', compte: 'Réglages', [ENTREE_SIGNALEMENTS.id]: ENTREE_SIGNALEMENTS.label, [ENTREE_TUTORIELS.id]: ENTREE_TUTORIELS.label, accueil: 'Accueil', demarrage: 'Mise en route', briefing: 'Briefing du service', pointage: 'Planning & Pointage', faq: 'Aide' };
 
 /** Temps relatif lisible depuis une date ISO (ex: "il y a 3 min") */
 function formatRelativeTime(isoString) {
@@ -340,7 +340,7 @@ export default function AppLayout({
   if (currentPage !== ENTREE_SIGNALEMENTS.id) pageAvant.current = currentPage;
 
   // Ce que les modules lisent de la coque (ShellContext).
-  const tutoriel = useTutoriel({ page: pageAffichee, userId: user?.id, donneesPretes, permise: !pleinEcran && visibleNav.some((i) => i.id === pageAffichee) });
+  const tutoriel = useTutoriel({ page: pageAffichee, onPage: handleSetPage, userId: user?.id, donneesPretes, permise: !pleinEcran && visibleNav.some((i) => i.id === pageAffichee) });
   const shellValue = {
     mode: shellMode, visibleNav, badges, getLabelForModule,
     setPage: handleSetPage, etablissement, accountUser, pageAvant: pageAvant.current,
@@ -348,6 +348,7 @@ export default function AppLayout({
     espaces,
     setTeteModule, hotePied,
     ouvrirTutoriel: tutoriel.ouvrir,
+    lancerTutoriel: tutoriel.lancer,
     poserGestes: shellMode === 'telephone' && !pleinEcran && !teteModule ? poserGestes : null,
   };
 
@@ -434,7 +435,7 @@ export default function AppLayout({
   // réglages en fin de liste pour qui peut l'ouvrir.
   const paletteNav = React.useMemo(() => {
     const liste = [...visibleNav, ...espaces.menu.espaces.map((e) => ({ id: idPageEspace(e.id), label: e.label, rattacheA: 'dashboard' }))];
-    return compteOuvrable ? [...liste, ENTREE_SIGNALEMENTS, ENTREE_COMPTE] : liste;
+    return compteOuvrable ? [...liste, ENTREE_TUTORIELS, ENTREE_SIGNALEMENTS, ENTREE_COMPTE] : liste;
   }, [visibleNav, compteOuvrable, espaces.menu]);
   const paletteEntries = React.useMemo(() => (paletteOpen ? buildPaletteEntries({
     navItems: paletteNav,
@@ -647,7 +648,7 @@ export default function AppLayout({
           style={bouton.iconBtn}
           page={pageAffichee}
           lireGestes={() => [gestesModule.gestes, gestesModule.regler].flatMap((d) => d?.lire() || [])}
-          entrees={[...(tutoriel.ouvrir ? [{ id: 'tutoriel', label: 'Tutoriel', Icone: GraduationCap, onClick: tutoriel.ouvrir }] : []), recherche, ...globaux.map((item) => ({ id: item.id, label: getLabelForModule(item.id, item.label), Icone: getModuleIcon(item.id), onClick: () => handleSetPage(item.id) })), ...(isConsultant ? [{ id: 'vue-role', label: "Voir l’application en tant que", Icone: Eye, onClick: ouvrirVueRole }] : []), { id: ENTREE_SIGNALEMENTS.id, label: ENTREE_SIGNALEMENTS.label, Icone: getModuleIcon(ENTREE_SIGNALEMENTS.id), onClick: () => handleSetPage(ENTREE_SIGNALEMENTS.id) }]}
+          entrees={[...(tutoriel.ouvrir ? [{ id: 'tutoriel', label: 'Tutoriel de cet écran', Icone: GraduationCap, onClick: tutoriel.ouvrir }] : []), recherche, ...globaux.map((item) => ({ id: item.id, label: getLabelForModule(item.id, item.label), Icone: getModuleIcon(item.id), onClick: () => handleSetPage(item.id) })), ...(isConsultant ? [{ id: 'vue-role', label: "Voir l’application en tant que", Icone: Eye, onClick: ouvrirVueRole }] : []), { id: ENTREE_TUTORIELS.id, label: ENTREE_TUTORIELS.label, Icone: getModuleIcon(ENTREE_TUTORIELS.id), onClick: () => handleSetPage(ENTREE_TUTORIELS.id) }, { id: ENTREE_SIGNALEMENTS.id, label: ENTREE_SIGNALEMENTS.label, Icone: getModuleIcon(ENTREE_SIGNALEMENTS.id), onClick: () => handleSetPage(ENTREE_SIGNALEMENTS.id) }]}
         />
       ) : null}
       <ChangerDePersonne compact={telephone} style={{ marginLeft: 6 }} />

@@ -25,6 +25,7 @@ import './tutoriel.css';
 // ─────────────────────────────────────────────────────────────────────────────
 
 const ATTENTE_OUVERTURE = 2000; // un écran qui s'ouvre, ses données comprises
+const ATTENTE_DEPART = 6000; // un module ouvert pour la première fois charge encore
 const ATTENTE_CIBLE = 500;
 const PERDUE = 1500; // une cible disparue (donnée retirée ailleurs) : l'étape se rejoue
 
@@ -113,7 +114,7 @@ export default function Tutoriel({ page, onFermer }) {
     const e = etat.current;
     (async () => {
       const toutes = suite.flatMap((s) => s.cible);
-      await attendre(toutes, ATTENTE_OUVERTURE, () => vivant);
+      await attendre(toutes, ATTENTE_DEPART, () => vivant);
       await dormir(120);
       if (!vivant) return;
       const { liste, depuis } = etapesPresentes(suite, (s) => Boolean(trouver(s.cible)));

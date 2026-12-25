@@ -36,6 +36,7 @@ const loadStatistiques = () => import('./statistiques/Statistiques.jsx');
 // Notes de frais (18.12.2026) : photo du ticket et son total, pas de préchargement.
 const loadNotesFrais = () => import('./notesFrais/NotesFrais.jsx');
 const loadSignalements = () => import('./signalements/Signalements.jsx');
+const loadTutoriels = () => import('./tutoriels/Tutoriels.jsx');
 const loadKds = () => import('./kds/Kds.jsx');
 // Points & boutique (lot P1) : pas de préchargement, ouvert à peu de monde
 // tant que le système n'est pas allumé.
@@ -87,6 +88,7 @@ const Comptabilite = lazy(loadComptabilite);
 const Statistiques = lazy(loadStatistiques);
 const NotesFrais = lazy(loadNotesFrais);
 const Signalements = lazy(loadSignalements);
+const Tutoriels = lazy(loadTutoriels);
 const Kds = lazy(loadKds);
 const Points = lazy(loadPoints);
 const Mep = lazy(loadMep);
@@ -406,6 +408,13 @@ export default function LegacyModuleHost({
       // réglages. L'équipe y écrit, le consultant y répond.
       return peutOuvrirPage('signalements', user, permissions)
         ? wrap('Bugs et idées', <Signalements user={user} etablissement={etablissement} isActive={isActivePage} />)
+        : accessDenied;
+    }
+    case 'tutoriels': {
+      // Tutoriels : ouverte à toute personne connectée, hors menu comme « Bugs et
+      // idées ». Elle ne montre que les modules que la personne ouvre déjà.
+      return peutOuvrirPage('tutoriels', user, permissions)
+        ? wrap('Tutoriels', <Tutoriels />)
         : accessDenied;
     }
     case 'briefing': {

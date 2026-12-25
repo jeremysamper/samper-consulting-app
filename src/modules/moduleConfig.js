@@ -571,6 +571,10 @@ export const ENTREE_COMPTE = { id: 'compte', label: 'Réglages', rattacheA: 'das
 // retire, aucun établissement ne l'éteint.
 export const ENTREE_SIGNALEMENTS = { id: 'signalements', label: 'Bugs et idées', rattacheA: 'dashboard' };
 
+// « Tutoriels » : juste au-dessus, pour toute personne connectée aussi. La page
+// ne montre que les modules que la personne ouvre déjà.
+export const ENTREE_TUTORIELS = { id: 'tutoriels', label: 'Tutoriels', rattacheA: 'dashboard' };
+
 // ─────────────────────────────────────────────────────────────────────────────
 // Accès à une page : la condition d'ouverture de chaque page, en un seul
 // endroit. LegacyModuleHost la lit pour monter le module ou afficher le refus ;
@@ -596,7 +600,7 @@ export function peutOuvrirPage(page, user, permissions = {}) {
   // Accueil d'un espace (utils/espaces.js) : la page ne porte aucun droit, elle
   // ne montre que des modules que la personne ouvre déjà.
   if (page === 'dashboard' || page === 'accueil' || String(page).startsWith('espace_')) return true;
-  if (page === 'compte' || page === ENTREE_SIGNALEMENTS.id) return peutOuvrirCompte(user);
+  if (['compte', ENTREE_SIGNALEMENTS.id, ENTREE_TUTORIELS.id].includes(page)) return peutOuvrirCompte(user);
   if (page === 'demarrage') return peutOuvrirDemarrage(user);
   if (page === 'faq') return role === 'consultant';
   if (PAGES_DU_CONSULTANT.includes(page)) return peutAdministrerCompte(user, droits);

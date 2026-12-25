@@ -20,16 +20,24 @@ const cleLocale = (userId) => `sc_tutoriels_vus_${userId || ''}`;
 
 const noter = (userId, page, vues) => garderVues(CLE, cleLocale(userId), marquerVues(vues, [page], new Date().toISOString()));
 
-export function useTutoriel({ page, userId, donneesPretes, permise }) {
+export function useTutoriel({ page, userId, donneesPretes, permise, onPage }) {
   const [joue, setJoue] = React.useState(null);
   const [invitation, setInvitation] = React.useState(null);
   const existe = permise && PAGES_TUTORIEL.includes(page);
 
+  // La page dont le tutoriel attend l'arrivée (module Tutoriels, « Essayer pas à pas »).
+  const attendue = React.useRef(null);
+
   // Changer de page arrête le tutoriel et retire la bande.
-  React.useEffect(() => { setJoue(null); setInvitation(null); }, [page]);
+  React.useEffect(() => {
+    setJoue(null);
+    setInvitation(null);
+    if (attendue.current !== page) attendue.current = null;
+  }, [page]);
 
   React.useEffect(() => {
     if (!existe || !donneesPretes || !userId || SANS_INVITATION.has(page)) return;
+    if (attendue.current === page) return;
     const { vues, aRenvoyer } = lireVues(CLE, cleLocale(userId));
     if (vues.vues[page]) { if (aRenvoyer) garderVues(CLE, cleLocale(userId), vues); return; }
     noter(userId, page, vues);
@@ -43,8 +51,22 @@ export function useTutoriel({ page, userId, donneesPretes, permise }) {
   }, [page, userId]);
   const fermer = React.useCallback(() => setJoue(null), []);
 
+  // Depuis un autre écran : on y va, puis le tutoriel se joue. Une autre page
+  // ouverte entre-temps annule l'attente.
+  const lancer = React.useCallback((vers) => {
+    if (vers === page) { ouvrir(); return; }
+    attendue.current = vers;
+    onPage?.(vers);
+  }, [page, ouvrir, onPage]);
+  React.useEffect(() => {
+    if (!existe || attendue.current !== page) return;
+    attendue.current = null;
+    ouvrir();
+  }, [page, existe, ouvrir]);
+
   return {
     ouvrir: existe ? ouvrir : null,
+    lancer,
     invite: existe && invitation === page && !joue,
     plusTard: React.useCallback(() => setInvitation(null), []),
     joue: joue === page ? joue : null,

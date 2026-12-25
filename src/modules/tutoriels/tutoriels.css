@@ -1,0 +1,19 @@
+/* ─────────────────────────────────────────────────────────────────────────────
+   Module Tutoriels. Les bandeaux et les lignes viennent d'app.css ; il ne reste
+   ici que la vignette d'une ligne et la vidéo avec sa phrase.
+   ───────────────────────────────────────────────────────────────────────────── */
+.tutos-page { container-type: inline-size; container-name: tutos; min-width: 0; }
+
+.tutos-vignette { position: relative; display: grid; place-items: center; flex: none; width: 96px; height: 67px; overflow: hidden; border-radius: var(--r-sm); background: var(--piste); color: var(--icone); }
+.tutos-vignette > img { display: block; width: 100%; height: 100%; object-fit: cover; }
+/* Le signe de lecture, lisible sur toute image. */
+.tutos-vignette > img + svg { position: absolute; box-sizing: content-box; padding: 8px; border-radius: var(--r-rond); background: var(--accent); color: var(--on-accent); }
+
+.tutos-video { display: grid; gap: 14px; min-width: 0; }
+.tutos-video > video { display: block; width: 100%; height: auto; max-height: calc(100dvh - 290px); aspect-ratio: 1280 / 896; object-fit: contain; border-radius: var(--r); background: var(--zone); }
+/* Deux lignes toujours réservées : la fenêtre ne bouge pas d'une phrase à l'autre. */
+.tutos-phrase { min-height: 2.8em; margin: 0; font-size: var(--t4); font-weight: var(--g2); line-height: 1.4; color: var(--text); }
+.tutos-echec { display: grid; justify-items: start; gap: 8px; }
+.tutos-echec > .ui-btn { margin-left: -8px; }
+@container tutos (max-width: 559.98px) { .tutos-phrase { font-size: var(--t3); min-height: 4.2em; } }
+@media (max-width: 767.98px) { .tutos-phrase { font-size: var(--t3); min-height: 4.2em; } }
