@@ -96,17 +96,17 @@ function ActiviteForm({ activite, equipe, activites, aujourdhui, onClose }) {
       pied={(
         <>
           <button type="button" style={st.secondaire} onClick={onClose}>Annuler</button>
-          <button type="button" style={st.primaire} onClick={enregistrer} disabled={enCours}>{enCours ? 'Enregistrement…' : 'Enregistrer'}</button>
+          <button type="button" data-tuto="activite-enregistrer" style={st.primaire} onClick={enregistrer} disabled={enCours}>{enCours ? 'Enregistrement…' : 'Enregistrer'}</button>
         </>
       )}
     >
       <div style={h.grille}>
-        <Champ label="Titre" large><input style={h.saisie} value={f.titre} onChange={champ('titre')} placeholder="Yoga au lever du soleil, dégustation, randonnée…" autoFocus /></Champ>
+        <Champ data-tuto="activite-titre" label="Titre" large><input style={h.saisie} value={f.titre} onChange={champ('titre')} placeholder="Yoga au lever du soleil, dégustation, randonnée…" autoFocus /></Champ>
         <Champ label="Jour"><input type="date" style={h.saisie} value={f.jour} onChange={champ('jour')} /></Champ>
         <Champ label="Lieu"><input style={h.saisie} value={f.lieu} onChange={champ('lieu')} placeholder="Terrasse, spa, départ réception…" /></Champ>
         <Champ label="Début"><input type="time" style={h.saisie} value={f.debut} onChange={champ('debut')} /></Champ>
         <Champ label="Fin"><input type="time" style={h.saisie} value={f.fin} onChange={champ('fin')} /></Champ>
-        <Champ label="Nombre de places (laissez vide si vous ne fixez pas de limite)"><input type="number" min="1" inputMode="numeric" style={h.saisie} value={f.places} onChange={champ('places')} /></Champ>
+        <Champ data-tuto="activite-places" label="Nombre de places (laissez vide si vous ne fixez pas de limite)"><input type="number" min="1" inputMode="numeric" style={h.saisie} value={f.places} onChange={champ('places')} /></Champ>
         <Champ label="Prix par personne (CHF, 0 = inclus)"><input type="number" min="0" step="0.05" inputMode="decimal" style={h.saisie} value={f.prix} onChange={champ('prix')} /></Champ>
         {!activite && (
           <Champ label="Répéter">

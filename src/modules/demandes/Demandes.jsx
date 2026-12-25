@@ -130,7 +130,7 @@ export default function Demandes({ user, etablissement }) {
           <div className="module-actions hotel-barre tete-courte">
             <SegmentedTabs size="sm" tabs={[{ id: 'a_traiter', label: 'À traiter' }, { id: 'faites', label: 'Faites et annulées' }]} active={vue} onChange={setVue} />
             <LigneRegler section="demandes" user={user} etablissement={etablissement} className="" style={{ marginLeft: 'auto' }} />
-            <Btn variant="primary" onClick={() => setForm({ demande: null })}>
+            <Btn variant="primary" data-tuto="demande-nouvelle" onClick={() => setForm({ demande: null })}>
               <Plus size={18} strokeWidth={1.75} aria-hidden="true" />
               <span>Nouvelle demande</span>
             </Btn>
@@ -286,7 +286,7 @@ function DemandeForm({ demande, chambres, sejours, demandes, etabId, roleParDefa
       pied={(
         <>
           <button type="button" style={st.secondaire} onClick={onClose}>Annuler</button>
-          <button type="button" style={st.primaire} onClick={enregistrer} disabled={enCours}>{enCours ? 'Enregistrement…' : demande ? 'Enregistrer' : 'Envoyer'}</button>
+          <button type="button" data-tuto="demande-envoyer" style={st.primaire} onClick={enregistrer} disabled={enCours}>{enCours ? 'Enregistrement…' : demande ? 'Enregistrer' : 'Envoyer'}</button>
         </>
       )}
     >
@@ -341,7 +341,7 @@ function DemandeForm({ demande, chambres, sejours, demandes, etabId, roleParDefa
         <Champ label="Pour quand">
           <input type="datetime-local" style={h.saisie} value={f.echeanceLocale} onChange={champ('echeanceLocale')} />
         </Champ>
-        <Champ label="Chambre">
+        <Champ data-tuto="demande-chambre" label="Chambre">
           <select style={h.saisie} value={f.chambreId} onChange={(ev) => setF((p) => ({ ...p, chambreId: ev.target.value, sejourId: '' }))}>
             <option value="">Sans chambre</option>
             {chambres.map((c) => <option key={c.id} value={c.id}>{c.numero}</option>)}

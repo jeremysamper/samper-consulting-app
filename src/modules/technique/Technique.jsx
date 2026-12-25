@@ -89,23 +89,23 @@ function OrdreForm({ ordre, prerempli, chambres, equipements, demandes, equipe, 
       pied={(
         <>
           <button type="button" style={st.secondaire} onClick={onClose}>Annuler</button>
-          <button type="button" style={st.primaire} onClick={enregistrer} disabled={enCours}>{enCours ? 'Enregistrement…' : 'Enregistrer'}</button>
+          <button type="button" data-tuto="ordre-enregistrer" style={st.primaire} onClick={enregistrer} disabled={enCours}>{enCours ? 'Enregistrement…' : 'Enregistrer'}</button>
         </>
       )}
     >
       <div style={h.grille}>
-        <Champ label="Titre" large><input style={h.saisie} value={f.titre} onChange={champ('titre')} placeholder="Fuite salle de bain, lampe de chevet, climatisation bruyante…" autoFocus /></Champ>
+        <Champ data-tuto="ordre-titre" label="Titre" large><input style={h.saisie} value={f.titre} onChange={champ('titre')} placeholder="Fuite salle de bain, lampe de chevet, climatisation bruyante…" autoFocus /></Champ>
         <Champ label="Catégorie">
           <select style={h.saisie} value={f.categorie} onChange={champ('categorie')}>
             {CATEGORIES_TECHNIQUE.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
           </select>
         </Champ>
-        <Champ label="Priorité">
+        <Champ data-tuto="ordre-priorite" label="Priorité">
           <select style={h.saisie} value={f.priorite} onChange={champ('priorite')}>
             {PRIORITES.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
           </select>
         </Champ>
-        <Champ label="Chambre">
+        <Champ data-tuto="ordre-chambre" label="Chambre">
           <select style={h.saisie} value={f.chambreId} onChange={champ('chambreId')}>
             <option value="">{'Aucune'}</option>
             {trierChambres(chambres).map((c) => <option data-no-translate="" key={c.id} value={c.id}>{c.numero}</option>)}

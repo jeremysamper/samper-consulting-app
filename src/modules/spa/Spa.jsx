@@ -310,7 +310,7 @@ Le client sera prévenu par e-mail.`)) return;
               <Btn onClick={() => setClientForm({})}>
                 <UserPlus size={18} strokeWidth={1.75} aria-hidden="true" /> <span className="spa-mot-large">Nouveau client</span>
               </Btn>
-              <Btn variant="primary" onClick={() => reserver()}>
+              <Btn variant="primary" data-tuto="spa-reserver" onClick={() => reserver()}>
                 <Plus size={18} strokeWidth={1.75} aria-hidden="true" /> <span>{mobile ? 'Réserver' : 'Réserver un soin'}</span>
               </Btn>
             </div>

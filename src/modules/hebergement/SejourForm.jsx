@@ -82,7 +82,7 @@ export default function SejourForm({ sejour, chambres, sejours, tarifs = [], for
       pied={(
         <>
           <button type="button" style={st.secondaire} onClick={onClose}>Annuler</button>
-          <button type="button" style={st.primaire} onClick={enregistrer} disabled={enCours}>{enCours ? 'Enregistrement…' : 'Enregistrer'}</button>
+          <button type="button" data-tuto="sejour-enregistrer" style={st.primaire} onClick={enregistrer} disabled={enCours}>{enCours ? 'Enregistrement…' : 'Enregistrer'}</button>
         </>
       )}
     >
@@ -90,10 +90,10 @@ export default function SejourForm({ sejour, chambres, sejours, tarifs = [], for
         <SegmentedTabs tabs={MODES} active="une" onChange={(id) => { if (id === 'plusieurs') onPlusieurs(); }} />
       )}
       <div style={h.grille}>
-        <Champ label="Nom de l'hôte" large>
+        <Champ data-tuto="sejour-nom" label="Nom de l'hôte" large>
           <input style={h.saisie} value={f.nomHote} onChange={champ('nomHote')} autoFocus />
         </Champ>
-        <Champ label="Arrivée">
+        <Champ data-tuto="sejour-arrivee" label="Arrivée">
           <input type="date" style={h.saisie} value={f.arrivee} onChange={champ('arrivee')} />
         </Champ>
         <Champ label="Départ">
@@ -110,7 +110,7 @@ export default function SejourForm({ sejour, chambres, sejours, tarifs = [], for
             {PENSIONS.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
           </select>
         </Champ>
-        <Champ label="Chambre">
+        <Champ data-tuto="sejour-chambre" label="Chambre">
           <select style={h.saisie} value={f.chambreId} onChange={champ('chambreId')}>
             <option value="">Vous n’avez pas encore attribué de chambre.</option>
             {chambresTriees.map((c) => (

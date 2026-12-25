@@ -94,7 +94,7 @@ function PassationForm({ passation, pole, aujourdhui, passations, onClose, etabl
       pied={(
         <>
           <button type="button" style={st.secondaire} onClick={onClose}>Annuler</button>
-          <button type="button" style={st.primaire} onClick={enregistrer} disabled={enCours}>{enCours ? 'Enregistrement…' : 'Enregistrer'}</button>
+          <button type="button" data-tuto="passation-enregistrer" style={st.primaire} onClick={enregistrer} disabled={enCours}>{enCours ? 'Enregistrement…' : 'Enregistrer'}</button>
         </>
       )}
     >
@@ -117,7 +117,7 @@ function PassationForm({ passation, pole, aujourdhui, passations, onClose, etabl
               : "Texte préparé depuis le service. Relisez-le avant d’enregistrer."}
           </p>
         )}
-        <Champ label="À transmettre" large><textarea style={{ ...h.saisie, minHeight: 110 }} value={f.contenu} onChange={champ('contenu')} placeholder="Consignes pour l’équipe suivante" autoFocus /></Champ>
+        <Champ data-tuto="passation-texte" label="À transmettre" large><textarea style={{ ...h.saisie, minHeight: 110 }} value={f.contenu} onChange={champ('contenu')} placeholder="Consignes pour l’équipe suivante" autoFocus /></Champ>
       </div>
       <Case checked={!!f.important} onChange={(ev) => setF((p) => ({ ...p, important: ev.target.checked }))}>Important (en tête, en couleur)</Case>
       {erreur && <div style={h.erreur} role="alert">{erreur}</div>}

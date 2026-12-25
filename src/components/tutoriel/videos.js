@@ -27,4 +27,12 @@ export const VIDEOS = {
   fiches_salle: { duree: 15, phrases: [[0, 'Fiche du plat'], [3.4, 'Allergènes'], [8.1, 'Fiches à valider'], [11.5, 'Recherche']] },
   boissons: { duree: 23, phrases: [[0, 'Ajouter une boisson'], [3.6, 'Nom de la boisson'], [7.9, 'Rubrique'], [11.7, 'Ajouter un format'], [18.8, 'Ajouter la boisson']] },
   bons_cadeaux: { duree: 23, phrases: [[0, 'Nouveau bon cadeau'], [3.5, 'Montant'], [6.2, 'Bénéficiaire'], [13, 'Encaissement'], [17.5, 'Bons vendus']] },
+  hebergement: { duree: 36, phrases: [[0, 'Aujourd\'hui'], [3.4, 'À traiter maintenant'], [7.4, 'Nouveau séjour'], [10.3, 'Nom de l\'hôte'], [13.6, 'Chambre'], [16.3, 'Enregistrer'], [20.2, 'Arrivées du jour'], [23.5, 'Check-in'], [29.9, 'Départs du jour']] },
+  etages: { duree: 25, phrases: [[0, 'Ménage'], [4.8, 'Contrôle'], [11.2, 'Ma tournée'], [14.8, 'Objets trouvés'], [20.2, 'Linge du jour']] },
+  demandes: { duree: 24, phrases: [[0, 'Nouvelle demande'], [3.9, 'Demandes courantes'], [7.5, 'Chambre'], [10.3, 'Envoyer'], [13.5, 'Demande'], [19.2, 'Pôle']] },
+  activites: { duree: 33, phrases: [[0, 'Nouvelle activité'], [3.5, 'Titre'], [7.5, 'Nombre de places'], [10.3, 'Enregistrer'], [13.9, 'Programme'], [17, 'Inscrire'], [23.4, 'Pointer une consommation']] },
+  passations: { duree: 24, phrases: [[0, 'À lire'], [4.1, 'Nouvelle passation'], [7.4, 'À transmettre'], [14.2, 'Enregistrer'], [18.3, 'Tâches du jour']] },
+  repas: { duree: 30, phrases: [[0, 'Récapitulatif cuisine'], [4, 'Repas'], [6.8, 'Nouvelle commande'], [10.6, 'Séjour'], [13.8, 'Carte du room service'], [18.7, 'Enregistrer'], [22.5, 'Room service']] },
+  technique: { duree: 29, phrases: [[0, 'Nouvel ordre'], [3.3, 'Titre'], [8.5, 'Priorité'], [11.3, 'Chambre'], [14.1, 'Enregistrer'], [17.9, 'Priorités'], [23.4, 'Préventif']] },
+  spa: { duree: 33, phrases: [[0, 'Demandes en ligne'], [5.4, 'Réserver un soin'], [8.5, 'Client'], [14.1, 'Soin'], [16.9, 'Jour et heure'], [21.4, 'Réserver'], [24.6, 'Rendez-vous'], [28.4, 'Clients']] },
 };

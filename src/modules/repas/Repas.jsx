@@ -111,12 +111,12 @@ function CommandeForm({ commande, sejours, chambres, roomService, aujourdhui, ca
       pied={(
         <>
           <button type="button" style={st.secondaire} onClick={onClose}>Annuler</button>
-          <button type="button" style={st.primaire} onClick={enregistrer} disabled={enCours}>{enCours ? 'Enregistrement…' : 'Enregistrer'}</button>
+          <button type="button" data-tuto="repas-enregistrer" style={st.primaire} onClick={enregistrer} disabled={enCours}>{enCours ? 'Enregistrement…' : 'Enregistrer'}</button>
         </>
       )}
     >
       <div style={h.grille}>
-        <Champ label="Séjour" large>
+        <Champ data-tuto="repas-sejour" label="Séjour" large>
           <select style={h.saisie} value={f.sejourId} onChange={(ev) => setF((p) => ({ ...p, sejourId: ev.target.value }))} autoFocus>
             <option value="">{'Choisir…'}</option>
             {actifs.map((s) => <option data-no-translate="" key={s.id} value={s.id}>{s.nomHote}{numero(s) ? ` (ch. ${numero(s)})` : ''}</option>)}
@@ -301,7 +301,7 @@ export default function Repas({ user, etablissement }) {
           titre={TITRES[ecran] || ''}
           onRetour={retourAccueil}
           actions={ecran === 'cuisine' ? (
-            <Btn variant="primary" onClick={() => actionImprimer.current?.imprimer()} style={{ minHeight: 48, padding: '10px 16px', fontSize: 14 }}>
+            <Btn variant="primary" data-tuto="repas-imprimer" onClick={() => actionImprimer.current?.imprimer()} style={{ minHeight: 48, padding: '10px 16px', fontSize: 14 }}>
               <Printer size={18} strokeWidth={1.75} aria-hidden="true" />
               <span>Imprimer</span>
             </Btn>

@@ -54,9 +54,9 @@ export function LigneSejour({ sejour, chambre, onClick, aujourdhui }) {
   );
 }
 
-export function Champ({ label, children, large = false }) {
+export function Champ({ label, children, large = false, 'data-tuto': tuto }) {
   return (
-    <label style={{ ...h.champ, ...(large ? { gridColumn: '1 / -1' } : null) }}>
+    <label data-tuto={tuto} style={{ ...h.champ, ...(large ? { gridColumn: '1 / -1' } : null) }}>
       <span style={h.champLabel}>{label}</span>
       {children}
     </label>

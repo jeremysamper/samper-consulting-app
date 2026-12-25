@@ -569,13 +569,13 @@ function CarteChambre({ chambre: c, sejour: s, aujourdhui, peutGerer, peutInspec
       </span>
       <div className="hotel-case-gestes">
         {etape && (
-          <Btn variant="success" disabled={enCours} onClick={() => onStatut(c, etape.statut)} style={e.etape}>{etape.label}</Btn>
+          <Btn variant="success" data-tuto="etage-menage" disabled={enCours} onClick={() => onStatut(c, etape.statut)} style={e.etape}>{etape.label}</Btn>
         )}
         {premierGeste && (
-          <Btn variant="success" disabled={enCours} onClick={() => onGeste(c, iv, premierGeste)} style={e.etape}>{LIBELLES_GESTES[premierGeste]}</Btn>
+          <Btn variant="success" data-tuto="etage-menage" disabled={enCours} onClick={() => onGeste(c, iv, premierGeste)} style={e.etape}>{LIBELLES_GESTES[premierGeste]}</Btn>
         )}
         {agirControle && (
-          <Btn variant="success" disabled={enCours} onClick={() => onControle(controle)} style={e.etape}>Contrôler</Btn>
+          <Btn variant="success" data-tuto="etage-controler" disabled={enCours} onClick={() => onControle(controle)} style={e.etape}>Contrôler</Btn>
         )}
         {peutGerer ? (
           <BoutonActions

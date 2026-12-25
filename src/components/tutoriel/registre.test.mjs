@@ -7,6 +7,8 @@ import { PAGES_TUTORIEL, SANS_INVITATION } from './pagesTutoriel.js';
 import { TUTORIELS } from './registre.js';
 import { aplatir, selecteurs } from './tutorielLogique.js';
 import { VIDEOS } from './videos.js';
+import { splitAffixes } from '../../i18n/affixes.js';
+import { assembler } from '../../i18n/compose.js';
 import { loadGlossary, lookupGlossary } from '../../i18n/glossary.js';
 
 const SRC = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -69,6 +71,19 @@ test('chaque texte est dans les cinq glossaires', async () => {
   ]);
   const manquants = [...textes].flatMap((t) => ['en', 'es', 'de', 'it', 'pt'].filter((l) => !lookupGlossary(t, l)).map((l) => `${l} : ${t}`));
   assert.deepEqual(manquants, []);
+});
+
+// L'écran remet derrière une traduction la ponctuation du français : une phrase
+// qui finit par un nom entre guillemets les garde dans toutes les langues.
+test('chaque phrase affichée ferme les guillemets de sa langue', async () => {
+  await Promise.all(['es', 'de', 'it', 'pt'].map((l) => loadGlossary(l)));
+  const faux = etapes.flatMap((e) => ['en', 'es', 'de', 'it', 'pt'].flatMap((l) => {
+    const { pre, core, post } = splitAffixes(e.texte);
+    const dit = assembler(pre, lookupGlossary(core, l) || '', post, l, core);
+    const [ouvre, ferme, etranger] = l === 'en' ? ['“', '”', /[«»]/] : ['«', '»', /« | »|[“”]/];
+    return etranger.test(dit) || dit.split(ouvre).length !== dit.split(ferme).length ? [`${l} : ${dit}`] : [];
+  }));
+  assert.deepEqual(faux, []);
 });
 
 test('chaque tutoriel a sa vidéo, son image et des phrases tirées de ses étapes', () => {

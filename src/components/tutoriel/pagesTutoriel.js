@@ -8,6 +8,8 @@ export const PAGES_TUTORIEL = [
   'planning', 'comptabilite', 'achats', 'notes_frais', 'statistiques', 'documents', 'points', 'sop', 'journal',
   // Salle
   'caisse', 'previsions', 'groupes', 'fiches_salle', 'boissons', 'bons_cadeaux',
+  // Chambres
+  'hebergement', 'etages', 'demandes', 'activites', 'passations', 'repas', 'technique', 'spa',
 ];
 
 // Écrans de service : le tutoriel ne s'y propose jamais de lui-même, il

@@ -154,7 +154,7 @@ export default function ReservationForm({
             )}
           </div>
           <Btn onClick={onClose}>Fermer</Btn>
-          <Btn variant="primary" onClick={enregistrer} disabled={enCours || Boolean(nouveau)} style={!pret ? { opacity: 0.6 } : undefined}>
+          <Btn variant="primary" data-tuto="spa-enregistrer" onClick={enregistrer} disabled={enCours || Boolean(nouveau)} style={!pret ? { opacity: 0.6 } : undefined}>
             {enCours ? 'Enregistrement…' : reservation ? 'Enregistrer' : 'Réserver'}
           </Btn>
         </>
@@ -193,6 +193,7 @@ export default function ReservationForm({
           <>
             <input
               type="search"
+              data-tuto="spa-client"
               style={st.champ}
               placeholder="Nom, prénom, téléphone ou e-mail"
               value={recherche}
