@@ -12,13 +12,18 @@ Décision de Jérémy (23.12.2026) : les petits titres parlés (« C'est combien
 - Un nom ou un groupe nominal : « Menus et prix », « Client de la table », « Source des chiffres », « Équipe du jour ». Un geste se nomme par son verbe : « Compter le stock », « Pointer l'arrivée ».
 - Pas d'article en tête d'un titre ni d'un libellé court : « Arrivées du jour », pas « Les arrivées du jour ».
 - Jamais une question, jamais « Ce que », « Ce qui », « Qui », « Où », « Comment », « D'où », « À quoi », jamais « Je » ni « J' ». Pas de « votre » quand il n'apprend rien.
-- Seules questions permises : une fenêtre de confirmation, qui commence par son verbe (« Supprimer la fiche ? »), et les questions posées au client (`groupes/demande/questions.js`, pages publiques).
+- Seules questions permises : une fenêtre de confirmation (« Voulez-vous supprimer cette charge ? », ou le verbe seul quand la question est longue), et les questions posées au client (`groupes/demande/questions.js`, pages publiques).
 - `npm.cmd run lint:titres` le contrôle : titres, libellés courts (`label`, `libelle`, `sous`, `etat`, `nom`, texte d'un `Btn`) et tables `TITRES`. Une exception s'écrit en commentaire : `titre-libre : la raison`.
 
 ## Une explication tient en une phrase courte
-- Une idée, des mots courants, le présent, au vous. Deux phrases au plus.
+Modèle : les textes corrigés du 24.12.2026 (388ecad3), à reprendre mot pour mot là où ils existent.
+- Une idée, des mots courants, au vous, avec un verbe : « Retrouvez », « Choisissez », « Vous pouvez ». Deux phrases au plus, onze mots en moyenne, sans point-virgule.
 - Elle dit un effet que l'écran ne montre pas. Une phrase qui décrit l'écran se retire.
-- Un vide dit ce qui manque, et le geste s'il y en a un : « Aucune table. Dessinez la salle dans Réservations. »
+- Un vide est une phrase complète, et le geste s'il y en a un : « Vous n'avez aucun article. », « Aucun fournisseur pour le moment. Vous pouvez ajouter vos fournisseurs dans le Catalogue. »
+- Une erreur dit ce qui n'a pas marché, puis le geste : « Nous n'avons pas pu récupérer les groupes. Vérifiez votre connexion. » Jamais « impossible », « introuvable », « invalide ».
+- Une attente et une réussite sont des phrases : « Nous chargeons les documents… », « L'adresse a été enregistrée. »
+- Le texte d'une confirmation demande, puis dit la suite : « Voulez-vous supprimer ce modèle ? Les listes déjà préparées ne changent pas. »
+- « Établissement » et non « maison », « Jouanet » ou « l'application » et non « l'app », « service » et non « shift ».
 - Un écran cité porte le nom affiché, mot pour mot.
 
 ## Écrire pour être traduit
