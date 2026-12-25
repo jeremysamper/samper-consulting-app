@@ -2222,7 +2222,7 @@ export default function PlanSalle({
         )}
         {menuService}
         {canEdit && propositions.size > 0 && (
-          <Btn variant="primary" onClick={() => setPlanTous(planifier(aPlacer, groupes, occupations, optsProp))}>
+          <Btn variant="primary" data-tuto="resa-placer" onClick={() => setPlanTous(planifier(aPlacer, groupes, occupations, optsProp))}>
             {empile || aPlacer.length < 2
               ? <span><span>Placer</span> <N>{aPlacer.length}</N></span>
               : <span><span>Placer les</span> <N>{aPlacer.length}</N> <span>restants</span></span>}

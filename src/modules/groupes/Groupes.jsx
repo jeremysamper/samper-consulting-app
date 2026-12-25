@@ -586,7 +586,7 @@ export default function Groupes({ user, etablissement }) {
             <Btn variant="primary" onClick={() => fenetresFacturation.ouvrirDevis({})}>Nouveau devis</Btn>
           )}
           {onglet !== 'facturation' && canEdit && status !== 'absent' && (
-            <Btn variant="primary" onClick={() => setDemandeOuverte({})}>Nouvelle demande</Btn>
+            <Btn variant="primary" data-tuto="groupe-demande" onClick={() => setDemandeOuverte({})}>Nouvelle demande</Btn>
           )}
         </div>
       </div>

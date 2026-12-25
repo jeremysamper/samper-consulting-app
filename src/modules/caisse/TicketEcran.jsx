@@ -965,7 +965,7 @@ export default function TicketEcran({
     );
   } else if (lignes.length > 0) {
     actionPrincipale = (
-      <Btn variant="primary" onClick={() => setPaiementOuvert(true)} style={st.btnPrincipal} data-caisse-action="encaisser">
+      <Btn variant="primary" data-tuto="caisse-encaisser" onClick={() => setPaiementOuvert(true)} style={st.btnPrincipal} data-caisse-action="encaisser">
         <span>Encaisser</span>
       </Btn>
     );
@@ -979,7 +979,7 @@ export default function TicketEcran({
   }
   // Encaisser reste à un toucher pendant qu'il reste quelque chose à envoyer.
   const encaisserSecondaire = suiteAEnvoyer != null && lignes.length > 0 ? (
-    <Btn variant="ghost" onClick={() => setPaiementOuvert(true)} style={st.btnSecondaire}>Encaisser</Btn>
+    <Btn variant="ghost" data-tuto="caisse-encaisser" onClick={() => setPaiementOuvert(true)} style={st.btnSecondaire}>Encaisser</Btn>
   ) : null;
 
   // Entrées, plats et desserts de la table : un chiffre et son mot.
@@ -1311,7 +1311,7 @@ export default function TicketEcran({
 
       {/* ── En-tête : retour, modes, loupe, actions ── */}
       <header style={st.entete} data-caisse-entete="">
-        {!modeService && <button type="button" style={st.rond} onClick={onRetour}>
+        {!modeService && <button type="button" data-tuto="caisse-retour" style={st.rond} onClick={onRetour}>
           <ArrowLeft size={20} strokeWidth={1.75} aria-hidden="true" />
           <span style={st.horsEcran}>Retour au plan de salle</span>
         </button>}

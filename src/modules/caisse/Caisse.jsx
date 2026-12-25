@@ -994,13 +994,14 @@ export default function Caisse({ user, etablissement, legacyVersion, fichesAutor
     const barreAccueil = {
       avant: (
         <>
-          <Btn variant="primary" onClick={venteDirecte} style={st.btn44}>Vente directe</Btn>
+          <Btn variant="primary" data-tuto="caisse-directe" onClick={venteDirecte} style={st.btn44}>Vente directe</Btn>
           <Btn onClick={() => setEcran('tickets')} style={st.btn44}>
             <span>{modeTest ? 'Tickets de test ouverts' : 'Tickets ouverts'}</span>
             <span style={st.compteBtn}>{tickets.length}</span>
           </Btn>
           <BoutonActions
             id="caisse-plus"
+            className={peutHabiller && !modeTest ? 'caisse-plus-cloture' : undefined}
             label="Plus"
             style={st.plus}
             titre="Caisse"

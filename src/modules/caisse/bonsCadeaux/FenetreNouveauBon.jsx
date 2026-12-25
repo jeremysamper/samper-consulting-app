@@ -113,7 +113,7 @@ export default function FenetreNouveauBon({ etablissementId, reglages, maison, h
       <div style={fen.colonne}>
       <section>
         <h3 style={fen.rubrique}>Montant</h3>
-        <div className="caisse-mots" role="group" aria-label="Montant du bon">
+        <div data-tuto="bon-montant" className="caisse-mots" role="group" aria-label="Montant du bon">
           {MONTANTS_RAPIDES.map((m) => (
             <Btn key={m} choisi={libre === '' && rapide === m} onClick={() => { setRapide(m); setLibre(''); }}>
               <span style={s.num}>{m}</span>
@@ -129,7 +129,7 @@ export default function FenetreNouveauBon({ etablissementId, reglages, maison, h
 
       <section>
         <h3 style={fen.rubrique}>Bénéficiaire</h3>
-        <div style={s.champs}>
+        <div style={s.champs} data-tuto="bon-nom">
           <label style={fst.section}>
             <span style={fst.label}>Nom et prénom</span>
             <Input value={nom} onChange={(e) => setNom(e.target.value)} placeholder="Marie Dupont" autoComplete="off" maxLength={80} style={s.champ} />
@@ -172,7 +172,7 @@ export default function FenetreNouveauBon({ etablissementId, reglages, maison, h
             <span style={fst.label}>Numéro du ticket de votre caisse, si vous l’avez</span>
             <Input value={ref} onChange={(e) => setRef(e.target.value.slice(0, 40))} placeholder="Par exemple 10452" autoComplete="off" style={s.champ} />
           </label>
-          <Btn variant="primary" disabled={enCours} onClick={() => encaisser(null)} style={{ width: '100%', minHeight: 52, marginTop: 14, justifyContent: 'center' }}>Encaissé sur la caisse de votre établissement</Btn>
+          <Btn variant="primary" data-tuto="bon-encaisser" disabled={enCours} onClick={() => encaisser(null)} style={{ width: '100%', minHeight: 52, marginTop: 14, justifyContent: 'center' }}>Encaissé sur la caisse de votre établissement</Btn>
         </section>
       ) : (
       <section data-bon-moyens="">

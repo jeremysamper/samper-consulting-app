@@ -43,6 +43,7 @@ import ChoixAllergenes from '../../components/fiches/ChoixAllergenes.jsx';
 import { allergenesDeFicheSalle, estCategorieTechnique, photoDeFicheSalle, recettesOuvrablesDuPlat } from '../../components/fiches/rangementFiches.js';
 import { categorieDuPlat, categoriesPresentes, grouperParCategorie } from '../../utils/categoriesPlat.js';
 import { listBoutons } from '../../services/caisseService.js';
+import { useShell } from '../../layouts/ShellContext.js';
 import { zurichToday } from '../../utils/zurichTime.js';
 import AccordsFiche, { ACCORD_TYPES, ACCORD_TYPE_IDS } from './AccordsFiche.jsx';
 import { boissonsDeLaMaison, lierAccord, delierAccord, nettoyerAccords } from './accordsCarte.js';
@@ -163,6 +164,10 @@ const INITIAL_FICHES = [
 ];
 
 const FichesSalle = ({ user, etablissement, lectureService = false, cartesService = [], carteServiceId = null, onCarteServiceChange }) => {
+  // Au téléphone, la barre de titre est repliée : le tutoriel s'ouvre du menu.
+  // Jamais dans la caisse, qui a le sien.
+  const shell = useShell();
+  const ouvrirTutoriel = lectureService ? null : shell?.ouvrirTutoriel;
   const etabId = etablissement?.id || 'etab-1';
   const legacySB = dbService.getBridge();
   const [fiches, setFiches] = React.useState([]);
@@ -953,14 +958,14 @@ const FichesSalle = ({ user, etablissement, lectureService = false, cartesServic
                 <button type="button" className="cf-bouton no-print" aria-pressed={telephone ? undefined : damier} onClick={() => (damier ? fermerDamier() : setDamier(true))}>Allergènes</button>
               )}
               {/* Au téléphone, « Ajouter » et « Gérer » tiennent dans un menu. */}
-              {!sel.active && telephone && sectionsAjouter.length + sectionsGerer.length > 0 && (
+              {!sel.active && telephone && (ouvrirTutoriel || sectionsAjouter.length + sectionsGerer.length > 0) && (
                 <BoutonActions
                   id="fiches-gerer"
                   className="cf-bouton cf-bouton--points no-print"
                   ariaLabel="Gérer"
                   label={<MoreHorizontal size={22} strokeWidth={2} aria-hidden="true" />}
                   titre="Gérer les fiches salle"
-                  sections={[...sectionsAjouter, ...sectionsGerer]}
+                  sections={[...sectionsAjouter, ...sectionsGerer, { items: [ouvrirTutoriel && { titre: 'Tutoriel de cet écran', onClick: ouvrirTutoriel }] }]}
                 />
               )}
               {!sel.active && !telephone && canEdit && (

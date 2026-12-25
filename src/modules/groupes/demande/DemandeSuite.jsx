@@ -120,7 +120,7 @@ export default function DemandeSuite({ d, bilan, vigueur, aujourdhui, vide, enCo
           ] }, { items: [supprimable ? { titre: 'Supprimer la demande', danger: true, onClick: onSupprimer } : null] }]}
         />
       )}
-      <Btn variant="primary" disabled={vide || enCours} onClick={agir[vigueur.suite]}>
+      <Btn variant="primary" data-tuto="demande-confirmer" disabled={vide || enCours} onClick={agir[vigueur.suite]}>
         {vide ? 'Confirmer le groupe' : <LibelleSuite vigueur={vigueur} plusieurs={plusieurs} aujourdhui={aujourdhui} />}
       </Btn>
       {fenetre === 'garder' && <FenetreGarder plusieurs={plusieurs} depart={note('option')?.date || (vigueur.suite === 'option' ? vigueur.date : zurichAjouterJours(aujourdhui, 7))} aujourdhui={aujourdhui} onClose={fermer} onValider={(v) => { fermer(); onGarder(v); }} />}

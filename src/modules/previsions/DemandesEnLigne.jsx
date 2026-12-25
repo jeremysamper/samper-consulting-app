@@ -85,7 +85,7 @@ export default function DemandesEnLigne({ etablissementId, refreshKey, onTraitee
             </div>
             <div style={{ display: 'flex', gap: 12, marginTop: 'auto' }}>
               <Btn disabled={enCours === r.id} onClick={() => traiter(r, 'refus')}>Refuser</Btn>
-              <Btn variant="success" disabled={enCours === r.id} onClick={() => traiter(r, 'confirmation')}>{enCours === r.id ? '…' : 'Confirmer'}</Btn>
+              <Btn variant="success" data-tuto="resa-confirmer" disabled={enCours === r.id} onClick={() => traiter(r, 'confirmation')}>{enCours === r.id ? '…' : 'Confirmer'}</Btn>
             </div>
           </div>
         ))}

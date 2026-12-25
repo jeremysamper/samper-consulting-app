@@ -164,8 +164,8 @@ export default function Previsions({ user, etablissement }) {
           <div className="resa-tete">
             <RechercheFiches value={recherche} onChange={setRecherche} placeholder="Nom ou téléphone" />
             <div className="module-actions resa-actions">
-              <Btn onClick={() => setEcran('plan')} title="Le jour d’aujourd’hui sur le plan de salle">Plan du jour</Btn>
-              <Btn onClick={() => setEcran('clients')}>Clients</Btn>
+              <Btn data-tuto="resa-plan" onClick={() => setEcran('plan')} title="Le jour d’aujourd’hui sur le plan de salle">Plan du jour</Btn>
+              <Btn data-tuto="resa-clients" onClick={() => setEcran('clients')}>Clients</Btn>
               {/* Réservation en ligne, plan de salle : Réglages > Réservations
                   (plan 15, lot 2), pour la direction. */}
               <BoutonRegler section="reservation_en_ligne" user={user} etablissement={etablissement} />

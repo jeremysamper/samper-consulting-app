@@ -124,8 +124,8 @@ export default function BonsCadeaux({
       actions={(
         <>
           {peutGerer && <SegmentedTabs tabs={VUES} active={vue} onChange={setVue} size="sm" />}
-          <Btn onClick={() => setLecture(true)} style={s.btn44}>Lire un bon</Btn>
-          {peutVendre && <Btn variant="primary" onClick={() => setNouveau(true)} style={s.btn44}><Plus size={18} strokeWidth={1.75} aria-hidden="true" /><span>Nouveau bon cadeau</span></Btn>}
+          <Btn data-tuto="bon-lire" onClick={() => setLecture(true)} style={s.btn44}>Lire un bon</Btn>
+          {peutVendre && <Btn variant="primary" data-tuto="bon-nouveau" onClick={() => setNouveau(true)} style={s.btn44}><Plus size={18} strokeWidth={1.75} aria-hidden="true" /><span>Nouveau bon cadeau</span></Btn>}
         </>
       )}
     >

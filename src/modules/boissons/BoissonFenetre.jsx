@@ -132,12 +132,12 @@ export default function BoissonFenetre({ boisson, carteIdDefaut, etabId, cartes 
         <>
           {!nouveau && <Btn variant="danger" onClick={() => setASupprimer(true)} style={{ marginRight: 'auto' }}>Supprimer</Btn>}
           <Btn onClick={onClose}>Annuler</Btn>
-          <Btn variant="primary" type="submit" form="boisson-form" disabled={enCours}>{enCours ? 'Enregistrement…' : nouveau ? 'Ajouter la boisson' : 'Enregistrer'}</Btn>
+          <Btn variant="primary" data-tuto="boisson-enregistrer" type="submit" form="boisson-form" disabled={enCours}>{enCours ? 'Enregistrement…' : nouveau ? 'Ajouter la boisson' : 'Enregistrer'}</Btn>
         </>
       )}
     >
       <form id="boisson-form" onSubmit={(e) => { e.preventDefault(); enregistrer(); }} style={fen.colonne}>
-        <label style={st.section}><span style={st.label}>Nom de la boisson</span>
+        <label data-tuto="boisson-nom" style={st.section}><span style={st.label}>Nom de la boisson</span>
           <input
             autoFocus={nouveau}
             type="text"
@@ -161,7 +161,7 @@ export default function BoissonFenetre({ boisson, carteIdDefaut, etabId, cartes 
           }}
           onRemove={() => maj({ photoUrl: null })}
         />
-        <label style={st.section}><span style={st.label}>Rubrique</span>
+        <label data-tuto="boisson-rubrique" style={st.section}><span style={st.label}>Rubrique</span>
           <input type="text" list="boisson-rubriques" value={b.categorie} onChange={(e) => maj({ categorie: e.target.value })} placeholder="Vins blancs, Cocktails, Softs…" style={st.champ} />
           <datalist id="boisson-rubriques">
             {NOMS_RUBRIQUES.map((r) => <option key={r} value={r} />)}
@@ -214,7 +214,7 @@ export default function BoissonFenetre({ boisson, carteIdDefaut, etabId, cartes 
             <input type="text" inputMode="decimal" value={b.prix} onChange={(e) => maj({ prix: e.target.value })} placeholder="0.00" aria-label="Prix de vente" style={{ ...st.champ, maxWidth: 160 }} />
           )}
           <div style={{ marginTop: 6 }}>
-            <Btn onClick={() => setFormats((liste) => [...liste, { id: null, libelle: '', prix: '' }])} style={{ marginLeft: -8 }}>
+            <Btn data-tuto="boisson-format" onClick={() => setFormats((liste) => [...liste, { id: null, libelle: '', prix: '' }])} style={{ marginLeft: -8 }}>
               <Plus size={18} strokeWidth={1.75} aria-hidden="true" />Ajouter un format
             </Btn>
           </div>

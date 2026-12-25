@@ -21,4 +21,10 @@ export const VIDEOS = {
   points: { duree: 15, phrases: [[0, 'Cadeaux à remettre'], [3.3, 'Boutique'], [7.7, 'Équipe']] },
   sop: { duree: 26, phrases: [[0, 'Lancer'], [7.6, 'Nouvelle procédure'], [10.6, 'Titre'], [14.9, 'Ajouter une étape'], [22.4, 'Créer']] },
   journal: { duree: 15, phrases: [[0, 'Modifications'], [3.3, 'Recherche'], [8.2, 'Action'], [11.1, 'Exporter']] },
+  caisse: { duree: 30, phrases: [[0, 'Table libre'], [7.4, 'Articles'], [11.6, 'À suivre'], [16.3, 'Envoyer en cuisine'], [19.8, 'Encaisser'], [24.6, 'Clôture de caisse']] },
+  previsions: { duree: 30, phrases: [[0, 'Demandes en ligne'], [3.3, 'Nouvelle réservation'], [6.6, 'Jour'], [9.3, 'Heure d’arrivée'], [12.2, 'Nombre de couverts'], [15, 'Nom'], [18.3, 'Réserver'], [21.8, 'Plan du jour'], [24.7, 'Placer']] },
+  groupes: { duree: 26, phrases: [[0, 'Nouvelle demande'], [4, 'Demande'], [11.6, 'Calendrier'], [15.3, 'Groupes à venir'], [18.5, 'État de préparation'], [21.2, 'Devis et factures']] },
+  fiches_salle: { duree: 15, phrases: [[0, 'Fiche du plat'], [3.4, 'Allergènes'], [8.1, 'Fiches à valider'], [11.5, 'Recherche']] },
+  boissons: { duree: 23, phrases: [[0, 'Ajouter une boisson'], [3.6, 'Nom de la boisson'], [7.9, 'Rubrique'], [11.7, 'Ajouter un format'], [18.8, 'Ajouter la boisson']] },
+  bons_cadeaux: { duree: 23, phrases: [[0, 'Nouveau bon cadeau'], [3.5, 'Montant'], [6.2, 'Bénéficiaire'], [13, 'Encaissement'], [17.5, 'Bons vendus']] },
 };

@@ -415,7 +415,7 @@ export default function ReservationForm({
         <div style={{ ...st.label, marginBottom: 5 }}>Heure d’arrivée</div>
         {!form.heureCustom ? (
           // « Autre heure » termine la dernière rangée.
-          <div className="touches resa-cases" style={{ '--n': 4 }} role="group" aria-label="Heure d’arrivée">
+          <div data-tuto="resa-heure" className="touches resa-cases" style={{ '--n': 4 }} role="group" aria-label="Heure d’arrivée">
             {suggestions.map((h) => (
               <button key={h} type="button" aria-pressed={form.heure === h} onClick={() => set('heure', h)}>{h}</button>
             ))}
@@ -434,7 +434,7 @@ export default function ReservationForm({
         )}
       </div>
 
-      <div>
+      <div data-tuto="resa-couverts">
         <div style={{ ...st.label, marginBottom: 5 }}>Nombre de couverts</div>
         <GrilleCouverts value={form.couverts} onChange={(v) => set('couverts', v)} />
       </div>
@@ -447,7 +447,7 @@ export default function ReservationForm({
   const contact = (
     <>
       <div>
-        <label>
+        <label data-tuto="resa-nom">
           <span style={st.label}>Nom</span>
           <input
             ref={nomRef}
@@ -552,7 +552,7 @@ export default function ReservationForm({
   );
 
   const savoir = (
-    <div>
+    <div data-tuto="resa-allergies">
       <div style={{ ...st.label, marginBottom: 6 }}>Allergies, régimes, occasions</div>
       <ReservationTagSelector value={form.tags} onChange={(v) => set('tags', v)} />
     </div>
@@ -579,7 +579,7 @@ export default function ReservationForm({
       {initialResa
         ? <Btn onClick={onClose}>{loading ? 'Fermer' : 'Annuler'}</Btn>
         : <Btn disabled={loading} onClick={() => submit(true)}>Réserver, puis une autre</Btn>}
-      <Btn variant="primary" disabled={loading} onClick={() => submit(false)}>
+      <Btn variant="primary" data-tuto="resa-reserver" disabled={loading} onClick={() => submit(false)}>
         {loading ? 'Enregistrement…' : initialResa ? 'Enregistrer' : 'Réserver'}
       </Btn>
     </>

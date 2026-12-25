@@ -291,7 +291,7 @@ export default function GroupeFiche({
           {!groupe.annule && (
             <div>
               <div
-                className="mots" style={horsLigne ? st.eteint : undefined}
+                className="mots" data-tuto="groupe-statut" style={horsLigne ? st.eteint : undefined}
                 role="radiogroup" aria-label="État de préparation"
                 aria-describedby={horsLigne ? 'groupe-fiche-reseau' : undefined}
               >

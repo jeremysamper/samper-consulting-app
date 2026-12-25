@@ -114,7 +114,7 @@ export default function CarteBoissons({ user, etablissement, legacyVersion }) {
             <BoutonActions id="boissons-gerer" label="Gérer" style={fst.secondaire} titre="Gérer les cartes des boissons" sections={[{ items: gestion }, { titre: 'Restaurer une carte archivée', items: aRestaurer }]} />
           </GestesTete>
         )}
-        {peutModifier && carte && <Btn variant="primary" onClick={() => setFiche({ boisson: null })}><Plus size={18} strokeWidth={1.75} aria-hidden="true" /><span>Ajouter une boisson</span></Btn>}
+        {peutModifier && carte && <Btn variant="primary" data-tuto="boisson-ajouter" onClick={() => setFiche({ boisson: null })}><Plus size={18} strokeWidth={1.75} aria-hidden="true" /><span>Ajouter une boisson</span></Btn>}
       </div>
     </div>
   );
