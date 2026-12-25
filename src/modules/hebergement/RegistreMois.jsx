@@ -29,7 +29,7 @@ const PHRASE_ECART = 'Les taxes sont datées du jour d’arrivée. Un séjour su
 const MESSAGES_ETAT = {
   chargement: 'Nous chargeons le registre…',
   erreur: 'Nous n’avons pas pu récupérer le registre. Le décompte ne s’affiche pas.',
-  reserve: 'Le décompte demande le droit Modifier d’Hébergement.',
+  reserve: 'Pour voir le décompte, demandez ce droit à votre responsable.',
 };
 const moisEnLettres = (mois) => {
   const [y, m] = mois.split('-').map(Number);

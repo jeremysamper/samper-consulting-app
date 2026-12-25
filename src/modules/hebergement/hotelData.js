@@ -228,20 +228,20 @@ export function messageErreur(error) {
   if (/^ACTIVITE_ANNULEE:/.test(msg)) return 'Cette activité est annulée.';
   if (/^SEJOUR_INACTIF:/.test(msg)) return 'Ce séjour est annulé ou terminé.';
   if (/^SEJOUR_AVEC_HISTORIQUE:/.test(msg)) return 'Ce séjour contient une note, un registre, des inscriptions ou des consommations. Vous pouvez l’annuler, mais sa suppression est bloquée.';
-  if (/^INSCRIPTION_RESERVEE:/.test(msg)) return 'Déplacer une inscription demande le droit Modifier d’Activités.';
+  if (/^INSCRIPTION_RESERVEE:/.test(msg)) return 'Pour déplacer une inscription, demandez ce droit à votre responsable.';
   if (/^DROIT_INCONNU:/.test(msg)) return 'Ce droit n’est pas dans le forfait du séjour.';
   // Lot H8 : ordres de travail, préventif ; verrou H7 des commandes portées sur la note.
   if (/^ORDRE_RESERVE:/.test(msg)) return phraseBase(msg) || msg.replace(/^ORDRE_RESERVE:\s*/, '').replace(/^./, (c) => c.toUpperCase()) + '.';
-  if (/^COMMANDE_PORTEE:/.test(msg)) return 'Cette commande est déjà sur la note. Pour la corriger, il faut le droit « Modifier » dans Hébergement.';
+  if (/^COMMANDE_PORTEE:/.test(msg)) return 'Cette commande est déjà sur la note. Pour la corriger, demandez ce droit à votre responsable.';
   if (/^DATE_FUTURE:/.test(msg)) return 'La dernière fois ne peut pas être dans le futur.';
   if (/^(EQUIPEMENT|PLAN|ASSIGNE)_INCONNU:|^DEMANDE_INCONNUE:/.test(msg)) return 'Cet élément n’appartient pas à l’établissement.';
   // Lot 5 de la refonte (H13 et H14) : contrôles stricts, demandes vérifiées.
   const lot5 = messageLot5(msg);
   if (lot5) return lot5;
   // Lot 3 de la refonte : circuit des interventions de ménage (intervention_geste).
-  if (/^INSPECTION_RESERVEE:/.test(msg)) return 'Valider ou faire reprendre une chambre demande le droit Inspecter les chambres.';
+  if (/^INSPECTION_RESERVEE:/.test(msg)) return 'Pour valider ou faire reprendre une chambre, demandez ce droit à votre responsable.';
   if (/^ANNULATION_RESERVEE:/.test(msg)) return 'Annuler une intervention demande la gouvernance des étages.';
-  if (/^ETAGES_RESERVE:/.test(msg)) return "Faire avancer le ménage demande le droit Modifier d’Étages.";
+  if (/^ETAGES_RESERVE:/.test(msg)) return "Pour faire avancer le ménage, demandez ce droit à votre responsable.";
   if (/^MOTIF_REQUIS:/.test(msg)) return 'Un motif est demandé pour faire reprendre ou annuler.';
   if (/^INTERVENTION_INCONNUE:/.test(msg)) return "Cette intervention n’existe plus.";
   if (/^GESTE_HEURE_REFUSEE:/.test(msg)) return "L’heure de cette action n’a pas été acceptée. Vérifiez l’heure de votre appareil.";
@@ -274,10 +274,10 @@ const MESSAGES_LOT5 = {
   CONTROLE_ETABLISSEMENT: "La chambre ou la procédure n’appartient pas à cet établissement.",
   CONTROLE_FIXE: "La chambre et la procédure d’un contrôle ne changent pas.",
   CONTROLE_INCONNU: "Ce contrôle n’existe plus.",
-  CONTROLE_REGLAGE_RESERVE: 'Régler un contrôle demande la gouvernance des étages ou le droit Inspecter.',
+  CONTROLE_REGLAGE_RESERVE: 'Pour régler un contrôle, demandez ce droit à votre responsable.',
   CONTROLE_RELACHE: 'Blocage, double validation et photo obligatoire restent en place. Seule la direction peut accorder une dérogation.',
   CONTROLE_REPRISE: 'Refaites ce contrôle une fois la reprise du ménage terminée.',
-  CONTROLE_RESERVE: "Remplir ce contrôle demande d’en être chargé ou le droit Inspecter.",
+  CONTROLE_RESERVE: "Pour remplir ce contrôle, demandez à votre responsable de vous le confier.",
   DECISION_INCONNUE: 'Ce geste est inconnu. Rechargez la page.',
   GESTE_INCONNU: 'Ce geste est inconnu. Rechargez la page.',
   DIRECTION_RESERVEE: 'Seule la direction peut effectuer cette action.',
@@ -292,13 +292,13 @@ const MESSAGES_LOT5 = {
   POINTS_SANS_REPONSE: 'Répondez à chaque point de la checklist.',
   POINT_CRITIQUE: 'Un point critique est non conforme : le contrôle ne peut pas être validé.',
   SANS_DOUBLE_VALIDATION: 'Vous pouvez valider ce contrôle directement.',
-  VALIDATION_RESERVEE: "Valider ce contrôle demande d’en être le valideur ou le droit Inspecter.",
+  VALIDATION_RESERVEE: "Pour valider ce contrôle, demandez ce droit à votre responsable.",
   VALIDEUR_INCONNU: "La personne qui valide n’appartient pas à cet établissement.",
-  VALIDEUR_RESERVE: 'Désigner qui valide demande le droit Inspecter ou la direction.',
-  MENAGE_REGLAGE_RESERVE: 'Régler le contrôle après ménage demande la direction ou le droit Inspecter.',
+  VALIDEUR_RESERVE: 'Pour désigner qui valide, demandez ce droit à votre responsable.',
+  MENAGE_REGLAGE_RESERVE: 'Pour régler le contrôle après ménage, demandez ce droit à votre responsable.',
   VERIFICATION_FIGEE: 'Cette demande est finie : sa vérification ne change plus.',
   VERIFICATION_PAR_EXECUTANT: 'La vérification revient à une autre personne que celle qui a fait le travail.',
-  VERIFICATION_RESERVEE: (m) => (/retirer/i.test(m) ? 'Retirer la vérification demande le droit Modifier des Demandes.'
+  VERIFICATION_RESERVEE: (m) => (/retirer/i.test(m) ? 'Pour retirer la vérification, demandez ce droit à votre responsable.'
     : "Vérifier cette demande revient à qui l’a créée ou à qui gère les Demandes."),
 };
 function messageLot5(msg) {

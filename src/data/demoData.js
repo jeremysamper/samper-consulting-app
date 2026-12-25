@@ -1,5 +1,6 @@
 import { readLegacyGlobal } from '../legacy/legacyApi.js';
 import { defaultPermissions, getDefaultManageRoles, rolesEcritureBase, roles } from '../modules/moduleConfig.js';
+import { fermerHorsDuPole } from '../utils/poles.js';
 import { removeStorageKeys } from '../utils/storage.js';
 
 const emptyDemoData = {
@@ -23,8 +24,10 @@ export function getDemoData() {
 // après son dernier enregistrement). Sans ce complément, une clé absente
 // valait « visible » dans le menu mais « défaut » dans Rôles & accès : le KDS
 // apparaissait au patron, puis refusait de s'ouvrir.
-export function getRolePermissions(role) {
-  return { ...(defaultPermissions[role] || {}), ...(getDemoData()?.permissions?.[role] || {}) };
+// Un rôle n'ouvre d'office que les modules de son pôle (utils/poles.js), même
+// quand la base garde un droit enregistré avant les quatre espaces.
+export function getRolePermissions(role, enregistres = getDemoData()?.permissions) {
+  return fermerHorsDuPole(role, { ...(defaultPermissions[role] || {}), ...(enregistres?.[role] || {}) });
 }
 
 // Droits de la personne connectée. Les appelants passent tous le rôle de la

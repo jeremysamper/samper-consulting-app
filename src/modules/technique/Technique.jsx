@@ -469,7 +469,7 @@ export default function Technique({ user, etablissement, ecranReglage = null, re
     if (error) {
       console.error('[Technique] remise en service', error);
       notify(String(error.code) === '42501'
-        ? "Pour rouvrir une chambre, il faut le droit « Modifier » dans Technique, Étages ou Hébergement."
+        ? "Pour rouvrir une chambre, demandez ce droit à votre responsable."
         : "Nous n’avons pas pu remettre la chambre à l’état « à faire ». Réessayez dans un instant.", 'error');
       return;
     }

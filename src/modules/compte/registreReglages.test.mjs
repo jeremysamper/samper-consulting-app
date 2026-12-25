@@ -37,7 +37,9 @@ const AVANT = {
   menu_perso: ROLES,
   menu_maison: DIRECTION,
   alertes: ['consultant'],
-  caisse: ['consultant', 'patron', 'resp_cuisine'],
+  // 25.12.2026 : la Caisse est un module de la salle, le rôle resp_cuisine ne
+  // l'ouvre plus d'office (utils/poles.js).
+  caisse: DIRECTION,
   // 27.11.2026 : la gouvernante gère le planning par défaut (rôles hôtel).
   planning_modeles: ['consultant', 'patron', 'resp_cuisine', 'gouvernante'],
   planning_groupes: ['consultant', 'patron', 'resp_cuisine', 'gouvernante'],
@@ -261,7 +263,8 @@ const RENVOI_AVANT = {
   // menus types des groupes restent dans le module.
   renvoi_groupes_menus: ['consultant', 'patron', 'resp_cuisine'],
   renvoi_planning_masques: DIRECTION,
-  renvoi_caisse_mode_test: ['consultant', 'patron', 'resp_cuisine'],
+  // 25.12.2026 : sans la Caisse, plus de renvoi pour le resp_cuisine.
+  renvoi_caisse_mode_test: DIRECTION,
 };
 
 test('renvois : mêmes rôles qu\'avant, trouvés par la recherche, jamais des sections', () => {

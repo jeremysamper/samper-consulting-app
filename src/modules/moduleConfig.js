@@ -15,26 +15,31 @@ export const roles = {
   technicien:       { label: 'Technicien(ne)',       color: '#616a6b' },
 };
 
-// caisse (05.11.2026) : consultant, patron, resp_cuisine et serveur par
-// défaut ; réglable par rôle et par personne comme les autres clés.
+// Règle des pôles (25.12.2026, utils/poles.js) : un rôle ouvre les modules de
+// son pôle et ceux de tous les pôles, jamais ceux d'un autre. poles.test.mjs le
+// contrôle ici, et fermerHorsDuPole l'applique aux droits enregistrés en base.
+// La base accepte encore le responsable de cuisine à la Caisse, aux Bons cadeaux
+// et aux Notes de frais : un accès donné à une personne y marche donc.
+// caisse (05.11.2026) : consultant, patron et serveur par défaut ; réglable par
+// personne comme les autres clés.
 // statistiques (12.11.2026) : consultant, patron, resp_cuisine et hote par
 // défaut ; une clé absente de la table permissions prend ce défaut.
 // points (14.11.2026) : ouvert à tous ; l'entrée n'apparaît pour un employé
 // que si le système est allumé pour l'établissement et qu'il y participe
 // (entreeMenuVisible, src/modules/points/bareme.js).
-// bons_cadeaux (06.12.2026) : consultant, patron, resp_cuisine et serveur par
-// défaut, comme la caisse ; même règle en base (bons_cadeaux_peut_utiliser).
+// bons_cadeaux (06.12.2026) : consultant, patron et serveur par défaut, comme la
+// caisse (en base : bons_cadeaux_peut_utiliser).
 // boissons (22.11.2026, Carte des boissons) : consultant, patron, resp_cuisine,
 // serveur et hote par défaut ; une clé absente de la table permissions prend
 // ce défaut. Modifier la carte demande en plus le droit d'action carte_boissons.
-// notes_frais (18.12.2026, Notes de frais) : consultant, patron et resp_cuisine
-// par défaut, clé stricte ; même règle en base (user_peut_ouvrir('notes_frais')).
+// notes_frais (18.12.2026, Notes de frais) : consultant et patron par défaut,
+// clé stricte (en base : user_peut_ouvrir('notes_frais')).
 export const defaultPermissions = {
   consultant:   { caisse: true, bons_cadeaux: true, boissons: true,  dashboard: true,  planning: true,  recettes: true,  inventaire: true,  pertes: true,  haccp: true,  sop: true,  fiches_salle: true,  documents: true,  catalogue: true,  consultant_tools: true,  faq: true,  previsions: true,  commande: true, mep: true,  kds: true,  messages: true, groupes: true, spa: true, journal: true, hebergement: true, etages: true , demandes: true, activites: true, passations: true, repas: true, technique: true, comptabilite: true, statistiques: true, points: true, notes_frais: true },
   patron:       { caisse: true, bons_cadeaux: true, boissons: true,  dashboard: true,  planning: true,  recettes: true,  inventaire: true,  pertes: true,  haccp: true,  sop: true,  fiches_salle: true,  documents: true,  catalogue: true,  consultant_tools: false, faq: false,  previsions: true,  commande: true, mep: true,  kds: false, messages: true, groupes: true, spa: true, journal: true, hebergement: true, etages: true , demandes: true, activites: true, passations: true, repas: true, technique: true, comptabilite: true, statistiques: true, points: true, notes_frais: true },
-  resp_cuisine: { caisse: true, bons_cadeaux: true, boissons: true,  dashboard: true,  planning: true,  recettes: true,  inventaire: true,  pertes: true,  haccp: true,  sop: true,  fiches_salle: true,  documents: true,  catalogue: true,  consultant_tools: false, faq: false,  previsions: true,  commande: true, mep: true,  kds: true,  messages: true, groupes: true, spa: true, journal: false, hebergement: true, etages: false , demandes: true, activites: true, passations: true, repas: true, technique: true, comptabilite: false, statistiques: true, points: true, notes_frais: true },
-  cuisinier:    { caisse: false, bons_cadeaux: false, boissons: false, dashboard: true,  planning: true,  recettes: true,  inventaire: false, pertes: true,  haccp: true,  sop: true,  fiches_salle: false, documents: true,  catalogue: true,  consultant_tools: false, faq: false,  previsions: false, commande: true, mep: true,  kds: true,  messages: true, groupes: true, spa: true, journal: false, hebergement: false, etages: false , demandes: true, activites: true, passations: true, repas: true, technique: true, comptabilite: false, statistiques: false, points: true, notes_frais: false },
-  serveur:      { caisse: true, bons_cadeaux: true, boissons: true,  dashboard: true,  planning: true,  recettes: false, inventaire: false, pertes: false, haccp: false, sop: true,  fiches_salle: true,  documents: true,  catalogue: false, consultant_tools: false, faq: false,  previsions: true,  commande: true, mep: false, kds: false, messages: true, groupes: true, spa: true, journal: false, hebergement: false, etages: false , demandes: true, activites: true, passations: true, repas: true, technique: true, comptabilite: false, statistiques: false, points: true, notes_frais: false },
+  resp_cuisine: { caisse: false, bons_cadeaux: false, boissons: true,  dashboard: true,  planning: true,  recettes: true,  inventaire: true,  pertes: true,  haccp: true,  sop: true,  fiches_salle: true,  documents: true,  catalogue: true,  consultant_tools: false, faq: false,  previsions: true,  commande: true, mep: true,  kds: true,  messages: true, groupes: true, spa: false, journal: false, hebergement: false, etages: false , demandes: false, activites: false, passations: true, repas: true, technique: false, comptabilite: false, statistiques: true, points: true, notes_frais: false },
+  cuisinier:    { caisse: false, bons_cadeaux: false, boissons: false, dashboard: true,  planning: true,  recettes: true,  inventaire: false, pertes: true,  haccp: true,  sop: true,  fiches_salle: false, documents: true,  catalogue: true,  consultant_tools: false, faq: false,  previsions: false, commande: true, mep: true,  kds: true,  messages: true, groupes: true, spa: false, journal: false, hebergement: false, etages: false , demandes: false, activites: false, passations: true, repas: true, technique: false, comptabilite: false, statistiques: false, points: true, notes_frais: false },
+  serveur:      { caisse: true, bons_cadeaux: true, boissons: true,  dashboard: true,  planning: true,  recettes: false, inventaire: false, pertes: false, haccp: false, sop: true,  fiches_salle: true,  documents: true,  catalogue: false, consultant_tools: false, faq: false,  previsions: true,  commande: true, mep: false, kds: false, messages: true, groupes: true, spa: true, journal: false, hebergement: false, etages: false , demandes: true, activites: true, passations: true, repas: true, technique: false, comptabilite: false, statistiques: false, points: true, notes_frais: false },
   // Hôte / réception (revue des rôles hôtel, 27.11.2026) : son planning et son
   // pointage comme toute l'équipe (il est planifié en Salle), et les SOP, où une
   // checklist peut déjà lui être désignée.
@@ -77,25 +82,25 @@ export const manageableModules = [
   // 27.11.2026) ; le droit couvre tout le planning de la maison, comme pour le
   // responsable de cuisine. Mêmes rôles en base (migration
   // 20261127_roles_hotel_droits).
-  { id: 'planning', label: 'Planning & Pointage', defaultRoles: ['consultant', 'patron', 'resp_cuisine', 'gouvernante'] },
-  { id: 'recettes', label: 'Cartes & Recettes', defaultRoles: ['consultant', 'patron', 'resp_cuisine'] },
-  { id: 'inventaire', label: 'Inventaire', defaultRoles: ['consultant', 'patron', 'resp_cuisine'] },
-  { id: 'pertes', label: 'Pertes' },
-  { id: 'haccp', label: 'HACCP' },
-  { id: 'sop', label: 'SOPs & Checklists' },
-  { id: 'fiches_salle', label: 'Fiches salle' },
-  { id: 'documents', label: 'Documents' },
-  { id: 'catalogue', label: 'Catalogue produits' },
+  { id: 'planning', label: 'Planning & Pointage', permet: 'Créer et modifier les horaires', defaultRoles: ['consultant', 'patron', 'resp_cuisine', 'gouvernante'] },
+  { id: 'recettes', label: 'Cartes & Recettes', permet: 'Modifier les cartes', defaultRoles: ['consultant', 'patron', 'resp_cuisine'] },
+  { id: 'inventaire', label: 'Inventaire', permet: 'Corriger, rouvrir ou supprimer un inventaire', defaultRoles: ['consultant', 'patron', 'resp_cuisine'] },
+  { id: 'pertes', label: 'Pertes', permet: 'Valider ou supprimer une perte' },
+  { id: 'haccp', label: 'HACCP', permet: 'Supprimer un relevé et exporter le dossier' },
+  { id: 'sop', label: 'SOPs & Checklists', permet: 'Créer et modifier les procédures' },
+  { id: 'fiches_salle', label: 'Fiches salle', permet: 'Créer et modifier les fiches' },
+  { id: 'documents', label: 'Documents', permet: 'Ajouter, classer et supprimer des documents' },
+  { id: 'catalogue', label: 'Catalogue produits', permet: 'Ajouter et modifier les produits' },
   // previsions et groupes : la réception tient aussi les réservations de table
   // et les groupes (27.11.2026, même migration).
-  { id: 'previsions', label: 'Réservations', defaultRoles: ['consultant', 'patron', 'resp_cuisine', 'hote', 'receptionniste'] },
-  { id: 'groupes', label: 'Groupes', defaultRoles: ['consultant', 'patron', 'resp_cuisine', 'cuisinier', 'hote', 'receptionniste'] },
-  { id: 'mep', label: 'Mise en place', defaultRoles: ['resp_cuisine', 'cuisinier'] },
+  { id: 'previsions', label: 'Réservations', permet: 'Prendre et modifier les réservations', defaultRoles: ['consultant', 'patron', 'resp_cuisine', 'hote', 'receptionniste'] },
+  { id: 'groupes', label: 'Groupes', permet: 'Créer et modifier les groupes', defaultRoles: ['consultant', 'patron', 'resp_cuisine', 'cuisinier', 'hote', 'receptionniste'] },
+  { id: 'mep', label: 'Mise en place', permet: 'Préparer les listes et cocher les tâches', defaultRoles: ['resp_cuisine', 'cuisinier'] },
   // spa : prendre les rendez-vous, tenir les fiches clients, rédiger les
   // comptes rendus de séance. Ouvert à toute l'équipe du spa par défaut, et à
   // la réception d'un hôtel (27.11.2026). La base ne filtre ces écritures que
   // par établissement (spa_clients, spa_reservations, spa_seances).
-  { id: 'spa', label: 'Spa', defaultRoles: ['consultant', 'patron', 'resp_cuisine', 'cuisinier', 'serveur', 'hote', 'praticien_spa', 'receptionniste'] },
+  { id: 'spa', label: 'Spa', permet: 'Prendre les rendez-vous et suivre les clients', defaultRoles: ['consultant', 'patron', 'resp_cuisine', 'cuisinier', 'serveur', 'hote', 'praticien_spa', 'receptionniste'] },
   // Branche Hôtel (lot H0). hebergement : créer et modifier les séjours, les
   // chambres et leurs catégories. etages : changer le statut de ménage d'une
   // chambre, l'attribuer à quelqu'un, noter un motif hors service. La base lit
@@ -104,34 +109,34 @@ export const manageableModules = [
   // Lot H1 : la réception gère les séjours ; gouvernante, femmes et valets de
   // chambre et réception changent les statuts (migration 20261028_hotel_h1,
   // mêmes rôles par défaut dans les policies).
-  { id: 'hebergement', label: 'Hébergement', defaultRoles: ['consultant', 'patron', 'receptionniste'] },
-  { id: 'etages', label: 'Étages', defaultRoles: ['consultant', 'patron', 'gouvernante', 'femme_de_chambre', 'receptionniste'] },
+  { id: 'hebergement', label: 'Hébergement', permet: 'Créer et modifier les séjours', defaultRoles: ['consultant', 'patron', 'receptionniste'] },
+  { id: 'etages', label: 'Étages', permet: "Changer l'état des chambres", defaultRoles: ['consultant', 'patron', 'gouvernante', 'femme_de_chambre', 'receptionniste'] },
   // demandes (lot H2) : « gérer » = supprimer une demande ; créer et faire
   // avancer restent ouverts à toute l'équipe (RLS demandes_insert et _update).
-  { id: 'demandes', label: 'Demandes', defaultRoles: ['consultant', 'patron', 'receptionniste'] },
+  { id: 'demandes', label: 'Demandes', permet: 'Supprimer une demande', defaultRoles: ['consultant', 'patron', 'receptionniste'] },
   // activites (lot H5) : « gérer » = créer et modifier le programme, supprimer
   // une inscription ou une consommation ; inscrire et pointer restent ouverts à
   // toute l'équipe (RLS activite_inscriptions et consommations). Les forfaits
   // et leurs droits se modifient en direction seulement (policies).
-  { id: 'activites', label: 'Activités et forfaits', defaultRoles: ['consultant', 'patron', 'receptionniste', 'hote'] },
+  { id: 'activites', label: 'Activités et forfaits', permet: 'Créer et modifier les activités', defaultRoles: ['consultant', 'patron', 'receptionniste', 'hote'] },
   // passations (lot H6) : « gérer » = tenir les tâches récurrentes, corriger ou
   // supprimer la passation ou le message d'un autre ; écrire, lire et cocher
   // restent ouverts à toute l'équipe (RLS idem).
-  { id: 'passations', label: 'Passations', defaultRoles: ['consultant', 'patron', 'receptionniste', 'gouvernante', 'resp_cuisine'] },
+  { id: 'passations', label: 'Passations', permet: 'Régler les tâches et corriger les messages', defaultRoles: ['consultant', 'patron', 'receptionniste', 'gouvernante', 'resp_cuisine'] },
   // repas (lot H7) : « gérer » = corriger les articles d'une commande de room
   // service, la supprimer ; prendre une commande et la faire avancer restent
   // ouverts à toute l'équipe (RLS et déclencheur hotel_h7_coherence).
-  { id: 'repas', label: 'Repas hôtel', defaultRoles: ['consultant', 'patron', 'resp_cuisine', 'receptionniste', 'serveur'] },
+  { id: 'repas', label: 'Repas hôtel', permet: 'Corriger ou supprimer une commande', defaultRoles: ['consultant', 'patron', 'resp_cuisine', 'receptionniste', 'serveur'] },
   // technique (lot H8) : « gérer » = tenir les équipements et le préventif,
   // réassigner et supprimer un ordre de travail ; ouvrir un ordre et faire
   // avancer le sien restent ouverts à toute l'équipe (RLS et déclencheur
   // hotel_h8_coherence, mêmes rôles par défaut).
-  { id: 'technique', label: 'Technique', defaultRoles: ['consultant', 'patron', 'technicien', 'gouvernante'] },
+  { id: 'technique', label: 'Technique', permet: 'Suivre les équipements et répartir le travail', defaultRoles: ['consultant', 'patron', 'technicien', 'gouvernante'] },
   // points (lot P1) : « gérer » = allumer le système, régler les rôles et le
   // barème, tenir la boutique, traiter les commandes, ajuster un solde.
   // La base lit la même case (user_peut_gerer('points', …), migration
   // 20261114_points_boutique) : consultant et patron par défaut.
-  { id: 'points', label: 'Points & boutique' },
+  { id: 'points', label: 'Points & boutique', permet: 'Régler les points et la boutique' },
   // boissons (22.11.2026) : « gérer » = ajouter, modifier et retirer les
   // boissons, leurs formats et les cartes de boissons, avec le droit d'action
   // carte_boissons. La base lit les mêmes cases depuis le lot C
@@ -140,13 +145,13 @@ export const manageableModules = [
   // carte de boissons, ses liens et ses plats, les droits des écrans qui les
   // écrivent aujourd'hui (recettes, fiches, chiffrage) restent acceptés
   // jusqu'au lot D.
-  { id: 'boissons', label: 'Carte des boissons' },
+  { id: 'boissons', label: 'Carte des boissons', permet: 'Modifier les boissons et leurs prix' },
   // notes_frais (18.12.2026) : « gérer » = voir les notes de toute l'équipe,
   // les passer traitées ou à traiter, les corriger et les supprimer. Sans la
   // case : ses propres notes, corrigées tant qu'elles sont à traiter. La base
   // lit la même case (user_peut_gerer('notes_frais', …), migration
   // 20261218_notes_de_frais), mêmes rôles par défaut : les tenir en phase.
-  { id: 'notes_frais', label: 'Notes de frais' },
+  { id: 'notes_frais', label: 'Notes de frais', permet: "Traiter les notes de toute l'équipe" },
 ];
 
 // Rôles que la BASE laisse écrire dans un module (RLS fondée sur le rôle, relevée
@@ -189,9 +194,9 @@ export const defaultManageRoles = ['consultant', 'patron'];
 //   chiffrer sans toucher aux fiches. Garde de présentation pour les mets ;
 //   la base l'accepte pour réécrire un plat de boissons (lot C, durable).
 export const droitsAction = [
-  { id: 'factures_achat', module: 'inventaire', label: 'Régler les factures', defaultRoles: ['consultant', 'patron'] },
-  { id: 'fiches', module: 'recettes', label: 'Créer et modifier les fiches', defaultRoles: ['consultant', 'patron'], requiertGerer: true },
-  { id: 'chiffrage', module: 'recettes', label: 'Chiffrer les fiches (coûts, prix de vente, marges)', defaultRoles: ['consultant', 'patron'] },
+  { id: 'factures_achat', module: 'inventaire', label: 'Suivre les factures et leur paiement', defaultRoles: ['consultant', 'patron'] },
+  { id: 'fiches', module: 'recettes', label: 'Créer et modifier les plats et les fiches', defaultRoles: ['consultant', 'patron'], requiertGerer: true },
+  { id: 'chiffrage', module: 'recettes', label: 'Voir les coûts et fixer les prix', defaultRoles: ['consultant', 'patron'] },
   //   inspection : passer une chambre « inspectée » (Étages, lot H1). Vérifié
   //   en base par le déclencheur chambres_garde_colonnes (migration
   //   20261028_hotel_h1), mêmes rôles par défaut : les tenir en phase.
@@ -200,14 +205,14 @@ export const droitsAction = [
   //   prix et les cartes de boissons (Carte des boissons, 22.11.2026). Demande
   //   aussi « Modifier » du module. Vérifié en base depuis le lot C
   //   (boissons_peut_modifier, mêmes rôles par défaut : les tenir en phase).
-  { id: 'carte_boissons', module: 'boissons', label: 'Modifier la carte des boissons et ses prix', defaultRoles: ['consultant', 'patron'], requiertGerer: true },
+  { id: 'carte_boissons', module: 'boissons', label: 'Modifier les boissons et leurs prix', defaultRoles: ['consultant', 'patron'], requiertGerer: true, uneCase: true },
   //   factures_groupes : devis, factures et paiements des groupes (onglet
   //   « Devis et factures » de Groupes). Vérifié en base par la RLS des tables
   //   groupe_devis, groupe_factures, groupe_paiements et la lecture de
   //   facturation_reglages (user_peut_gerer, migration 20261123), mêmes rôles
   //   par défaut : les tenir en phase. L'identité de facturation (IBAN) ne
   //   s'écrit que par le consultant et le patron, case ou non.
-  { id: 'factures_groupes', module: 'groupes', label: 'Devis et factures des groupes', defaultRoles: ['consultant', 'patron'] },
+  { id: 'factures_groupes', module: 'groupes', label: 'Faire les devis et les factures', defaultRoles: ['consultant', 'patron'] },
   //   categories_equipe : créer, renommer, ordonner et supprimer les catégories
   //   de l'équipe (Salle, Cuisine, Spa...) et régler leurs rôles d'office
   //   (Réglages, Établissement et équipe, 11.12.2026). Demande aussi
@@ -216,7 +221,7 @@ export const droitsAction = [
   //   planning_groupe_supprimer (peut_gerer_categories_equipe, migration
   //   20261211_categories_equipe_schema), mêmes rôles par défaut : les tenir
   //   en phase. Changer une personne de catégorie reste à qui gère le planning.
-  { id: 'categories_equipe', module: 'planning', label: "Gérer les catégories de l'équipe", defaultRoles: ['consultant', 'patron'], requiertGerer: true },
+  { id: 'categories_equipe', module: 'planning', label: "Modifier les catégories de l'équipe", defaultRoles: ['consultant', 'patron'], requiertGerer: true },
 ];
 
 // Rôles par défaut du droit « gérer » d'un module ou d'un droit d'action

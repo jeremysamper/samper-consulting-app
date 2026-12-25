@@ -1,23 +1,22 @@
 import React from 'react';
 import { getDemoData, getRoleInfo } from '../../data/demoData.js';
-import {
-  manageableModules, getDefaultManageRoles, navItems, defaultPermissions, rolesEcritureBase, droitsAction,
-} from '../moduleConfig.js';
 import { alertLegacy, confirmLegacy, notifyLegacy } from '../../legacy/legacyApi.js';
 import { dbService } from '../../services/dbService.js';
 import { profileService } from '../../services/supabase.js';
 import { useModuleLabels } from '../../hooks/useModuleLabels.js';
-import { useIsMobile } from '../../hooks/useIsMobile.js';
+import { useBackLayer } from '../../hooks/useBackLayer.js';
 import { makeSearchMatcher } from '../../utils/searchText.js';
 import PhoneLink from '../../components/PhoneLink.jsx';
 import { ArrowLeft, Plus } from 'lucide-react';
 import { Btn, Compte, Etat, GroupeListe, Precisions, encadreStyle } from '../../components/ui/index.jsx';
 import ChampRecherche from '../../components/ui/ChampRecherche.jsx';
-import { BoutonActions, fen, st as stFenetre } from '../../components/ui/Fenetres.jsx';
+import { fen, st as stFenetre } from '../../components/ui/Fenetres.jsx';
 import Portail from '../../components/ui/Portail.jsx';
-import { ESPACES, MODULES_GLOBAUX, espacesDuModule } from '../../utils/espaces.js';
+import { usePageActive } from '../../components/parcours/pageActive.js';
 import { messageErreur } from '../../utils/messageErreur.js';
-import Interrupteur, { LigneInterrupteur } from './Interrupteur.jsx';
+import Interrupteur from './Interrupteur.jsx';
+import { modulesDeLaPersonne, rangerEquipe, rangerModules } from './rangement.js';
+import { departDuRole, estAjustee, estReserveAUnAutreRole, etatModule, reglerAcces, reglerGeste } from './droits.js';
 import FenetreCodePin from '../auth/FenetreCodePin.jsx';
 import { gestesPermis, niveauSession, personnesPinMaison } from '../../services/postePartage.js';
 import { estSessionPin } from '../../services/sessionAppareil.js';
@@ -26,13 +25,12 @@ import './roles.css';
 // ═══════════════════════════════════════════════════════════════════════════
 // RÔLES & ACCÈS : les comptes et leurs droits, personne par personne.
 //
-// Un seul écran (demande de Jérémy, 30.09.2026) : à gauche l'équipe, « Qui
-// fait quoi », une carte par personne (rôle, établissements, modules
-// ouverts) ; à droite la personne choisie avec, pour chaque module, un
-// interrupteur « Accès » (le voir dans le menu) et dessous, quand il est
-// ouvert, « Modifier » (créer, modifier, supprimer) et ses droits d'action.
-// Il y avait trois onglets (permissions par rôle, droits d'action,
-// utilisateurs) et tout se réglait par rôle.
+// L'équipe se lit en cases, une par personne, rangées par pôle (demande de
+// Jérémy, 25.12.2026) : le nom, le rôle, les établissements et un interrupteur
+// qui active ou désactive le compte. Une case touchée ouvre la fiche de la
+// personne, qui porte tout le reste : son compte, puis pour chaque module un
+// interrupteur (le module est dans son menu) et, quand il est ouvert, une case
+// par geste en plus, dit en clair (droits.js).
 //
 // Le rôle reste le point de départ : ses droits (table `permissions`, complétés
 // par les défauts du code) s'appliquent tant qu'on n'a rien changé. Une case
@@ -40,100 +38,18 @@ import './roles.css';
 // `permissions_utilisateurs`) ; « Revenir aux droits du rôle » efface ses
 // écarts. Le consultant voit et gère tout, il n'a rien à régler.
 //
-// L'équipe tient dans une liste blanche ; la personne choisie se lit à côté,
-// ses modules rangés dans les quatre espaces de l'app.
+// Un rôle n'ouvre que les modules de son pôle et ceux de tous les pôles
+// (utils/poles.js). La fiche suit cet ordre : son pôle, tous les pôles, puis les
+// autres pôles, repliés. Un module qu'aucun de ses établissements n'utilise ne
+// s'y montre pas (rangement.js).
 // ═══════════════════════════════════════════════════════════════════════════
-
-// Modules réglables : ceux du menu. Les outils du consultant (et ses pages
-// Factures, Établissements, Rôles & accès) sont réservés à son rôle par
-// LegacyModuleHost : aucune case ne pourrait les ouvrir à quelqu'un d'autre.
-// Une entrée rattachée (Factures & achats) suit la ligne de son module.
-const MODULES = navItems.filter((n) => n.permKey !== 'consultant_tools' && !n.rattacheA);
-const GERABLES = new Set(manageableModules.map((m) => m.id));
-
-// Les modules rangés comme dans le menu : ce qui sert partout, puis les quatre
-// espaces. Un module partagé se règle une fois, dans son premier espace.
-const RANGS = [
-  { id: 'partout', label: 'Dans toute l\'app', modules: MODULES.filter((m) => MODULES_GLOBAUX.includes(m.id)) },
-  ...ESPACES.map((e) => ({
-    ...e, modules: MODULES.filter((m) => !MODULES_GLOBAUX.includes(m.id) && espacesDuModule(m)[0] === e.id),
-  })),
-].filter((r) => r.modules.length);
-
-// Droits d'action (moduleConfig.droitsAction), rangés sous leur module : une
-// case de plus sous la ligne du module, réglée comme « Modifier » (clé
-// manage:<id>, seul l'écart au rôle est enregistré). Indépendants de
-// « Modifier » : la base ne vérifie que ce droit-là (user_peut_gerer), on peut
-// donc régler les factures sans pouvoir modifier l'inventaire.
-const DROITS_PAR_MODULE = droitsAction.reduce((acc, d) => {
-  (acc[d.module] = acc[d.module] || []).push(d);
-  return acc;
-}, {});
-
-// Gardes dures par rôle dans LegacyModuleHost : ces modules ne s'ouvrent qu'à
-// ces rôles, quelle que soit la case.
-const ACCES_RESERVE = {
-  kds: ['consultant', 'resp_cuisine', 'cuisinier'],
-  journal: ['consultant', 'patron'],
-};
-
-const aCle = (obj, cle) => Object.prototype.hasOwnProperty.call(obj || {}, cle);
-const cleGerer = (moduleId) => 'manage:' + moduleId;
-
-const listeRoles = (liste) => liste.map((r) => getRoleInfo(r).label).join(', ');
-
-// Droits de départ d'un rôle (base + défauts du code), pour un module.
-function droitsDuRole(rolePerms, role, moduleId) {
-  const base = { ...(defaultPermissions[role] || {}), ...(rolePerms[role] || {}) };
-  const acces = base[moduleId] !== false;
-  const gerer = aCle(base, cleGerer(moduleId))
-    ? !!base[cleGerer(moduleId)]
-    : getDefaultManageRoles(moduleId).includes(role);
-  return { acces, gerer };
-}
-
-// État d'un module pour une personne : droits du rôle, écarts appliqués,
-// verrous (rôle hors de la garde du module, base qui refuse l'écriture).
-function etatModule(rolePerms, personne, ecarts, moduleId) {
-  const role = personne.role;
-  const duRole = droitsDuRole(rolePerms, role, moduleId);
-  const reserveA = ACCES_RESERVE[moduleId];
-  const accesVerrouille = !!reserveA && !reserveA.includes(role);
-  const ecriture = rolesEcritureBase[moduleId];
-  const gererVerrouille = !GERABLES.has(moduleId) || (!!ecriture && !ecriture.includes(role));
-  const acces = accesVerrouille ? false : (aCle(ecarts, moduleId) ? !!ecarts[moduleId] : duRole.acces);
-  const gererBrut = aCle(ecarts, cleGerer(moduleId)) ? !!ecarts[cleGerer(moduleId)] : duRole.gerer;
-  return {
-    duRole,
-    acces,
-    gerer: !gererVerrouille && acces && gererBrut,
-    accesVerrouille,
-    gererVerrouille,
-    reserveA,
-    ecriture,
-    ajuste: aCle(ecarts, moduleId) || aCle(ecarts, cleGerer(moduleId)),
-  };
-}
-
-// État d'un droit d'action pour une personne. Valeur du rôle calculée par
-// droitsDuRole, comme la case « Modifier » : sinon une case remise à la
-// valeur du rôle resterait enregistrée comme écart. Aucun verrou par rôle
-// (rolesEcritureBase ne les vise pas) : n'importe quel compte peut le
-// recevoir, un comptable par exemple. Sans accès au module, l'onglet est
-// introuvable : la case est montrée décochée et grisée, comme « Modifier ».
-function etatDroitAction(rolePerms, personne, ecarts, droitId, accesModule) {
-  const cle = cleGerer(droitId);
-  const duRole = droitsDuRole(rolePerms, personne.role, droitId).gerer;
-  const brut = aCle(ecarts, cle) ? !!ecarts[cle] : duRole;
-  return { duRole, actif: accesModule && brut, ajuste: aCle(ecarts, cle) };
-}
 
 // Une case et son nom, dans la même cible de 44 px : une case nue se rate au
 // doigt sur l'iPad, et le toucher raté passe pour un défaut.
-function Case({ checked, disabled, onChange, label, texte, titre }) {
+function Case({ checked, disabled, onChange, texte }) {
   return (
-    <label title={titre} className="roles-case" data-eteinte={disabled ? '' : undefined}>
-      <input type="checkbox" checked={checked} disabled={disabled} onChange={onChange} aria-label={label} />
+    <label className="roles-case" data-eteinte={disabled ? '' : undefined}>
+      <input type="checkbox" checked={checked} disabled={disabled} onChange={onChange} />
       <span>{texte}</span>
     </label>
   );
@@ -142,7 +58,6 @@ function Case({ checked, disabled, onChange, label, texte, titre }) {
 const Roles = ({ user, etablissement }) => {
   const legacySB = dbService.getBridge();
   const demoData = getDemoData();
-  const isMobile = useIsMobile();
   const { getLabelForModule } = useModuleLabels();
   const [rolePerms, setRolePerms] = React.useState(() => demoData.permissions || {});
   const [utilisateurs, setUtilisateurs] = React.useState(() => demoData.utilisateurs || []);
@@ -151,7 +66,15 @@ const Roles = ({ user, etablissement }) => {
   // existants.
   const [ecartsParId, setEcartsParId] = React.useState(null);
   const [erreurEcarts, setErreurEcarts] = React.useState(false);
+  // Établissements lus en base, avec leurs modules actifs. null tant qu'ils ne
+  // sont pas lus : tous les modules se montrent alors.
+  const [etabsLus, setEtabsLus] = React.useState(null);
   const [selectedId, setSelectedId] = React.useState(null);
+  const [autresPoles, setAutresPoles] = React.useState(false);
+  const [bascule, setBascule] = React.useState(null); // compte dont l'interrupteur s'enregistre
+  const pageActive = usePageActive();
+  const pageRef = React.useRef(null);
+  const placeListe = React.useRef(0);
   // Mode PIN : « Code PIN » d'une personne, pour la maison ouverte, proposé
   // seulement pour qui la base laisse inviter (peut_inviter). La double
   // authentification et l'état du code sont relus à l'ouverture.
@@ -201,14 +124,20 @@ const Roles = ({ user, etablissement }) => {
 
     const reload = async () => {
       try {
-        const [profiles, perms, contacts] = await Promise.all([
+        const [profiles, perms, etabs, contacts] = await Promise.all([
           legacySB.db.listProfiles(),
           legacySB.db.listPermissions(),
+          legacySB.db.listEtablissements().catch(() => null),
           // Un échec de lecture des numéros ne doit pas vider la liste des comptes.
           profileService.listContacts().catch((err) => { console.warn('[Roles] téléphones', err); return null; }),
         ]);
         if (!vivant) return;
         if (contacts) setPhones(contacts);
+        if (etabs?.length) {
+          setEtabsLus(etabs.map((e) => ({
+            id: e.id, nom: e.nom, type: e.type, modulesActifs: Array.isArray(e.modules_actifs) ? e.modules_actifs : null,
+          })));
+        }
         const mapped = profiles.map(p => ({
           id: p.id, email: p.email, prenom: p.prenom, nom: p.nom,
           avatar: p.avatar || ((p.prenom?.[0] || '') + (p.nom?.[0] || '')).toUpperCase(),
@@ -281,14 +210,10 @@ const Roles = ({ user, etablissement }) => {
     });
   }
 
-  // Une case qui revient à la valeur du rôle n'est plus un écart : la clé est
-  // retirée, et la personne retombe sur son rôle pour ce module.
-  function basculer(personne, cle, valeurDuRole, valeurActuelle) {
+  // regle : (écarts actuels) => écarts suivants (droits.js).
+  function changer(personne, regle) {
     if (!canEdit || !legacySB || ecartsParId === null) return;
-    const suivant = { ...(ecartsRef.current[personne.id] || {}) };
-    const nouvelle = !valeurActuelle;
-    if (nouvelle === valeurDuRole) delete suivant[cle]; else suivant[cle] = nouvelle;
-    enregistrerEcarts(personne, suivant);
+    enregistrerEcarts(personne, regle(ecartsRef.current[personne.id] || {}));
   }
 
   function revenirAuRole(personne) {
@@ -402,6 +327,8 @@ const Roles = ({ user, etablissement }) => {
       try {
         const res = await legacySB.db.deleteUserViaEdge(u.id);
         setUtilisateurs(prev => prev.filter(x => x.id !== u.id));
+        setShowUserForm(false);
+        setEditingUser(null);
         // Repli sans la fonction de suppression : seul le profil est parti.
         if (res?.method === 'db_fallback') notifyLegacy(res.message, 'warning');
       } catch (err) {
@@ -412,15 +339,23 @@ const Roles = ({ user, etablissement }) => {
     }
   };
 
-  const toggleUserActif = async (u) => {
+  // Activer se fait d'un geste. Désactiver demande confirmation : la personne
+  // perd son accès sur-le-champ, parfois en plein service.
+  const basculerCompte = async (u) => {
+    if (!canEdit || bascule || u.id === user.id) return;
     const newActif = u.actif === false;
-    if (legacySB) {
-      try {
-        await legacySB.db.updateProfile(u.id, { actif: newActif });
-        setUtilisateurs(prev => prev.map(x => x.id === u.id ? { ...x, actif: newActif } : x));
-      } catch (err) { notifyLegacy(messageErreur(err, 'rôles'), 'error'); }
-    } else {
+    if (!newActif && !confirmLegacy(
+      `Voulez-vous désactiver le compte « ${u.prenom} ${u.nom} » ? Cette personne ne pourra plus se connecter. Son historique reste.`
+    )) return;
+    setBascule(u.id);
+    try {
+      if (legacySB) await legacySB.db.updateProfile(u.id, { actif: newActif });
       setUtilisateurs(prev => prev.map(x => x.id === u.id ? { ...x, actif: newActif } : x));
+      notifyLegacy(newActif ? 'Le compte est activé.' : 'Le compte est désactivé.', 'success');
+    } catch (err) {
+      notifyLegacy(`Nous n’avons pas pu modifier le compte. ${messageErreur(err, 'rôles')}`, 'error');
+    } finally {
+      setBascule(null);
     }
   };
 
@@ -430,168 +365,161 @@ const Roles = ({ user, etablissement }) => {
     setEditingUser({ ...editingUser, etablissementIds: next });
   };
 
-
   // ═══════════════ RENDU ═══════════════
+  const nomsEtabs = (u) => (etabsLus || demoData.etablissements || []).filter((e) => u.etablissementIds?.includes(e.id)).map((e) => e.nom);
+  // Un module réservé à d'autres rôles (Journal, KDS) ne s'ouvrirait pas : pas de ligne.
+  const modulesDe = (u) => modulesDeLaPersonne((etabsLus || []).filter((e) => u.etablissementIds?.includes(e.id)))
+    .filter((m) => !estReserveAUnAutreRole(u.role, m.permKey));
+  const nbEtabs = (etabsLus || demoData.etablissements || []).length;
   const correspond = makeSearchMatcher(recherche);
-  const personnes = [...(utilisateurs || [])]
-    .filter((u) => correspond(`${u.prenom || ''} ${u.nom || ''} ${u.email || ''} ${u.poste || ''} ${getRoleInfo(u.role).label}`))
-    .sort((a, b) => `${a.prenom} ${a.nom}`.localeCompare(`${b.prenom} ${b.nom}`, 'fr'));
-  const choisie = (utilisateurs || []).find((u) => u.id === selectedId) || null;
-  // Sur grand écran, la première personne est ouverte d'office : un panneau
-  // vide à droite ne dit pas quoi faire.
-  const affichee = choisie || (!isMobile ? personnes[0] || null : null);
-  const listePersonnes = (
-    <div className="roles-equipe">
-      <h2 className="roles-equipe-titre"><Compte titre="Équipe" n={personnes.length} /></h2>
-      {personnes.length === 0 && <p className="phrase">Nous n’avons trouvé aucune personne.</p>}
-      {personnes.map((u) => {
-        const role = getRoleInfo(u.role);
-        const ajustee = !!(ecartsParId && ecartsParId[u.id] && Object.keys(ecartsParId[u.id]).length);
-        const active = affichee?.id === u.id;
-        // Modules ouverts : ceux dont l'accès est ouvert, rôle et écarts compris
-        // (rien tant que les écarts ne sont pas lus).
-        const ouverts = u.role === 'consultant' || ecartsParId === null ? null
-          : MODULES.filter((m) => etatModule(rolePerms, u, ecartsParId[u.id] || {}, m.permKey).acces).length;
-        return (
-          <button key={u.id} type="button" className="roles-personne" onClick={() => setSelectedId(u.id)} aria-pressed={active} data-inactif={u.actif === false ? '' : undefined}>
-            <span className="rangee-corps">
-              <span className="rangee-titre"><span className="roles-nom" data-no-translate>{u.prenom} {u.nom}</span></span>
-              <span className="rangee-detail">
-                <span>{role.label}</span>
-                {u.role === 'consultant' ? <>, <span>tous les modules</span></>
-                  : ouverts !== null && <>, <span data-no-translate>{ouverts}</span> <span>{ouverts > 1 ? 'modules ouverts' : 'module ouvert'}</span></>}
-              </span>
-            </span>
-            {u.actif === false ? <Etat>Inactif</Etat> : ajustee && <span className="rangee-detail">ajusté</span>}
-          </button>
-        );
-      })}
-    </div>
+  const equipe = rangerEquipe((utilisateurs || [])
+    .filter((u) => correspond(`${u.prenom || ''} ${u.nom || ''} ${u.email || ''} ${u.poste || ''} ${getRoleInfo(u.role).label} ${nomsEtabs(u).join(' ')}`)));
+  const affichee = (utilisateurs || []).find((u) => u.id === selectedId) || null;
+
+  const ouvrirFiche = (u) => {
+    placeListe.current = pageRef.current?.closest('main')?.scrollTop || 0;
+    setAutresPoles(false);
+    setSelectedId(u.id);
+  };
+  const revenirEquipe = () => setSelectedId(null);
+  useBackLayer(pageActive && Boolean(affichee), revenirEquipe, 'roles-fiche');
+  // La fiche s'ouvre en haut ; au retour, l'équipe se retrouve là où elle était,
+  // et le clavier sur la case quittée.
+  const ficheId = affichee?.id || null;
+  const ficheAvant = React.useRef(null);
+  React.useLayoutEffect(() => {
+    if (ficheAvant.current === ficheId) return;
+    const page = pageRef.current;
+    const defile = page?.closest('main');
+    page?.querySelector(ficheId ? '.roles-tete-nom' : `[data-personne="${ficheAvant.current}"]`)?.focus({ preventScroll: true });
+    if (defile) defile.scrollTop = ficheId ? 0 : placeListe.current;
+    ficheAvant.current = ficheId;
+  }, [ficheId]);
+
+  const etablissementsDe = (u) => {
+    const noms = nomsEtabs(u);
+    if (!noms.length) return <span>Aucun établissement</span>;
+    return nbEtabs > 1 && noms.length === nbEtabs ? <span>Tous les établissements</span> : <span data-no-translate>{noms.join(', ')}</span>;
+  };
+  const interrupteurCompte = (u) => (
+    <Interrupteur
+      checked={u.actif !== false}
+      disabled={!canEdit || u.id === user.id || bascule === u.id}
+      label="Compte actif"
+      onChange={() => basculerCompte(u)}
+    />
   );
+
+  const caseDe = (u) => {
+    const modules = modulesDe(u);
+    const ecarts = (ecartsParId && ecartsParId[u.id]) || {};
+    // Rien tant que les écarts et les établissements ne sont pas lus.
+    const lu = u.role !== 'consultant' && ecartsParId !== null && etabsLus !== null;
+    const depart = lu ? departDuRole(u.role, rolePerms) : null;
+    const ouverts = lu ? modules.filter((m) => etatModule(u.role, depart, ecarts, m.permKey).acces).length : 0;
+    return (
+      <div key={u.id} className="roles-tuile" role="group" aria-labelledby={`roles-nom-${u.id}`} data-inactif={u.actif === false ? '' : undefined}>
+        <button type="button" className="roles-tuile-ouvrir" data-personne={u.id} onClick={() => ouvrirFiche(u)}>
+          <span className="roles-tuile-nom" id={`roles-nom-${u.id}`} data-no-translate>{u.prenom} {u.nom}</span>
+          <span>{getRoleInfo(u.role).label}</span>
+          <span className="roles-tuile-detail">{etablissementsDe(u)}</span>
+          <span className="roles-tuile-detail">
+            {u.actif === false ? <Etat>Compte inactif</Etat>
+              : u.role === 'consultant' ? <span>Tous les modules</span>
+                : lu && (
+                  <>
+                    <span data-no-translate>{ouverts}</span> <span>{ouverts > 1 ? 'modules ouverts' : 'module ouvert'}</span>
+                    {estAjustee(u.role, depart, ecarts, modules) && <>, <span>ajustés</span></>}
+                  </>
+                )}
+          </span>
+        </button>
+        {interrupteurCompte(u)}
+      </div>
+    );
+  };
 
   let panneau = null;
   if (affichee) {
     const u = affichee;
     const role = getRoleInfo(u.role);
-    const etabs = (demoData.etablissements || []).filter(e => u.etablissementIds?.includes(e.id));
     const ecarts = (ecartsParId && ecartsParId[u.id]) || {};
-    const ajustee = Object.keys(ecarts).length > 0;
+    const modules = modulesDe(u);
+    const { groupes, autres } = rangerModules(u.role, modules);
+    const depart = departDuRole(u.role, rolePerms);
+    const ajustee = estAjustee(u.role, depart, ecarts, modules);
     const estConsultant = u.role === 'consultant';
     const casesActives = canEdit && ecartsParId !== null && !estConsultant;
+    const ouvert = (m) => etatModule(u.role, depart, ecarts, m.permKey).acces;
+    // Un module d'un autre pôle ouvert à cette personne reste en vue.
+    const autresEnVue = autresPoles ? autres : autres.filter(ouvert);
 
     const ligneModule = (m) => {
-      const e = etatModule(rolePerms, u, ecarts, m.permKey);
+      const e = etatModule(u.role, depart, ecarts, m.permKey);
       const label = getLabelForModule(m.id, m.label);
-      const notes = [];
-      if (e.accesVerrouille) notes.push(`Réservé aux rôles ${listeRoles(e.reserveA)}`);
-      else {
-        if (e.ajuste) {
-          const roleGere = GERABLES.has(m.permKey) && e.duRole.acces ? (e.duRole.gerer ? ', modifie' : ', consulte') : '';
-          notes.push(`Ajusté pour ${u.prenom} (rôle : ${e.duRole.acces ? 'accès' : 'pas d’accès'}${roleGere})`);
-        }
-        // Case « Modifier » grisée : dire pourquoi, sinon elle passe
-        // pour un bug.
-        if (e.acces && GERABLES.has(m.permKey) && e.ecriture && !e.ecriture.includes(u.role)) {
-          notes.push(`Consultation seule. Rôles qui peuvent modifier : ${listeRoles(e.ecriture)}`);
-        }
-      }
-      // Sur la ligne du module, quand il est ouvert : « Modifier » et ses
-      // droits d'action, chacun une case nommée, puis l'interrupteur. Fermé,
-      // ils ne s'appliquent pas : rendus (grisés) seulement s'ils portent un
-      // écart.
-      const montrerGerer = (e.acces || aCle(ecarts, cleGerer(m.permKey))) && GERABLES.has(m.permKey);
-      const droits = (DROITS_PAR_MODULE[m.permKey] || []).map((d) => {
-        const da = etatDroitAction(rolePerms, u, ecarts, d.id, e.acces);
-        // Droit qui demande aussi « Modifier » (fiches) : sans lui, la case est
-        // vide et inactive, la valeur stockée reste.
-        const sansGerer = d.requiertGerer && !e.gerer;
-        if (da.ajuste) notes.push(`${d.label} : ajusté pour ${u.prenom} (rôle : ${da.duRole ? 'autorisé' : 'non autorisé'})`);
-        return { d, da, sansGerer };
-      }).filter(({ da }) => e.acces || da.ajuste);
-      const cases = (montrerGerer ? 1 : 0) + droits.length;
       return (
-        <div key={m.permKey} className="roles-module" data-cases={cases > 1 ? 'plusieurs' : undefined} data-eteint={e.accesVerrouille ? '' : undefined}>
+        <div key={m.permKey} className="roles-module ligne-libre" role="group" aria-label={label}>
           <span className="rangee-corps">
             <span className="rangee-titre">{label}</span>
-            {notes.length > 0 && <span className="rangee-detail">{notes.join('. ')}</span>}
+            {(m.pole || e.ajuste) && (
+              <span className="rangee-detail">
+                {m.pole && <span>{m.pole}</span>}{m.pole && e.ajuste && ', '}{e.ajuste && <span>ajusté pour cette personne</span>}
+              </span>
+            )}
           </span>
-          {cases > 0 && (
+          <Interrupteur
+            checked={e.acces}
+            disabled={!casesActives}
+            label={label}
+            onChange={() => changer(u, (avant) => reglerAcces(u.role, depart, avant, m.permKey, !e.acces))}
+          />
+          {e.gestes.length > 0 && (
             <span className="roles-cases">
-              {montrerGerer && (
+              {e.gestes.map((g) => (
                 <Case
-                  texte="Modifier"
-                  checked={e.gerer}
-                  disabled={!casesActives || e.gererVerrouille || !e.acces}
-                  label={`Modifier dans ${label} pour ${u.prenom}`}
-                  onChange={() => basculer(u, cleGerer(m.permKey), e.duRole.gerer, e.gerer)}
-                />
-              )}
-              {droits.map(({ d, da, sansGerer }) => (
-                <Case
-                  key={d.id}
-                  texte={d.label}
-                  titre={sansGerer ? 'Demande le droit Modifier' : undefined}
-                  checked={da.actif && !sansGerer}
-                  disabled={!casesActives || !e.acces || sansGerer}
-                  label={`${d.label} dans ${label} pour ${u.prenom}`}
-                  onChange={() => basculer(u, cleGerer(d.id), da.duRole, da.actif)}
+                  key={g.id}
+                  texte={g.texte}
+                  checked={g.actif}
+                  disabled={!casesActives}
+                  onChange={() => changer(u, (avant) => reglerGeste(u.role, depart, avant, m.permKey, g.id, !g.actif))}
                 />
               ))}
             </span>
           )}
-          <Interrupteur
-            checked={e.acces}
-            disabled={!casesActives || e.accesVerrouille}
-            label={`Accès à ${label} pour ${u.prenom}`}
-            onChange={() => basculer(u, m.permKey, e.duRole.acces, e.acces)}
-          />
         </div>
       );
     };
 
     panneau = (
-      <div className="roles-fiche">
-        {/* ── La personne ── */}
+      <div className="roles-seule">
         <div className="roles-tete">
-          <div style={{ minWidth: 0 }}>
-            <h2 className="roles-tete-nom" data-no-translate>{u.prenom} {u.nom}</h2>
-            <p className="roles-tete-ligne">
-              <span>{role.label}</span>{u.poste && <>, <span>{u.poste}</span></>}
-              {etabs.length ? <>, <span data-no-translate>{etabs.map(e => e.nom).join(', ')}</span></> : <>, <span>aucun établissement</span></>}
-            </p>
-            <p className="roles-tete-ligne roles-tete-contact">
-              <span data-no-translate>{u.email}</span>
-              {phones[u.id] && <PhoneLink tel={phones[u.id]} />}
-            </p>
-            {u.actif === false && <Etat ton="danger">Compte inactif</Etat>}
+          <h2 className="roles-tete-nom" tabIndex={-1} data-no-translate>{u.prenom} {u.nom}</h2>
+          <div className="roles-actif" role="group" aria-label="Compte">
+            <span>{u.actif === false ? 'Compte inactif' : 'Compte actif'}</span>
+            {interrupteurCompte(u)}
           </div>
-          {canEdit && (
-            <BoutonActions
-              id={`roles-compte-${u.id}`}
-              label="Gérer le compte"
-              style={stFenetre.secondaire}
-              titre={`${u.prenom} ${u.nom}`}
-              sousTitre={u.email}
-              sections={[
-                {
-                  items: [
-                    { titre: 'Modifier le compte', detail: 'Nom, e-mail, rôle, poste et établissements.', onClick: () => openEditUser(u) },
-                    u.actif === false
-                      ? { titre: 'Activer', detail: "La personne retrouve son accès à l’application.", onClick: () => toggleUserActif(u) }
-                      : { titre: 'Désactiver', detail: 'La personne ne peut plus se connecter. Son historique reste.', onClick: () => toggleUserActif(u) },
-                    !estConsultant && u.actif !== false && peutInviterPin(u.id)
-                      && { titre: 'Code PIN', detail: 'Pour entrer sur les appareils de l’établissement et pointer à la borne.', onClick: () => ouvrirCodePin(u) },
-                  ],
-                },
-                {
-                  items: [
-                    u.id !== user.id && !estConsultant && { titre: 'Supprimer le compte', danger: true, onClick: () => deleteUser(u) },
-                  ],
-                },
-              ]}
-            />
-          )}
         </div>
+
+        <section className="groupe" aria-label="Compte">
+          <div className="groupe-tete">
+            <h2 className="groupe-titre">Compte</h2>
+            {canEdit && (
+              <span className="rangee-gestes">
+                {!estConsultant && u.actif !== false && peutInviterPin(u.id) && <Btn onClick={() => ouvrirCodePin(u)}>Code PIN</Btn>}
+                <Btn onClick={() => openEditUser(u)}>Modifier le compte</Btn>
+              </span>
+            )}
+          </div>
+          <div className="bandeau">
+            <dl className="donnees">
+              <dt>Rôle</dt><dd>{role.label}</dd>
+              {u.poste && <><dt>Poste</dt><dd>{u.poste}</dd></>}
+              <dt>Établissements</dt><dd>{etablissementsDe(u)}</dd>
+              <dt>E-mail</dt><dd data-no-translate>{u.email}</dd>
+              {phones[u.id] && <><dt>Téléphone</dt><dd><PhoneLink tel={phones[u.id]} /></dd></>}
+            </dl>
+          </div>
+        </section>
 
         {/* ── Ses droits ── */}
         {estConsultant ? (
@@ -599,7 +527,7 @@ const Roles = ({ user, etablissement }) => {
         ) : (
           <>
             <div className="roles-depart">
-              <p className="phrase">Les droits partent du rôle <strong>{role.label}</strong>. Ce que vous changez ici ne vaut que pour <span data-no-translate>{u.prenom}</span>.</p>
+              <p className="phrase">Allumez un module pour l’ajouter à son menu. Cochez ensuite ce que cette personne peut y faire.</p>
               {canEdit && ajustee && (
                 <Btn onClick={() => revenirAuRole(u)} disabled={ecartsParId === null}>Revenir aux droits du rôle</Btn>
               )}
@@ -610,18 +538,26 @@ const Roles = ({ user, etablissement }) => {
                 <Btn onClick={() => reloadRef.current?.()}>Réessayer</Btn>
               </div>
             )}
-            {RANGS.map((r) => (
-              <GroupeListe
-                key={r.id}
-                titre={<Compte titre={r.label} n={ecartsParId === null ? '' : r.modules.filter((m) => etatModule(rolePerms, u, ecarts, m.permKey).acces).length} />}
-              >
-                {r.modules.map(ligneModule)}
+            {groupes.map((g) => (
+              <GroupeListe key={g.id} titre={<Compte titre={g.label} n={ecartsParId === null ? '' : g.modules.filter(ouvert).length} />}>
+                {g.modules.map(ligneModule)}
               </GroupeListe>
             ))}
+            {autres.length > 0 && (
+              <GroupeListe
+                titre={<Compte titre="Autres pôles" n={ecartsParId === null ? '' : autres.filter(ouvert).length} />}
+                outils={autres.some((m) => !ouvert(m)) && (
+                  <Btn aria-expanded={autresPoles} onClick={() => setAutresPoles((v) => !v)}>{autresPoles ? 'Masquer' : 'Afficher'}</Btn>
+                )}
+              >
+                {autresEnVue.length ? autresEnVue.map(ligneModule) : <p>Aucun module d’un autre pôle n’est ouvert.</p>}
+              </GroupeListe>
+            )}
             <Precisions titre="Droits des modules">
-              <p>L’interrupteur ouvre ou ferme le module dans le menu de la personne.</p>
-              <p>« Modifier » permet de créer, de changer et de supprimer. Sans cette case, la personne consulte seulement.</p>
-              <p>Enregistrement automatique. Le chiffre près de chaque espace indique le nombre de modules accessibles.</p>
+              <p>Chaque personne commence avec les droits de son rôle. Ce que vous changez ici ne vaut que pour elle.</p>
+              <p>Un rôle ouvre les modules de son pôle et ceux de tous les pôles. Vous pouvez aussi ouvrir un module d’un autre pôle.</p>
+              <p>Une case vide retire ce geste à la personne. Le reste du module lui reste ouvert.</p>
+              <p>Un module éteint dans l’établissement ne se montre pas ici.</p>
             </Precisions>
           </>
         )}
@@ -630,28 +566,29 @@ const Roles = ({ user, etablissement }) => {
   }
 
   return (
-    <div className="roles-page">
+    <div className="roles-page" ref={pageRef}>
       <div className="pile">
-        {!(isMobile && affichee) && (
-          <div className="pile-tete no-print tete-courte">
-            <ChampRecherche value={recherche} onChange={setRecherche} placeholder="Chercher une personne" />
-            {canEdit && <Btn variant="primary" onClick={openNewUser}><Plus size={18} strokeWidth={1.75} aria-hidden="true" /><span>Ajouter une personne</span></Btn>}
-          </div>
-        )}
-        {isMobile ? (
-          affichee ? (
-            <>
-              <Btn style={{ alignSelf: 'flex-start', marginLeft: -8 }} onClick={() => setSelectedId(null)}>
-                <ArrowLeft size={18} strokeWidth={1.75} aria-hidden="true" /><span>Toute l'équipe</span>
-              </Btn>
-              {panneau}
-            </>
-          ) : listePersonnes
+        {affichee ? (
+          <>
+            <Btn style={{ alignSelf: 'flex-start', marginLeft: -8 }} onClick={revenirEquipe}>
+              <ArrowLeft size={18} strokeWidth={1.75} aria-hidden="true" /><span>Toute l'équipe</span>
+            </Btn>
+            {panneau}
+          </>
         ) : (
-          <div className="roles-corps">
-            {listePersonnes}
-            {panneau || <div className="roles-fiche"><p className="phrase">Choisissez une personne.</p></div>}
-          </div>
+          <>
+            <div className="pile-tete no-print tete-courte">
+              <ChampRecherche value={recherche} onChange={setRecherche} placeholder="Chercher une personne" />
+              {canEdit && <Btn variant="primary" onClick={openNewUser}><Plus size={18} strokeWidth={1.75} aria-hidden="true" /><span>Ajouter une personne</span></Btn>}
+            </div>
+            {!equipe.length && <p className="phrase">Nous n’avons trouvé aucune personne.</p>}
+            {equipe.map((g) => (
+              <section key={g.id} className="roles-groupe" aria-label={g.label}>
+                <h2 className="groupe-titre"><Compte titre={g.label} n={g.personnes.length} /></h2>
+                <div className="roles-tuiles">{g.personnes.map(caseDe)}</div>
+              </section>
+            ))}
+          </>
         )}
       </div>
 
@@ -716,13 +653,10 @@ const Roles = ({ user, etablissement }) => {
                   ))}
                 </div>
               </div>
-              <LigneInterrupteur
-                checked={editingUser.actif !== false}
-                onChange={() => setEditingUser({ ...editingUser, actif: editingUser.actif === false })}
-                label="Compte actif"
-                detail="La personne peut se connecter."
-              >Compte actif</LigneInterrupteur>
               <div style={ros.pied}>
+                {editingUser.id && editingUser.id !== user.id && editingUser.role !== 'consultant' && (
+                  <Btn variant="danger" style={{ marginRight: 'auto', marginLeft: -8 }} onClick={() => deleteUser(editingUser)}>Supprimer le compte</Btn>
+                )}
                 <Btn onClick={() => setShowUserForm(false)}>Annuler</Btn>
                 <Btn variant="primary" onClick={saveUser}>{editingUser.id ? 'Enregistrer' : 'Créer le compte'}</Btn>
               </div>
