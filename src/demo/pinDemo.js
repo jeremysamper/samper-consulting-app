@@ -102,8 +102,13 @@ const refus = (erreur, extra = {}) => ({ ok: false, erreur, ...extra });
 // Tous les comptes de la maison, avec ou sans code, sauf ceux que la direction
 // a masqués : la même liste à la connexion et à la borne.
 const masquesDe = (db, etabId) => table(db, 'demo_connexion_masques').filter((m) => m.etablissement_id === String(etabId)).map((m) => m.user_id);
+// Masquée dans Réglages, Comptes, ou dans le Planning.
+const cachesDe = (db, etabId) => new Set([
+  ...masquesDe(db, etabId),
+  ...table(db, 'planning_masques').filter((m) => String(m.etablissement_id) === String(etabId)).map((m) => String(m.user_id)),
+]);
 export function personnesDeLaMaison(db, etabId) {
-  const masques = new Set(masquesDe(db, etabId));
+  const masques = cachesDe(db, etabId);
   return (db.profiles || [])
     .filter((p) => peutAvoirPin(p, etabId) && !masques.has(String(p.id)))
     .sort((a, b) => String(a.prenom || '').localeCompare(String(b.prenom || ''), 'fr'))
@@ -188,7 +193,7 @@ function inscrire(db, poste, corps, maintenant) {
   const inv = table(db, 'demo_pin_invitations').find((i) => i.code === code && !i.utilise_le && i.etablissement_id === poste.etablissement_id);
   if (!inv || !peutAvoirPin(profilDe(db, inv.user_id), poste.etablissement_id)) return refus('CODE_INVALIDE');
   if (Date.parse(inv.expire_le) <= maintenant) return refus('CODE_ECHU');
-  if (masquesDe(db, poste.etablissement_id).includes(inv.user_id)) return refus('PERSONNE_REFUSEE');
+  if (cachesDe(db, poste.etablissement_id).has(inv.user_id)) return refus('PERSONNE_REFUSEE');
   const pin = String(corps?.pin ?? '');
   if (pinTropSimple(pin)) return refus('PIN_REFUSE');
   inv.utilise_le = iso(maintenant);

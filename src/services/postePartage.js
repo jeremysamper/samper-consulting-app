@@ -478,6 +478,12 @@ export async function lireComptesMasques(etablissementId) {
   return liste(await appelerRpc(() => supabase.rpc('connexion_masques_lire', { p_etablissement_id: String(etablissementId) }))).map(String);
 }
 
+// Les personnes masquées dans le Planning (« Gérer », « Personnes masquées ») :
+// la base les retire aussi de la connexion et de la borne.
+export async function lireMasquesPlanning(etablissementId) {
+  return liste(await appelerRpc(() => supabase.from('planning_masques').select('user_id').eq('etablissement_id', String(etablissementId)))).map((m) => String(m.user_id));
+}
+
 export async function definirComptesMasques(etablissementId, userIds) {
   return liste(await appelerRpc(() => supabase.rpc('connexion_masques_definir', {
     p_etablissement_id: String(etablissementId), p_user_ids: (userIds || []).map(String),

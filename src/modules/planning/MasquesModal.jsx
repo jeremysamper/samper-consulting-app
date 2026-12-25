@@ -9,7 +9,9 @@ import { notifyLegacy } from '../../legacy/legacyApi.js';
 //
 // Une personne masquée disparaît de la grille, de la vue jour et du pointage
 // pour toute l'équipe de l'établissement. Ses horaires restent en base, elle
-// continue de voir les siens pour pointer, et le relevé CCNT la garde.
+// continue de voir les siens pour pointer, et le relevé CCNT la garde. La base la
+// retire aussi de la connexion d'établissement et de la borne de pointage
+// (mode_pin_personne_visible, 25.12.2026) : elle pointe depuis son compte.
 // ─────────────────────────────────────────────────────────────────────────────
 
 // Le contenu seul, sans fenêtre : le Planning le pose dans sa fenêtre
@@ -39,7 +41,7 @@ export default function MasquesModal({ employees, masques, masquer, afficher, ro
     <div role="region" aria-label="Personnes masquées" style={{ minWidth: 0 }}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
           <div style={s.aide}>
-            L’équipe ne verra plus cette personne au planning ni au pointage. Elle garde ses horaires et peut toujours pointer.
+            L’équipe ne verra plus cette personne au planning ni au pointage. Son prénom disparaît aussi de la page de connexion de l’établissement et de la borne. Elle garde ses horaires et peut toujours pointer depuis son compte personnel.
           </div>
 
           {!tries.length && <div style={s.vide}>Vous n’avez aucun équipier dans cet établissement.</div>}

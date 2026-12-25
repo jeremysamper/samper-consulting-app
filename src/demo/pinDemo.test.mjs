@@ -89,6 +89,18 @@ test('un compte masqué disparaît de la connexion et de la borne, dans sa maiso
   assert.deepEqual(RPC.connexion_masques_definir(ctx(db, 'claire'), { ...a, p_user_ids: [] }), []);
 });
 
+test('une personne masquée dans le Planning ne s\'affiche ni à la connexion ni à la borne', () => {
+  const { db, poste } = ouvrir();
+  db.profiles.find((p) => p.id === 'hugo').etablissement_ids.push('etab-autre');
+  db.planning_masques = [{ etablissement_id: 'etab-demo', user_id: 'hugo' }];
+  assert.deepEqual(fonctionConnexionPin(db, { action: 'personnes', jeton_poste: poste.jeton }, null).personnes.map((p) => p.id), ['claire']);
+  assert.equal(fonctionConnexionPin(db, { action: 'entrer', jeton_poste: poste.jeton, user_id: 'hugo', pin: '1357' }, null).erreur, 'PERSONNE_REFUSEE');
+  assert.deepEqual(personnesDeLaMaison(db, 'etab-autre').map((p) => p.id), ['hugo']);
+  assert.deepEqual(RPC.connexion_masques_lire(ctx(db, 'claire'), { p_etablissement_id: 'etab-demo' }), []);
+  db.planning_masques = [];
+  assert.deepEqual(personnesDeLaMaison(db, 'etab-demo').map((p) => p.id), ['claire', 'hugo']);
+});
+
 test('le même code entre dans l\'app et pointe à la borne', () => {
   const { db, poste } = ouvrir();
   db.etablissements = [{ id: 'etab-demo', nom: 'Maison' }];
