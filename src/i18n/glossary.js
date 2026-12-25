@@ -13235,8 +13235,9 @@ export function glossaryEntryCore(fr, out) {
 //   entiers    : les abréviations (« auj. ») que la langue dit en toutes lettres
 //                (« Heute ») : le point du français ne revient pas derrière.
 const INDEXES = {};
-// L'apostrophe droite et la typographique (« l'heure », « l’heure ») sont la même.
-export const memeApostrophe = (texte) => texte.replace(/’/g, "'");
+// L'apostrophe droite et la typographique (« l'heure », « l’heure ») sont la même,
+// l'espace insécable et l'espace aussi.
+export const memeApostrophe = (texte) => texte.replace(/’/g, "'").replace(/[\u00a0\u202f]/g, ' ');
 const cleDeRepli = (core) => memeApostrophe(core.length > 2 ? normalizeSearch(core) : core.toLowerCase());
 function glossaryIndex(lang) {
   if (!INDEXES[lang]) {

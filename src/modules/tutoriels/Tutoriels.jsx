@@ -4,7 +4,7 @@ import { Btn, GroupeListe, Rangee } from '../../components/ui/index.jsx';
 import { Fenetre } from '../../components/ui/Fenetres.jsx';
 import { PAGES_TUTORIEL } from '../../components/tutoriel/pagesTutoriel.js';
 import { TUTORIELS } from '../../components/tutoriel/registre.js';
-import { aplatir } from '../../components/tutoriel/tutorielLogique.js';
+import { aplatir, lierGuillemets } from '../../components/tutoriel/tutorielLogique.js';
 import { VIDEOS } from '../../components/tutoriel/videos.js';
 import { useShell } from '../../layouts/ShellContext.js';
 import { getModuleIcon } from '../moduleIcons.js';
@@ -97,7 +97,7 @@ function Video({ page }) {
         controls muted autoPlay playsInline disablePictureInPicture preload="auto"
         onTimeUpdate={suivre} onSeeked={suivre} onError={() => setEchec(true)}
       />
-      <p className="tutos-phrase" aria-live="polite">{textes.get(phrases[rang][1])}</p>
+      <p className="tutos-phrase" aria-live="polite">{lierGuillemets(textes.get(phrases[rang][1]))}</p>
     </div>
   );
 }

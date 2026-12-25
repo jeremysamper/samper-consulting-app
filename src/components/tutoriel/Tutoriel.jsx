@@ -6,7 +6,7 @@ import { useBackLayer } from '../../hooks/useBackLayer.js';
 import { mouvementReduit } from '../../utils/mouvement.js';
 import { notify } from '../toast/index.js';
 import { TUTORIELS } from './registre.js';
-import { ancetres, aplatir, branche, communs, contour, etapesPresentes, memeCadre, placerPanneau } from './tutorielLogique.js';
+import { ancetres, aplatir, branche, communs, contour, etapesPresentes, lierGuillemets, memeCadre, placerPanneau } from './tutorielLogique.js';
 import { amener, attendre, boiteDe, coupeurs, dormir, toucher, trouver, zoneVisible } from './reperage.js';
 import './tutoriel.css';
 
@@ -238,7 +238,7 @@ export default function Tutoriel({ page, onFermer }) {
               <div aria-live="polite" className="tuto-texte">
                 <p className="tuto-compte"><span data-no-translate="">{pas.rang + 1}</span> sur <span data-no-translate="">{pas.total}</span></p>
                 <h2 id={idTitre} className="tuto-titre">{etape.titre}</h2>
-                <p>{etape.texte}</p>
+                <p>{lierGuillemets(etape.texte)}</p>
               </div>
               <button type="button" className="ui-fermer tuto-fermer" aria-label="Fermer le tutoriel" title="Fermer le tutoriel" onClick={finir}>
                 <X size={20} strokeWidth={2} aria-hidden="true" />

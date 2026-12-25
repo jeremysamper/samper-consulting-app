@@ -112,6 +112,9 @@ export function contour(trou, rayon = 8) {
   return `polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0, ${points.join(', ')}, ${points[0]}, 0 0)`;
 }
 
+// Un guillemet reste avec son mot : jamais seul en bout de ligne.
+export const lierGuillemets = (texte) => (texte || '').replace(/« /g, '«\u00a0').replace(/ »/g, '\u00a0»');
+
 // Sélecteurs d'une cible ou d'une sortie, du préféré au repli.
 export const selecteurs = (cible) => (Array.isArray(cible) ? cible : cible ? [cible] : []);
 
