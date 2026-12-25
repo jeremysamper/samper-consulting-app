@@ -202,8 +202,8 @@ const MiseEnPlace = ({ user, etablissement }) => {
             <h2 className="groupe-titre">Listes</h2>
             {canEdit && (
               <div className="module-actions">
-                <Btn onClick={() => setFenetre('demain')}><CalendarClock size={18} strokeWidth={1.75} aria-hidden="true" /><span>Mise en place de demain</span></Btn>
-                <Btn onClick={() => setFenetre('nouvelle')}><Plus size={18} strokeWidth={1.75} aria-hidden="true" /><span>Nouvelle liste</span></Btn>
+                <Btn data-tuto="mep-demain" onClick={() => setFenetre('demain')}><CalendarClock size={18} strokeWidth={1.75} aria-hidden="true" /><span>Mise en place de demain</span></Btn>
+                <Btn data-tuto="mep-nouvelle" onClick={() => setFenetre('nouvelle')}><Plus size={18} strokeWidth={1.75} aria-hidden="true" /><span>Nouvelle liste</span></Btn>
               </div>
             )}
           </div>
@@ -222,7 +222,7 @@ const MiseEnPlace = ({ user, etablissement }) => {
                   const total = l.itemsCount || 0;
                   const faits = l.itemsFaits || 0;
                   return (
-                    <button key={l.id} type="button" data-cadre="" style={s.listeCard} onClick={() => ouvrirListe(l.id)}>
+                    <button key={l.id} type="button" data-cadre="" data-tuto={total > 0 ? 'mep-liste' : undefined} style={s.listeCard} onClick={() => ouvrirListe(l.id)}>
                       {total > 0 && <Anneau part={faits / total} />}
                       <span style={s.listeTexte}>
                         <span style={s.listeNom}>{l.nom}</span>

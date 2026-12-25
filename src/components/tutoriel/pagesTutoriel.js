@@ -1,0 +1,11 @@
+// Les pages qui ont leur tutoriel. Lue au démarrage par la coque, cette liste
+// évite d'y charger les textes (registre.js, chargé à l'ouverture du
+// tutoriel). registre.test.mjs vérifie que les deux disent la même chose.
+export const PAGES_TUTORIEL = [
+  // Cuisine
+  'cartes', 'mep', 'kds', 'haccp', 'commande', 'inventaire', 'pertes', 'catalogue',
+];
+
+// Écrans de service : le tutoriel ne s'y propose jamais de lui-même, il
+// s'ouvre au bouton.
+export const SANS_INVITATION = new Set(['kds', 'caisse']);

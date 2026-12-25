@@ -1,0 +1,26 @@
+/* Tutoriel joué sur l'écran du module (Tutoriel.jsx). Au-dessus des fenêtres
+   (1000 à 1500), sous les messages (2000). La racine prend tous les touchers :
+   rien ne passe à la page. */
+.tuto { position: fixed; inset: 0; z-index: 1600; overflow: hidden; touch-action: none; font-family: var(--font); color: var(--text); }
+.tuto-voile { position: absolute; inset: 0; background: var(--voile-fond); animation: mvt-voile var(--mvt-2) var(--courbe) backwards; }
+
+/* La chose expliquée, éclairée à travers le voile. */
+.tuto-zone { position: absolute; margin: 0; padding: 0; background: none; border: 0; border-radius: 8px; outline: 3px solid var(--on-accent); outline-offset: 0; cursor: default; animation: tuto-zone var(--mvt-2) var(--courbe) backwards; }
+.tuto-zone[data-ouvre] { cursor: pointer; }
+@keyframes tuto-zone { from { opacity: 0; transform: scale(1.06); } }
+
+/* L'explication tient dans l'écran, hors de l'encoche et de la barre du bas. */
+.tuto-aire { position: absolute; inset: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px); pointer-events: none; }
+.tuto-panneau { position: fixed; top: 0; left: 0; box-sizing: border-box; width: min(360px, 100vw - 24px); padding: 18px 20px 12px; background: var(--surface); border-radius: var(--r-lg); box-shadow: var(--sh-lg); pointer-events: auto; animation: mvt-voile var(--mvt-2) var(--courbe) backwards; }
+.tuto-panneau[data-pose] { transition: transform var(--mvt-2) var(--courbe); }
+.tuto-panneau:focus { outline: none; }
+.tuto-texte { padding-right: 32px; }
+.tuto-texte p { margin: 0; font-size: var(--t3); line-height: 1.45; }
+.tuto-texte .tuto-compte { color: var(--text2); font-size: var(--t2); }
+.tuto-titre { margin: 2px 0 6px; font-size: var(--t4); font-weight: var(--g3); line-height: 1.25; }
+.tuto-fermer { position: absolute; top: 6px; right: 6px; display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; padding: 0; background: none; border: 0; color: var(--text2); cursor: pointer; }
+.tuto-gestes { display: flex; align-items: center; justify-content: space-between; min-height: 44px; margin-top: 12px; }
+.tuto-gestes > .ui-btn { margin-left: -8px; }
+.tuto-suivant { margin-left: auto; }
+
+.tuto[data-sortie] { opacity: 0; transition: opacity var(--mvt-1) var(--courbe-depart); }

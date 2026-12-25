@@ -4,12 +4,11 @@ import { Btn } from '../ui/index.jsx';
 import { Fenetre } from '../ui/Fenetres.jsx';
 import { getModuleIcon } from '../../modules/moduleIcons.js';
 import { canManageModule } from '../../data/demoData.js';
-import { dbService } from '../../services/dbService.js';
-import { readJson, writeJson } from '../../utils/storage.js';
 import { zurichToday } from '../../utils/zurichTime.js';
 import {
-  BOUTONS, CLE, cleLocale, composerNote, fusionnerVues, marquerVues, memesVues, normaliserVues, pageExclue,
+  BOUTONS, CLE, cleLocale, composerNote, marquerVues, pageExclue,
 } from './nouveautesLogique.js';
+import { garderVues, lireVues } from './vuesCompte.js';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Note de mise à jour au lancement (lot N1) : une fenêtre, une carte à la fois.
@@ -28,24 +27,6 @@ const SEUIL_GLISSE = 48;
 
 const PICTOS = { caisse: CreditCard };
 const pictoDe = (cle) => PICTOS[cle] || getModuleIcon(cle);
-
-function lireVues(userId) {
-  const locale = normaliserVues(readJson(cleLocale(userId), null));
-  const db = dbService.getDb();
-  if (!db?.isUserSettingsCacheReady?.()) return { vues: locale, aRenvoyer: false };
-  const compte = normaliserVues(db.getUserSettingSync(CLE, null));
-  const vues = fusionnerVues(locale, compte);
-  return { vues, aRenvoyer: !memesVues(vues, compte) };
-}
-
-function garderVues(userId, vues) {
-  writeJson(cleLocale(userId), vues);
-  const db = dbService.getDb();
-  if (!db?.setUserSetting) return;
-  Promise.resolve(db.setUserSetting(CLE, vues)).catch((err) => {
-    console.warn('[nouveautes] vues gardées sur ce poste seulement', err?.message || err);
-  });
-}
 
 export default function Nouveautes({ user, etablissement, donneesPretes, page, modules, points, pointsAttendus }) {
   const userId = user?.id;
@@ -68,8 +49,8 @@ export default function Nouveautes({ user, etablissement, donneesPretes, page, m
     if (decide.current || !userId || !donneesPretes || !etabPret || !pointsDecides) return;
     decide.current = true;
     if (pageExclue(pageDepart.current) || pageExclue(page)) return;
-    const { vues, aRenvoyer } = lireVues(userId);
-    if (aRenvoyer) garderVues(userId, vues);
+    const { vues, aRenvoyer } = lireVues(CLE, cleLocale(userId));
+    if (aRenvoyer) garderVues(CLE, cleLocale(userId), vues);
     const droits = new Set((modules || []).map((m) => m.permKey).filter(Boolean));
     const resultat = composerNote({
       jour: zurichToday(),
@@ -87,8 +68,8 @@ export default function Nouveautes({ user, etablissement, donneesPretes, page, m
     const courante = noteRef.current;
     if (!courante) return;
     noteRef.current = null;
-    const { vues } = lireVues(userId);
-    garderVues(userId, marquerVues(vues, courante.marquer, new Date().toISOString()));
+    const { vues } = lireVues(CLE, cleLocale(userId));
+    garderVues(CLE, cleLocale(userId), marquerVues(vues, courante.marquer, new Date().toISOString()));
     setNote(null);
   }, [userId]);
 

@@ -30,6 +30,7 @@ import EcranTache from '../../components/parcours/EcranTache.jsx';
 import { useEcranModule, ECRAN_ACCUEIL } from '../../components/parcours/useEcranModule.js';
 import { usePageActive } from '../../components/parcours/pageActive.js';
 import { useTeteModule } from '../../layouts/BordsTelephone.jsx';
+import { useShell } from '../../layouts/ShellContext.js';
 import ChoixEtiquette from './ChoixEtiquette.jsx';
 import RechercheFiches from './RechercheFiches.jsx';
 import { LigneACocher, TeteACocher } from './ListeACocher.jsx';
@@ -792,6 +793,7 @@ const Recettes = ({ user, etablissement }) => {
   const [crayons, setCrayons] = React.useState(false);
   const [pageRef, largeurPage] = useLargeur();
   const shellMode = useShellMode();
+  const ouvrirTutoriel = useShell()?.ouvrirTutoriel;
   const telephone = shellMode === 'telephone';
   const peutRegler = peutOuvrirSection('cartes', { user, etablissement, shellMode });
   const perms = getPermissionsForRole(user.role);
@@ -1710,7 +1712,7 @@ const Recettes = ({ user, etablissement }) => {
               ariaLabel={canManageCartes ? 'Gérer' : 'Actions'}
               label={<MoreHorizontal size={22} strokeWidth={2} aria-hidden="true" />}
               titre={canManageCartes ? 'Gérer les cartes et les fiches' : 'Actions sur les fiches'}
-              sections={[...sectionsAjouter, ...sectionsGerer]}
+              sections={[...sectionsAjouter, ...sectionsGerer, { items: [ouvrirTutoriel && { titre: 'Tutoriel', onClick: ouvrirTutoriel }] }]}
             />
           ) : (
             <>

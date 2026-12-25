@@ -24,7 +24,6 @@ import { userDisplay } from '../../utils/userDisplay.js';
 import AccueilHaccp from './AccueilHaccp.jsx';
 import ReperesHaccp from './ReperesHaccp.jsx';
 import MaintenantHaccp, { useTicMinute } from './MaintenantHaccp.jsx';
-import AideHaccp, { useAideHaccp } from './AideHaccp.jsx';
 import ProgrammeDuJour from './ProgrammeDuJour.jsx';
 import ProblemesHaccp from './ProblemesHaccp.jsx';
 import RegistreHaccp from './RegistreHaccp.jsx';
@@ -233,7 +232,6 @@ const HACCP = ({ user, etablissement, ecranReglage = null }) => {
   const canManage = canManageModule(user.role, 'haccp');
   const sel = useSelection();
   const [bulkBusy, setBulkBusy] = React.useState(false);
-  const aide = useAideHaccp(user?.id);
 
   // Écritures finies après le départ du module : elles notifient leur issue
   // en toast mais ne pilotent plus l'écran.
@@ -242,7 +240,7 @@ const HACCP = ({ user, etablissement, ecranReglage = null }) => {
 
   // ─── Un écran par tâche (useEcranModule) ───
   // L'accueil : la carte « Maintenant » (l'entrée du relevé des températures),
-  // l'aide la première fois, les tuiles, la barre Exporter, puis le tableau du
+  // les tuiles, la barre Exporter, puis le tableau du
   // jour (programme, zones avec « Relever », à surveiller). Puis un écran par
   // tâche : relevé guidé, étiquettes, photos, contrôles, registre, réglages.
   // Aucun écran n'est repris d'une ouverture à l'autre, le module s'ouvre
@@ -1077,7 +1075,6 @@ const HACCP = ({ user, etablissement, ecranReglage = null }) => {
               onReessayer={relire}
           />
           <AccueilHaccp controles={compte} canWrite={canWrite} onOuvrir={ouvrirEcran} />
-          {aide.visible && <AideHaccp onFermer={aide.fermer} />}
 
           {/* Le jour : frigos (avec « Relever ») et à surveiller. La zone est
               celle de l'export : ses styles en ligne ne changent pas, les
@@ -1123,11 +1120,6 @@ const HACCP = ({ user, etablissement, ecranReglage = null }) => {
                   />
                 </section>
               )}
-            </div>
-          )}
-          {!aide.visible && (
-            <div className="haccp-pied">
-              <button type="button" style={hs.lienAide} onClick={aide.revoir}>Revoir l'aide</button>
             </div>
           )}
         </div>

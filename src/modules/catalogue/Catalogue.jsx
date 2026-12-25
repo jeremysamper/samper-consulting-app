@@ -558,7 +558,7 @@ const Catalogue = ({ user, etablissement }) => {
               <BoutonActions id="catalogue-importer" label={importing ? 'Import…' : 'Importer'} style={stF.secondaire} titre="Importer des produits" sections={[{ items: imports }]} />
             </GestesTete>
             <input ref={fileRef} type="file" accept=".xlsx,.xls" style={{ display: 'none' }} onChange={handleImportExcel} disabled={importing} />
-            <Btn variant="primary" onClick={() => { setEditProd(null); setShowProdForm(true); }}><Plus size={18} strokeWidth={1.75} aria-hidden="true" /><span>Nouveau produit</span></Btn>
+            <Btn variant="primary" data-tuto="catalogue-nouveau" onClick={() => { setEditProd(null); setShowProdForm(true); }}><Plus size={18} strokeWidth={1.75} aria-hidden="true" /><span>Nouveau produit</span></Btn>
           </>
         )}
         </div>

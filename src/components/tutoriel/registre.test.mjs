@@ -1,0 +1,70 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { PAGES_TUTORIEL, SANS_INVITATION } from './pagesTutoriel.js';
+import { TUTORIELS } from './registre.js';
+import { aplatir, selecteurs } from './tutorielLogique.js';
+import { loadGlossary, lookupGlossary } from '../../i18n/glossary.js';
+
+const SRC = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+const etapes = Object.entries(TUTORIELS).flatMap(([page, liste]) => aplatir(liste).map((e) => ({ ...e, page })));
+
+test('la liste lue par la coque est celle du registre', () => {
+  assert.deepEqual([...PAGES_TUTORIEL].sort(), Object.keys(TUTORIELS).sort());
+  assert.ok(SANS_INVITATION.has('kds') && SANS_INVITATION.has('caisse'));
+});
+
+test('une étape : un titre, deux phrases courtes, une cible ; un écran ouvert se referme', () => {
+  etapes.forEach((e) => {
+    const nom = `${e.page}, ${e.titre}`;
+    assert.ok(e.titre && e.texte && selecteurs(e.cible).length, nom);
+    assert.equal(Boolean(e.ouvre), Boolean(e.fermer), `${nom} : dedans et fermer vont ensemble`);
+    assert.match(e.texte, /^\p{Lu}.*\.$/u, nom);
+    const phrases = e.texte.split(/(?:\.)\s+/);
+    assert.ok(phrases.length <= 2, `${nom} : deux phrases au plus`);
+    phrases.forEach((p) => assert.ok(p.split(/\s+/).length <= 25, `${nom} : ${p}`));
+    assert.doesNotMatch(e.texte, /[;:()]|veuillez|impossible/i, nom);
+  });
+});
+
+// Un écran repris peut perdre le repère qu'un tutoriel vise : l'étape
+// disparaîtrait sans un mot. Chaque classe, attribut et valeur d'un sélecteur
+// est donc cherché dans les fichiers de src/.
+const lire = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((f) => {
+  const p = path.join(d, f.name);
+  if (f.isDirectory()) return f.name === 'i18n' || f.name === 'tutoriel' ? [] : lire(p);
+  return /\.jsx?$/.test(f.name) ? [fs.readFileSync(p, 'utf8')] : [];
+});
+
+test('chaque cible existe encore dans l’app', () => {
+  const code = lire(SRC).join('\n');
+  // Un attribut posé d'un nom assemblé : `data-choix-${nom}`, `pertes-${nom}`,
+  // `mep-jeter-${i.id}`, data-geste={id}.
+  const assembles = { 'pertes-motif': 'pertes-${nom}', 'mep-jeter-': 'mep-jeter-${' };
+  const perdus = [];
+  etapes.forEach((e) => {
+    [...selecteurs(e.cible), ...selecteurs(e.fermer)].forEach((s) => {
+      const noms = [
+        ...[...s.matchAll(/\.([\w-]+)/g)].map((m) => m[1]),
+        ...[...s.matchAll(/\[([\w-]+)/g)].map((m) => m[1]),
+        ...[...s.matchAll(/="([^"]+)"/g)].map((m) => m[1]),
+      ];
+      noms.forEach((n) => { if (!code.includes(assembles[n] || n)) perdus.push(`${e.page} : ${s} (${n})`); });
+    });
+  });
+  assert.deepEqual(perdus, []);
+});
+
+test('chaque texte est dans les cinq glossaires', async () => {
+  await Promise.all(['es', 'de', 'it', 'pt'].map((l) => loadGlossary(l)));
+  const textes = new Set([
+    'Tutoriel', 'Fermer le tutoriel', 'Retour', 'Suivant', 'Terminer', 'Commencer', 'Plus tard', 'sur',
+    'Découvrez cet écran en quelques étapes.',
+    'Le tutoriel n’est pas disponible sur cet écran. Revenez à l’accueil du module, puis réessayez.',
+    ...etapes.flatMap((e) => [e.titre, e.texte]),
+  ]);
+  const manquants = [...textes].flatMap((t) => ['en', 'es', 'de', 'it', 'pt'].filter((l) => !lookupGlossary(t, l)).map((l) => `${l} : ${t}`));
+  assert.deepEqual(manquants, []);
+});

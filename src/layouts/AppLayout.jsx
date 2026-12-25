@@ -12,6 +12,7 @@ import { usePointsRetour } from '../modules/points/usePointsRetour.js';
 import { IndicateursPointsProvider } from '../modules/points/IndicateursPoints.jsx';
 import PopupPoints from '../modules/points/PopupPoints.jsx';
 import Nouveautes from '../components/nouveautes/Nouveautes.jsx';
+import HoteTutoriel, { InvitationTutoriel, useTutoriel } from '../components/tutoriel/HoteTutoriel.jsx';
 import { usePosConnectionHealth } from '../hooks/usePosConnectionHealth.js';
 import PosTokenAlertBanner from '../components/PosTokenAlertBanner.jsx';
 import OfflineBanner from '../components/OfflineBanner.jsx';
@@ -22,7 +23,7 @@ import MenuAffichage from '../components/nav/MenuAffichage.jsx';
 import ChangePasswordModal from '../modules/auth/ChangePasswordModal.jsx';
 import EdgeSwipeBack, { isEdgeSwipeEnabled } from '../components/EdgeSwipeBack.jsx';
 import { CommandPalette, ShortcutsHelp, MOD_LABEL, buildPaletteEntries, useGlobalShortcuts } from '../components/shortcuts/KeyboardShortcuts.jsx';
-import { Bell, Eye, Moon, Search, Sun, X } from 'lucide-react';
+import { Bell, Eye, GraduationCap, Moon, Search, Sun, X } from 'lucide-react';
 import { useCanGoBack } from '../hooks/useBackLayer.js';
 import { goBack } from '../services/historyNav.js';
 import EtabSwitcher from '../components/nav/EtabSwitcher.jsx';
@@ -339,12 +340,14 @@ export default function AppLayout({
   if (currentPage !== ENTREE_SIGNALEMENTS.id) pageAvant.current = currentPage;
 
   // Ce que les modules lisent de la coque (ShellContext).
+  const tutoriel = useTutoriel({ page: pageAffichee, userId: user?.id, donneesPretes, permise: !pleinEcran && visibleNav.some((i) => i.id === pageAffichee) });
   const shellValue = {
     mode: shellMode, visibleNav, badges, getLabelForModule,
     setPage: handleSetPage, etablissement, accountUser, pageAvant: pageAvant.current,
     pleinEcran, setPleinEcran: setPleinEcranPage,
     espaces,
     setTeteModule, hotePied,
+    ouvrirTutoriel: tutoriel.ouvrir,
     poserGestes: shellMode === 'telephone' && !pleinEcran && !teteModule ? poserGestes : null,
   };
 
@@ -605,6 +608,11 @@ export default function AppLayout({
           <button type="button" className="app-bar-btn" style={bouton.iconBtn} onClick={(e) => { e.stopPropagation(); togglePalette(true); }} aria-label="Aller à un module" aria-keyshortcuts={MOD_LABEL === '⌘' ? 'Meta+K' : 'Control+K'} title={`Aller à… (${MOD_LABEL} K)`}>
             <Search size={taille} strokeWidth={2} aria-hidden="true" />
           </button>
+          {tutoriel.ouvrir && (
+            <button type="button" className="app-bar-btn" data-tuto="ouvrir" style={bouton.iconBtn} onClick={(e) => { e.stopPropagation(); fermerPanneaux(); tutoriel.ouvrir(); }} aria-label="Tutoriel" title="Tutoriel">
+              <GraduationCap size={taille} strokeWidth={2} aria-hidden="true" />
+            </button>
+          )}
           {globaux.map((item) => {
             const Icone = getModuleIcon(item.id);
             const nom = getLabelForModule(item.id, item.label);
@@ -639,7 +647,7 @@ export default function AppLayout({
           style={bouton.iconBtn}
           page={pageAffichee}
           lireGestes={() => [gestesModule.gestes, gestesModule.regler].flatMap((d) => d?.lire() || [])}
-          entrees={[recherche, ...globaux.map((item) => ({ id: item.id, label: getLabelForModule(item.id, item.label), Icone: getModuleIcon(item.id), onClick: () => handleSetPage(item.id) })), ...(isConsultant ? [{ id: 'vue-role', label: "Voir l’application en tant que", Icone: Eye, onClick: ouvrirVueRole }] : []), { id: ENTREE_SIGNALEMENTS.id, label: ENTREE_SIGNALEMENTS.label, Icone: getModuleIcon(ENTREE_SIGNALEMENTS.id), onClick: () => handleSetPage(ENTREE_SIGNALEMENTS.id) }]}
+          entrees={[...(tutoriel.ouvrir ? [{ id: 'tutoriel', label: 'Tutoriel', Icone: GraduationCap, onClick: tutoriel.ouvrir }] : []), recherche, ...globaux.map((item) => ({ id: item.id, label: getLabelForModule(item.id, item.label), Icone: getModuleIcon(item.id), onClick: () => handleSetPage(item.id) })), ...(isConsultant ? [{ id: 'vue-role', label: "Voir l’application en tant que", Icone: Eye, onClick: ouvrirVueRole }] : []), { id: ENTREE_SIGNALEMENTS.id, label: ENTREE_SIGNALEMENTS.label, Icone: getModuleIcon(ENTREE_SIGNALEMENTS.id), onClick: () => handleSetPage(ENTREE_SIGNALEMENTS.id) }]}
         />
       ) : null}
       <ChangerDePersonne compact={telephone} style={{ marginLeft: 6 }} />
@@ -678,6 +686,7 @@ export default function AppLayout({
           <HomeScreenIconBanner />
           <DemenagementJouanet />
           {rappelTotp}
+          <InvitationTutoriel tutoriel={tutoriel} />
         </>
       )}
       racine={{ 'data-jouanet-verre': fond.mode, style: fond.style }}
@@ -693,6 +702,7 @@ export default function AppLayout({
     </CoqueEspaces>
     <PopupPoints actif={points.actif && points.participant} />
     <Nouveautes user={user} etablissement={etablissement} donneesPretes={donneesPretes} page={currentPage} modules={visibleNav} points={points} pointsAttendus={perms.points !== false} />
+    <HoteTutoriel tutoriel={tutoriel} />
     </IndicateursPointsProvider>
     </ShellProvider>
   );

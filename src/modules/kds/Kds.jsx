@@ -1009,7 +1009,7 @@ const Kds = ({ user, etablissement, isActive = true }) => {
           )}
           <span className="kds-horloge kds-n" data-no-translate>{timeLabel(Date.now())}</span>
           <BoutonRegler section="kds" user={user} etablissement={etablissement} />
-          <Btn onClick={() => basculerPlein(!plein)} ariaLabel={plein ? 'Quitter le plein écran' : 'Plein écran'}>
+          <Btn data-tuto="kds-plein" onClick={() => basculerPlein(!plein)} ariaLabel={plein ? 'Quitter le plein écran' : 'Plein écran'}>
             {plein ? <Minimize2 size={18} aria-hidden="true" /> : <Maximize2 size={18} aria-hidden="true" />}
             <span className="kds-mot">{plein ? 'Quitter le plein écran' : 'Plein écran'}</span>
           </Btn>

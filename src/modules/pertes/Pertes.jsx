@@ -263,7 +263,7 @@ const Pertes = ({ user, etablissement }) => {
       <div className="pile-tete pertes-tete no-print">
         <span className="couleur-sous">{formatDateLongue(zurichToday())}</span>
         {Boolean(perms.pertes) && (
-          <Btn variant="primary" onClick={() => setShowForm(true)}>
+          <Btn variant="primary" data-tuto="pertes-declarer" onClick={() => setShowForm(true)}>
             Déclarer une perte<PastillePoints n={pastilles.pastille('perte_declaree')} coin="plein" />
           </Btn>
         )}
@@ -421,14 +421,14 @@ const Pertes = ({ user, etablissement }) => {
           <div className="modal-full" style={pts.modal} onClick={e=>e.stopPropagation()}>
             <div style={pts.modalHeader}>
               <div style={fen.titre}>Déclarer une perte</div>
-              <button type="button" className="ui-fermer" aria-label="Fermer" style={pts.closeBtn} onClick={()=>setShowForm(false)}>×</button>
+              <button type="button" className="ui-fermer" data-tuto="pertes-fermer" aria-label="Fermer" style={pts.closeBtn} onClick={()=>setShowForm(false)}>×</button>
             </div>
             <div style={pts.modalBody}>
               {/* Les champs obligatoires d'abord (produit, quantité, valeur), puis
                   l'unité et le motif en tuiles, la date et le reste : la barre
                   « Enregistrer » reste en bas de la fenêtre, sans défilement. */}
               <div style={pts.formGrid}>
-                <div style={{...pts.field, gridColumn:'1/-1', position: 'relative'}}>
+                <div data-tuto="pertes-produit" style={{...pts.field, gridColumn:'1/-1', position: 'relative'}}>
                   <label style={pts.fieldLabel}>
                     Produit *
                   </label>
@@ -574,7 +574,7 @@ const Pertes = ({ user, etablissement }) => {
             </div>
             <div style={pts.barreForm}>
               <Btn variant="ghost" onClick={()=>setShowForm(false)}>Annuler</Btn>
-              <Btn variant="primary" onClick={handleSubmit}>Enregistrer la perte</Btn>
+              <Btn variant="primary" data-tuto="pertes-enregistrer" onClick={handleSubmit}>Enregistrer la perte</Btn>
             </div>
           </div>
         </div>

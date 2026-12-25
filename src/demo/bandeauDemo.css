@@ -58,6 +58,10 @@ html #root { padding-top: calc(env(safe-area-inset-top, 0px) + var(--demo-haut, 
 .resa-plein,
 .kds[data-kds-plein="oui"],
 #root [style*="position: fixed"][style*="inset: 0px"] { top: var(--demo-haut, 0px) !important; }
+/* Une fenêtre plein écran garde son pied à l'écran. */
+@media (max-width: 767px) {
+  #root .modal-full { height: var(--ecran-h) !important; max-height: var(--ecran-h) !important; }
+}
 @media (max-width: 760px) {
   html .toast-stack { top: calc(12px + env(safe-area-inset-top, 0px) + var(--demo-haut, 0px)); }
 }

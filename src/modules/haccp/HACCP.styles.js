@@ -31,7 +31,4 @@ export const hs = {
   // Un lien qui ouvre un fichier, à la forme d'un bouton secondaire.
   lien:{flexShrink:0,display:'inline-flex',alignItems:'center',minHeight:44,color:'var(--lien)',fontSize: 'var(--t2)',fontWeight: 'var(--g3)',textDecoration:'none'},
 
-  // ─── Lien « Revoir l'aide », en bas de l'accueil ───
-  // Un lien texte, 44 px au doigt, sans cadre.
-  lienAide: { minHeight:44, padding:'8px 0', background:'none', border:'none', color: 'var(--lien)', fontFamily:'var(--font)', fontSize: 'var(--t2)', fontWeight: 'var(--g2)', textDecoration:'underline', textUnderlineOffset:3, cursor:'pointer' },
 };

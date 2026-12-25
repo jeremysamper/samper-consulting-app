@@ -138,7 +138,7 @@ export function BoutonActions({ id, label, ariaLabel, className, style, disabled
   if (!visibles.length) return null;
   return (
     <>
-      <button type="button" className={className} style={style} disabled={disabled} onClick={() => setOuvert(true)} aria-haspopup="dialog" aria-expanded={ouvert} aria-label={ariaLabel} title={ariaLabel}>
+      <button type="button" data-geste={id} className={className} style={style} disabled={disabled} onClick={() => setOuvert(true)} aria-haspopup="dialog" aria-expanded={ouvert} aria-label={ariaLabel} title={ariaLabel}>
         {label}
       </button>
       {ouvert && (

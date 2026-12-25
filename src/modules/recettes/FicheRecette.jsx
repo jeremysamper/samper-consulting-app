@@ -131,7 +131,7 @@ export default function FicheRecette({
               <ArrowLeft size={20} strokeWidth={1.75} aria-hidden="true" /><span>{retour || 'Retour'}</span>
             </button>
             {telephone && voisins}
-            {canEtiqueter && !telephone && <button type="button" className="cf-bouton cf-bouton--fort" onClick={() => setShowEtiquette(true)}>Étiquette DLC</button>}
+            {canEtiqueter && !telephone && <button type="button" data-tuto="fiche-etiquette" className="cf-bouton cf-bouton--fort" onClick={() => setShowEtiquette(true)}>Étiquette DLC</button>}
             {canFiches && !telephone && <button type="button" className="cf-bouton" onClick={onModifier}>Modifier</button>}
             {/* Un seul menu pour le reste : l'export pour tous, et pour qui
                 gère la fiche, désarchiver, dupliquer et chiffrer. Au
@@ -377,7 +377,7 @@ function Corps({ recette, statut, titre, propres, basePortions, echelle, setEche
           <div className="fr-pouce no-print">
             {recalcul}
             {reglerPortions}
-            {onEtiquette && <button type="button" className="cf-bouton cf-bouton--fort" onClick={onEtiquette}>Étiquette DLC</button>}
+            {onEtiquette && <button type="button" data-tuto="fiche-etiquette" className="cf-bouton cf-bouton--fort" onClick={onEtiquette}>Étiquette DLC</button>}
           </div>
         </PiedModule>
       )}
