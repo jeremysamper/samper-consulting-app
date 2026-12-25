@@ -316,6 +316,10 @@ const Roles = ({ user, etablissement }) => {
     setEditingUser(null);
   };
 
+  // Le compte tel qu'il est enregistré, jamais le formulaire : un rôle changé
+  // sans être enregistré ferait passer un consultant pour un cuisinier.
+  const compteOuvert = editingUser?.id ? utilisateurs.find((x) => x.id === editingUser.id) || null : null;
+
   const deleteUser = async (u) => {
     if (u.id === user.id) { alertLegacy('Vous ne pouvez pas supprimer votre propre compte.'); return; }
     if (u.role === 'consultant') { notifyLegacy('Vous ne pouvez pas supprimer un compte consultant.', 'error'); return; }
@@ -655,8 +659,8 @@ const Roles = ({ user, etablissement }) => {
                 </div>
               </div>
               <div style={ros.pied}>
-                {editingUser.id && editingUser.id !== user.id && editingUser.role !== 'consultant' && (
-                  <Btn variant="danger" style={{ marginRight: 'auto', marginLeft: -8 }} onClick={() => deleteUser(editingUser)}>Supprimer le compte</Btn>
+                {compteOuvert && compteOuvert.id !== user.id && compteOuvert.role !== 'consultant' && (
+                  <Btn variant="danger" style={{ marginRight: 'auto', marginLeft: -8 }} onClick={() => deleteUser(compteOuvert)}>Supprimer le compte</Btn>
                 )}
                 <Btn onClick={() => setShowUserForm(false)}>Annuler</Btn>
                 <Btn variant="primary" onClick={saveUser}>{editingUser.id ? 'Enregistrer' : 'Créer le compte'}</Btn>

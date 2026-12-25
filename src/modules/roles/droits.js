@@ -70,14 +70,20 @@ function lire(role, depart, ecarts, permKey) {
   return { acces, gestes };
 }
 
+// Les gestes donnés à la personne en plus de son rôle, et que l'écran ne montre
+// pas cochés : leur parent est décoché, ou leur module est fermé.
+const restes = (role, depart, ecarts, gestes) => gestes.filter((g) => !g.actif).flatMap((g) => g.cles)
+  .filter((cle) => ecarts[cle] === true && !valeurDuRole(role, depart, cle));
+
 // Un module pour une personne : ouvert ou non, ses gestes, et « ajuste » quand
 // elle n'a pas ce que donne son rôle. Un ancien écart qui dit la même chose que
-// le rôle n'ajuste plus rien. Un geste resté donné sur un module fermé compte :
-// la base le lit sans regarder le module (user_peut_gerer).
+// le rôle n'ajuste plus rien. Un geste donné que l'écran montre décoché compte :
+// la base le lit sans regarder ni le module, ni le geste dont il dépend
+// (user_peut_gerer).
 export function etatModule(role, depart, ecarts, permKey) {
   const etat = lire(role, depart, ecarts, permKey);
   const duRole = lire(role, depart, {}, permKey);
-  const reste = !etat.acces && clesDesGestes(role, permKey).some((cle) => ecarts[cle] === true && !valeurDuRole(role, depart, cle));
+  const reste = restes(role, depart, ecarts, etat.acces ? etat.gestes : gestesDuModule(role, permKey)).length > 0;
   const ajuste = reste || etat.acces !== duRole.acces || etat.gestes.some((g, i) => etat.acces && duRole.acces && g.actif !== duRole.gestes[i].actif);
   return { ...etat, ajuste };
 }
@@ -108,12 +114,14 @@ export function reglerAcces(role, depart, ecarts, permKey, ouvert) {
 export const ecartsDuRole = (role, ecarts) => Object.fromEntries(Object.keys(ecarts || {}).filter((cle) => horsDuPole(role, cle)).map((cle) => [cle, false]));
 
 // Cocher un geste coche celui dont il a besoin ; décocher un geste décoche ceux
-// qui en dépendent. Aucune case ne reste grisée à attendre une autre.
+// qui en dépendent, même déjà montrés décochés. Aucune case ne reste grisée à
+// attendre une autre, et aucun geste caché ne se rallume avec son parent.
 export function reglerGeste(role, depart, ecarts, permKey, gesteId, coche) {
   const { gestes } = lire(role, depart, ecarts, permKey);
   const geste = gestes.find((g) => g.id === gesteId);
   if (!geste) return ecarts;
-  const suivent = coche ? gestes.filter((g) => g.id === geste.apres) : gestes.filter((g) => g.apres === gesteId && g.actif);
-  const valeurs = Object.fromEntries([geste, ...suivent].flatMap((g) => g.cles).map((cle) => [cle, coche]));
+  const suivent = coche ? gestes.filter((g) => g.id === geste.apres) : gestes.filter((g) => g.apres === gesteId);
+  const caches = restes(role, depart, ecarts, gestes).map((cle) => [cle, false]);
+  const valeurs = Object.fromEntries([...caches, ...[geste, ...suivent].flatMap((g) => g.cles).map((cle) => [cle, coche])]);
   return poser(role, depart, ecarts, valeurs);
 }

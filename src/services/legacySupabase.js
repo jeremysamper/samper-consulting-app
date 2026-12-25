@@ -3,6 +3,7 @@ import { toutesLesPages } from '../utils/lirePages.js';
 import { bootDedupeRead, buildPasswordResetRedirectUrl, getSupabaseConfig, invalidateBootRead, supabase } from './supabase.js';
 import { resilientFetch } from './netResilience.js';
 import { subscribeResume } from './resumeCoordinator.js';
+import { supprimerCompte } from './suppressionCompte.js';
 import { readText, writeText } from '../utils/storage.js';
 
 // ═══════════════════════════════════════════════════════════════
@@ -633,27 +634,8 @@ export function installLegacySupabase() {
       }
     },
 
-    async deleteUserViaEdge(user_id) {
-      // Tenter d'abord via Edge Function
-      try {
-        const { data, error } = await client.functions.invoke('delete-user', { body: { user_id } });
-        if (!error && !data?.error) return data;
-        // Si erreur, on continue vers le fallback ci-dessous
-        console.warn('[deleteUserViaEdge] Edge function failed, falling back to DB delete', error);
-      } catch (err) {
-        console.warn('[deleteUserViaEdge] Edge function error, falling back', err);
-      }
-
-      // FALLBACK : supprimer directement le profil dans la table (sans toucher auth.users)
-      // L'utilisateur ne pourra plus se connecter dans l'app car son profil n'existe plus.
-      // Les lignes supprimées sont relues : un DELETE refusé par la RLS ne lève
-      // pas d'erreur, il touche 0 ligne, et l'écran annonçait alors un succès.
-      const { data: supprimes, error: delErr } = await client.from('profiles').delete().eq('id', user_id).select('id');
-      if (delErr) throw new Error(`Nous n’avons pas pu terminer la suppression : ${delErr.message}.`);
-      if (!supprimes?.length) throw new Error("Le compte n’a pas été supprimé.");
-
-      return { success: true, method: 'db_fallback', message: "Profil supprimé. Pour effacer aussi le compte, ouvrez « Authentication » dans Supabase." };
-    },
+    // Un refus de la fonction n'ouvre jamais le repli (suppressionCompte.js).
+    deleteUserViaEdge: (user_id) => supprimerCompte(client, user_id),
 
     // Modifier l'e-mail et/ou le mot de passe d'un compte auth existant.
     // Réservé au consultant (contrôlé côté Edge Function via le rôle du caller).

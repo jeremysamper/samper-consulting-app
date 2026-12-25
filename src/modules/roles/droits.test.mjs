@@ -97,3 +97,20 @@ test('un geste resté donné sur un module fermé se voit', () => {
   assert.equal(etatModule('serveur', base, { 'manage:recettes': true }, 'recettes').ajuste, true);
   assert.equal(etatModule('serveur', base, { 'manage:recettes': false }, 'recettes').ajuste, false);
 });
+
+test('un geste donné dont le parent est décoché se voit, et part au premier réglage', () => {
+  const base = depart('cuisinier');
+  const cache = { 'manage:fiches': true, 'manage:recettes': false };
+  const etat = etatModule('cuisinier', base, cache, 'recettes');
+  assert.equal(etat.acces, true);
+  assert.equal(etat.gestes.find((g) => g.id === 'fiches').actif, false);
+  assert.equal(etat.ajuste, true);
+  // Cocher le parent ne rallume pas un geste que l'écran montrait décoché.
+  const coche = reglerGeste('cuisinier', base, { 'manage:fiches': true }, 'recettes', 'recettes', true);
+  assert.equal('manage:fiches' in coche, false);
+  // Un autre réglage du module l'efface aussi.
+  const autre = reglerGeste('cuisinier', base, { 'manage:fiches': true }, 'recettes', 'chiffrage', true);
+  assert.deepEqual(autre, { 'manage:chiffrage': true });
+  // Coché avec son parent, il reste.
+  assert.equal(etatModule('cuisinier', base, { 'manage:fiches': true, 'manage:recettes': true }, 'recettes').gestes.find((g) => g.id === 'fiches').actif, true);
+});
