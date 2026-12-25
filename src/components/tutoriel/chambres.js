@@ -86,6 +86,11 @@ export const CHAMBRES = {
       texte: 'Cliquez sur « Gérer » pour donner la chambre à une personne ou la mettre hors service.',
     },
     {
+      cible: '.segmented-tabs-replie .pilule-deroulante',
+      titre: 'Autres écrans',
+      texte: 'Cliquez ici pour ouvrir un autre écran, par exemple « Ma tournée ».',
+    },
+    {
       cible: '[data-onglet="tournee"]',
       titre: 'Ma tournée',
       texte: 'Cliquez sur « Ma tournée » pour voir vos chambres dans le bon ordre.',
@@ -361,6 +366,11 @@ export const CHAMBRES = {
       cible: '.spa-rdv',
       titre: 'Rendez-vous',
       texte: 'Cliquez sur un rendez-vous, puis sur « Terminer la séance » après le soin.',
+    },
+    {
+      cible: '.segmented-tabs-replie .pilule-deroulante',
+      titre: 'Autres écrans',
+      texte: 'Cliquez ici pour ouvrir un autre écran, par exemple « Clients ».',
     },
     {
       cible: '[data-onglet="clients"]',

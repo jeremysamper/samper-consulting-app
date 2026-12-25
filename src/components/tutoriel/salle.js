@@ -12,7 +12,7 @@ export const SALLE = {
       cible: '[data-table-ouverte]',
       titre: 'Table occupée',
       texte: 'Cliquez sur une table occupée pour voir sa commande.',
-      fermer: '[data-tuto="caisse-retour"]',
+      fermer: ['[data-tuto="caisse-retour"]', '[data-tuto="caisse-tables"]'],
       dedans: [
         {
           cible: '.caisse-case[data-produit]',
@@ -33,6 +33,11 @@ export const SALLE = {
           cible: '[data-tuto="caisse-encaisser"]',
           titre: 'Encaisser',
           texte: 'Cliquez sur « Encaisser », puis sur « Espèces » ou « Carte bancaire ».',
+        },
+        {
+          cible: '.service-caisse [data-caisse-resume]',
+          titre: 'Résumé de la commande',
+          texte: 'Cliquez sur « Voir le récap », puis sur « Envoyer au passe ». Cliquez sur « Encaisser » à la fin du repas.',
         },
       ],
     },
@@ -180,6 +185,11 @@ export const SALLE = {
       ],
     },
     {
+      cible: '.segmented-tabs-replie .pilule-deroulante',
+      titre: 'Autres écrans',
+      texte: 'Cliquez ici pour ouvrir un autre écran, par exemple « Menus ».',
+    },
+    {
       cible: '[data-onglet="menus"]',
       titre: 'Menus',
       texte: 'Cliquez sur « Menus » pour créer un menu, par exemple pour un mariage.',
@@ -201,6 +211,11 @@ export const SALLE = {
       cible: '.cf-tete-fiche',
       titre: 'Fiche du plat',
       texte: 'Cliquez sur un plat pour lire sa description et ses allergènes.',
+    },
+    {
+      cible: '[data-tuto="fiches-allergenes"]',
+      titre: 'Choix des allergènes',
+      texte: 'Cliquez sur « Allergènes », puis sur un allergène, par exemple « Gluten ».',
     },
     {
       cible: '.al-damier',

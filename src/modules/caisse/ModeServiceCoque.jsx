@@ -54,7 +54,7 @@ export default function ModeServiceCoque({ actif, onChanger, onQuitter, auxiliai
       </div>
       <nav className="service-dock" aria-label="Navigation du mode Service">
         {ONGLETS.map(({ id, label, Icone }) => (
-          <button key={id} type="button" aria-current={id === actif ? 'page' : undefined}
+          <button key={id} type="button" data-tuto={id === 'tables' ? 'caisse-tables' : undefined} aria-current={id === actif ? 'page' : undefined}
             onClick={() => onChanger(id)}>
             <Icone size={19} strokeWidth={1.8} aria-hidden="true" /><span>{label}</span>
           </button>

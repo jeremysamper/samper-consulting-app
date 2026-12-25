@@ -6,6 +6,8 @@ import { decouper, selecteurs } from './tutorielLogique.js';
 // voit. Rien ici n'écrit dans un champ ni n'appelle la base : le seul geste est
 // `toucher`, réservé aux boutons qui ouvrent ou ferment un écran.
 
+const SORTIE_FENETRE = 1500; // garde : une fenêtre sort en 200 ms au plus
+
 const visible = (el) => {
   const r = el.getBoundingClientRect();
   return r.width > 1 && r.height > 1 && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden';
@@ -35,9 +37,16 @@ export async function attendre(cible, delai, encore) {
 
 // Un toucher, puis le temps que le retour d'historique qu'il a pu lancer soit
 // arrivé : deux écrans refermés l'un après l'autre se suivent proprement.
+// Une fenêtre s'efface avant de partir (`Fenetre`, data-sortie) et ne lance son
+// retour qu'ensuite : sans l'attendre, ce retour arriverait pendant l'étape
+// suivante et fermerait le tutoriel, comme le retour de l'appareil.
 export async function toucher(el) {
+  const fenetre = el.closest('[data-fenetre]');
   el.click();
   await dormir(30);
+  const fin = Date.now() + SORTIE_FENETRE;
+  while (fenetre?.isConnected && fenetre.hasAttribute('data-sortie') && Date.now() < fin) await dormir(20);
+  if (fenetre && !fenetre.isConnected) await dormir(30);
   await new Promise((ok) => { quandRetoursArrives(ok); });
 }
 

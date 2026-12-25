@@ -955,7 +955,7 @@ const FichesSalle = ({ user, etablissement, lectureService = false, cartesServic
               ))}
               <RechercheFiches value={search} onChange={setSearch} placeholder="Chercher un plat" repliable={telephone} />
               {champs.allergenes && !avecVolet && !sel.active && fichesVues.length > 0 && (
-                <button type="button" className="cf-bouton no-print" aria-pressed={telephone ? undefined : damier} onClick={() => (damier ? fermerDamier() : setDamier(true))}>Allergènes</button>
+                <button type="button" data-tuto={telephone ? 'fiches-allergenes' : undefined} className="cf-bouton no-print" aria-pressed={telephone ? undefined : damier} onClick={() => (damier ? fermerDamier() : setDamier(true))}>Allergènes</button>
               )}
               {/* Au téléphone, « Ajouter » et « Gérer » tiennent dans un menu. */}
               {!sel.active && telephone && (ouvrirTutoriel || sectionsAjouter.length + sectionsGerer.length > 0) && (
