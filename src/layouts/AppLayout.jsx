@@ -37,6 +37,7 @@ import CoqueEspaces from './CoqueEspaces.jsx';
 import { getModuleIcon } from '../modules/moduleIcons.js';
 import { ouvrirVueRole } from '../services/vueRole.js';
 import { espaceDeLaPage, idPageEspace, libelleEspace } from '../utils/espaces.js';
+import { etablissementsOuverts } from '../utils/etablissementsOuverts.js';
 import { navigateToPage, ouvrirCompte as ouvrirSection, ouvrirFilEquipe } from '../services/navigationService.js';
 import { Btn, Compte, Etat } from '../components/ui/index.jsx';
 import { confirmLegacy, notifyLegacy, writeLegacyStorage } from '../legacy/legacyApi.js';
@@ -216,7 +217,7 @@ export default function AppLayout({
     return () => { mounted = false; unsub && unsub(); };
   }, []);
 
-  const etabs = user.etablissementIds?.length ? etabsAll.filter(e => user.etablissementIds.includes(e.id)) : etabsAll;
+  const etabs = etablissementsOuverts(user, user.etablissementIds?.length ? etabsAll.filter(e => user.etablissementIds.includes(e.id)) : etabsAll);
 
   // Persister l'établissement courant en DB (user_settings.current_etab_id) pour que
   // l'utilisateur retrouve son établissement à la connexion depuis n'importe quel device.

@@ -354,9 +354,10 @@ DEMO_DATA.recettes.forEach(r => {
   }
 });
 
-// Reset complet (bouton dans Paramètres)
+// Vide les copies gardées par ce navigateur (Réglages, Établissement). La base
+// n'est pas touchée : l'app se rouvre avec les données enregistrées.
 export const scResetAllData = () => {
-  if (!confirmLegacy('Réinitialiser TOUTES les données aux valeurs de démo ?\nCette action est irréversible.')) return;
+  if (!confirmLegacy('Voulez-vous vider la copie de cet appareil ? Jouanet se rouvrira avec vos données enregistrées.')) return;
   removeStorageKeys(['sc_permissions','sc_permissions_perso','sc_recettes','sc_cartes','sc_planning','sc_inventaires',
    'sc_pertes','sc_utilisateurs','sc_etablissements','sc_inventaire_selected',
    'sc_haccp_zones','sc_haccp_tpls','sc_haccp_releves','sc_haccp_controls',

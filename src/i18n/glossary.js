@@ -13186,6 +13186,26 @@ export const UI_GLOSSARY = {
   'Pour régler le contrôle après ménage, demandez ce droit à votre responsable.': 'To set up the after-cleaning check, ask your manager for the right.',
   'Cette liste sert au contrôle du ménage. Pour la modifier, demandez ce droit à votre responsable.': 'This list is used for the housekeeping check. To edit it, ask your manager for the right.',
   'Pour modifier un groupe, demandez ce droit à votre responsable.': 'To edit a group, ask your manager for the right.',
+  // Établissement en cases, avec son interrupteur (26.12.2026)
+  'Aucune personne': 'No one',
+  'Modifier les informations': 'Edit information',
+  'Modifier les identifiants': 'Edit sign-in details',
+  'Choisir les comptes': 'Choose accounts',
+  'Copie de cet appareil': 'Copy on this device',
+  'Vider la copie': 'Clear the copy',
+  'Jouanet garde une copie de quelques données sur cet appareil. Videz-la si un écran affiche d’anciennes informations. Vos données enregistrées ne changent pas.': 'Jouanet keeps a copy of some data on this device. Clear it if a screen shows old information. Your saved data does not change.',
+  'Allumez un module pour le mettre dans le menu de l’équipe. Chacun le voit ensuite selon ses droits.': 'Turn a module on to put it in the team’s menu. Each person then sees it according to their rights.',
+  'Modules et désactivation': 'Modules and deactivation',
+  'Un module éteint quitte le menu de toute l’équipe. Ses données restent enregistrées.': 'A module turned off leaves the whole team’s menu. Its data stays saved.',
+  'Un établissement inactif ne s’ouvre plus pour son équipe. Vous le voyez toujours, et vous pouvez le réactiver.': 'An inactive site no longer opens for its team. You still see it, and you can reactivate it.',
+  'Ses cartes en ligne, ses QR codes et la connexion de nouveaux appareils sont fermés.': 'Its online menus, its QR codes and sign-in on new devices are closed.',
+  'La réservation en ligne et la borne de pointage restent ouvertes. Vous pouvez les arrêter dans leurs réglages.': 'Online booking and the time clock stay open. You can stop them in their settings.',
+  'Chacun voit les modules cochés, selon ses droits.': 'Each person sees the ticked modules, according to their rights.',
+  'Votre établissement est désactivé. Contactez votre consultant.': 'Your site is deactivated. Contact your consultant.',
+  'L’établissement est activé.': 'The site is activated.',
+  'L’établissement est désactivé.': 'The site is deactivated.',
+  'Nous n’avons pas pu modifier l’établissement.': 'We could not change the site.',
+  'Notes internes': 'Internal notes',
 };
 
 // Chaînes à ne JAMAIS traduire : marques, sigles métier, unités.

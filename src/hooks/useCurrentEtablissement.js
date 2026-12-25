@@ -4,6 +4,7 @@ import { dbService } from '../services/dbService.js';
 import { readJson } from '../utils/storage.js';
 import { estSessionPin, lireSessionPin } from '../services/sessionAppareil.js';
 import { useResumeRefresh } from './useResumeRefresh.js';
+import { MESSAGE_FERME, etablissementsOuverts, tousFermes } from '../utils/etablissementsOuverts.js';
 
 const SETTING_KEY = 'current_etab_id';
 const LEGACY_STORAGE_KEY = 'sc_current_etab';
@@ -135,7 +136,12 @@ export function useCurrentEtablissement(user, { bridgeReady = true } = {}) {
           if (!mounted) return;
         }
 
+        // Un établissement désactivé ne s'ouvre plus pour son équipe. S'il n'en
+        // reste aucun, le message le dit et l'app réessaie seule : elle se rouvre
+        // dès que le consultant le réactive.
         rows = filtrerMaison(user, rows);
+        if (tousFermes(user, rows)) throw new Error(MESSAGE_FERME);
+        rows = etablissementsOuverts(user, rows);
         const legacyId = readLegacyCurrentEtablissementId();
         const preferredId = selectedIdRef.current || savedId || legacyId;
         const fallbackId = rows[0]?.id || null;
@@ -181,11 +187,19 @@ export function useCurrentEtablissement(user, { bridgeReady = true } = {}) {
     const off = realtime.subscribeReload('etablissements', async () => {
       if (!hasLoadedRef.current) return;
       try {
-        const rows = filtrerMaison(user, await etablissementService.listForUser(user));
+        const siens = filtrerMaison(user, await etablissementService.listForUser(user));
         // Liste vide = lecture en échec ou session en cours de refresh : on
         // garde l'état courant plutôt que de vider le sélecteur.
-        if (!active || !rows.length) return;
+        if (!active || !siens.length) return;
+        const rows = etablissementsOuverts(user, siens);
         setEtablissements((prev) => keepUnchanged(prev, rows));
+        // L'établissement ouvert vient d'être désactivé : le premier encore
+        // ouvert, sinon le message. Réactivé, il revient de lui-même.
+        setCurrentId((id) => {
+          const ferme = siens.some((row) => row.id === id) && !rows.some((row) => row.id === id);
+          return id && !ferme ? id : rows[0]?.id || null;
+        });
+        setError(tousFermes(user, siens) ? new Error(MESSAGE_FERME) : null);
       } catch {
         // Relecture de confort : l'état courant reste valable.
       }

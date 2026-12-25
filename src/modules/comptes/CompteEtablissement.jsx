@@ -109,7 +109,7 @@ export default function CompteEtablissement({ user, etab }) {
       <section className="groupe" aria-label="Connexion">
         <div className="groupe-tete">
           <h2 className="groupe-titre">Connexion</h2>
-          {acces && permis && <Btn onClick={() => setFenetre({ type: 'identifiants' })}>Modifier</Btn>}
+          {acces && permis && <Btn onClick={() => setFenetre({ type: 'identifiants' })}>Modifier les identifiants</Btn>}
         </div>
         <div className="bandeau">
           {acces === undefined && <p className="phrase" role="status">Chargement…</p>}
@@ -136,7 +136,7 @@ export default function CompteEtablissement({ user, etab }) {
         <section className="groupe" aria-label="Comptes affichés">
           <div className="groupe-tete">
             <h2 className="groupe-titre"><Compte titre="Comptes affichés" n={comptes.equipe.length - caches.length - cachesPlanning.length} /></h2>
-            {comptes.equipe.length > 0 && <Btn onClick={() => setFenetre({ type: 'comptes' })}>Modifier</Btn>}
+            {comptes.equipe.length > 0 && <Btn onClick={() => setFenetre({ type: 'comptes' })}>Choisir les comptes</Btn>}
           </div>
           <div className="bandeau">
             <p className="phrase" style={{ paddingBlock: 0 }}>Tous les comptes de l’établissement s’affichent à la connexion et à la borne de pointage, sauf ceux que vous masquez ici ou dans le Planning.</p>

@@ -1,14 +1,12 @@
 /* ─────────────────────────────────────────────────────────────────────────────
-   Établissement (Réglages, Comptes) : la liste et la fiche prennent les classes
+   Établissement (Réglages, Comptes) : les cases et la fiche prennent les classes
    de Utilisateurs (roles.css) ; ici, ce qui ne sert qu'à l'établissement.
    ───────────────────────────────────────────────────────────────────────────── */
 .roles-page.pm-page { container-name: roles parametres; }
-.pm-couleur { flex: none; width: 12px; height: 12px; border-radius: 50%; }
-.pm-page .roles-personne > svg { flex: none; color: var(--text2); }
+.pm-page .roles-groupe + .groupe { margin-top: 28px; }
+.pm-page .pm-signe { flex: none; color: var(--text2); }
 /* Informations, Connexion et Modules : la même colonne de libellés. */
 .pm-page .donnees { grid-template-columns: minmax(126px, auto) minmax(0, 1fr); }
-.pm-categorie + .pm-categorie { padding-top: 18px; }
-.pm-categorie > .pm-sous-titre { padding-bottom: 8px; }
 
 .pm-tete { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 18px; }
 .pm-sous-titre { margin: 0; color: var(--text2); font-size: var(--t2); font-weight: var(--g2); line-height: 1.3; }
@@ -20,8 +18,3 @@
 .pm-couleurs > button { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border-width: 0; background: transparent; cursor: pointer; }
 .pm-couleurs > button > span { width: 24px; height: 24px; border-radius: 50%; }
 .pm-couleurs > button[aria-checked="true"] > span { outline: 3px solid var(--accent-encre); outline-offset: 3px; }
-
-/* Sur un grand écran, l'interrupteur reste près du nom qu'il commande. */
-@container parametres (min-width: 1240px) {
-  .pm-categorie .bandes > .rangee { padding-right: max(var(--debord, 14px), calc(100% - 860px)) !important; }
-}
