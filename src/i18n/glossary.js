@@ -13244,6 +13244,9 @@ export const UI_GLOSSARY = {
   "le numéro de TVA": "the VAT number",
   "un numéro de TVA correct": "a correct VAT number",
   "Fixez les délais, l’acompte et les conditions de paiement. Retrouvez ici le catalogue, les modèles et les messages types.": "Set the deadlines, the deposit and the payment terms. The catalogue, templates and standard messages are here too.",
+  "comptes de démonstration sont cachés.": "demo accounts are hidden.",
+  "compte de démonstration est caché.": "demo account is hidden.",
+  "Choisissez l’établissement Démo pour voir son équipe.": "Choose the Démo site to see its team.",
 };
 
 // Chaînes à ne JAMAIS traduire : marques, sigles métier, unités.

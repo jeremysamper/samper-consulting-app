@@ -12969,4 +12969,7 @@ export const UI_GLOSSARY_PT = {
   "le numéro de TVA": "o número de IVA",
   "un numéro de TVA correct": "um número de IVA correto",
   "Fixez les délais, l’acompte et les conditions de paiement. Retrouvez ici le catalogue, les modèles et les messages types.": "Defina os prazos, o sinal e as condições de pagamento. Aqui encontra também o catálogo, os modelos e as mensagens-tipo.",
+  "comptes de démonstration sont cachés.": "contas de demonstração estão ocultas.",
+  "compte de démonstration est caché.": "conta de demonstração está oculta.",
+  "Choisissez l’établissement Démo pour voir son équipe.": "Escolha o estabelecimento Démo para ver a sua equipa.",
 };

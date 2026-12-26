@@ -275,6 +275,7 @@ export default function AppLayout({
   const renderMessagerie = (btnStyle, dotStyle, iconSize) => (messagerieVisible ? (
     <MessagerieBarre
       user={user}
+      etabId={etablissement?.id}
       open={msgOpen}
       onOpenChange={changerMessagerie}
       unread={badges.messages}

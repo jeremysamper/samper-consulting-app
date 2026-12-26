@@ -26,6 +26,7 @@ import { useBackLayer } from '../../hooks/useBackLayer.js';
 import { useTeamPhones } from '../../hooks/useTeamPhones.js';
 import { useHauteurRestante } from '../caisse/mesures.js';
 import { messageErreur } from '../../utils/messageErreur.js';
+import { sansComptesDemo } from '../../utils/comptesDemo.js';
 import { MAX_LENGTH, buildAnnuaire, buildContacts, formatListDate, groupConversations } from './conversations.js';
 import LignePersonne from './LignePersonne.jsx';
 import FilConversation from './FilConversation.jsx';
@@ -255,13 +256,15 @@ const Messages = ({ user, etablissement, isActive = true }) => {
   const profileById = React.useMemo(() => new Map(profiles.map((p) => [p.id, p])), [profiles]);
 
   const conversations = React.useMemo(() => groupConversations(messages, user.id), [messages, user.id]);
+  // L'équipe fictive de Démo ne se propose que dans Démo.
+  const proposes = React.useMemo(() => sansComptesDemo(profiles, etablissement?.id), [profiles, etablissement?.id]);
   const contacts = React.useMemo(
-    () => buildContacts({ conversations, profiles, profileById, userId: user.id, search }),
-    [conversations, profiles, profileById, search, user.id],
+    () => buildContacts({ conversations, profiles: proposes, profileById, userId: user.id, search }),
+    [conversations, proposes, profileById, search, user.id],
   );
   const annuaire = React.useMemo(
-    () => buildAnnuaire({ profiles, userId: user.id, search }),
-    [profiles, search, user.id],
+    () => buildAnnuaire({ profiles: proposes, userId: user.id, search }),
+    [proposes, search, user.id],
   );
   // Numéros : lus seulement quand la vue Contacts est ouverte, et seulement
   // par qui la base les laisse lire (consultant, patron).

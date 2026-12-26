@@ -13174,4 +13174,7 @@ export const UI_GLOSSARY_DE = {
   "le numéro de TVA": "die MWST-Nummer",
   "un numéro de TVA correct": "eine korrekte MWST-Nummer",
   "Fixez les délais, l’acompte et les conditions de paiement. Retrouvez ici le catalogue, les modèles et les messages types.": "Legen Sie Fristen, Anzahlung und Zahlungsbedingungen fest. Hier finden Sie auch Katalog, Vorlagen und Standardnachrichten.",
+  "comptes de démonstration sont cachés.": "Demokonten sind ausgeblendet.",
+  "compte de démonstration est caché.": "Demokonto ist ausgeblendet.",
+  "Choisissez l’établissement Démo pour voir son équipe.": "Wählen Sie den Betrieb Démo, um sein Team zu sehen.",
 };

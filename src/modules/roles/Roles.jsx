@@ -6,6 +6,7 @@ import { profileService } from '../../services/supabase.js';
 import { useModuleLabels } from '../../hooks/useModuleLabels.js';
 import { useBackLayer } from '../../hooks/useBackLayer.js';
 import { makeSearchMatcher } from '../../utils/searchText.js';
+import { sansComptesDemo } from '../../utils/comptesDemo.js';
 import PhoneLink from '../../components/PhoneLink.jsx';
 import { ArrowLeft, Plus } from 'lucide-react';
 import { Btn, Compte, Etat, GroupeListe, Precisions, encadreStyle } from '../../components/ui/index.jsx';
@@ -376,7 +377,11 @@ const Roles = ({ user, etablissement }) => {
     .filter((m) => !estReserveAUnAutreRole(u.role, m.permKey));
   const nbEtabs = (etabsLus || demoData.etablissements || []).length;
   const correspond = makeSearchMatcher(recherche);
-  const equipe = rangerEquipe((utilisateurs || [])
+  // L'équipe fictive de Démo ne se montre que dans Démo : ailleurs, une ligne dit
+  // combien de comptes sont cachés.
+  const visibles = sansComptesDemo(utilisateurs, etabCourantId);
+  const nbCaches = (utilisateurs || []).length - visibles.length;
+  const equipe = rangerEquipe(visibles
     .filter((u) => correspond(`${u.prenom || ''} ${u.nom || ''} ${u.email || ''} ${u.poste || ''} ${getRoleInfo(u.role).label} ${nomsEtabs(u).join(' ')}`)));
   const affichee = (utilisateurs || []).find((u) => u.id === selectedId) || null;
 
@@ -593,6 +598,12 @@ const Roles = ({ user, etablissement }) => {
                 <div className="roles-tuiles">{g.personnes.map(caseDe)}</div>
               </section>
             ))}
+            {nbCaches > 0 && (
+              <p className="phrase roles-caches">
+                <span data-no-translate>{nbCaches}</span> <span>{nbCaches > 1 ? 'comptes de démonstration sont cachés.' : 'compte de démonstration est caché.'}</span>{' '}
+                <span>Choisissez l’établissement Démo pour voir son équipe.</span>
+              </p>
+            )}
           </>
         )}
       </div>

@@ -13224,4 +13224,7 @@ export const UI_GLOSSARY_ES = {
   "le numéro de TVA": "el número de IVA",
   "un numéro de TVA correct": "un número de IVA correcto",
   "Fixez les délais, l’acompte et les conditions de paiement. Retrouvez ici le catalogue, les modèles et les messages types.": "Fije los plazos, el anticipo y las condiciones de pago. Aquí encontrará también el catálogo, las plantillas y los mensajes tipo.",
+  "comptes de démonstration sont cachés.": "cuentas de demostración están ocultas.",
+  "compte de démonstration est caché.": "cuenta de demostración está oculta.",
+  "Choisissez l’établissement Démo pour voir son équipe.": "Elija el establecimiento Démo para ver su equipo.",
 };

@@ -8,6 +8,7 @@ import { dbService } from '../../services/dbService.js';
 import { useBackLayer } from '../../hooks/useBackLayer.js';
 import { surChangementMessages } from '../../hooks/useUnreadPrivateMessages.js';
 import { messageErreur } from '../../utils/messageErreur.js';
+import { sansComptesDemo } from '../../utils/comptesDemo.js';
 import {
   MAX_LENGTH, buildContacts, formatListDate, groupConversations,
 } from '../../modules/messages/conversations.js';
@@ -32,7 +33,7 @@ import { cibleDe, sm } from '../../modules/messages/messagerie.styles.js';
 // conversation ne laisse aucune entrée orpheline.
 // ─────────────────────────────────────────────────────────────────────────────
 
-export default function MessagerieBarre({ user, open, onOpenChange, unread = 0, shellMode, onToutVoir, btnStyle, dotStyle, iconSize = 18 }) {
+export default function MessagerieBarre({ user, etabId, open, onOpenChange, unread = 0, shellMode, onToutVoir, btnStyle, dotStyle, iconSize = 18 }) {
   const telephone = shellMode === 'telephone';
   const cible = cibleDe(shellMode !== 'ordinateur');
   const legacySB = dbService.getBridge();
@@ -92,8 +93,9 @@ export default function MessagerieBarre({ user, open, onOpenChange, unread = 0, 
   const profileById = React.useMemo(() => new Map(profiles.map((p) => [p.id, p])), [profiles]);
   const conversations = React.useMemo(() => groupConversations(messages, user.id), [messages, user.id]);
   const contacts = React.useMemo(
-    () => buildContacts({ conversations, profiles, profileById, userId: user.id, search: '' }),
-    [conversations, profiles, profileById, user.id],
+    // L'équipe fictive de Démo ne se propose que dans Démo.
+    () => buildContacts({ conversations, profiles: sansComptesDemo(profiles, etabId), profileById, userId: user.id, search: '' }),
+    [conversations, profiles, etabId, profileById, user.id],
   );
   const selected = filId ? (profileById.get(filId) || null) : null;
   const thread = React.useMemo(
