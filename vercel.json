@@ -1,5 +1,5 @@
 {
-  "buildCommand": "npm run build",
+  "buildCommand": "npm run build && node scripts/demo-de-la-semaine.mjs",
   "outputDirectory": "dist-vite",
   "cleanUrls": true,
   "headers": [

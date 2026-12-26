@@ -198,6 +198,10 @@ export default defineConfig({
         // woff2 : les polices de l'interface (public/fonts/ui, IBM Plex), même
         // logique : l'app garde sa typographie hors-ligne dès la première ouverture.
         globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2,ttf}'],
+        // La page /demo vient de la version de la semaine, posée après cette
+        // étape (scripts/demo-de-la-semaine.mjs) : une copie gardée par
+        // l'appareil demanderait des fichiers remplacés le lundi suivant.
+        globIgnores: ['**/node_modules/**/*', 'demo.html'],
         // Navigation offline → app shell précaché, l'app boote sans réseau.
         // Pas '/index.html' : la copie dist est faite par productionIndexPlugin
         // APRÈS la génération du SW, elle n'est donc pas dans le précache.
