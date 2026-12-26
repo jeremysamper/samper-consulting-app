@@ -37,6 +37,7 @@
 -- Idempotente et rejouable.
 -- Retour : 20261226c_messagerie_meme_etablissement.rollback.sql.
 -- Essais : jamais en production ; supabase/essais/messagerie-etablissement/.
+-- Appliquée en production le 26.12.2026, avant le front.
 -- ============================================================================
 
 do $pre$
