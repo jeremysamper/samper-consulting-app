@@ -37,6 +37,7 @@
 -- Effet sur un établissement actif : aucun. Un actif vide (null) compte comme
 -- actif. Compatible avec le front en ligne : aucune signature, aucun droit,
 -- aucune ligne ne change. Idempotente et rejouable.
+-- Appliquée en production le 26.12.2026, avant le front.
 -- Retour : 20261226_etablissement_desactive.rollback.sql.
 -- Essais : jamais en production ; supabase/essais/etablissement-desactive/.
 -- ============================================================================
