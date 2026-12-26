@@ -1,7 +1,7 @@
 import React from 'react';
 import { dbService } from '../../services/dbService.js';
 import { notifyLegacy } from '../../legacy/legacyApi.js';
-import { messageErreur } from '../../utils/messageErreur.js';
+import { raisonRefus } from './useConversations.js';
 import {
   DEBIT_AUDIO, DUREE_MAX_S, TEXTE_VOCAL, cheminVocal, dureeBornee, nouvelUuid, peutEnregistrer,
   typeDepose, typeEnregistrement,
@@ -164,7 +164,7 @@ export function useEnregistreur({ filAffiche = null, expediteur, onEnvoye } = {}
       rappels.current.onEnvoye?.(sent);
     } catch (err) {
       if (jeton === x.jeton) setEtat('reecoute');
-      notifyLegacy(`Nous n’avons pas pu envoyer le message vocal. ${messageErreur(err, 'messages')}`, 'error');
+      notifyLegacy(`Nous n’avons pas pu envoyer le message vocal. ${raisonRefus(err)}`, 'error');
       return;
     }
     if (jeton === x.jeton) {

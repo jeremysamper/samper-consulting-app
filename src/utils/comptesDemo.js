@@ -2,7 +2,8 @@
 // Comptes de démonstration (demande de Jérémy, 26.12.2026) : l'établissement
 // Démo sert aux présentations, son équipe est fictive. Le consultant est
 // rattaché à tous les établissements : sans ce filtre, cette équipe se mêlait
-// aux vraies personnes dans Rôles et accès et dans la messagerie.
+// aux vraies personnes dans Rôles et accès. (Messages ne montre que les personnes
+// de l'établissement ouvert, la base en décide : messagerie_contacts.)
 //
 // Un compte est de démonstration quand Démo est son seul établissement. Il se
 // montre seulement quand Démo est l'établissement ouvert. Rien n'est changé en

@@ -345,7 +345,7 @@ export default function AppLayout({
   const tutoriel = useTutoriel({ page: pageAffichee, onPage: handleSetPage, userId: user?.id, donneesPretes, permise: !pleinEcran && visibleNav.some((i) => i.id === pageAffichee) });
   const shellValue = {
     mode: shellMode, visibleNav, badges, getLabelForModule,
-    setPage: handleSetPage, etablissement, accountUser, pageAvant: pageAvant.current,
+    setPage: handleSetPage, etablissement, etablissements: etabs, setEtablissement, accountUser, pageAvant: pageAvant.current,
     pleinEcran, setPleinEcran: setPleinEcranPage,
     espaces,
     setTeteModule, hotePied,

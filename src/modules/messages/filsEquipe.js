@@ -71,6 +71,12 @@ export function nonLusDuFil(messages, { lu = null, moi = null, depuis = null } =
   return (messages || []).filter((m) => m.createdBy !== moi && (!borne || String(m.createdAt || '') > borne)).length;
 }
 
+// Le premier d'entre eux, pour le repère « Nouveaux messages ». `messages` : du
+// plus ancien au plus récent.
+export function premierNonLuDuFil(messages, options) {
+  return (messages || []).find((m) => nonLusDuFil([m], options) > 0)?.id || null;
+}
+
 // Les fils d'une personne, avec leur dernier message et leurs non-lus.
 // `messages` : tous les messages lus (mapMessageCanal), du plus récent au
 // plus ancien ou dans le désordre.

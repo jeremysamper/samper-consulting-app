@@ -26,6 +26,7 @@ import { TABLES_CATALOGUE, refusCatalogue } from './gardesCatalogue.js';
 import { journalQr, poserQr, refusQr } from './gardesQr.js';
 import { poserNoteFrais } from './gardesNotesFrais.js';
 import { poserSignalement } from './gardesSignalements.js';
+import { refusMessagePrive } from './messagerieDemo.js';
 import { poserIdentiteCaisse } from './ficheEtablissementDemo.js';
 import { VUE_VERSIONS, lireVueVersions, poserCarteDigitale, refusCarteDigitale } from './gardesCarteDigitale.js';
 import { REFUS_VERSIONS, TABLE_VERSIONS, versionnerDevis } from './versionsDevis.js';
@@ -348,6 +349,9 @@ function gardeEcriture(type, table, nouvelle, ancienne) {
   // Lot 5a des devis : groupe_devis_versions n'est écrite que par le
   // déclencheur des devis ; l'API n'a que la lecture, même message que la base.
   if (table === TABLE_VERSIONS) throw Object.assign(new Error(REFUS_VERSIONS), { code: '42501' });
+  // Messages privés (migration 20261226c) : politique pm_insert.
+  const prive = refusMessagePrive(type, table, nouvelle, { db, uid: sessionUid });
+  if (prive) throw prive;
   // QR permanents (lot 1b) : politiques, gardes et contraintes du lot 1a.
   const qr = refusQr(type, table, nouvelle, ancienne, { db, uid: sessionUid });
   if (qr) throw qr;

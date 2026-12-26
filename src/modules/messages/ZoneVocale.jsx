@@ -63,7 +63,7 @@ export default function ZoneVocale({ enregistreur, destinataire, cible }) {
   }
 
   return (
-    <div style={sm.saisie} data-zone-vocale={etat}>
+    <div className="msg-saisie" data-zone-vocale={etat}>
       <div style={sm.vocalLigne}>
         <div style={sm.vocalCorps} role="status">{etatTexte}</div>
         <div style={sm.vocalActions}>{actions}</div>

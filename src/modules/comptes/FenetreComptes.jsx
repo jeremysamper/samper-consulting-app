@@ -49,7 +49,7 @@ export default function FenetreComptes({ etab, equipe, masques, auPlanning = [],
         </>
       )}
     >
-      <p className="phrase" style={{ paddingTop: 0 }}>Décochez une personne pour la masquer. Elle ne pourra plus entrer par code sur les appareils de l’établissement, ni pointer à la borne.</p>
+      <p className="phrase" style={{ paddingTop: 0 }}>Décochez une personne pour la masquer. Elle ne pourra plus entrer par code sur les appareils de l’établissement, ni pointer à la borne. Elle n’apparaîtra plus dans les messages privés.</p>
       <div className="cases">
         {equipe.map((p) => {
           const planning = auPlanning.includes(String(p.id));

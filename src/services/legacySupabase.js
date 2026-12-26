@@ -2067,21 +2067,35 @@ export function installLegacySupabase() {
 
     // Toutes MES conversations, envoyés et reçus (RLS : seuls les deux
     // participants d'un message le voient, consultant compris).
+    // Une lecture en échec remonte : elle ne doit pas passer pour « aucun message ».
     async listAllPrivateMessages() {
       const { data, error } = await client.from('private_messages')
         .select('*')
         .order('created_at', { ascending: false });
-      if (error) { console.error('[listAllPrivateMessages]', error); return []; }
+      if (error) throw error;
       return (data || []).map(r => this.mapPrivateMessageFromDB(r));
     },
 
-    async countUnreadPrivateMessages(recipientId) {
-      const { count, error } = await client.from('private_messages')
-        .select('id', { count: 'exact', head: true })
-        .eq('recipient_id', recipientId)
-        .is('read_at', null);
-      if (error) { console.error('[countUnreadPrivateMessages]', error); return 0; }
-      return count || 0;
+    // Les personnes à montrer dans Messages (migration 20261226c) : celles qui
+    // partagent un établissement ouvert avec moi, sans les personnes masquées.
+    // La liste vient de la base seule, jamais de listProfiles.
+    //   etablissements  ceux que nous avons en commun
+    //   ouvert          false : conversation à relire, sans réponse possible
+    async listContactsMessagerie() {
+      const { data, error } = await client.rpc('messagerie_contacts');
+      if (error) throw error;
+      return (data || []).map((r) => ({
+        id: r.user_id, prenom: r.prenom || '', nom: r.nom || '', role: r.role,
+        etablissements: r.etablissements || [], ouvert: r.ouvert === true,
+      }));
+    },
+
+    // Non-lus venus des personnes que la liste montre, et d'elles seules : un
+    // compteur ne s'allume pas pour un message que personne ne peut ouvrir.
+    async countUnreadPrivateMessages() {
+      const { data, error } = await client.rpc('messagerie_non_lus');
+      if (error) throw error;
+      return Number(data) || 0;
     },
 
     async sendPrivateMessage(recipientId, message, senderId) {

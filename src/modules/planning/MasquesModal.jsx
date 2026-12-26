@@ -41,7 +41,7 @@ export default function MasquesModal({ employees, masques, masquer, afficher, ro
     <div role="region" aria-label="Personnes masquées" style={{ minWidth: 0 }}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
           <div style={s.aide}>
-            L’équipe ne verra plus cette personne au planning ni au pointage. Son prénom disparaît aussi de la page de connexion de l’établissement et de la borne. Elle garde ses horaires et peut toujours pointer depuis son compte personnel.
+            L’équipe ne verra plus cette personne au planning, au pointage ni dans les messages privés. Son prénom disparaît aussi de la page de connexion de l’établissement et de la borne. Elle garde ses horaires et peut toujours pointer depuis son compte personnel.
           </div>
 
           {!tries.length && <div style={s.vide}>Vous n’avez aucun équipier dans cet établissement.</div>}

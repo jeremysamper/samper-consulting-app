@@ -1,140 +1,56 @@
 import React from 'react';
-import { ArrowLeft, Mic } from 'lucide-react';
-import { Btn } from '../../components/ui/index.jsx';
-import { roles as roleConfig } from '../moduleConfig.js';
-import { MAX_LENGTH, formatDay, formatTime, fullName } from './conversations.js';
-import { estVocal } from './vocal.js';
-import { useUrlsVocales } from './useUrlsVocales.js';
-import BulleVocale from './BulleVocale.jsx';
+import { MAX_LENGTH, fullName } from './conversations.js';
+import { libelleRole } from './ListeDiscussions.jsx';
+import FilMessages from './FilMessages.jsx';
+import Repere from './Repere.jsx';
+import TeteFil from './TeteFil.jsx';
+import ZoneSaisie from './ZoneSaisie.jsx';
 import ZoneVocale from './ZoneVocale.jsx';
-import { sm } from './messagerie.styles.js';
 
-// Fil d'une conversation, partagé par la page Messages et le panneau de la
-// barre du haut : en-tête, messages (le plus ancien en haut) qui défilent dans
-// leur zone, zone de saisie (le champ, « Envoyer » à sa droite). Le parent
-// fournit la colonne flex qui le contient et garde l'état (brouillon, envoi).
+// Une conversation à deux, la même dans la page Messages et dans le panneau de la
+// barre du haut. Le parent fournit la colonne qui la contient ; les messages, le
+// brouillon et l'envoi viennent de useConversations (`conv`).
 //
-//   variante  'page' (bulle à 78 %) ou 'panneau' (82 %, marges plus serrées)
-//   onRemove  la page seule propose de supprimer ses propres messages
-//   onRetour  « Retour » en toutes lettres (téléphone, panneau)
-//   cible     hauteur d'une cible d'action (cibleDe)
-//   enregistreur, onVocal  messages vocaux (lot C3) : le micro de la ligne
-//             de saisie lance onVocal ; hors repos, la zone vocale prend la
-//             place de la ligne de saisie
+//   onRetour  « Retour » (téléphone, panneau)
+//   court     zone de saisie à une seule touche (téléphone, panneau)
+//   enregistreur, onVocal  messages vocaux (lot C3) : hors repos, la zone
+//             vocale prend la place de la zone de saisie
 //
-// Un message vocal se lit dans sa bulle (BulleVocale) ; son texte (« Message
-// vocal ») reste pour les sessions ouvertes sur l'ancien front.
-export default function FilConversation({
-  userId, selected, thread, filRef, composerRef, draft, onDraft, onSend, sending,
-  onRemove, onRetour, rows = 2, cible = 44, variante = 'page',
-  enregistreur, onVocal,
-}) {
-  const panneau = variante === 'panneau';
-  const role = roleConfig[selected?.role] || { label: selected?.role || '' };
-  const largeur = panneau ? 'min(82%, 560px)' : 'min(78%, 560px)';
-  const { urlDe, charger } = useUrlsVocales(thread);
-  const vocalEnCours = Boolean(enregistreur && enregistreur.etat !== 'repos');
-  const micro = Boolean(enregistreur?.disponible && onVocal);
-  let lastDay = null;
+// Quand on ne peut plus écrire à la personne (compte fermé, plus aucun
+// établissement en commun), la conversation se relit et une phrase le dit.
+export default function FilConversation({ conv, userId, composerRef, onEnvoyer, onRetour, court = false, cible = 44, enregistreur, onVocal }) {
+  const { selected, thread, repere, brouillon, ecrire, envoi, supprimer } = conv;
+  const messages = React.useMemo(() => thread.map((m) => ({ ...m, auteur: m.senderId, texte: m.message })), [thread]);
+  const nom = fullName(selected);
+  let bas;
+  if (!selected.ouvert) {
+    bas = <p className="msg-saisie msg-clos">Vous ne pouvez plus écrire à cette personne. La conversation reste lisible.</p>;
+  } else if (enregistreur && enregistreur.etat !== 'repos') {
+    bas = <ZoneVocale enregistreur={enregistreur} destinataire={selected} cible={cible} />;
+  } else {
+    bas = (
+      <ZoneSaisie
+        champRef={composerRef} texte={brouillon} onTexte={ecrire} onEnvoyer={onEnvoyer} envoi={envoi}
+        placeholder={`Écrire à ${selected.prenom || nom}…`} label={`Message pour ${nom}`}
+        max={MAX_LENGTH} cible={cible} court={court}
+        onVocal={enregistreur?.disponible && onVocal ? onVocal : undefined}
+      />
+    );
+  }
   return (
     <>
-      <div style={panneau ? sm.filTetePanneau : sm.filTete}>
-        {onRetour && (
-          <Btn variant="ghost" onClick={onRetour} style={sm.retour}>
-            <ArrowLeft size={18} strokeWidth={1.75} aria-hidden="true" />
-            <span>Retour</span>
-          </Btn>
+      <TeteFil repere={<Repere profile={selected} />} nom={nom} nomDonnee detail={libelleRole(selected.role)} onRetour={onRetour} />
+      <FilMessages
+        key={selected.id} messages={messages} moi={userId} repere={repere} suivi label="Conversation" cible={cible}
+        onSupprimer={supprimer}
+        vide={(
+          <div className="msg-vide">
+            <p>Vous pouvez écrire le premier message.</p>
+            <p>Seuls vous et votre interlocuteur pourrez lire cette conversation.</p>
+          </div>
         )}
-        <span style={{ minWidth: 0, flex: 1 }}>
-          <span style={sm.filNom} data-no-translate>{fullName(selected)}</span>
-          <span style={sm.filRole}>{role.label}</span>
-        </span>
-      </div>
-
-      <div style={panneau ? sm.messagesPanneau : sm.messages} ref={filRef} role="log" aria-live="polite" aria-label="Conversation">
-        {thread.length === 0 && (
-          <p style={sm.filRole}>
-            <span>Vous pouvez écrire le premier message.</span><br />
-            <span>Seuls vous et votre interlocuteur pourrez lire cette conversation.</span>
-          </p>
-        )}
-        {thread.map((m) => {
-          const mine = m.senderId === userId;
-          const day = formatDay(m.createdAt);
-          const showDay = day !== lastDay;
-          lastDay = day;
-          return (
-            <React.Fragment key={m.id}>
-              {showDay && <div style={sm.jour}>{day}</div>}
-              <div style={{ ...sm.bulleRang, justifyContent: mine ? 'flex-end' : 'flex-start' }}>
-                {mine && onRemove && (
-                  <button type="button" className="mini" style={{ ...sm.supprimer, width: cible, height: cible }} onClick={() => onRemove(m)} title="Supprimer" aria-label="Supprimer le message">
-                    <span aria-hidden="true">×</span>
-                  </button>
-                )}
-                <div style={{ ...sm.bulle, ...(mine ? sm.bulleMoi : sm.bulleAutre), maxWidth: largeur }}>
-                  {estVocal(m) ? (
-                    <BulleVocale
-                      src={urlDe(m.audioPath)}
-                      duree={m.audioDureeS}
-                      onCharger={() => charger(m.audioPath)}
-                      cible={cible}
-                    />
-                  ) : (
-                    <div style={sm.bulleTexte} data-no-translate>{m.message}</div>
-                  )}
-                  <div style={{ ...sm.bulleMeta, textAlign: mine ? 'right' : 'left' }}>
-                    {formatTime(m.createdAt)}
-                    {mine && (
-                      <span style={{ color: m.readAt ? 'var(--success-text)' : 'var(--text3)', fontWeight: 'var(--g3)' }}>
-                        {m.readAt ? ', lu' : ', envoyé'}
-                      </span>
-                    )}
-                  </div>
-                </div>
-              </div>
-            </React.Fragment>
-          );
-        })}
-      </div>
-
-      {vocalEnCours ? (
-        <ZoneVocale enregistreur={enregistreur} destinataire={selected} cible={cible} />
-      ) : (
-      <div style={sm.saisie}>
-        <div style={sm.saisieLigne}>
-          <textarea
-            ref={composerRef}
-            style={sm.champ}
-            value={draft}
-            onChange={(e) => onDraft(e.target.value)}
-            onKeyDown={(e) => {
-              // Ctrl/⌘ + Entrée envoie ; Entrée seule garde le retour à la ligne.
-              if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); onSend(); }
-            }}
-            data-no-translate
-            placeholder={`Écrire à ${selected?.prenom || fullName(selected)}…`}
-            aria-label={`Message pour ${fullName(selected)}`}
-            maxLength={MAX_LENGTH}
-            rows={rows}
-          />
-          {micro && (
-            <Btn
-              variant="ghost"
-              onClick={onVocal}
-              ariaLabel="Enregistrer un message vocal"
-              title="Message vocal"
-              style={{ ...sm.micro, width: cible, minWidth: cible, height: cible, minHeight: cible }}
-            >
-              <Mic size={18} strokeWidth={1.75} aria-hidden="true" />
-            </Btn>
-          )}
-          <Btn variant="primary" onClick={onSend} disabled={!draft.trim() || sending} title="Ctrl + Entrée" style={{ flexShrink: 0, minHeight: cible }}>
-            {sending ? 'Envoi…' : 'Envoyer'}
-          </Btn>
-        </div>
-      </div>
-      )}
+      />
+      {bas}
     </>
   );
 }

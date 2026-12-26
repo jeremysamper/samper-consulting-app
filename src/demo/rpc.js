@@ -11,6 +11,7 @@ import { evaluerCandidats, trierCandidats } from '../modules/remplacements/regle
 import { creerRpcInventaire } from './rpcInventaire.js';
 import { creerRpcPin, essayerPin, personnesDeLaMaison } from './pinDemo.js';
 import { creerRpcFiche } from './ficheEtablissementDemo.js';
+import { creerRpcMessagerie } from './messagerieDemo.js';
 import { resoudreQrDemo } from './gardesQr.js';
 import { creerRpcCarteDigitale } from './gardesCarteDigitale.js';
 import { refusGarderPointage } from './gardesPlanning.js';
@@ -431,6 +432,8 @@ const INVENTAIRE = creerRpcInventaire({ ErreurRpc });
 const PIN = creerRpcPin({ ErreurRpc });
 // Fiche d'un établissement (migration 20261226b).
 const FICHE = creerRpcFiche({ ErreurRpc });
+// Messages privés (migration 20261226c) : qui voit qui, et le compteur.
+const MESSAGERIE = creerRpcMessagerie();
 // Carte digitale (lot 2) : publier, programmer, dupliquer, restaurer, état du jour.
 const CARTE_DIGITALE = creerRpcCarteDigitale({ ErreurRpc, uuid });
 
@@ -475,6 +478,7 @@ const RPC = {
     return { nom: g.nom, accueil, membres, roles, postes, postes_detaches: Math.max(postesAvant - postes, 0) };
   },
   ...CONTROLES.rpc,
+  ...MESSAGERIE,
   pertes_frequentes: pertesFrequentes,
   recettes_relier_ingredients: relierIngredients,
   // Pointage : l'heure est celle de Zurich, comme la vraie fonction.

@@ -13,6 +13,8 @@ import { createContext, useContext } from 'react';
 //     getLabelForModule(id, defaultLabel),
 //     setPage(pageId),
 //     etablissement,
+//     etablissements,  ceux que la personne peut ouvrir ; setEtablissement(e)
+//                      passe à l'un d'eux
 //     pageAvant,       dernière page ouverte avant « Bugs et idées »
 //     accountUser,     utilisateur affiché (surcharge locale après édition)
 //     poserGestes(place, { lire }),  au téléphone, ce que le module range dans

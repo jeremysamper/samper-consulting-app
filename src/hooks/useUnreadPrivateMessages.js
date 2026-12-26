@@ -3,7 +3,8 @@ import { dbService } from '../services/dbService.js';
 import { aviserNouveauMessage } from '../services/avisMessages.js';
 import { notify } from '../components/toast/index.js';
 
-// Nombre de messages privés non lus pour l'utilisateur courant.
+// Nombre de messages privés non lus pour l'utilisateur courant, compté par la
+// base sur les seules personnes que Messages montre (messagerie_non_lus).
 // Realtime : recompte à chaque changement sur private_messages (nouveau
 // message reçu, ou marquage lu depuis un autre appareil).
 //
@@ -19,7 +20,7 @@ async function recompter() {
   const legacySB = dbService.getBridge();
   if (!userId || !legacySB?.db?.countUnreadPrivateMessages) return;
   try {
-    const c = await legacySB.db.countUnreadPrivateMessages(userId);
+    const c = await legacySB.db.countUnreadPrivateMessages();
     if (partage.userId !== userId) return;
     // Un non-lu de plus après la première lecture : un message vient
     // d'arriver. L'avis suit le réglage de l'appareil (Réglages >

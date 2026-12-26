@@ -2,31 +2,21 @@ import React from 'react';
 import { createPortal } from 'react-dom';
 import { MessageSquare } from 'lucide-react';
 import { Btn } from '../ui/index.jsx';
-import { roles as roleConfig } from '../../modules/moduleConfig.js';
-import { notifyLegacy } from '../../legacy/legacyApi.js';
-import { dbService } from '../../services/dbService.js';
 import { useBackLayer } from '../../hooks/useBackLayer.js';
-import { surChangementMessages } from '../../hooks/useUnreadPrivateMessages.js';
-import { messageErreur } from '../../utils/messageErreur.js';
-import { sansComptesDemo } from '../../utils/comptesDemo.js';
-import {
-  MAX_LENGTH, buildContacts, formatListDate, groupConversations,
-} from '../../modules/messages/conversations.js';
-import LignePersonne from '../../modules/messages/LignePersonne.jsx';
+import ListeDiscussions from '../../modules/messages/ListeDiscussions.jsx';
 import FilConversation from '../../modules/messages/FilConversation.jsx';
+import { useConversations } from '../../modules/messages/useConversations.js';
 import { useEnregistreur } from '../../modules/messages/useEnregistreur.js';
-import { cibleDe, sm } from '../../modules/messages/messagerie.styles.js';
+import { cibleDe } from '../../modules/messages/messagerie.styles.js';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Messagerie de la barre du haut : l'icône (badge des non-lus, le même chiffre
 // que la barre latérale et la tuile) et le panneau qu'elle ouvre. Menu
 // déroulant sur ordinateur et tablette, feuille plein écran sur téléphone.
 //
-// Mêmes appels que la page Messages : liste et profils lus à l'ouverture,
-// marquage lu de la conversation ouverte seulement, champ vidé seulement quand
-// l'envoi a réussi. Aucun canal realtime de plus : le panneau relit sur les
-// changements signalés par le canal du badge (useUnreadPrivateMessages). La
-// ligne d'une personne et le fil sont ceux de la page (src/modules/messages).
+// Tout vient de la page Messages (src/modules/messages) : les conversations
+// (useConversations, lues à l'ouverture puis à chaque message, sans canal temps
+// réel de plus), la liste, le fil, et les messages commencés, communs aux deux.
 //
 // Une seule entrée d'historique à la fois (liste ou conversation) : « retour »
 // dans une conversation ramène à la liste, puis referme ; « Fermer » depuis une
@@ -36,17 +26,10 @@ import { cibleDe, sm } from '../../modules/messages/messagerie.styles.js';
 export default function MessagerieBarre({ user, etabId, open, onOpenChange, unread = 0, shellMode, onToutVoir, btnStyle, dotStyle, iconSize = 18 }) {
   const telephone = shellMode === 'telephone';
   const cible = cibleDe(shellMode !== 'ordinateur');
-  const legacySB = dbService.getBridge();
-  const [profiles, setProfiles] = React.useState([]);
-  const [messages, setMessages] = React.useState([]);
-  const [charge, setCharge] = React.useState(false);
   const [filId, setFilId] = React.useState(null);
-  // Brouillons par interlocuteur : gardés quand on change de conversation ou
-  // qu'on referme le panneau.
-  const [brouillons, setBrouillons] = React.useState({});
-  const [sending, setSending] = React.useState(false);
-  const filRef = React.useRef(null);
   const composerRef = React.useRef(null);
+  const conv = useConversations({ userId: user.id, etabId, actif: open, filId });
+  const { contactDe } = conv;
 
   const filIdRef = React.useRef(filId);
   filIdRef.current = filId;
@@ -57,141 +40,33 @@ export default function MessagerieBarre({ user, etabId, open, onOpenChange, unre
   useBackLayer(open, surRetour, filId ? 'messagerie-fil' : 'messagerie');
 
   React.useEffect(() => { if (!open) setFilId(null); }, [open]);
+  // La personne vient d'être masquée, ou n'est plus d'ici : son fil se referme.
+  React.useEffect(() => {
+    if (filId && conv.etat === 'pret' && !contactDe(filId)) setFilId(null);
+  }, [filId, conv.etat, contactDe]);
 
   // Vocal : abandonné, sans rien laisser, quand son fil n'est plus affiché
   // (autre conversation, retour à la liste, panneau refermé).
   const enregistreur = useEnregistreur({
     filAffiche: open ? filId : null,
     expediteur: user.id,
-    onEnvoye: (sent) => setMessages((prev) => [sent, ...prev.filter((m) => m.id !== sent.id)]),
+    onEnvoye: conv.ajouter,
   });
-
-  React.useEffect(() => {
-    if (!open || !legacySB) return undefined;
-    let actif = true;
-    (async () => {
-      try {
-        const [profileRows, msgRows] = await Promise.all([
-          legacySB.db.listProfiles(),
-          legacySB.db.listAllPrivateMessages(),
-        ]);
-        if (!actif) return;
-        setProfiles(profileRows || []);
-        setMessages(msgRows || []);
-      } catch (err) { console.error('[MessagerieBarre]', err); }
-      finally { if (actif) setCharge(true); }
-    })();
-    const off = surChangementMessages(async () => {
-      try {
-        const rows = await legacySB.db.listAllPrivateMessages();
-        if (actif) setMessages(rows || []);
-      } catch { /* la prochaine notification relira */ }
-    });
-    return () => { actif = false; off(); };
-  }, [open, user.id, legacySB]);
-
-  const profileById = React.useMemo(() => new Map(profiles.map((p) => [p.id, p])), [profiles]);
-  const conversations = React.useMemo(() => groupConversations(messages, user.id), [messages, user.id]);
-  const contacts = React.useMemo(
-    // L'équipe fictive de Démo ne se propose que dans Démo.
-    () => buildContacts({ conversations, profiles: sansComptesDemo(profiles, etabId), profileById, userId: user.id, search: '' }),
-    [conversations, profiles, etabId, profileById, user.id],
-  );
-  const selected = filId ? (profileById.get(filId) || null) : null;
-  const thread = React.useMemo(
-    () => (filId ? [...(conversations.get(filId) || [])].reverse() : []),
-    [conversations, filId],
-  );
-
-  // Marquage lu : la conversation ouverte, panneau ouvert, comme la page.
-  React.useEffect(() => {
-    if (!open || !filId || !legacySB) return;
-    const hasUnread = thread.some((m) => m.recipientId === user.id && !m.readAt);
-    if (!hasUnread) return;
-    Promise.resolve(legacySB.db.markPrivateMessagesRead(user.id, filId))
-      .then(() => window.dispatchEvent(new Event('sc:messages-read')));
-    const now = new Date().toISOString();
-    setMessages((prev) => prev.map((m) => (
-      m.senderId === filId && m.recipientId === user.id && !m.readAt ? { ...m, readAt: now } : m
-    )));
-  }, [open, filId, thread, user.id, legacySB]);
-
-  React.useEffect(() => {
-    const el = filRef.current;
-    if (el) el.scrollTop = el.scrollHeight;
-  }, [thread.length, filId, open]);
-
-  const draft = (filId && brouillons[filId]) || '';
-  const setDraft = (value) => setBrouillons((b) => ({ ...b, [filId]: value }));
 
   const ouvrirFil = (id) => {
     setFilId(id);
     if (shellMode === 'ordinateur') requestAnimationFrame(() => composerRef.current?.focus());
   };
 
-  const send = async () => {
-    const id = filId;
-    const brut = brouillons[id] || '';
-    const text = brut.trim();
-    if (!text || !id || sending) return;
-    if (text.length > MAX_LENGTH) {
-      notifyLegacy(`Message trop long (${MAX_LENGTH} caractères au maximum)`, 'warning');
-      return;
-    }
-    setSending(true);
-    try {
-      const sent = await legacySB.db.sendPrivateMessage(id, text, user.id);
-      setMessages((prev) => [sent, ...prev.filter((m) => m.id !== sent.id)]);
-      // Vidé seulement s'il n'a pas changé pendant l'envoi.
-      setBrouillons((b) => {
-        if (b[id] !== brut) return b;
-        const next = { ...b };
-        delete next[id];
-        return next;
-      });
-      composerRef.current?.focus();
-    } catch (err) {
-      notifyLegacy(`Nous n’avons pas pu envoyer le message. ${messageErreur(err, 'messages')}`, 'error');
-    } finally { setSending(false); }
-  };
+  const envoyer = async () => { if (await conv.envoyer()) composerRef.current?.focus(); };
 
-  const liste = (
-    <div style={{ ...sm.liste, padding: 6 }}>
-      {!charge && <div style={sm.vide}>Chargement…</div>}
-      {charge && contacts.length === 0 && <div style={sm.vide}>Vous n’avez aucun contact disponible.</div>}
-      {contacts.map(({ id, profile, last, unread: nonLus }) => (
-        <LignePersonne
-          key={id}
-          profile={profile}
-          date={last ? formatListDate(last.createdAt) : null}
-          apercu={last ? `${last.senderId === user.id ? 'Vous : ' : ''}${last.message}` : (roleConfig[profile?.role] || { label: profile?.role || '' }).label}
-          apercuDonnee={Boolean(last)}
-          nonLus={nonLus}
-          onClick={() => ouvrirFil(id)}
-        />
-      ))}
-    </div>
-  );
-
-  const fil = filId && (
+  const contenu = conv.selected ? (
     <FilConversation
-      userId={user.id}
-      selected={selected}
-      thread={thread}
-      filRef={filRef}
-      composerRef={composerRef}
-      draft={draft}
-      onDraft={setDraft}
-      onSend={send}
-      sending={sending}
-      onRetour={() => setFilId(null)}
-      rows={2}
-      cible={cible}
-      variante="panneau"
-      enregistreur={enregistreur}
-      onVocal={() => enregistreur.demarrer(filId)}
+      conv={conv} userId={user.id} composerRef={composerRef} onEnvoyer={envoyer}
+      onRetour={() => setFilId(null)} court cible={cible}
+      enregistreur={enregistreur} onVocal={() => enregistreur.demarrer(filId)}
     />
-  );
+  ) : <div className="msg-liste"><ListeDiscussions conv={conv} userId={user.id} onOuvrir={ouvrirFil} /></div>;
 
   // Les clics restent dans le panneau : la coque referme sur un clic dehors.
   // Téléphone : role="region" et non role="dialog", que la règle mobile
@@ -210,12 +85,12 @@ export default function MessagerieBarre({ user, etabId, open, onOpenChange, unre
           <Btn variant="ghost" onClick={() => onOpenChange(false)} ariaLabel="Fermer la messagerie" style={st.fermer}>Fermer</Btn>
         )}
       </div>
-      {fil || liste}
+      <div className="msg-panneau">{contenu}</div>
     </div>
   );
 
-  // Un message commencé, panneau refermé, retient la mise à jour de l'app.
-  const messageCommence = Object.values(brouillons).some((t) => String(t || '').trim());
+  // Un message commencé, ici ou dans la page, retient la mise à jour de l'app.
+  const messageCommence = Object.values(conv.brouillons).some((x) => String(x || '').trim());
 
   return (
     <div style={{ position: 'relative' }} data-brouillon={messageCommence ? '' : undefined}>
@@ -252,7 +127,7 @@ const st = {
     background: 'var(--surface)', fontFamily: 'var(--font)',
     paddingTop: 'env(safe-area-inset-top)', paddingBottom: 'env(safe-area-inset-bottom)',
   },
-  tete: { display: 'flex', alignItems: 'center', gap: 8, padding: '8px 10px 8px 16px', borderBottomWidth: 1, borderBottomStyle: 'solid', borderBottomColor: 'var(--rule-soft)', flexShrink: 0, minHeight: 52, boxSizing: 'border-box' },
+  tete: { display: 'flex', alignItems: 'center', gap: 8, padding: '8px 10px 8px 14px', borderBottomWidth: 1, borderBottomStyle: 'solid', borderBottomColor: 'var(--rule-soft)', flexShrink: 0, minHeight: 52, boxSizing: 'border-box' },
   titre: { flex: 1, minWidth: 0, fontSize: 'var(--t3)', fontWeight: 'var(--g3)', color: 'var(--text)' },
   lien: { background: 'none', borderWidth: 0, color: 'var(--lien)', fontSize: 'var(--t2)', fontWeight: 'var(--g3)', cursor: 'pointer', fontFamily: 'var(--font)', padding: '8px 6px', minHeight: 44, flexShrink: 0 },
   fermer: { minHeight: 44, flexShrink: 0 },
