@@ -26,6 +26,13 @@ Modèle : les textes corrigés du 24.12.2026 (388ecad3), à reprendre mot pour m
 - « Établissement » et non « maison », « Jouanet » ou « l'application » et non « l'app », « service » et non « shift ».
 - Un écran cité porte le nom affiché, mot pour mot.
 
+## Relire avant de livrer
+Règle de Jérémy du 26.12.2026, « pour toujours ». Un lot était parti avec « Il manque raison sociale. » et « Adresse : non renseigné » alors que la règle était écrite.
+- Avant d'écrire : lire `Formulation.md`, puis chercher le texte déjà validé (glossaire, `docs/textes-corriges-2026-12-24/`). Il se reprend mot pour mot.
+- `npm.cmd run lint:textes` lit les textes ajoutés depuis `origin/main`. Il refuse les mots bannis, l'article oublié après « Il manque », le point-virgule, l'apostrophe droite et la phrase de plus de 25 mots. Une exception s'écrit en commentaire : `texte-libre : la raison`.
+- Il affiche ensuite chaque texte neuf. Les relire un par un : l'article, l'accord, le nom derrière chaque pronom, le verbe, et si la phrase est vraie. Le contrôle ne voit pas ces fautes.
+- Un message de la base ou d'une fonction Edge n'est pas lu par ce contrôle : le relire à la main.
+
 ## Écrire pour être traduit
 Le moteur (`src/i18n/domTranslator.js`) traduit chaque texte entier, sans le voir en contexte.
 - Un nombre, un nom, une date ont leur propre nœud `data-no-translate`. Une phrase assemblée avec eux part à l'IA à chaque valeur, sauf si le glossaire porte son modèle (`glossaire.md`, « Clés à place »).
