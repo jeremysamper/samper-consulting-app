@@ -8,7 +8,7 @@ export default function ListeManques({ manques }) {
     <>
       {manques.map((m, i) => (
         <React.Fragment key={m}>
-          {i > 0 && ', '}
+          {i > 0 && (i < manques.length - 1 ? ', ' : <>{' '}<span>et</span>{' '}</>)}
           <span>{m}</span>
         </React.Fragment>
       ))}

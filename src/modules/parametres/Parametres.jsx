@@ -173,17 +173,17 @@ const Parametres = ({ user, ouvrirId = null }) => {
     let creee;
     try {
       creee = await legacySB.db.upsertEtablissement(ligne);
-      if (!creee?.id) throw new Error('L’établissement n’a pas été enregistré.');
+      if (!creee?.id) throw new Error('Nous n’avons pas pu créer l’établissement. Réessayez dans un instant.');
     } catch (err) {
       console.error('[Parametres creer]', err);
-      notifyLegacy(`L’établissement n’a pas été créé. ${messageErreur(err, 'paramètres')}`, 'error');
+      notifyLegacy(messageErreur(err, 'paramètres', 'Nous n’avons pas pu créer l’établissement. Réessayez dans un instant.'), 'error');
       return;
     }
     const { ligne: complete, error } = await enregistrerFicheEtablissement(id, ficheDe(form, null, { consultant: true }));
     poserLigne(complete || creee);
     setChoisiId(id);
     setCreation(false);
-    if (error) notifyLegacy('L’établissement est créé, sans ses informations. Ouvrez « Modifier les informations » pour les saisir.', 'warning');
+    if (error) notifyLegacy('L’établissement a été créé. Nous n’avons pas pu enregistrer ses informations. Cliquez sur « Modifier les informations » pour les ajouter.', 'warning');
     else notifyLegacy('L’établissement a été créé.', 'success');
   };
 
@@ -460,7 +460,7 @@ const Parametres = ({ user, ouvrirId = null }) => {
                 <Rangee
                   key={item.id}
                   titre={customLabel || item.label}
-                  detail={customLabel ? <><span>À l'origine :</span> <span>{item.label}</span></> : null}
+                  detail={customLabel ? <><span>À l’origine :</span> <span>{item.label}</span></> : null}
                   geste={(
                     <span className="rangee-gestes">
                       {customLabel && <Btn onClick={() => resetLabelItem(item.id)}>Rétablir</Btn>}

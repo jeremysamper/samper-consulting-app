@@ -1092,12 +1092,12 @@ function SectionTva({ rangement, reglages, regler, ecrire, idReel, role = null, 
       <div style={ui.liste}>
         <Ligne
           colonne titre="Coordonnées imprimées sur la quittance"
-          aide={estDirectionMaison(role) ? 'Elles viennent de la fiche de l’établissement.' : 'La direction les tient à jour dans la fiche de l’établissement.'}
+          aide={estDirectionMaison(role) ? 'Vous pouvez modifier ces coordonnées dans la fiche de l’établissement.' : 'Seule la direction peut modifier ces coordonnées.'}
         >
           {manquesEnregistres.length > 0 && (
             <p style={{ ...encadreStyle('alerte'), margin: '0 0 16px' }} data-legal-manquant="">
               <span>Pour encaisser, complétez les coordonnées manquantes de votre établissement.</span>
-              {' '}<ListeManques manques={manquesEnregistres} />.
+              {' '}<span>Il manque</span> <ListeManques manques={manquesEnregistres} />.
             </p>
           )}
           {remplis.length > 0 && (

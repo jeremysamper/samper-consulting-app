@@ -36,11 +36,11 @@ test('la clé modulo 11 du numéro IDE', () => {
 });
 
 test('ce qui manque pour encaisser', () => {
-  assert.deepEqual(manquesLegaux(undefined), ['raison sociale', 'localité', 'numéro de TVA']);
+  assert.deepEqual(manquesLegaux(undefined), ['la raison sociale', 'la localité', 'le numéro de TVA']);
   assert.deepEqual(manquesLegaux({ raison_sociale: '  ', adresse: 'Rue 1', localite: '', numero_tva: '' }),
-    ['raison sociale', 'localité', 'numéro de TVA']);
+    ['la raison sociale', 'la localité', 'le numéro de TVA']);
   assert.deepEqual(manquesLegaux({ raison_sociale: 'Maison SA', localite: '1950 Sion', numero_tva: 'CHE-123.456.789 TVA' }),
-    ['numéro de TVA valable']);
+    ['un numéro de TVA correct']);
   assert.deepEqual(manquesLegaux({ raison_sociale: 'Maison SA', localite: '1950 Sion', numero_tva: 'che123456788tva' }), []);
   // L'adresse reste facultative : la loi demande le nom et le lieu.
   assert.deepEqual(manquesLegaux({ raison_sociale: 'Maison SA', adresse: '', localite: '1950 Sion', numero_tva: 'CHE-123.456.788 TVA' }), []);
@@ -50,8 +50,8 @@ test('all-inclusive : rien n’est demandé, et seul true allume', () => {
   assert.equal(fusionnerReglages(null).all_inclusive, false);
   assert.equal(fusionnerReglages({ all_inclusive: 'oui' }).all_inclusive, false);
   assert.equal(fusionnerReglages({ all_inclusive: true }).all_inclusive, true);
-  assert.deepEqual(manquesLegauxCaisse(fusionnerReglages({})), ['raison sociale', 'localité', 'numéro de TVA']);
+  assert.deepEqual(manquesLegauxCaisse(fusionnerReglages({})), ['la raison sociale', 'la localité', 'le numéro de TVA']);
   assert.deepEqual(manquesLegauxCaisse(fusionnerReglages({ all_inclusive: true })), []);
   assert.deepEqual(manquesLegauxCaisse(fusionnerReglages({ all_inclusive: true, legal: { numero_tva: 'CHE-123.456.789 TVA' } })), []);
-  assert.deepEqual(manquesLegauxCaisse(undefined), ['raison sociale', 'localité', 'numéro de TVA']);
+  assert.deepEqual(manquesLegauxCaisse(undefined), ['la raison sociale', 'la localité', 'le numéro de TVA']);
 });

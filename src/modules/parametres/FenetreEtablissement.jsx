@@ -15,7 +15,7 @@ import { SEMAINES, formulaireDe, messageIban, messageTva } from './ficheEtabliss
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Fenêtre d'un établissement : le créer (consultant), ou modifier sa fiche.
-// Le patron y change les coordonnées, l'identité légale et la semaine de
+// Le patron y change les coordonnées, l'identité de facturation et la semaine de
 // travail. Le nom, le type, la couleur et les notes restent au consultant : la
 // base refuse les autres (etablissement_fiche_enregistrer).
 // ─────────────────────────────────────────────────────────────────────────────
@@ -165,7 +165,7 @@ export default function FenetreEtablissement({ etab = null, fiche = null, consul
         <div ref={corpsRef} style={{ ...fen.corpsSuivi, display: 'flex', flexDirection: 'column', gap: 26 }}>
           {consultant && (
             <div className="pm-champs">
-              {champ('nom', "Nom de l'établissement", { placeholder: 'Hôtel Panorama', maxLength: 120, 'data-no-translate': '' })}
+              {champ('nom', 'Nom de l’établissement', { placeholder: 'Hôtel Panorama', maxLength: 120, 'data-no-translate': '' })}
               <div>
                 <label style={st.label} htmlFor="etab-type">Type</label>
                 <select id="etab-type" style={st.champ} value={f.type} onChange={(e) => changerType(e.target.value)}>
@@ -195,8 +195,8 @@ export default function FenetreEtablissement({ etab = null, fiche = null, consul
           </section>
 
           <section aria-labelledby="etab-identite">
-            <h3 id="etab-identite" style={ps.rubrique}>Identité légale</h3>
-            <p className="phrase" style={ps.aide}>Vous la retrouvez sur les quittances de la caisse, les devis et les factures des groupes.</p>
+            <h3 id="etab-identite" style={ps.rubrique}>Identité de facturation</h3>
+            <p className="phrase" style={ps.aide}>Ces informations figurent sur vos quittances, vos devis et vos factures.</p>
             <div className="pm-champs">
               {champ('raisonSociale', 'Raison sociale', { maxLength: 120, placeholder: 'Hôtel Panorama SA', 'data-no-translate': '' })}
               {champ('numeroTva', 'Numéro de TVA', { maxLength: 24, placeholder: 'CHE-123.456.788 TVA', 'data-no-translate': '', onBlur: quitter('numeroTva', normaliserNumeroTva) })}
@@ -213,7 +213,7 @@ export default function FenetreEtablissement({ etab = null, fiche = null, consul
 
           <section aria-labelledby="etab-semaine-titre">
             <h3 id="etab-semaine-titre" style={ps.rubrique}>Semaine de travail</h3>
-            <p className="phrase" style={ps.aide}>Le planning compte les heures dues avec cette durée. Un contrat de travail garde la sienne.</p>
+            <p className="phrase" style={ps.aide}>Le planning vous prévient quand une personne dépasse cette durée. Nous la proposons aussi dans chaque nouveau contrat.</p>
             <select style={{ ...st.champ, maxWidth: 380 }} aria-labelledby="etab-semaine-titre" value={f.heures} onChange={(e) => poser({ heures: Number(e.target.value) })}>
               {semaines.map((s) => <option key={s.heures} value={s.heures}>{s.libelle}</option>)}
             </select>
@@ -243,7 +243,7 @@ export default function FenetreEtablissement({ etab = null, fiche = null, consul
           )}
           <div style={ps.pied}>
             <Btn onClick={onFermer}>Annuler</Btn>
-            <Btn variant="primary" disabled={enCours} onClick={enregistrer}>{creation ? "Créer l'établissement" : 'Enregistrer'}</Btn>
+            <Btn variant="primary" disabled={enCours} onClick={enregistrer}>{creation ? 'Créer l’établissement' : 'Enregistrer'}</Btn>
           </div>
         </div>
       </div>

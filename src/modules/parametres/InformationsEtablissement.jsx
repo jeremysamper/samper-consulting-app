@@ -36,7 +36,7 @@ export default function InformationsEtablissement({ etab, equipe, consultant, mo
   const { statut, fiche, erreur } = lecture;
   const societe = fiche ? adresseSociete(etab, fiche) : null;
   const heures = Number(etab.ccntHeuresSemaine) || 42;
-  const valeur = (v) => (v ? <span data-no-translate="">{v}</span> : <span>non renseigné</span>);
+  const valeur = (v) => (v ? <span data-no-translate="">{v}</span> : <span>À compléter</span>);
   return (
     <section className="groupe" aria-label="Informations">
       <div className="groupe-tete">
@@ -45,7 +45,7 @@ export default function InformationsEtablissement({ etab, equipe, consultant, mo
       </div>
       <div className="bandeau">
         <dl className="donnees">
-          <dt>Type</dt><dd>{etab.type || <span>non renseigné</span>}</dd>
+          <dt>Type</dt><dd>{etab.type || <span>À compléter</span>}</dd>
           <dt>Équipe</dt><dd>{equipe}</dd>
           <dt>Adresse</dt><dd>{valeur(etab.adresse)}</dd>
           <dt>Téléphone</dt><dd>{etab.tel ? <PhoneLink tel={etab.tel} /> : valeur(null)}</dd>
@@ -61,7 +61,7 @@ export default function InformationsEtablissement({ etab, equipe, consultant, mo
             </>
           )}
         </dl>
-        {permis && statut === 'attente' && <p className="phrase" role="status" style={{ paddingBottom: 0 }}>Chargement…</p>}
+        {permis && statut === 'attente' && <p className="phrase" role="status" style={{ paddingBottom: 0 }}>Nous chargeons la fiche…</p>}
         {statut === 'erreur' && (
           <>
             <p className="phrase" data-ton="danger" role="alert" style={{ paddingBottom: 0 }}>{erreur}</p>

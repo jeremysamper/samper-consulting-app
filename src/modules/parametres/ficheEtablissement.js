@@ -94,7 +94,7 @@ export function messageIban(valeur) {
 }
 
 export const messageTva = (valeur) => (!net(valeur) || numeroTvaValable(valeur)
-  ? '' : 'Vérifiez votre numéro de TVA. Il s’écrit comme ceci : CHE-123.456.788 TVA.');
+  ? '' : 'Vérifiez votre numéro de TVA. Il doit ressembler à CHE-123.456.788 TVA.');
 
 // Ce que la base enregistre. Le patron n'envoie ni nom, ni type, ni couleur, ni
 // modules, ni notes : elle les lui refuserait.

@@ -181,7 +181,7 @@ export const SECTIONS = [
     charger: () => import('./sections/SectionRoles.jsx'),
   },
   {
-    id: 'parametres', libelle: 'Établissement', detail: 'Retrouvez les coordonnées, l’IBAN, l’identifiant, les appareils et les modules de votre établissement.',
+    id: 'parametres', libelle: 'Établissement', detail: 'Retrouvez les coordonnées, l’identifiant, les appareils et les modules de votre établissement.',
     motsCles: 'paramètres adresse téléphone e-mail raison sociale numéro tva iban heures semaine module activer connexion mot de passe tablette partagée poste partagé appareil', groupe: 'maison', portee: 'maison', garde: gereLesComptes,
     charger: () => import('./sections/SectionParametres.jsx'),
   },

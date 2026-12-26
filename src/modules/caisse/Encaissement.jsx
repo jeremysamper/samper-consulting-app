@@ -567,7 +567,7 @@ export default function Encaissement({
             <span>
               <span>Pour encaisser, complétez les coordonnées à imprimer sur la quittance.</span>
               {' '}<span>Il manque</span> <ListeManques manques={manquesLegal} />.
-              {' '}<span>La direction les saisit dans Réglages, Établissement.</span>
+              {' '}<span>La direction peut les ajouter dans Réglages, Établissement.</span>
             </span>
           </div>
         )}

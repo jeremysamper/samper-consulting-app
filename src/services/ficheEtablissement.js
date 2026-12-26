@@ -7,7 +7,7 @@ import { messageErreur } from '../utils/messageErreur.js';
 
 function messageFiche(err, repli) {
   if (err?.message === 'DROIT_REFUSE') return 'Vous n’avez pas accès à la fiche de cet établissement.';
-  if (err?.message === 'CHAMP_REFUSE') return 'Un champ de la fiche n’est pas accepté. Vérifiez votre saisie.';
+  if (err?.message === 'CHAMP_REFUSE') return 'Nous n’avons pas pu enregistrer la fiche. Vérifiez votre saisie.';
   return messageErreur(err, 'fiche établissement', repli);
 }
 

@@ -109,7 +109,7 @@ function Emetteur({ reglages, etabId, peutEcrire }) {
       </div>
       <dl className="donnees" data-emetteur="">
         {lignes.map(([libelle, valeur]) => (
-          <Fragment key={libelle}><dt>{libelle}</dt><dd>{valeur ? <span data-no-translate="">{valeur}</span> : <span>non renseigné</span>}</dd></Fragment>
+          <Fragment key={libelle}><dt>{libelle}</dt><dd>{valeur ? <span data-no-translate="">{valeur}</span> : <span>À compléter</span>}</dd></Fragment>
         ))}
       </dl>
     </section>
@@ -134,7 +134,7 @@ function Paiement({ form, set, etabId, peutEcrire }) {
       <section className="groupe">
         <div className="groupe-tete"><h2 className="groupe-titre">Paiement et TVA</h2></div>
         <Ligne titre="Délai de paiement">{nombre('delaiPaiementJours', 'Délai de paiement, en jours', 'jours')}</Ligne>
-        <Ligne titre="Validité d'un devis">{nombre('validiteDevisJours', "Validité d’un devis, en jours", 'jours')}</Ligne>
+        <Ligne titre="Validité d’un devis">{nombre('validiteDevisJours', "Validité d’un devis, en jours", 'jours')}</Ligne>
         <Ligne titre="Acompte proposé" aide="Vous retrouverez cet élément sur chaque nouveau devis et pourrez le modifier.">{nombre('acomptePct', 'Acompte proposé, en %', '%', false)}</Ligne>
         <Ligne titre="Assujetti à la TVA" aide="Vous pourrez alors consulter la TVA incluse pour chaque taux.">
           <Interrupteur checked={Boolean(form.assujettiTva)} disabled={!peutEcrire} label="Assujetti à la TVA" onChange={() => set('assujettiTva', !form.assujettiTva)} />
@@ -158,9 +158,9 @@ function Paiement({ form, set, etabId, peutEcrire }) {
 }
 
 const MESSAGES = [
-  { id: 'devis', label: "Envoi d'un devis" },
-  { id: 'facture', label: "Envoi d'une facture" },
-  { id: 'relance', label: "Relance d'une facture" },
+  { id: 'devis', label: 'Envoi d’un devis' },
+  { id: 'facture', label: 'Envoi d’une facture' },
+  { id: 'relance', label: 'Relance d’une facture' },
 ];
 
 // Messages types des brouillons Gmail, enregistrés à chaque changement

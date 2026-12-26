@@ -117,14 +117,15 @@ export const HEURES_BASCULE = ['14:00', '15:00', '16:00', '17:00'];
 // Ce qui manque pour encaisser un vrai ticket. La quittance d'un assujetti
 // porte son nom, sa localité et son numéro de TVA (LTVA art. 26, OTVA
 // art. 57) ; le nom de l'établissement n'en tient pas lieu. Un ticket de test
-// ne demande rien.
+// ne demande rien. Chaque manque porte son article : l'écran l'écrit après
+// « Il manque » (ListeManques.jsx).
 export function manquesLegaux(legal) {
   const l = legal || {};
   const manques = [];
-  if (!String(l.raison_sociale ?? '').trim()) manques.push('raison sociale');
-  if (!String(l.localite ?? '').trim()) manques.push('localité');
-  if (!String(l.numero_tva ?? '').trim()) manques.push('numéro de TVA');
-  else if (!numeroTvaValable(l.numero_tva)) manques.push('numéro de TVA valable');
+  if (!String(l.raison_sociale ?? '').trim()) manques.push('la raison sociale');
+  if (!String(l.localite ?? '').trim()) manques.push('la localité');
+  if (!String(l.numero_tva ?? '').trim()) manques.push('le numéro de TVA');
+  else if (!numeroTvaValable(l.numero_tva)) manques.push('un numéro de TVA correct');
   return manques;
 }
 
