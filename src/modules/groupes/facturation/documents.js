@@ -111,7 +111,7 @@ export function lignesClient(doc) {
 // Rend { donnees, erreurs } : donnees null tant que l'identité de facturation
 // ne permet pas un QR valable (le PDF sort alors sans bulletin).
 export function qrFacture(facture, reglages, reste) {
-  if (!reglages?.iban) return { donnees: null, erreurs: ['IBAN manquant dans Réglages, Groupes : devis et factures.'] };
+  if (!reglages?.iban) return { donnees: null, erreurs: ['ajoutez votre IBAN dans Réglages, Établissement.'] };
   const debiteur = parserAdresse([facture.clientNom, ...String(facture.clientAdresse || '').split('\n')].filter(Boolean).join('\n'));
   const donnees = construireQrFacture({
     iban: reglages.iban,

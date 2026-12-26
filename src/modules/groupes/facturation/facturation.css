@@ -59,9 +59,7 @@
   gap: 10px;
   min-width: 0;
 }
-/* Réglages : l'adresse de l'émetteur, un nombre et son unité. */
-.fac-adresse { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 14px 12px; max-width: 620px; }
-.fac-adresse > * { grid-column: 1 / -1; }
+/* Réglages : un nombre et son unité. */
 .fac-nombre { display: inline-flex; align-items: center; gap: 8px; color: var(--text2); font-size: var(--t2); }
 .fac-nombre > input { width: 84px !important; }
 .fac-fenetre {

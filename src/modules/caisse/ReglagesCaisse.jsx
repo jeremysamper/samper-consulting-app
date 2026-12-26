@@ -7,7 +7,9 @@ import { makeSearchMatcher } from '../../utils/searchText.js';
 import { zurichDateHeure } from '../../utils/zurichTime.js';
 import * as caisse from '../../services/caisseService.js';
 import { dbService } from '../../services/dbService.js';
+import { ouvrirFicheEtablissement } from '../../services/navigationService.js';
 import Interrupteur from '../roles/Interrupteur.jsx';
+import { estDirectionMaison } from '../compte/gardesMaison.js';
 import { ChoixPilules, Ligne, ui } from '../compte/sections/reglagesUi.jsx';
 import { ListeTextes } from '../compte/sections/reglagesModulesUi.jsx';
 import { platDeLaRecette, recettesDuPlat, recettesSansPlat } from './platsDetailles.js';
@@ -26,7 +28,7 @@ import {
 import {
   DELAIS_NO_SHOW, FAMILLES_PAIEMENT, HEURES_BASCULE, HEURES_FIN_JOURNEE, LIBELLES_FAMILLES,
   MODES_SUIVRE_MAX, REGLAGES_DEFAUT, fusionnerReglages, libelleModeDefaut,
-  manquesLegauxCaisse, normaliserNumeroTva, numeroTvaValable,
+  manquesLegauxCaisse,
 } from './reglages.js';
 import ListeManques from './ListeManques.jsx';
 
@@ -265,7 +267,7 @@ export default function ReglagesCaisse({
           />
         )}
         {section === 'tva' && (
-          <SectionTva rangement={rangement} reglages={reglages} regler={regler} ecrire={ecrire} idReel={idReel} role={role} />
+          <SectionTva rangement={rangement} reglages={reglages} regler={regler} ecrire={ecrire} idReel={idReel} role={role} etablissementId={etablissementId} />
         )}
         {section === 'grille' && (
           <div style={ui.liste}>
@@ -1065,21 +1067,19 @@ function SectionPaiement({ reglages, regler }) {
 // caisse_categories ; la base les lit à l'encaissement et fige le taux sur
 // chaque ligne), arrondi des espèces, fin de la journée, bascule midi et
 // soir, coordonnées imprimées sur la quittance. Rien n'est inventé : un champ
-// vide n'est pas imprimé.
+// vide n'est pas imprimé. Les coordonnées se saisissent dans la fiche de
+// l'établissement, qui les recopie ici (migration 20261226b).
 const CHAMPS_LEGAUX = [
   { cle: 'raison_sociale', label: 'Raison sociale' },
-  { cle: 'numero_tva', label: 'Numéro de TVA', exemple: 'CHE-123.456.789 TVA' },
+  { cle: 'numero_tva', label: 'Numéro de TVA' },
   { cle: 'adresse', label: 'Rue et numéro' },
   { cle: 'localite', label: 'Code postal et localité' },
 ];
 
-function SectionTva({ rangement, reglages, regler, ecrire, idReel, role = null }) {
+function SectionTva({ rangement, reglages, regler, ecrire, idReel, role = null, etablissementId = null }) {
   const categories = rangement.categories.filter((c) => !estCategorieVirtuelle(c.id));
-  const [legal, setLegal] = React.useState(reglages.legal);
-  React.useEffect(() => { setLegal(reglages.legal); }, [reglages.legal]);
-  const modifie = JSON.stringify(legal) !== JSON.stringify(reglages.legal);
-  const numeroDouteux = legal.numero_tva.trim() !== '' && !numeroTvaValable(legal.numero_tva);
   const manquesEnregistres = manquesLegauxCaisse(reglages);
+  const remplis = CHAMPS_LEGAUX.filter((c) => reglages.legal[c.cle]);
 
   const majCategorie = (c, partiel) => ecrire(async () => {
     const id = await idReel(c);
@@ -1092,7 +1092,7 @@ function SectionTva({ rangement, reglages, regler, ecrire, idReel, role = null }
       <div style={ui.liste}>
         <Ligne
           colonne titre="Coordonnées imprimées sur la quittance"
-          aide={manquesEnregistres.length > 0 ? null : 'Laissez ce champ vide si vous ne souhaitez pas l’imprimer.'}
+          aide={estDirectionMaison(role) ? 'Elles viennent de la fiche de l’établissement.' : 'La direction les tient à jour dans la fiche de l’établissement.'}
         >
           {manquesEnregistres.length > 0 && (
             <p style={{ ...encadreStyle('alerte'), margin: '0 0 16px' }} data-legal-manquant="">
@@ -1100,28 +1100,16 @@ function SectionTva({ rangement, reglages, regler, ecrire, idReel, role = null }
               {' '}<ListeManques manques={manquesEnregistres} />.
             </p>
           )}
-          <div style={st.champs}>
-            {CHAMPS_LEGAUX.map((c) => (
-              <label key={c.cle} style={fst.section}>
-                <span style={fst.label}>{c.label}</span>
-                <input type="text" value={legal[c.cle]} placeholder={c.exemple} onChange={(e) => setLegal({ ...legal, [c.cle]: e.target.value })} style={fst.champ} />
-              </label>
-            ))}
-          </div>
-          {numeroDouteux && <p className="phrase" data-ton="danger">Numéro de TVA non valable. Format : CHE-123.456.789 TVA.</p>}
-          <div style={{ paddingTop: 14 }}>
-            <Btn
-              variant="primary"
-              disabled={!modifie}
-              onClick={() => regler({
-                legal: Object.values(legal).some((v) => String(v).trim())
-                  ? Object.fromEntries(Object.entries(legal).map(([k, v]) => [k, k === 'numero_tva' ? (normaliserNumeroTva(v) || String(v).trim()) : String(v).trim()]))
-                  : null,
-              })}
-            >
-              Enregistrer les coordonnées
-            </Btn>
-          </div>
+          {remplis.length > 0 && (
+            <dl className="donnees" data-legal="">
+              {remplis.map((c) => (
+                <React.Fragment key={c.cle}><dt>{c.label}</dt><dd data-no-translate="">{reglages.legal[c.cle]}</dd></React.Fragment>
+              ))}
+            </dl>
+          )}
+          {estDirectionMaison(role) && (
+            <Btn style={{ marginLeft: -8, marginTop: 6 }} onClick={() => ouvrirFicheEtablissement(etablissementId)}>Ouvrir la fiche de l’établissement</Btn>
+          )}
         </Ligne>
       </div>
 

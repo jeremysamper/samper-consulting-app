@@ -65,6 +65,10 @@ export function ouvrirCompte(onglet, { parDessus = false, cible = null } = {}) {
   navigateToPage('compte', parDessus ? { parDessus: true } : undefined);
 }
 
+// Fiche d'un établissement (Réglages > Comptes > Établissement) : l'adresse, la
+// raison sociale, le numéro de TVA et l'IBAN s'y saisissent, et là seulement.
+export const ouvrirFicheEtablissement = (etablissementId, options = {}) => ouvrirCompte('parametres', { ...options, cible: etablissementId || null });
+
 // Carte interactive d'une carte de Cartes & Recettes, sur un repère de son
 // éditeur (« publication », « qr-tables ») : Réglages > QR codes et liens y
 // mène après le choix de la carte. Clé ponctuelle lue au montage, événement

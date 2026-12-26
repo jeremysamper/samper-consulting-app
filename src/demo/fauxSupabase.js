@@ -26,6 +26,7 @@ import { TABLES_CATALOGUE, refusCatalogue } from './gardesCatalogue.js';
 import { journalQr, poserQr, refusQr } from './gardesQr.js';
 import { poserNoteFrais } from './gardesNotesFrais.js';
 import { poserSignalement } from './gardesSignalements.js';
+import { poserIdentiteCaisse } from './ficheEtablissementDemo.js';
 import { VUE_VERSIONS, lireVueVersions, poserCarteDigitale, refusCarteDigitale } from './gardesCarteDigitale.js';
 import { REFUS_VERSIONS, TABLE_VERSIONS, versionnerDevis } from './versionsDevis.js';
 import {
@@ -440,6 +441,8 @@ function avantEcriture(type, table, ligne, avant) {
   // Planning, lot D : colonnes de garde du pointage, écrites par
   // pointage_garder seule ; une heure pointée changée efface la garde.
   if (table === 'shifts') poserGardePointage(type, ligne, avant);
+  // Déclencheur trg_caisse_reglages_identite : la fiche de l'établissement l'emporte.
+  if (table === 'caisse_reglages') poserIdentiteCaisse(db, ligne);
   // Lot 23 : déclencheur trg_chambres_statut_at. Une écriture directe qui
   // change le statut l'horodate ; personne ne pose cette heure à la main.
   if (table === 'chambres' && type === 'UPDATE') {

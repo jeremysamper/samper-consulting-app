@@ -242,23 +242,16 @@ export function mapReglagesFromDB(r) {
   };
 }
 
+// Le paiement et les textes seulement. L'identité légale (raison sociale,
+// adresse, IBAN, numéro de TVA) s'écrit par la fiche de l'établissement : la
+// renvoyer d'ici remettrait une ancienne valeur.
 export function reglagesVersDB(g) {
   const entier = (v, d, min, max) => {
     const n = Math.round(Number(v));
     return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : d;
   };
   return {
-    raison_sociale: texte(g.raisonSociale),
-    rue: texte(g.rue),
-    numero: texte(g.numero),
-    npa: texte(g.npa),
-    localite: texte(g.localite),
-    pays: /^[A-Z]{2}$/.test(String(g.pays || '').toUpperCase()) ? String(g.pays).toUpperCase() : 'CH',
-    telephone: texte(g.telephone),
-    email: texte(g.email),
-    iban: texte(String(g.iban || '').toUpperCase().replace(/\s+/g, '')),
     assujetti_tva: g.assujettiTva !== false,
-    numero_tva: texte(g.numeroTva),
     delai_paiement_jours: entier(g.delaiPaiementJours, 30, 0, 365),
     validite_devis_jours: entier(g.validiteDevisJours, 30, 1, 365),
     acompte_pct: Math.min(100, Math.max(0, Number(g.acomptePct) || 0)),
@@ -267,7 +260,7 @@ export function reglagesVersDB(g) {
   };
 }
 
-// Identité de facturation seule : la page des réglages la lit sans charger les
+// Réglages de facturation seuls : la page des réglages la lit sans charger les
 // listes. Rend { data, error } ; data = valeurs par défaut sans ligne.
 export async function lireReglagesFacturation(etablissementId) {
   const { data, error } = await supabase.from('facturation_reglages')

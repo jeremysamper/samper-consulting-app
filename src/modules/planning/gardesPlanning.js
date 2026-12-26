@@ -50,3 +50,7 @@ export function heuresContractuelles(etablissement) {
   if (etablissement?.type === 'petit') return 45;
   return 42;
 }
+
+// Établissement saisonnier (CCNT art. 15 ch. 1) : la durée de 43,5 heures ne vaut
+// que pour lui. Un jour de repos manqué s'y compense en 12 semaines, pas en 4.
+export const estSaisonnier = (etablissement) => Number(heuresContractuelles(etablissement)) === 43.5;

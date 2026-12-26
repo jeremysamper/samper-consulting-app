@@ -210,8 +210,8 @@ export const droitsAction = [
   //   « Devis et factures » de Groupes). Vérifié en base par la RLS des tables
   //   groupe_devis, groupe_factures, groupe_paiements et la lecture de
   //   facturation_reglages (user_peut_gerer, migration 20261123), mêmes rôles
-  //   par défaut : les tenir en phase. L'identité de facturation (IBAN) ne
-  //   s'écrit que par le consultant et le patron, case ou non.
+  //   par défaut : les tenir en phase. L'identité légale (IBAN) et les délais ne
+  //   s'écrivent que par le consultant et le patron, case ou non.
   { id: 'factures_groupes', module: 'groupes', label: 'Faire les devis et les factures', defaultRoles: ['consultant', 'patron'] },
   //   categories_equipe : créer, renommer, ordonner et supprimer les catégories
   //   de l'équipe (Salle, Cuisine, Spa...) et régler leurs rôles d'office

@@ -104,7 +104,7 @@ export function genererFacturation() {
   const reglages = [{
     etablissement_id: ETAB, raison_sociale: 'Brasserie Démo SA', rue: 'Place des Mélèzes', numero: '1', npa: '1950',
     localite: 'Sion', pays: 'CH', telephone: '027 000 00 00', email: 'contact@brasserie-demo.ch',
-    iban: 'CH9300762011623852957', assujetti_tva: true, numero_tva: 'CHE-000.000.000 TVA', delai_paiement_jours: 30,
+    iban: 'CH9300762011623852957', assujetti_tva: true, numero_tva: 'CHE-123.456.788 TVA', delai_paiement_jours: 30,
     validite_devis_jours: 30, acompte_pct: 30,
     conditions: "Acompte de 30 % à la confirmation. Nombre définitif de personnes 7 jours avant l'événement ; il sert à la facture de solde. Annulation sans frais jusqu'à 30 jours avant.",
     mention_facture: 'Merci de votre confiance.', updated_at: instant(jour(-60), '09:00'),

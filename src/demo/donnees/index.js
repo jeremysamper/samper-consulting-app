@@ -133,6 +133,7 @@ function baseUneMaison() {
   const shifts = genererShifts();
   return {
     etablissements: [ETABLISSEMENT],
+    etablissement_notes: [{ etablissement_id: ETAB, notes: 'Établissement de démonstration, données fictives.' }],
     profiles: EQUIPE.map((u) => ({ ...u })),
     profile_contacts: PROFILE_CONTACTS,
     permissions: [],

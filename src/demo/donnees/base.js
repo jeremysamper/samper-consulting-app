@@ -14,7 +14,7 @@ export const ETABLISSEMENT = {
   email: 'contact@brasserie-demo.ch',
   couleur: '#003042',
   actif: true,
-  notes: 'Établissement de démonstration, données fictives.',
+  notes: null,
   ccnt_heures_semaine: 42,
   logo_url: null,
   timezone: 'Europe/Zurich',

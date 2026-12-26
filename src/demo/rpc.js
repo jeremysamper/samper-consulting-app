@@ -10,6 +10,7 @@ import { creerRpcControles, refusChambrePrete } from './gardesControles.js';
 import { evaluerCandidats, trierCandidats } from '../modules/remplacements/regles.js';
 import { creerRpcInventaire } from './rpcInventaire.js';
 import { creerRpcPin, essayerPin, personnesDeLaMaison } from './pinDemo.js';
+import { creerRpcFiche } from './ficheEtablissementDemo.js';
 import { resoudreQrDemo } from './gardesQr.js';
 import { creerRpcCarteDigitale } from './gardesCarteDigitale.js';
 import { refusGarderPointage } from './gardesPlanning.js';
@@ -428,6 +429,8 @@ const CONTROLES = creerRpcControles({ uuid, maintenant, deriver: deriverMenageDe
 const INVENTAIRE = creerRpcInventaire({ ErreurRpc });
 // Mode PIN (10.12.2026) : tablettes partagées et codes d'invitation, pinDemo.js.
 const PIN = creerRpcPin({ ErreurRpc });
+// Fiche d'un établissement (migration 20261226b).
+const FICHE = creerRpcFiche({ ErreurRpc });
 // Carte digitale (lot 2) : publier, programmer, dupliquer, restaurer, état du jour.
 const CARTE_DIGITALE = creerRpcCarteDigitale({ ErreurRpc, uuid });
 
@@ -557,6 +560,7 @@ const RPC = {
   // (statuts, refus sur un inventaire validé, date posée, unités) : rpcInventaire.js.
   ...INVENTAIRE,
   ...PIN,
+  ...FICHE,
   ...CARTE_DIGITALE,
 
   // KDS : la démo n'est reliée à aucune caisse Lightspeed.

@@ -181,8 +181,8 @@ export const SECTIONS = [
     charger: () => import('./sections/SectionRoles.jsx'),
   },
   {
-    id: 'parametres', libelle: 'Établissement', detail: 'Retrouvez les coordonnées, l’identifiant, les appareils et les modules de votre établissement.',
-    motsCles: 'paramètres module activer connexion mot de passe tablette partagée poste partagé appareil', groupe: 'maison', portee: 'maison', garde: gereLesComptes,
+    id: 'parametres', libelle: 'Établissement', detail: 'Retrouvez les coordonnées, l’IBAN, l’identifiant, les appareils et les modules de votre établissement.',
+    motsCles: 'paramètres adresse téléphone e-mail raison sociale numéro tva iban heures semaine module activer connexion mot de passe tablette partagée poste partagé appareil', groupe: 'maison', portee: 'maison', garde: gereLesComptes,
     charger: () => import('./sections/SectionParametres.jsx'),
   },
   // Comptes que la maison relie elle-même (01.12.2026) : Brevo (e-mails et SMS
@@ -526,12 +526,12 @@ export const SECTIONS = [
     charger: () => import('../technique/SectionPlansPreventif.jsx'),
     signaux: ['table:maintenance_plans'],
   },
-  // Devis et factures des groupes : qui a le droit factures_groupes ; la
-  // section ne laisse écrire l'identité (IBAN) qu'au consultant et au patron.
+  // Devis et factures des groupes : qui a le droit factures_groupes ; le
+  // paiement et les textes ne s'écrivent que par le consultant et le patron.
   {
     id: 'groupes_facturation', libelle: 'Groupes : devis et factures', onglet: 'Devis et factures',
-    detail: 'Indiquez votre raison sociale, l’adresse, l’IBAN, la TVA et les conditions de paiement. Fixez les délais. Retrouvez ici le catalogue, les modèles et les messages types.',
-    motsCles: 'facture devis acompte qr iban tva mariage séminaire catalogue prestation catégorie modèle', groupe: 'modules', portee: 'maison', module: 'groupes',
+    detail: 'Fixez les délais, l’acompte et les conditions de paiement. Retrouvez ici le catalogue, les modèles et les messages types.',
+    motsCles: 'facture devis acompte tva mariage séminaire catalogue prestation catégorie modèle', groupe: 'modules', portee: 'maison', module: 'groupes',
     garde: (ctx) => ouvreLeModule('groupes')(ctx) && canManageModule(ctx.user?.role, 'factures_groupes'),
     charger: () => import('../groupes/facturation/SectionFacturationGroupes.jsx'),
   },

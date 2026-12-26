@@ -1,5 +1,5 @@
 import React from 'react';
-import { heuresContractuelles } from './gardesPlanning.js';
+import { estSaisonnier, heuresContractuelles } from './gardesPlanning.js';
 import { infractionsCreees } from './conformiteCcnt.js';
 
 // Confirmation CCNT avant une écriture d'horaires (lot E : sortie de
@@ -14,7 +14,7 @@ export function useConfirmationCcnt({
   // motif stocké. Toutes les absences comptent (une personne masquée garde ses
   // règles).
   const absencesCcnt = absencesEtab.status === 'absent' ? [] : absencesEtab.absences;
-  const reglagesCcnt = { heuresSemaine: heuresContractuelles(etablissement), saisonnier: etablissement?.type === 'saisonnier' };
+  const reglagesCcnt = { heuresSemaine: heuresContractuelles(etablissement), saisonnier: estSaisonnier(etablissement) };
   const ccntRef = React.useRef(null);
   ccntRef.current = { existants: planningEtab, absences: absencesCcnt, ...reglagesCcnt };
   const [confirmationCcnt, setConfirmationCcnt] = React.useState(null);

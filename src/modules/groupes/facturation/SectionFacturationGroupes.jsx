@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import { Btn, SegmentedTabs } from '../../../components/ui/index.jsx';
 import { st } from '../../../components/ui/Fenetres.jsx';
 import { notify } from '../../../components/toast/index.js';
 import { dbService } from '../../../services/dbService.js';
-import { estQrIban, formaterIban, ibanValide, nettoyerIban } from '../../../services/qrFacture.js';
+import { formaterIban } from '../../../services/qrFacture.js';
+import { ouvrirFicheEtablissement } from '../../../services/navigationService.js';
 import { enregistrerReglagesFacturation, lireReglagesFacturation } from '../../../hooks/useFacturationGroupes.js';
 import Interrupteur from '../../roles/Interrupteur.jsx';
 import { ChoixPilules, Ligne, ui } from '../../compte/sections/reglagesUi.jsx';
@@ -15,9 +16,10 @@ import './facturation.css';
 // ─────────────────────────────────────────────────────────────────────────────
 // Section « Groupes : devis et factures » de la page des réglages, en cinq
 // parties.
-//   Coordonnées et paiement (facturation_reglages) : raison sociale, adresse
-//   structurée de la QR-facture, IBAN, TVA, délais, acompte, textes imprimés.
-//   Écrits par le consultant et le patron seuls (RLS) ; les autres les lisent.
+//   Paiement et textes (facturation_reglages) : délais, acompte, TVA, textes
+//   imprimés. Écrits par le consultant et le patron seuls (RLS) ; les autres les
+//   lisent. L'émetteur (raison sociale, adresse, IBAN, numéro de TVA) s'y lit
+//   aussi : il se saisit dans la fiche de l'établissement.
 //   Rien ne part avant « Enregistrer », dans la barre qui apparaît au premier
 //   changement et reste en vue d'une partie à l'autre.
 //   Prestations, catégories, modèles : le catalogue des devis (lot 4b), écrit
@@ -28,20 +30,13 @@ import './facturation.css';
 
 const ROLES_IDENTITE = ['consultant', 'patron'];
 const PARTIES = [
-  { id: 'identite', label: 'Coordonnées et paiement' },
+  { id: 'identite', label: 'Paiement et textes' },
   { id: 'prestations', label: 'Prestations' },
   { id: 'categories', label: 'Catégories' },
   { id: 'modeles', label: 'Modèles' },
   { id: 'messages', label: 'E-mails' },
 ];
 const DU_CATALOGUE = new Set(['prestations', 'categories', 'modeles']);
-
-function messageIban(valeur) {
-  const iban = nettoyerIban(valeur);
-  if (!iban) return '';
-  if (!ibanValide(iban)) return 'Vérifiez votre IBAN. Le compte doit être domicilié en Suisse ou au Liechtenstein.';
-  return estQrIban(iban) ? "Utilisez l’IBAN ordinaire du compte. Ce QR-IBAN exige une référence QR que Jouanet ne gère pas." : '';
-}
 
 export default function SectionFacturationGroupes({ user, etablissement }) {
   const etabId = etablissement?.id || null;
@@ -67,15 +62,13 @@ export default function SectionFacturationGroupes({ user, etablissement }) {
   const modifie = etat.status === 'ready' && JSON.stringify(form) !== JSON.stringify(etat.valeurs);
 
   async function enregistrer() {
-    const refus = messageIban(form.iban);
-    if (refus) { setPartie('identite'); notify(refus, 'warning'); return; }
     setEnCours(true);
     const r = await enregistrerReglagesFacturation(etabId, form);
     setEnCours(false);
     if (r.error) { notify(r.error, 'error'); return; }
     setEtat({ status: 'ready', valeurs: r.data });
     setForm(r.data);
-    notify('L’identité de facturation a été enregistrée.', 'success');
+    notify('Les réglages de facturation ont été enregistrés.', 'success');
   }
 
   return (
@@ -84,7 +77,7 @@ export default function SectionFacturationGroupes({ user, etablissement }) {
       {partie === 'identite' && etat.status === 'loading' && <p className="phrase">Chargement…</p>}
       {partie === 'identite' && etat.status === 'error' && <p className="phrase" data-ton="danger" role="alert">{etat.message || "Nous n’avons pas pu récupérer les réglages."}</p>}
       {partie === 'identite' && etat.status === 'ready' && (
-        <Identite form={form} peutEcrire={peutEcrire} set={(cle, v) => setForm((p) => ({ ...p, [cle]: v }))} />
+        <Paiement form={form} etabId={etabId} peutEcrire={peutEcrire} set={(cle, v) => setForm((p) => ({ ...p, [cle]: v }))} />
       )}
       {DU_CATALOGUE.has(partie) && <CatalogueReglages etablissement={etablissement} partie={partie} />}
       {partie === 'messages' && <MessagesTypes />}
@@ -100,11 +93,30 @@ export default function SectionFacturationGroupes({ user, etablissement }) {
   );
 }
 
-function Identite({ form, set, peutEcrire }) {
-  const refusIban = messageIban(form.iban);
-  const texte = (cle, props) => (
-    <input style={st.champ} value={form[cle] ?? ''} disabled={!peutEcrire} onChange={(e) => set(cle, e.target.value)} {...props} />
+// Ce que portent les devis et les factures, tel que la fiche de l'établissement
+// le donne.
+function Emetteur({ reglages, etabId, peutEcrire }) {
+  const adresse = [[reglages.rue, reglages.numero], [reglages.npa, reglages.localite]].map((p) => p.filter(Boolean).join(' ')).filter(Boolean).join(', ');
+  const lignes = [
+    ['Raison sociale', reglages.raisonSociale], ['Adresse', adresse], ['Téléphone', reglages.telephone], ['E-mail', reglages.email],
+    ['Numéro de TVA', reglages.numeroTva], ['IBAN', reglages.iban && formaterIban(reglages.iban)],
+  ];
+  return (
+    <section className="groupe">
+      <div className="groupe-tete">
+        <h2 className="groupe-titre">Émetteur des devis et factures</h2>
+        {peutEcrire && <Btn onClick={() => ouvrirFicheEtablissement(etabId)}>Ouvrir la fiche de l’établissement</Btn>}
+      </div>
+      <dl className="donnees" data-emetteur="">
+        {lignes.map(([libelle, valeur]) => (
+          <Fragment key={libelle}><dt>{libelle}</dt><dd>{valeur ? <span data-no-translate="">{valeur}</span> : <span>non renseigné</span>}</dd></Fragment>
+        ))}
+      </dl>
+    </section>
   );
+}
+
+function Paiement({ form, set, etabId, peutEcrire }) {
   const nombre = (cle, libelle, unite, entier = true) => (
     <span className="fac-nombre">
       <input
@@ -114,48 +126,19 @@ function Identite({ form, set, peutEcrire }) {
       <span>{unite}</span>
     </span>
   );
-  const large = (n) => ({ gridColumn: `span ${n}` });
   return (
     <>
       {!peutEcrire && <p className="phrase">Le consultant et le patron sont les seuls à pouvoir modifier ce réglage.</p>}
-      <section className="groupe">
-        <div className="groupe-tete"><h2 className="groupe-titre">Émetteur des devis et factures</h2></div>
-        <div className="fac-adresse">
-          <Champ label="Raison sociale ou nom de l'établissement">{texte('raisonSociale')}</Champ>
-          <Champ label="Rue" style={large(4)}>{texte('rue')}</Champ>
-          <Champ label="Numéro" style={large(2)}>{texte('numero')}</Champ>
-          <Champ label="NPA" style={large(2)}>{texte('npa', { inputMode: 'numeric' })}</Champ>
-          <Champ label="Localité" style={large(4)}>{texte('localite')}</Champ>
-          <Champ label="Pays" style={large(2)}>
-            {texte('pays', { maxLength: 2, placeholder: 'CH', title: 'Code à deux lettres', onChange: (e) => set('pays', e.target.value.toUpperCase()) })}
-          </Champ>
-          <Champ label="Téléphone" style={large(4)}>{texte('telephone', { type: 'tel' })}</Champ>
-          <Champ label="E-mail">{texte('email', { type: 'email' })}</Champ>
-        </div>
-      </section>
+      <Emetteur reglages={form} etabId={etabId} peutEcrire={peutEcrire} />
 
       <section className="groupe">
         <div className="groupe-tete"><h2 className="groupe-titre">Paiement et TVA</h2></div>
-        <Ligne colonne titre="IBAN du compte qui reçoit les paiements" aide="Vous retrouverez cette information sur la QR-facture.">
-          <input
-            style={{ ...st.champ, maxWidth: 360, borderColor: refusIban ? 'var(--danger-bd)' : 'var(--champ-bord)' }} data-no-translate=""
-            aria-label="IBAN du compte qui reçoit les paiements" aria-invalid={Boolean(refusIban)}
-            value={form.iban ?? ''} disabled={!peutEcrire} onChange={(e) => set('iban', e.target.value)}
-            onBlur={(e) => { if (ibanValide(nettoyerIban(e.target.value))) set('iban', formaterIban(e.target.value)); }}
-          />
-          {refusIban && <p className="phrase" data-ton="danger" role="alert">{refusIban}</p>}
-        </Ligne>
         <Ligne titre="Délai de paiement">{nombre('delaiPaiementJours', 'Délai de paiement, en jours', 'jours')}</Ligne>
         <Ligne titre="Validité d'un devis">{nombre('validiteDevisJours', "Validité d’un devis, en jours", 'jours')}</Ligne>
         <Ligne titre="Acompte proposé" aide="Vous retrouverez cet élément sur chaque nouveau devis et pourrez le modifier.">{nombre('acomptePct', 'Acompte proposé, en %', '%', false)}</Ligne>
         <Ligne titre="Assujetti à la TVA" aide="Vous pourrez alors consulter la TVA incluse pour chaque taux.">
           <Interrupteur checked={Boolean(form.assujettiTva)} disabled={!peutEcrire} label="Assujetti à la TVA" onChange={() => set('assujettiTva', !form.assujettiTva)} />
         </Ligne>
-        {form.assujettiTva && (
-          <Ligne titre="Numéro TVA">
-            {texte('numeroTva', { 'data-no-translate': '', 'aria-label': 'Numéro TVA', placeholder: 'CHE-123.456.789 TVA', style: { ...st.champ, width: 220, maxWidth: '100%' } })}
-          </Ligne>
-        )}
       </section>
 
       <section className="groupe" style={{ display: 'grid', gap: 18 }}>

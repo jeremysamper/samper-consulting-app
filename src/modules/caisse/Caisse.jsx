@@ -30,6 +30,8 @@ import BonsCadeaux from './bonsCadeaux/BonsCadeaux.jsx';
 import { bonEnAttente, oublierBonEnAttente } from './bonsCadeaux/bonEnAttente.js';
 import { CLE_FORMATION, ROLES_MODE_TEST, idPoste, lireModeTest, oublierModeTest, retenirModeTest } from './modeTest.js';
 import { peutHabillerCaisse } from './gardesCaisse.js';
+import { estDirectionMaison } from '../compte/gardesMaison.js';
+import { ouvrirFicheEtablissement } from '../../services/navigationService.js';
 import { ticketsHorsFile } from './horsLigne.js';
 import VentesEnAttente from './VentesEnAttente.jsx';
 import { listEncaissementsAppareil, subscribePendingEncaissements } from '../../services/offline/caisseSync.js';
@@ -1067,11 +1069,10 @@ export default function Caisse({ user, etablissement, legacyVersion, fichesAutor
           <div className="caisse-avis" data-caisse-legal-manquant="">
             <p style={st.propositionTexte}>
               <span>Avant le premier encaissement réel, complétez les coordonnées à imprimer sur la quittance.</span>
-              {' '}<span>Il manque</span> <ListeManques manques={manquesLegal} />.{' '}
-              {peutHabiller
-                ? <span>Vous pouvez les saisir dans les réglages de la caisse, sous « TVA et clôture ».</span>
-                : <span>Prévenez la direction.</span>}
+              {' '}<span>Il manque</span> <ListeManques manques={manquesLegal} />.
+              {!estDirectionMaison(user?.role) && <>{' '}<span>Prévenez la direction.</span></>}
             </p>
+            {estDirectionMaison(user?.role) && <Btn onClick={() => ouvrirFicheEtablissement(etabId)}>Ouvrir la fiche de l’établissement</Btn>}
           </div>
         )}
         {/* Hors mode test : un poste en essai ne s'abonne à rien. */}

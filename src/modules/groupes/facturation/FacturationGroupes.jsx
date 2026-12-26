@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Btn, ChoixFiltre, GroupeListe, Rangee, SegmentedTabs } from '../../../components/ui/index.jsx';
 import { BandeCouleurs, CarteCouleur } from '../../../components/ui/Couleurs.jsx';
 import SearchToggle from '../../../components/ui/SearchToggle.jsx';
-import { ouvrirCompte } from '../../../services/navigationService.js';
+import { ouvrirFicheEtablissement } from '../../../services/navigationService.js';
 import { makeSearchMatcher } from '../../../utils/searchText.js';
 import {
   ETATS_FACTURE, STATUTS_DEVIS, chf, csvFacturation, dateFr, encaisseParMois, etatDevis, etatFacture, labelMode, reperesFacturation,
@@ -123,7 +123,7 @@ export default function FacturationGroupes({ ctx, fenetres, memoire }) {
             <span style={{ flex: '1 1 260px' }}>
               Complétez l’identité de facturation : raison sociale, adresse, IBAN et TVA.
             </span>
-            {['consultant', 'patron'].includes(ctx.user?.role) && <Btn onClick={() => ouvrirCompte('groupes_facturation')}>Ouvrir les réglages</Btn>}
+            {['consultant', 'patron'].includes(ctx.user?.role) && <Btn onClick={() => ouvrirFicheEtablissement(ctx.etablissement?.id)}>Ouvrir la fiche de l’établissement</Btn>}
           </div>
         )}
 

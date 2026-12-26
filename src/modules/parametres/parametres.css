@@ -13,6 +13,12 @@
 .pm-champs { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); gap: 14px 12px; min-width: 0; }
 .pm-champs > div { display: grid; align-content: start; gap: 6px; min-width: 0; }
 
+/* Une adresse : la rue et son numéro, puis le NPA et la localité. */
+.pm-adresse { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 14px 12px; }
+.pm-adresse > div { display: grid; align-content: start; gap: 6px; min-width: 0; }
+.pm-adresse > .pm-rue, .pm-adresse > .pm-localite { grid-column: span 4; }
+.pm-adresse > .pm-numero, .pm-adresse > .pm-npa, .pm-adresse > .pm-pays { grid-column: span 2; }
+
 /* Une couleur se choisit dans une cible de 44 px, le choix est cerclé. */
 .pm-couleurs { display: flex; flex-wrap: wrap; }
 .pm-couleurs > button { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border-width: 0; background: transparent; cursor: pointer; }
