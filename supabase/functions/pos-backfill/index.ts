@@ -29,6 +29,10 @@ const corsHeaders = {
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
 };
 
+// Importer les ventes : consultant et patron, comme les règles d'écriture de
+// pos_items et pos_sales.
+const ROLES_IMPORT = ['consultant', 'patron'];
+
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), {
     status,
@@ -124,6 +128,7 @@ async function traiter(req: Request): Promise<Response> {
   const { ids: callerEtabs, error: etabErr } = await etablissementsOuverts(admin, callerProfile);
   if (etabErr) return json({ error: `Nous n’avons pas pu lire cet établissement. ${etabErr.message}` }, 500);
   if (!callerEtabs.includes(conn.etablissement_id)) return json({ error: 'Vous n’avez pas accès à cet établissement.' }, 403);
+  if (!ROLES_IMPORT.includes(callerProfile?.role ?? '')) return json({ error: 'Vous n’avez pas accès à cette fonction.' }, 403);
 
   if (conn.status !== 'connected') return json({ error: 'Connexion non active' }, 400);
 

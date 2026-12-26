@@ -7,6 +7,11 @@
 // Sans dossier : celles du dépôt. Avec la variable ANCIENNE=1, le banc attend le
 // comportement d'avant (établissement désactivé encore ouvert à son équipe) : il
 // prouve ainsi qu'il voit le défaut.
+//
+// Couvre aussi la caisse Lightspeed : relier, choisir le restaurant, tester,
+// délier et importer sont réservés au consultant et au patron, et le retour de
+// Lightspeed n'accepte qu'un state signé par pos-oauth depuis moins d'un quart
+// d'heure. Lightspeed est simulé.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -60,7 +65,7 @@ function requete(table) {
     then: (ok, ko) => Promise.resolve().then(() => {
       if (panne.has(table)) return { data: null, error: { message: 'panne simulée' } };
       const lignes = (base[table] || []).filter((l) => filtres.every((f) => f(l)));
-      if (geste !== 'lire') gestes.push(`${geste} ${table}`);
+      if (geste !== 'lire') gestes.push(`${geste} ${table} ${lignes.map((l) => l.id).join(',')}`);
       if (geste === 'supprimer') base[table] = (base[table] || []).filter((l) => !lignes.includes(l));
       if (seule) return { data: lignes[0] ?? null, error: seule === 'une' && !lignes.length ? { message: 'aucune ligne' } : null };
       return { data: lignes, error: null };
@@ -87,9 +92,20 @@ globalThis.__createClient = (_url, cle, options) => {
     }) },
   };
 };
-globalThis.fetch = async (u) => { throw new Error(`appel sortant refusé par le banc : ${u}`); };
+const LIGHTSPEED = [
+  [/\/token$/, { access_token: 'jeton', refresh_token: 'suite', expires_in: 3600 }],
+  [/\/businesses$/, { businesses: [{ id: 'b1', name: 'Maison' }] }],
+  [/\/businesses\/b1\/locations$/, { locations: [{ id: 'l1', name: 'Salle' }] }],
+  [/\/business-locations\?/, { ok: true }],
+];
+globalThis.fetch = async (u) => {
+  const vu = LIGHTSPEED.find(([motif]) => motif.test(String(u)));
+  if (!vu) throw new Error(`appel sortant refusé par le banc : ${u}`);
+  return Response.json(vu[1]);
+};
 
-const ENV = { SUPABASE_URL: 'http://essai.test', SUPABASE_ANON_KEY: 'publique', SUPABASE_SERVICE_ROLE_KEY: 'service', CRON_SECRET: 'cron-essai' };
+const ENV = { SUPABASE_URL: 'http://essai.test', SUPABASE_ANON_KEY: 'publique', SUPABASE_SERVICE_ROLE_KEY: 'service', CRON_SECRET: 'cron-essai',
+  LS_CLIENT_ID: 'client', LS_CLIENT_SECRET: 'secret', LS_REDIRECT_URI: 'http://essai.test/retour', LS_ENV: 'demo' };
 let pris;
 globalThis.Deno = {
   env: { get: (n) => ENV[n] },
@@ -121,13 +137,19 @@ const enPhoto = (champs) => {
   return { body: f, headers: {} };
 };
 // passe : ce que la fonction répond une fois la garde franchie.
+const DIRECTION = ANCIENNE ? null : ['consultant', 'patron'];
+const lightspeed = (action, plus) => (e) => enJson({ action, etablissementId: e, providerId: 'prov', ...plus?.(e) });
 const APPELS = [
   { nom: 'upload-recette-photo', fait: (e) => enPhoto({ etabId: e, type: 'plat', id: '1' }), passe: 200, geste: /déposer/ },
   { nom: 'upload-haccp-photo', cas: 'dépôt', fait: (e) => enPhoto({ etabId: e }), passe: 200, geste: /déposer/ },
   { nom: 'upload-haccp-photo', cas: 'suppression', fait: (e) => enJson({ action: 'delete', id: `trace-${e}` }), passe: 200, geste: /supprimer/ },
   { nom: 'pos-oauth', cas: 'status', fait: (e) => enJson({ action: 'status', etablissementId: e, providerId: 'prov' }), passe: 200 },
+  { nom: 'pos-oauth', cas: 'relier', fait: lightspeed('get_auth_url'), passe: 200, roles: DIRECTION },
+  { nom: 'pos-oauth', cas: 'choisir le restaurant', fait: lightspeed('set_location', (e) => ({ connectionId: `conn-${e}`, businessId: 'b1', locationId: 'l1' })), passe: 200, geste: /modifier pos_connections conn-/, roles: DIRECTION },
+  { nom: 'pos-oauth', cas: 'tester', fait: lightspeed('test'), passe: 200, geste: /modifier pos_connections conn-/, roles: DIRECTION },
+  { nom: 'pos-oauth', cas: 'délier', fait: lightspeed('disconnect'), passe: 200, geste: /modifier pos_connections conn-/, roles: DIRECTION },
   { nom: 'pos-orders-poll', cas: 'à blanc', fait: (e) => enJson({ etablissementId: e, dryRun: true }), passe: 200, roles: ['consultant', 'resp_cuisine'] },
-  { nom: 'pos-backfill', cas: 'connexion inactive', fait: (e) => enJson({ connectionId: `conn-${e}`, dryRun: true }), passe: 400, dit: 'Connexion non active' },
+  { nom: 'pos-backfill', cas: 'connexion inactive', fait: (e) => enJson({ connectionId: `conn-${e}`, dryRun: true }), passe: 400, dit: 'Connexion non active', roles: DIRECTION },
   { nom: 'spa-mailer', cas: 'etat', fait: (e) => enJson({ action: 'etat', etablissementId: e }), passe: 200, spa: true },
   { nom: 'spa-mailer', cas: 'boite_smtp', fait: (e) => enJson({ action: 'boite_smtp', etablissementId: e, adresse: 'x' }), passe: 400, dit: 'Vérifiez l’adresse e-mail.', spa: true, roles: ['consultant', 'patron'] },
 ];
@@ -177,6 +199,42 @@ for (const a of APPELS) {
   const r = await appeler(f, a.fait('ouvert'), 'cuisine');
   noter(`${titre} : établissement illisible`, a.spa ? 401 : 500, r.code);
   noter(`${titre} : établissement illisible, aucun geste`, '', gestes.join(', '));
+}
+
+// Retour de Lightspeed, sans session : seul un state signé par pos-oauth, en
+// cours de validité et intact, relie la caisse, et à son seul établissement.
+if (!ANCIENNE) {
+  const oauth = charges.get('pos-oauth');
+  const retour = async (state) => {
+    remettre();
+    const r = await oauth(new Request(`http://essai.test/f?code=c&state=${encodeURIComponent(state)}`));
+    return { code: r.status, texte: await r.text(), gestes: gestes.join(', ') };
+  };
+  remettre();
+  const lien = await oauth(new Request('http://essai.test/f', { method: 'POST', ...enJson({ action: 'get_auth_url', etablissementId: 'ouvert', providerId: 'prov' }), headers: { 'Content-Type': 'application/json', Authorization: 'Bearer patron' } }));
+  const bon = new URL((await lien.json()).url).searchParams.get('state');
+  const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
+  const vise = { etablissementId: 'autre', providerId: 'prov', expire: Date.now() + 60_000 };
+  const ok = await retour(bon);
+  noter('retour Lightspeed, state signé', 'modifier pos_connections conn-ouvert', ok.gestes);
+  noter('retour Lightspeed, state signé, réussite dite', true, ok.texte.includes('pos_oauth_success'));
+  const refus = {
+    'écrit à la main, ancien format': Buffer.from(JSON.stringify(vise)).toString('base64'),
+    'sans signature': b64(vise),
+    'signature vide': `${b64(vise)}.`,
+    'signature d’un autre state': `${b64(vise)}.${bon.split('.')[1]}`,
+    'signature abîmée': `${bon.slice(0, -4)}AAAA`,
+    'illisible': '%%%.%%%',
+  };
+  const maintenant = Date.now;
+  for (const [cas, state] of Object.entries(refus)) {
+    const r = await retour(state);
+    noter(`retour Lightspeed, ${cas}`, '400 et aucun geste', `${r.code} et ${r.gestes || 'aucun geste'}`);
+  }
+  for (const [cas, minutes, attendu] of [['après 14 minutes', 14, 'modifier pos_connections conn-ouvert'], ['après 16 minutes', 16, '']]) {
+    Date.now = () => maintenant() + minutes * 60_000;
+    try { noter(`retour Lightspeed, ${cas}`, attendu, (await retour(bon)).gestes); } finally { Date.now = maintenant; }
+  }
 }
 
 // Ce qui ne dépend pas d'une session de l'équipe ne change pas : tâche planifiée

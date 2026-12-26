@@ -44,6 +44,45 @@ const env = (name: string): string => {
   return v.trim().replace(/^["']|["']$/g, '').trim();
 };
 
+// Relier, choisir le restaurant, tester et délier : consultant et patron, comme
+// les règles d'écriture de pos_connections. L'état reste lisible par l'équipe.
+const ROLES_CONNEXION = ['consultant', 'patron'];
+
+// ── state OAuth signé ─────────────────────────────────────────────
+// Le retour de Lightspeed arrive sans session. Le state porte l'établissement et
+// la caisse, signés ici après le contrôle du rôle, pour un quart d'heure : sans
+// signature, un state écrit à la main relierait un compte Lightspeed à
+// n'importe quel établissement.
+const DUREE_STATE_MS = 15 * 60_000;
+type EtatConnexion = { etablissementId: string; providerId: string; expire: number };
+
+const versB64Url = (o: Uint8Array) =>
+  btoa(String.fromCharCode(...o)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const depuisB64Url = (s: string) =>
+  Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
+const aSigner = (corps: string) => new TextEncoder().encode(`pos-oauth-state:${corps}`);
+const cleState = () => crypto.subtle.importKey(
+  'raw', new TextEncoder().encode(env('SUPABASE_SERVICE_ROLE_KEY')),
+  { name: 'HMAC', hash: 'SHA-256' }, false, ['sign', 'verify'],
+);
+
+async function signerState(etablissementId: string, providerId: string): Promise<string> {
+  const etat: EtatConnexion = { etablissementId, providerId, expire: Date.now() + DUREE_STATE_MS };
+  const corps = versB64Url(new TextEncoder().encode(JSON.stringify(etat)));
+  const signature = await crypto.subtle.sign('HMAC', await cleState(), aSigner(corps));
+  return `${corps}.${versB64Url(new Uint8Array(signature))}`;
+}
+
+async function lireState(state: string): Promise<EtatConnexion | null> {
+  try {
+    const [corps, signature] = state.split('.');
+    if (!corps || !signature) return null;
+    if (!await crypto.subtle.verify('HMAC', await cleState(), depuisB64Url(signature), aSigner(corps))) return null;
+    const etat = JSON.parse(new TextDecoder().decode(depuisB64Url(corps))) as EtatConnexion;
+    return etat.expire > Date.now() ? etat : null;
+  } catch { return null; }
+}
+
 function lsBaseAuth(lsEnv: string) {
   const domain = lsEnv === 'prod' ? 'lsk-prod.app' : 'lsk-demo.app';
   return `https://auth.${domain}/realms/k-series/protocol/openid-connect`;
@@ -202,9 +241,8 @@ small{color:#6b7280;font-size:12px;font-weight:400;display:block;margin-top:6px;
     const state = url.searchParams.get('state');
     if (!code || !state) return new Response('Indiquez les paramètres pour continuer.', { status: 400 });
 
-    let stateData: { etablissementId: string; providerId: string };
-    try { stateData = JSON.parse(atob(state)); }
-    catch { return new Response('State invalide', { status: 400 }); }
+    const stateData = await lireState(state);
+    if (!stateData) return new Response('Ce lien de connexion n’est plus valable. Vous pouvez recommencer depuis l’application.', { status: 400 });
 
     try {
       const tokens    = await exchangeCode(code, lsEnv);
@@ -328,11 +366,14 @@ ${errMsg.replace(/</g, '&lt;')}</p></div>
     const { ids: callerEtabs, error: etabErr } = await etablissementsOuverts(admin, callerProfile);
     if (etabErr) return json({ error: `Nous n’avons pas pu lire cet établissement. ${etabErr.message}` }, 500);
     if (!callerEtabs.includes(etablissementId)) return json({ error: 'Vous n’avez pas accès à cet établissement.' }, 403);
+    if (action !== 'status' && !ROLES_CONNEXION.includes(callerProfile?.role ?? '')) {
+      return json({ error: 'Vous n’avez pas accès à cette fonction.' }, 403);
+    }
 
     // ── get_auth_url ─────────────────────────────────────────────
     if (action === 'get_auth_url') {
       try {
-        const state   = btoa(JSON.stringify({ etablissementId, providerId }));
+        const state   = await signerState(etablissementId, providerId);
         const authUrl = `${lsBaseAuth(lsEnv)}/auth`
           + `?client_id=${encodeURIComponent(env('LS_CLIENT_ID'))}`
           + `&response_type=code`
