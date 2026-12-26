@@ -115,6 +115,7 @@ import {
   ErreurSms, SERVEUR_SMS_DEFAUT, envoyerSms, listerAppareils, messageSms, normaliserMobile, texteSms,
 } from '../_shared/sms.ts';
 import { appliquerCors } from '../_shared/cors.ts';
+import { etablissementsOuverts } from '../_shared/etablissementsOuverts.ts';
 import { ErreurBrevo, envoyerEmail as envoyerEmailBrevo, envoyerSmsGarde } from '../_shared/brevo.ts';
 import { nomPropre } from '../_shared/brevoLogique.js';
 import { SERVICES_TABLE, datesFermees, datesOuvertes, joursOuvertsSemaine, plafondLe, servicesOuvertsLe } from './joursEnLigne.js';
@@ -723,11 +724,13 @@ async function appelant(req: Request, sb: Admin): Promise<Appelant | null> {
   const { data: profil } = await sb.from('profiles')
     .select('role, etablissement_ids, actif, email').eq('id', data.user.id).maybeSingle();
   if (!profil || profil.actif === false) return null;
+  const ouverts = await etablissementsOuverts(sb, profil);
+  if (ouverts.error) return null;
   return {
     uid: data.user.id,
     email: profil.email || data.user.email || null,
     role: profil.role || '',
-    etabIds: Array.isArray(profil.etablissement_ids) ? profil.etablissement_ids : [],
+    etabIds: ouverts.ids,
   };
 }
 

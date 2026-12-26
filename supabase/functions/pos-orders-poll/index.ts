@@ -22,6 +22,7 @@ import { fetchOpenChecks, normalizeOpenChecks, refreshAccessToken } from '../_sh
 import { computeCheckDiff } from './diff.ts';
 import type { PosConnection, OpenCheck, ExistingItem } from '../_shared/types.ts';
 import { appliquerCors } from '../_shared/cors.ts';
+import { etablissementsOuverts } from '../_shared/etablissementsOuverts.ts';
 
 const corsHeaders = {
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
@@ -121,7 +122,8 @@ async function traiter(req: Request): Promise<Response> {
     .from('profiles').select('role, etablissement_ids, actif').eq('id', user.id).maybeSingle();
   if (profErr) return json({ error: `Nous n’avons pas pu ouvrir votre profil. ${profErr.message}` }, 500);
   if (prof?.actif === false) return json({ error: 'Votre compte a été désactivé.' }, 403);
-  const callerEtabs: string[] = Array.isArray(prof?.etablissement_ids) ? prof!.etablissement_ids : [];
+  const { ids: callerEtabs, error: etabErr } = await etablissementsOuverts(admin, prof);
+  if (etabErr) return json({ error: `Nous n’avons pas pu lire cet établissement. ${etabErr.message}` }, 500);
   if (!callerEtabs.includes(etablissementId)) return json({ error: 'Vous n’avez pas accès à cet établissement.' }, 403);
   if (!KITCHEN_ROLES.includes(prof?.role)) return json({ error: 'Votre rôle ne vous donne pas accès à cette fonction.' }, 403);
 

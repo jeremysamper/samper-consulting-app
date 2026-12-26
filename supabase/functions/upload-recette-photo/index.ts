@@ -14,6 +14,7 @@
 // ================================================================
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 import { appliquerCors } from '../_shared/cors.ts';
+import { etablissementsOuverts } from '../_shared/etablissementsOuverts.ts';
 
 const cors = {
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
@@ -63,10 +64,11 @@ async function traiter(req: Request): Promise<Response> {
 
   // 3) Verifier l'acces de l'utilisateur a l'etablissement
   const { data: profile, error: pErr } = await admin
-    .from('profiles').select('etablissement_ids, actif').eq('id', user.id).maybeSingle();
+    .from('profiles').select('role, etablissement_ids, actif').eq('id', user.id).maybeSingle();
   if (pErr) return json({ error: `Nous n’avons pas pu ouvrir votre profil. ${pErr.message}` }, 500);
   if (profile?.actif === false) return json({ error: 'Votre compte est désactivé. Contactez votre responsable.' }, 403);
-  const etabs: string[] = Array.isArray(profile?.etablissement_ids) ? profile!.etablissement_ids : [];
+  const { ids: etabs, error: eErr } = await etablissementsOuverts(admin, profile);
+  if (eErr) return json({ error: `Nous n’avons pas pu lire cet établissement. ${eErr.message}` }, 500);
   if (!etabs.includes(etabId)) return json({ error: 'Vous n’avez pas accès à cet établissement.' }, 403);
 
   // 4) Upload via service role (bypass RLS storage)

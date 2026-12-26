@@ -22,6 +22,7 @@ import { upsertItemsAndSales } from '../_shared/upsert.ts';
 import { localDateToUtcRange, utcToLocalDateString } from '../_shared/timezone.ts';
 import type { PosConnection, EtablissementWithTz } from '../_shared/types.ts';
 import { appliquerCors } from '../_shared/cors.ts';
+import { etablissementsOuverts } from '../_shared/etablissementsOuverts.ts';
 
 const corsHeaders = {
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
@@ -117,10 +118,11 @@ async function traiter(req: Request): Promise<Response> {
   // Un compte desactive (actif = false) est refuse : le service-role ne passe pas par
   // les helpers RLS qui l'ecartent.
   const { data: callerProfile, error: profErr } = await admin
-    .from('profiles').select('etablissement_ids, actif').eq('id', user.id).maybeSingle();
+    .from('profiles').select('role, etablissement_ids, actif').eq('id', user.id).maybeSingle();
   if (profErr) return json({ error: `Nous n’avons pas pu ouvrir votre profil. ${profErr.message}` }, 500);
   if (callerProfile?.actif === false) return json({ error: 'Votre compte est désactivé. Contactez votre responsable.' }, 403);
-  const callerEtabs: string[] = Array.isArray(callerProfile?.etablissement_ids) ? callerProfile!.etablissement_ids : [];
+  const { ids: callerEtabs, error: etabErr } = await etablissementsOuverts(admin, callerProfile);
+  if (etabErr) return json({ error: `Nous n’avons pas pu lire cet établissement. ${etabErr.message}` }, 500);
   if (!callerEtabs.includes(conn.etablissement_id)) return json({ error: 'Vous n’avez pas accès à cet établissement.' }, 403);
 
   if (conn.status !== 'connected') return json({ error: 'Connexion non active' }, 400);
