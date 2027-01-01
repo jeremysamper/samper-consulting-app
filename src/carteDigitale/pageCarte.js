@@ -318,7 +318,7 @@ export function pageDeVue(vue, {
   return '<!DOCTYPE html>'
     + `<html lang="${rendu}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">`
     + `<title>${echapper(nom)}, ${echapper(ph.carte.toLowerCase())}</title>${prechargement}<style>${css(id)}</style></head><body>`
-    + `<header>${logo ? `<img src="${echapper(logo)}" alt="" height="64">` : ''}<p class="k">${echapper(kicker)}</p><h1>${echapper(nom)}</h1><p class="j">${echapper(jourEcrit(jour, ph.locale))}</p></header>`
+    + `<header>${logo ? `<img src="${echapper(logo)}" alt="" height="64">` : ''}<p class="k">${echapper(kicker)}</p><h1 translate="no">${echapper(nom)}</h1><p class="j">${echapper(jourEcrit(jour, ph.locale))}</p></header>`
     + repli + nav
     + `<main>${corps}</main>`
     + `<footer>${actions ? `<div class="act">${actions}</div>` : ''}${choixLangues}<p class="nb">${echapper(t.prixChf)} ${echapper(t.allergiesCarte)}</p></footer>`

@@ -143,7 +143,7 @@ export default function DemandeChambre() {
       <main>
         <EnTete
           titre={chambre?.chambre ? `${t.chambre} ${chambre.chambre}` : t.titre}
-          sous={chambre?.etablissement}
+          sous={chambre?.etablissement && <span translate="no">{chambre.etablissement}</span>}
         />
         {/* Les trois langues en haut : l'hôte qui ne lit pas celle-ci les voit d'abord. */}
         <div className="pub-rang">

@@ -8,14 +8,15 @@ import './pagesPubliques.css';
 // ─────────────────────────────────────────────────────────────────────────────
 
 // Le nom de la maison, ce que l'on fait sur la page, et où la joindre.
-//   nom    : le nom de la maison, jamais traduit ; sans lui, `titre`
+//   nom    : le nom de la maison, jamais traduit, ni par l'app ni par le
+//            téléphone (translate="no") ; sans lui, `titre`
 //   sous   : ce que l'on fait ici (« Réserver une table »)
 //   Sans nom ni titre, la page se charge : une case vide respire à la place.
 export function EnTete({ nom, titre, sous, message, adresse, tel, onFermer, libelleFermer = 'Fermer', children }) {
   return (
     <header className="pub-rang pub-tete">
       <div className="pub-tete-rang">
-        {nom ? <h1 data-no-translate>{nom}</h1> : titre ? <h1>{titre}</h1> : <div className="pub-attente" />}
+        {nom ? <h1 data-no-translate translate="no">{nom}</h1> : titre ? <h1>{titre}</h1> : <div className="pub-attente" />}
         {onFermer && (
           <button type="button" className="pub-picto" aria-label={libelleFermer} onClick={onFermer}>
             <X size={22} strokeWidth={1.8} aria-hidden="true" />

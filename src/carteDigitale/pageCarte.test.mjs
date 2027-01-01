@@ -50,7 +50,7 @@ test('page : sans script, masqué retiré, volet daté hors du jour retiré, ép
   assert.match(html, /Moitié-moitié<\/h3>.*?Épuisé aujourd’hui/s, 'épuisé par la caisse');
   assert.match(html, /<span class="pl">3 pièces<\/span> <span class="pc">38.00<\/span>/);
   assert.match(html, /Végétarien/);
-  assert.match(html, /<p class="k">Carte d&#39;hiver<\/p><h1>Maison A<\/h1><p class="j">Mercredi 16 décembre<\/p>/);
+  assert.match(html, /<p class="k">Carte d&#39;hiver<\/p><h1 translate="no">Maison A<\/h1><p class="j">Mercredi 16 décembre<\/p>/);
 });
 
 test('allergènes : depuis les fiches, recette archivée écartée, sans fiche, libellés de la langue', () => {

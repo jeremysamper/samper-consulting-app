@@ -257,7 +257,7 @@ export default function ReservationEnLigne() {
                       {envoi ? 'Envoi…' : 'Envoyer ma demande'}
                     </button>
                     <p className="pub-note">
-                      Vous paierez sur place. Vos coordonnées servent à gérer votre rendez-vous avec <span data-no-translate>{maison?.nom}</span>{form.consentement ? ' et à vous envoyer ses actualités' : ''}. Nous ne les partageons pas.
+                      Vous paierez sur place. Vos coordonnées servent à gérer votre rendez-vous avec <span data-no-translate translate="no">{maison?.nom}</span>{form.consentement ? ' et à vous envoyer ses actualités' : ''}. Nous ne les partageons pas.
                     </p>
                   </div>
                 </div>

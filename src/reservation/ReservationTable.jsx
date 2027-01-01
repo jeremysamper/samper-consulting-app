@@ -446,7 +446,7 @@ export default function ReservationTable() {
                   <label htmlFor="t-actus" className="pub-accord rt-actus">
                     <input id="t-actus" type="checkbox" checked={form.actus} onChange={(e) => setForm({ ...form, actus: e.target.checked })} />
                     <span>
-                      J’accepte les actualités et bons cadeaux de <span data-no-translate>{infos.etablissement?.nom}</span> par e-mail. Je peux me désinscrire à tout moment.
+                      J’accepte les actualités et bons cadeaux de <span data-no-translate translate="no">{infos.etablissement?.nom}</span> par e-mail. Je peux me désinscrire à tout moment.
                     </span>
                   </label>
 
@@ -459,7 +459,7 @@ export default function ReservationTable() {
                       {envoi ? 'Envoi…' : auto ? 'Réserver' : 'Envoyer ma demande'}
                     </button>
                     <p className="pub-note">
-                      Vos coordonnées servent à gérer votre réservation auprès de <span data-no-translate>{infos.etablissement?.nom}</span>{form.actus ? ' et à vous envoyer ses actualités' : ''}. Nous ne les partageons pas.
+                      Vos coordonnées servent à gérer votre réservation auprès de <span data-no-translate translate="no">{infos.etablissement?.nom}</span>{form.actus ? ' et à vous envoyer ses actualités' : ''}. Nous ne les partageons pas.
                     </p>
                   </div>
                 </div>
