@@ -632,7 +632,8 @@ export default function CartePublique() {
     <div className="pub carte" data-mode={mode}>
       <header className="pub-rang carte-tete">
         <div className="carte-noms">
-          <h1>{donnees.etablissement}</h1>
+          {/* Nom propre : la traduction automatique du téléphone n'y touche pas. */}
+          <h1 translate="no">{donnees.etablissement}</h1>
           {sousTitre && <p>{sousTitre}</p>}
         </div>
         {versions.length > 1 && (
